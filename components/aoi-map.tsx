@@ -1,0 +1,5 @@
+'use client';
+import {useEffect} from 'react'; import {MapContainer,Rectangle,TileLayer,useMap,useMapEvents} from 'react-leaflet'; import type {LatLngBoundsExpression} from 'leaflet'; import 'leaflet/dist/leaflet.css';
+type BBox=[number,number,number,number];
+function Controller({center,onBBoxChange}:{center:[number,number];onBBoxChange:(bbox:BBox)=>void}){const map=useMap();useEffect(()=>{map.flyTo(center,11,{duration:.8})},[center,map]);useMapEvents({click(e){const d=.065;onBBoxChange([e.latlng.lng-d,e.latlng.lat-d*.82,e.latlng.lng+d,e.latlng.lat+d*.82])}});return null}
+export default function AOIMap({center,bbox,onBBoxChange}:{center:[number,number];bbox:BBox;onBBoxChange:(bbox:BBox)=>void}){const bounds:LatLngBoundsExpression=[[bbox[1],bbox[0]],[bbox[3],bbox[2]]];return <MapContainer center={center} zoom={11} zoomControl={false} attributionControl={false} className="leaflet-root"><TileLayer url="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"/><Rectangle bounds={bounds} pathOptions={{color:'#b8ef42',weight:2,fillColor:'#b8ef42',fillOpacity:.08,dashArray:'8 6'}}/><Controller center={center} onBBoxChange={onBBoxChange}/></MapContainer>}
