@@ -3,6 +3,7 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState } from 
 import type { ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { geometryBBox } from "@/lib/geography";
+import { listReports, getReport, deleteReport, saveReport, type SavedReport } from "@/lib/report-history";
 import { describeArea, type AreaCity, type AreaState } from "@/lib/area-description";
 import { ANALYSIS_ROUTES } from "@/lib/modules";
 import { namedPlaces } from "@/lib/question-place";
@@ -157,7 +158,16 @@ type PlaceOption = {
   /** ISO 3166-1 alpha-3 code of the containing country. */
   country: string;
   countryName: string;
+  /** True when the analysis box covers the whole country/state outline. */
+  coversWhole: boolean;
 };
+const MAX_AOI_DEGREES = 2;
+// Use the full outline when it fits the API's 2° limit; otherwise a sample box.
+function analysisBox(outline: BBox | null, sample: BBox): [BBox, boolean] {
+  if (outline && outline[2] - outline[0] <= MAX_AOI_DEGREES && outline[3] - outline[1] <= MAX_AOI_DEGREES && outline[0] < outline[2])
+    return [outline, true];
+  return [sample, false];
+}
 export const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8004").replace(
   /\/$/,
   "",
@@ -344,7 +354,9 @@ function useWorkspaceState() {
                   {
                     label: `${name} — country`,
                     center: [lat, lon] as [number, number],
-                    bbox: nearbyBBox(lon, lat, 0.4),
+                    ...(([box, whole]) => ({ bbox: box, coversWhole: whole }))(
+                      analysisBox(geometryBBox(feature.geometry?.coordinates), nearbyBBox(lon, lat, 0.4)),
+                    ),
                     viewBounds:
                       geometryBBox(feature.geometry?.coordinates) ?? nearbyBBox(lon, lat, 5),
                     zoom: 4,
@@ -368,7 +380,9 @@ function useWorkspaceState() {
                   {
                     label: `${name}, ${country} — state/province`,
                     center: [lat, lon] as [number, number],
-                    bbox: nearbyBBox(lon, lat, 0.22),
+                    ...(([box, whole]) => ({ bbox: box, coversWhole: whole }))(
+                      analysisBox(geometryBBox(feature.geometry?.coordinates), nearbyBBox(lon, lat, 0.22)),
+                    ),
                     viewBounds:
                       geometryBBox(feature.geometry?.coordinates) ?? nearbyBBox(lon, lat, 1.5),
                     zoom: 6,
@@ -393,6 +407,7 @@ function useWorkspaceState() {
                     label: `${name}, ${country} — city`,
                     center: [lat, lon] as [number, number],
                     bbox: nearbyBBox(lon, lat, 0.065),
+                    coversWhole: false,
                     viewBounds: nearbyBBox(lon, lat, 0.12),
                     zoom: 9,
                     kind: "city" as const,
@@ -926,12 +941,82 @@ function useWorkspaceState() {
       if (file) setUploadResult(`Rejected: ${message}`);
     }
   }
-  async function downloadReport() {
-    if (!resultQuery || exportLock.current) return;
-    exportLock.current = true;
-    setReportExporting(true);
-    setReportExportError("");
-    try {
+  const [history, setHistory] = useState<SavedReport[]>([]);
+  const [historyStorageError, setHistoryStorageError] = useState("");
+  const refreshHistory = () =>
+    listReports().then(setHistory).catch(() => setHistoryStorageError("Saved history is unavailable in this browser (private window or blocked storage)."));
+  useEffect(() => { void refreshHistory(); }, []);
+  const buildReportRef = useRef<() => Promise<Record<string, unknown>>>(async () => ({}));
+  useEffect(() => { buildReportRef.current = buildReport; });
+  // Save each completed run; re-save as late images arrive (same id overwrites).
+  useEffect(() => {
+    if (status !== "complete" || !completedAt || !resultQuery) return;
+    const timer = window.setTimeout(() => {
+      buildReportRef.current()
+        .then((report) => saveReport({
+          id: completedAt,
+          saved_at: completedAt,
+          // Label from the analysed box itself, not the (editable) search text.
+          place: Array.isArray(resultQuery.bbox) && resultQuery.bbox.length === 4
+            ? describeArea(resultQuery.bbox as BBox, areaCities, areaStates).near || "Selected area"
+            : "Uploaded file",
+          mode: typeof resultQuery.analysis_mode === "string" ? resultQuery.analysis_mode : "analysis",
+          summary: (landcoverAnalysis ?? changeAnalysis ?? sarAnalysis ?? analysis)?.answer ?? "Completed analysis",
+          report,
+        }))
+        .then(refreshHistory)
+        .catch(() => setHistoryStorageError("This result could not be saved to history. Download the JSON report to keep it."));
+    }, 1500);
+    return () => window.clearTimeout(timer);
+  }, [status, completedAt, resultQuery, images, analysis, changeAnalysis, sarAnalysis, landcoverAnalysis, areaCities, areaStates]);
+  async function openSavedReport(id: string) {
+    const saved = await getReport(id);
+    if (!saved || activeRun.current) return;
+    const report = saved.report as Partial<{
+      started_at: string | null; completed_at: string | null; scene: Scene | null;
+      query: Record<string, unknown> | null; question_plan: QueryPlan | null; execution_trace: TraceStep[];
+      verified_analysis: SpectralAnalysis | null; verified_change_analysis: ChangeAnalysis | null;
+      mapped_infrastructure_history: InfrastructureHistory | null; verified_sar_analysis: SarAnalysis | null;
+      model_landcover_analysis: LandcoverAnalysis | null; rendered_image_sources: Record<string, ProcessingProvenance>;
+      rendered_images: Partial<Record<ImageSlot, string>>; optional_history_error: string | null;
+    }>;
+    imageRun.current.abort();
+    imageRun.current = new AbortController();
+    setError("");
+    setSearchNotice("");
+    setImageErrors({});
+    setPlace(saved.place);
+    setRunStartedAt(report.started_at ?? null);
+    setCompletedAt(report.completed_at ?? saved.saved_at);
+    setScene(report.scene ?? null);
+    setResultQuery(report.query ?? null);
+    setQueryPlan(report.question_plan ?? null);
+    setTrace(report.execution_trace ?? []);
+    setAnalysis(report.verified_analysis ?? null);
+    setChangeAnalysis(report.verified_change_analysis ?? null);
+    setInfrastructureHistory(report.mapped_infrastructure_history ?? null);
+    setSarAnalysis(report.verified_sar_analysis ?? null);
+    setLandcoverAnalysis(report.model_landcover_analysis ?? null);
+    setImageSources(report.rendered_image_sources ?? {});
+    setImages(report.rendered_images ?? {});
+    setHistoryError(report.optional_history_error ?? "");
+    setStatus("complete");
+  }
+  async function removeSavedReport(id: string) {
+    await deleteReport(id).catch(() => undefined);
+    await refreshHistory();
+  }
+  async function downloadSavedReport(id: string) {
+    const saved = await getReport(id);
+    if (!saved) return;
+    const url = URL.createObjectURL(new Blob([JSON.stringify(saved.report, null, 2)], { type: "application/json" }));
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `satquery-${saved.mode}-${saved.saved_at.slice(0, 19).replace(/:/g, "")}.json`;
+    anchor.click();
+    URL.revokeObjectURL(url);
+  }
+  async function buildReport() {
     // Capture the completed run before awaiting local Blob reads. These URLs
     // never point at imagery providers; include them for an offline evidence view.
     const report = {
@@ -965,8 +1050,17 @@ function useWorkspaceState() {
       });
       return [name, encoded];
     })));
+    return { ...report, rendered_images: artifacts };
+  }
+  async function downloadReport() {
+    if (!resultQuery || exportLock.current) return;
+    exportLock.current = true;
+    setReportExporting(true);
+    setReportExportError("");
+    try {
+    const full = await buildReport();
     const url = URL.createObjectURL(
-      new Blob([JSON.stringify({ ...report, rendered_images: artifacts }, null, 2)], { type: "application/json" }),
+      new Blob([JSON.stringify(full, null, 2)], { type: "application/json" }),
     );
     const anchor = document.createElement("a");
     anchor.href = url;
@@ -1002,6 +1096,11 @@ function useWorkspaceState() {
     setBbox,
     bboxLabel,
     areaDescription,
+    history,
+    historyStorageError,
+    openSavedReport,
+    removeSavedReport,
+    downloadSavedReport,
     selectedKind,
     selectedOption,
     describeBBox: (box: BBox) => describeArea(box, areaCities, areaStates),

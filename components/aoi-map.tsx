@@ -26,6 +26,7 @@ function Controller({
   onBBoxChange,
   restoreView = false,
   onViewChange,
+  drawing = false,
 }: {
   center: [number, number];
   zoom: number;
@@ -33,6 +34,7 @@ function Controller({
   onBBoxChange: (bbox: BBox) => void;
   restoreView?: boolean;
   onViewChange?: (view: { center: [number, number]; zoom: number }) => void;
+  drawing?: boolean;
 }) {
   const map = useMap();
   const skipInitialFit = useRef(restoreView);
@@ -69,6 +71,7 @@ function Controller({
       });
     },
     click(event) {
+      if (drawing) return;
       const d = 0.065;
       const latitude = Math.max(-85, Math.min(85, event.latlng.lat));
       onBBoxChange([
@@ -80,6 +83,59 @@ function Controller({
     },
   });
   return null;
+}
+
+/** Maximum span the analysis API accepts per axis, in degrees. */
+export const MAX_AOI_DEGREES = 2;
+
+function DrawBox({ enabled, onDrawn }: { enabled: boolean; onDrawn: (bbox: BBox) => void }) {
+  const map = useMap();
+  const start = useRef<[number, number] | null>(null);
+  const [preview, setPreview] = useState<BBox | null>(null);
+  useEffect(() => {
+    if (enabled) map.dragging.disable();
+    else map.dragging.enable();
+    map.getContainer().style.cursor = enabled ? "crosshair" : "";
+    return () => {
+      map.dragging.enable();
+      map.getContainer().style.cursor = "";
+    };
+  }, [enabled, map]);
+  const boxFrom = (a: [number, number], b: [number, number]): BBox => {
+    const clamp = (low: number, high: number, min: number, max: number): [number, number] => {
+      const mid = (low + high) / 2,
+        half = Math.min((high - low) / 2, MAX_AOI_DEGREES / 2);
+      return [Math.max(min, mid - half), Math.min(max, mid + half)];
+    };
+    const [west, east] = clamp(Math.min(a[1], b[1]), Math.max(a[1], b[1]), -180, 180);
+    const [south, north] = clamp(Math.min(a[0], b[0]), Math.max(a[0], b[0]), -85, 85);
+    return [west, south, east, north];
+  };
+  useMapEvents({
+    mousedown(event) {
+      if (!enabled) return;
+      start.current = [event.latlng.lat, wrapLongitude(event.latlng.lng)];
+    },
+    mousemove(event) {
+      if (!enabled || !start.current) return;
+      setPreview(boxFrom(start.current, [event.latlng.lat, wrapLongitude(event.latlng.lng)]));
+    },
+    mouseup(event) {
+      if (!enabled || !start.current) return;
+      const box = boxFrom(start.current, [event.latlng.lat, wrapLongitude(event.latlng.lng)]);
+      start.current = null;
+      setPreview(null);
+      // Ignore accidental clicks; a real box spans at least ~1 km.
+      if (box[2] - box[0] > 0.01 && box[3] - box[1] > 0.01) onDrawn(box);
+    },
+  });
+  return preview ? (
+    <Rectangle
+      bounds={[[preview[1], preview[0]], [preview[3], preview[2]]]}
+      interactive={false}
+      pathOptions={{ color: "#f59e0b", weight: 2, fillOpacity: 0.12 }}
+    />
+  ) : null;
 }
 
 function ResizeSync() {
@@ -450,6 +506,8 @@ export default function AOIMap({
   infrastructureRetry = 0,
   initialView,
   onViewChange,
+  drawing = false,
+  onDrawn,
 }: {
   center: [number, number];
   zoom?: number;
@@ -463,6 +521,8 @@ export default function AOIMap({
   infrastructureRetry?: number;
   initialView?: { center: [number, number]; zoom: number };
   onViewChange?: (view: { center: [number, number]; zoom: number }) => void;
+  drawing?: boolean;
+  onDrawn?: (bbox: BBox) => void;
 }) {
   const [restoredView] = useState(initialView);
   const bounds: LatLngBoundsExpression = [
@@ -515,7 +575,9 @@ export default function AOIMap({
         onBBoxChange={onBBoxChange}
         restoreView={Boolean(restoredView)}
         onViewChange={onViewChange}
+        drawing={drawing}
       />
+      <DrawBox enabled={drawing} onDrawn={(box) => onDrawn?.(box)} />
     </MapContainer>
   );
 }

@@ -13,12 +13,14 @@ export default function PlacePicker() {
     hasSelectedLocation,
     bboxLabel,
     areaDescription,
-    selectedKind,
     selectedOption,
     locationError,
     locationDataError,
     retryLocations,
   } = useSatQuery();
+  const bbox = useSatQuery().bbox;
+  // Notes about a picked country/state apply only while its box is still the active area.
+  const pickedActive = Boolean(selectedOption && selectedOption.bbox.every((value, index) => value === bbox[index]));
   // Step 2: after a country, offer its states (India) or its cities (elsewhere).
   const country = selectedOption?.country ?? '';
   const refineKind = country === 'IND' ? 'state' : 'city';
@@ -96,7 +98,9 @@ export default function PlacePicker() {
       {hasSelectedLocation && (
         <p className="area-description">
           <b>Analysed area:</b> {areaDescription.size}, centred {areaDescription.near || `at ${areaDescription.centre}`}.
-          {selectedKind === 'country' && ' Picking a country analyses this sample box, not the whole country. Choose a state or city to target a specific place.'}
+          {pickedActive && selectedOption?.coversWhole && ` This covers the whole ${selectedOption.kind === 'country' ? 'country' : 'state'}.`}
+          {pickedActive && selectedOption && !selectedOption.coversWhole && selectedOption.kind !== 'city' &&
+            ` This ${selectedOption.kind} is larger than the 2° (~220 km) satellite processing limit, so a sample box at its centre is used. Pick a ${selectedOption.kind === 'country' ? (selectedOption.country === 'IND' ? 'state' : 'city') : 'city'} below, or draw your own area on the Home map.`}
         </p>
       )}
       {locationError && (

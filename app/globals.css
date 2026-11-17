@@ -2452,3 +2452,78 @@ button {
   color: #203c5e;
   font-size: 13px;
 }
+.report-history {
+  margin-top: 20px;
+}
+.report-history h2 {
+  margin: 0 0 6px;
+  font-size: 18px;
+}
+.report-history ul {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+.report-history li {
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding: 12px 14px;
+  border: 1px solid #d8e3f0;
+  border-radius: 10px;
+  background: #ffffff;
+}
+.report-history li strong {
+  display: block;
+  color: #203c5e;
+  font-size: 14px;
+}
+.report-history li span {
+  font-size: 12px;
+  color: #61758f;
+}
+.report-history li p {
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: #203c5e;
+}
+.report-history-actions {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.report-history-actions button {
+  border: 1px solid #d8e3f0;
+  border-radius: 6px;
+  background: #f4f8fd;
+  padding: 6px 10px;
+  font-size: 12px;
+  color: #246bfe;
+}
+@media (max-width: 640px) {
+  .report-history li {
+    flex-direction: column;
+  }
+}
+.draw-area-toggle {
+  position: absolute;
+  bottom: 24px;
+  left: 12px;
+  z-index: 500;
+  padding: 9px 12px;
+  border: 1px solid #d8e3f0;
+  border-radius: 6px;
+  background: #ffffffee;
+  color: #246bfe;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.draw-area-toggle.active {
+  background: #f59e0b;
+  border-color: #f59e0b;
+  color: #ffffff;
+}

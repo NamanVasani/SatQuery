@@ -1,4 +1,5 @@
 "use client";
+import { useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { LocateFixed, Search } from "lucide-react";
 import EarthGlobe from "@/components/earth-globe";
@@ -8,6 +9,9 @@ const AOIMap = dynamic(() => import("@/components/aoi-map"), {
   loading: () => <div className="map-loading">Loading geographic workspace…</div>,
 });
 export default function ExploreMap() {
+  const [drawing, setDrawing] = useState(false);
+  // The browser fires a click right after a drag ends; ignore it.
+  const lastDrawnAt = useRef(0);
   const {
     countryPrompt,
     setCountryPrompt,
@@ -103,14 +107,33 @@ export default function ExploreMap() {
             showTiles={mapAccessApproved}
             onInfrastructureStatus={setInfrastructureStatus}
             infrastructureRetry={infrastructureRetry}
-            onBBoxChange={(next) => {
+            drawing={drawing}
+            onDrawn={(next) => {
               if (status === "searching") return;
+              lastDrawnAt.current = Date.now();
+              setDrawing(false);
+              setBbox(next);
+              setHasSelectedLocation(true);
+              setPlace("Custom drawn area");
+              setStatus("ready");
+            }}
+            onBBoxChange={(next) => {
+              if (status === "searching" || Date.now() - lastDrawnAt.current < 500) return;
               setBbox(next);
               setHasSelectedLocation(true);
               setPlace("Custom AOI");
               setStatus("ready");
             }}
           />
+          <button
+            type="button"
+            className={`draw-area-toggle${drawing ? " active" : ""}`}
+            aria-pressed={drawing}
+            onClick={() => setDrawing((value) => !value)}
+            disabled={status === "searching"}
+          >
+            {drawing ? "Drag on the map to draw… (click to cancel)" : "▭ Draw my own area"}
+          </button>
           <button
             type="button"
             className="globe-return"
