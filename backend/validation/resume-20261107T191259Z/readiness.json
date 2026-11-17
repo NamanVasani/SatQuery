@@ -1,0 +1,51 @@
+{
+  "at": "2026-11-07T19:19:32.338836+00:00",
+  "credentials_configured": true,
+  "model_integrity": true,
+  "model_sha256": "3c82806dfe6a582ba26642427ef5533595981ec2bb6d4d3a3c4a3f06ac4753c4",
+  "checks": [
+    {
+      "component": "api",
+      "http_status": 200,
+      "bytes": 75,
+      "liveness": {
+        "status": "ok",
+        "collection": "sentinel-2-l2a",
+        "credentials_configured": true
+      },
+      "seconds": 0.008
+    },
+    {
+      "component": "frontend",
+      "http_status": 200,
+      "bytes": 61929,
+      "seconds": 0.079
+    },
+    {
+      "component": "ollama",
+      "http_status": 200,
+      "bytes": 443,
+      "configured_model_installed": true,
+      "seconds": 0.005
+    },
+    {
+      "component": "cdse_stac",
+      "http_status": 200,
+      "bytes": 25596,
+      "seconds": 3.951
+    },
+    {
+      "component": "cdse_auth_transport",
+      "error": "ConnectTimeout",
+      "cause": "",
+      "seconds": 6.221
+    },
+    {
+      "component": "cdse_client_credentials",
+      "passed": false,
+      "error": "HTTPException",
+      "detail": "CDSE authentication service is temporarily unavailable"
+    }
+  ],
+  "scope": "GET transport and local model installation/integrity checks. Auth transport HTTP200/405 is not a successful client-credentials exchange; health is not provider readiness."
+}

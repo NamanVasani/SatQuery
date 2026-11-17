@@ -1,0 +1,1 @@
+qa-output/continuation-20261106T010739/baseline/components/satquery-provider.tsx(304,26): error TS18046: 'data' is of type 'unknown'.

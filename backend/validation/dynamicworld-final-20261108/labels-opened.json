@@ -1,0 +1,5 @@
+{
+  "at": "2026-11-08T05:03:01.419609+00:00",
+  "meaning": "Final labels consumed for frozen acquisition/mask/support; never reuse for tuning. Model evaluation still requires complete data and audit.",
+  "protocol_sha256": "25fc5e11315f6abf6cb88a36709ce74dacc17a243a80a1464ddde3b3050c96b4"
+}

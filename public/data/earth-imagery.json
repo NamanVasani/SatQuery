@@ -1,0 +1,10 @@
+{
+  "title": "NASA Blue Marble 2002 land surface, ocean colour, sea ice and clouds",
+  "source_url": "https://eoimages.gsfc.nasa.gov/images/imagerecords/57000/57735/land_ocean_ice_cloud_2048.jpg",
+  "reference_url": "https://science.nasa.gov/earth/earth-observatory/the-blue-marble-true-color-global-imagery-at-1km-resolution/",
+  "credit": "NASA Goddard Space Flight Center / Reto St\u00f6ckli / Robert Simmon",
+  "width": 2048,
+  "height": 1024,
+  "sha256": "fb67ac030214c1891994c8f976e7f6c9cd5b0f21586aba8567250781a4fe708e",
+  "use": "Historical globe visual reference, not live imagery"
+}

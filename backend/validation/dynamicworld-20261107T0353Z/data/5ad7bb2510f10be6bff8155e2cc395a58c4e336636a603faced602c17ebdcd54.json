@@ -1,0 +1,52 @@
+{
+  "id": "dw_-58.8341981469_-32.5841416373-20190409",
+  "split": "validation",
+  "tile": "21HUD",
+  "stratum": "other",
+  "centre": [
+    -58.8342,
+    -32.58414
+  ],
+  "npz_sha256": "9df3825d72c0b0c434dc6fd54c59983f73a791d964687a0204eefc496fabe2fd",
+  "label_sha256": "af30b8acdb88a8d02d3356672940bf62b2d310e2fe39c6888a5e1a1e0ebaf587",
+  "raw_raster_sha256": "4cebe73db38fde132efac62a2deceb6c4238d05b62c37804cae951161aa41e8b",
+  "source": {
+    "collection": "sentinel-2-l2a",
+    "time_from": "2019-04-09T13:46:49.744000Z",
+    "time_to": "2019-04-09T14:16:49.744000Z",
+    "mosaicking_order": "leastCC",
+    "sources": [
+      {
+        "id": 39960477,
+        "datetime": "2019-04-09T14:01:49.744000Z",
+        "data_path": "creo://eodata/Sentinel-2/MSI/L2A_N0500/2019/04/09/S2B_MSIL2A_20190409T135119_N0500_R024_T21HUD_20221022T090556.SAFE/GRANULE/L2A_T21HUD_A010918_20190409T135934/IMG_DATA/RRESOLUTION/T21HUD_20190409T135119_TILEBAND_RESOLUTION",
+        "cloud_cover": 0.0
+      }
+    ],
+    "raster_sha256": "4cebe73db38fde132efac62a2deceb6c4238d05b62c37804cae951161aa41e8b",
+    "description": "Contributing tiles selected per valid pixel; catalogue scene is a search reference."
+  },
+  "label_product": "S2B_MSIL2A_20190409T135119_N0211_R024_T21HUD_20190409T192824",
+  "valid_pixels": 63910,
+  "resolved_processing_product": "S2B_MSIL2A_20190409T135119_N0500_R024_T21HUD_20221022T090556.SAFE",
+  "resolved_tile_time": "2019-04-09T14:01:49.744000+00:00",
+  "class_support": [
+    63910,
+    0,
+    0,
+    0
+  ],
+  "seconds": 2.2323708750191145,
+  "transform": [
+    10.0,
+    0.0,
+    326570.0,
+    0.0,
+    -10.0,
+    6394600.0,
+    0.0,
+    0.0,
+    1.0
+  ],
+  "crs": "EPSG:32721"
+}

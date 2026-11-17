@@ -1,0 +1,27 @@
+{
+  "at": "2026-11-07T04:31:30.626537+00:00",
+  "reason": "Exact product resolved via Sentinel Hub catalogue after direct product time missed the tile. The same acquisition and frozen sample are retained; no label/mask/gate or split change.",
+  "initial_attempts": [
+    {
+      "cause": "AWS-only tile-path assumption; source matcher repaired",
+      "result": "no usable source",
+      "seconds": 1.273328290990321
+    },
+    {
+      "cause": "product start timestamp differs from actual tile sensing time",
+      "result": "no usable source",
+      "seconds": 1.3995017080160324
+    }
+  ],
+  "evidence": [
+    "feasibility-catalogue.json",
+    "sh-catalogue.json",
+    "earthsearch-catalogue.json",
+    "feasibility-provider-diagnostic.json",
+    "feasibility.json"
+  ],
+  "resolution": "Match spacecraft, datatake, relative orbit and MGRS across processing-baseline versions; use authoritative tile time with same +/-15min window. Store exact raw raster and contributing paths. Reprocessed N0500 inputs differ from original N0211 label annotation imagery; disclose and inspect spatial alignment.",
+  "limits": "<=176 catalogue + <=176 processing calls for full frozen manifest, one each per uncached sample, serial, 60sec timeout; stop on failure. Three feasibility processing attempts and one16x16 diagnostic are additional recorded setup work. No label outcome was used for choosing a replacement scene.",
+  "script_sha256": "28098e92a0bea05070f9cbb79c2df2ff071b490c8da154097f9378eb9aa3104c",
+  "final_test_opened": false
+}

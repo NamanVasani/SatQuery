@@ -1,0 +1,29 @@
+{
+  "frozen_at": "2026-11-06T06:14:35.589208+00:00",
+  "purpose": "Development only. No original final labels read; no production replacement. New final geography must be frozen before any qualification test.",
+  "dataset": "LandCoverNet v1.0 CC-BY-4.0, 2018 annual labels, existing asset-version/hash provenance retained",
+  "geography": "Reuse original 24 training/12 validation tiles; no cross-split tile movement. Old 18 final tiles excluded. Per tile original chip plus next four v1 SHA256-ranked chips; selection uses no labels. Adjacent chips count as one independent region.",
+  "scene": "Clearest existing reference chip SCL4/5/6/7 date, same date for all additional chips; absent date excluded without substitution. Native 10m CRS/transform checks and consensus>=90 mask unchanged.",
+  "preprocessing": "Existing six reflectance bands DN/10000 clipped0..1 plus NDVI/NDWI/NDBI; same valid pixels and four-class labels. No changed mask based on outcomes.",
+  "candidates": [
+    "ExtraTrees96 depth24 leaf4 class_weight balanced n_jobs2",
+    "HistGradientBoosting150 maxleaf31 lr0.1 L2=1 balanced no early stopping"
+  ],
+  "training": "seed20261106, up to1024 pixels/class/chip sampled without replacement, train only. At most two prespecified candidates.",
+  "selection": "Highest validation meanIoU, then balanced accuracy; artifacts/hashes retained. No final evaluation until validation gates pass.",
+  "gates": {
+    "accuracy": 0.7,
+    "mean_iou": 0.5,
+    "balanced_accuracy": 0.6,
+    "min_class_iou": 0.25,
+    "train_class_support": 5000,
+    "validation_class_support": 2000,
+    "train_regions_per_class": 3,
+    "validation_regions_per_class": 2
+  },
+  "limitations": [
+    "Validation geography reused for development, not independent final evidence.",
+    "Four-group spectral classifier cannot validate five original DL classes or individual buildings/roads.",
+    "If qualified later, six-band operational integration is mandatory; RGB upload behavior cannot silently use six-band inputs."
+  ]
+}

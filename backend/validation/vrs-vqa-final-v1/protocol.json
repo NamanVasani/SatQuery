@@ -1,0 +1,13 @@
+{
+  "checkpoint_sha256": "a079dff8de8732a5ad0a5ac79ae312b6c8ab5dfc11b39e199d9f734f5e6a6f5d",
+  "export_metadata_sha256": "3228a8352dfd644241301d628b3c295cbbc9b995f05df05c033efa86aac2beda",
+  "metric": "Lowercase trimmed exact match, separate from author semantic/cloud judging",
+  "test_based_tuning": false,
+  "gates": {
+    "accuracy": 0.5,
+    "minimum_question_kind_accuracy": 0.2,
+    "shuffled_image_drop": 0.02
+  },
+  "reference_handling": "Official input JSON embeds references. Extract only input fields first; inference sees only question-only artifact. Reference values are accessed for scoring after all predictions are frozen. Prior schema inspection disclosed.",
+  "script_sha256": "5a76813eb9faf4051e461c7d41a2f190b24ec344e25b61d574c1509b90af1aa6"
+}

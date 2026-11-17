@@ -1,0 +1,4 @@
+-r requirements.txt
+torchvision==0.23.0
+onnx==1.17.0
+pycocoevalcap==1.2

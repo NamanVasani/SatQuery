@@ -1,0 +1,65 @@
+{
+  "checked_at": "2026-11-05T09:28:34.319004+00:00",
+  "checks": [
+    {
+      "check": "health",
+      "status": 200
+    },
+    {
+      "check": "upload_origin_and_invalid_raster",
+      "origin": "https://untrusted.example",
+      "status": 403
+    },
+    {
+      "check": "upload_origin_and_invalid_raster",
+      "origin": "http://localhost:3000",
+      "status": 415
+    },
+    {
+      "check": "features",
+      "status": 502,
+      "result": {
+        "detail": "Detailed infrastructure providers are unavailable or returned incomplete data. Try again shortly."
+      }
+    },
+    {
+      "check": "history",
+      "status": 200,
+      "result": {
+        "source": "OpenStreetMap history via ohsome API",
+        "attribution": "\u00a9 OpenStreetMap contributors",
+        "records": [
+          {
+            "year": 2023,
+            "building_count": 77,
+            "building_area_km2": 0.063,
+            "road_length_km": 23.64,
+            "shop_count": 4,
+            "amenity_count": 20
+          },
+          {
+            "year": 2024,
+            "building_count": 79,
+            "building_area_km2": 0.067,
+            "road_length_km": 23.88,
+            "shop_count": 4,
+            "amenity_count": 22
+          },
+          {
+            "year": 2025,
+            "building_count": 118,
+            "building_area_km2": 0.083,
+            "road_length_km": 29.57,
+            "shop_count": 4,
+            "amenity_count": 26
+          }
+        ],
+        "limitations": [
+          "This is OpenStreetMap mapping history, not an authoritative construction or demolition register.",
+          "A feature appearing in a later year may have existed earlier but not yet been mapped.",
+          "Coverage and tagging completeness vary by location and year."
+        ]
+      }
+    }
+  ]
+}

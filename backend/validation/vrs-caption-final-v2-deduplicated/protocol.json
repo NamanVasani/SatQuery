@@ -1,0 +1,13 @@
+{
+  "checkpoint_sha256": "b4165d43cfcbcf98b67a8f33787c1137545024dae3c00807eba69733bad64104",
+  "export_metadata_sha256": "36239cbb8bacd0fdebca0eb1701ca0b2e4378fde3443dd132a763ce2847c98b9",
+  "script_sha256": "0a00b8372eeb92e1b84793759500a3187dcb467ec455c07fb52d62609f1318a9",
+  "gates": {
+    "BLEU_4": 0.05,
+    "CIDEr": 0.1,
+    "unique_caption_fraction": 0.1
+  },
+  "metrics": "pycocoevalcap 1.2, published PTB tokenization, Java 11; raw metric units, no remote judging",
+  "test_based_tuning": false,
+  "prior_exposure": "V1 evaluated before four exact input overlaps were discovered. V2 excludes those training copies by hash only, keeps the recipe unchanged, and does not use final captions for fitting or selection."
+}

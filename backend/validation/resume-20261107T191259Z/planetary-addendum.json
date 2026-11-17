@@ -1,0 +1,8 @@
+{
+  "at": "2026-11-07T19:45:44.579380+00:00",
+  "purpose": "One exact frozen acquisition absent from Earth Search is present in the anonymous Planetary Computer catalogue. No location/date/label/mask/gate changes.",
+  "caps": "One metadata fetch, eight anonymous SAS signatures, seven band windows; serial, 30s timeouts, no retries. Stage only until other dataset writer finishes. No account, subscription, user credential or paid service.",
+  "calibration": "Only pre04 legacy processing accepted; assert product XML BOA quantification10000 and no nonzero offset; preserve unsigned provenance and metadata hash.",
+  "script_sha256": "20f71eaa4cec55882700566f9c5fd06430a554933c47b0a570c39e81e22ba43a",
+  "final_test_opened": false
+}

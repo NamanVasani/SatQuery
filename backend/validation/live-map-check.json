@@ -1,0 +1,39 @@
+{
+  "scope": "Real local Overpass API and hospital popup; map tiles mocked per provider policy",
+  "status": "passed",
+  "bbox": {
+    "west": 72.57323741912842,
+    "south": 23.028506052210894,
+    "east": 72.58224964141846,
+    "north": 23.03618769542556
+  },
+  "feature_count": 590,
+  "truncated": false,
+  "hospital": {
+    "name": "Shreeja Krupa Children Hospital",
+    "amenity": "hospital",
+    "healthcare": "hospital",
+    "addr:full": "Shahpur",
+    "addr:postcode": "380001",
+    "category": "hospital",
+    "osm_id": "node/7864058629"
+  },
+  "building": {
+    "building": "apartments",
+    "building:levels": "9",
+    "category": "building",
+    "osm_id": "way/1306170877"
+  },
+  "categories": {
+    "amenity": 4,
+    "shop": 4,
+    "hospital": 7,
+    "healthcare": 2,
+    "road": 125,
+    "building": 448
+  },
+  "provider_url": "https://overpass-api.de/api/interpreter",
+  "source_updated_at": "2026-10-14T04:58:43Z",
+  "checked_at": "2026-10-14T05:00:48.791091+00:00",
+  "popup_preserves_location": true
+}

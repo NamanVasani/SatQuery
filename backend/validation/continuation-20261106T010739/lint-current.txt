@@ -1,0 +1,6 @@
+
+> sites-project@0.1.0 lint
+> oxlint
+
+components/satquery-provider.tsx:304:26: error typescript(TS18046): 'data' is of type 'unknown'.
+components/satquery-provider.tsx:981:46: error typescript(no-base-to-string): 'reader.result' may use Object's default stringification format ('[object Object]') when stringified. help: Consider picking a property (e.g. `user.name`), using a formatter (or `JSON.stringify`), or implementing a custom `toString()`/`toLocaleString()` on the type.

@@ -1,5 +1,17 @@
-fastapi==0.116.1
+-c constraints.txt
+fastapi==0.143.0
 uvicorn[standard]==0.35.0
 httpx==0.28.1
 pydantic-settings==2.10.1
-pytest==8.4.1
+pytest==9.0.3
+rasterio==1.4.3
+python-multipart==0.0.31
+numpy==2.0.2
+onnxruntime==1.19.2
+torch==2.8.0
+
+starlette==1.8.0
+anyio==4.15.1
+python-dotenv==1.2.2
+certifi==2026.10.18
+setuptools==84.1.0

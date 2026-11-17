@@ -1,0 +1,26 @@
+{
+  "id": "dw_134.9802838866_48.6065214317-20191002",
+  "frozen_label_product": "S2B_MSIL2A_20191002T020659_N0213_R103_T53UNP_20191002T042909",
+  "metadata_S2_GRID": "53UMP",
+  "named_product_tile": "53UNP",
+  "crs": "EPSG:32653",
+  "frozen_crop_bounds": [
+    497270.0,
+    5382430.0,
+    499830.0,
+    5384990.0
+  ],
+  "exact_planetary_product": "S2B_MSIL2A_20191002T020659_N0212_R103_T53UNP_20201003T214630.SAFE",
+  "exact_product_blue_asset_bounds": [
+    499980.0,
+    5290200.0,
+    609780.0,
+    5400000.0
+  ],
+  "horizontal_nonoverlap_metres": 150.0,
+  "catalogue_sha256": "75f236defbf80895fae51a56bb274c253d6a4f937af8a689a0c02de5b41a2381",
+  "label_sha256": "4d384f99ad8cd5f36b99141c0873080cb2f9a282c0395adc4ebca634174a5d21",
+  "conclusion": "Exact named acquisition exists globally, but its blue-band raster cannot overlap the frozen central crop. The metadata grid instead names53UMP. No neighbouring product/tile or location was substituted. This is a frozen input geometry/identity conflict, not a transient authentication or timeout issue.",
+  "candidate_final_evaluated": false,
+  "final_labels_consumed_for_acquisition": true
+}

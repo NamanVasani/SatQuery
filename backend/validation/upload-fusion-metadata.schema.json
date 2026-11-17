@@ -1,0 +1,112 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "green_band": {
+      "maximum": 32,
+      "minimum": 1,
+      "title": "Green Band",
+      "type": "integer"
+    },
+    "nir_band": {
+      "maximum": 32,
+      "minimum": 1,
+      "title": "Nir Band",
+      "type": "integer"
+    },
+    "sar_band": {
+      "maximum": 32,
+      "minimum": 1,
+      "title": "Sar Band",
+      "type": "integer"
+    },
+    "optical_units": {
+      "const": "reflectance_0_1",
+      "title": "Optical Units",
+      "type": "string"
+    },
+    "sar_units": {
+      "enum": [
+        "db",
+        "linear_power"
+      ],
+      "title": "Sar Units",
+      "type": "string"
+    },
+    "polarization": {
+      "enum": [
+        "VV",
+        "VH",
+        "HH",
+        "HV"
+      ],
+      "title": "Polarization",
+      "type": "string"
+    },
+    "backscatter_quantity": {
+      "enum": [
+        "sigma0",
+        "gamma0"
+      ],
+      "title": "Backscatter Quantity",
+      "type": "string"
+    },
+    "optical_sensor": {
+      "maxLength": 80,
+      "minLength": 2,
+      "title": "Optical Sensor",
+      "type": "string"
+    },
+    "sar_sensor": {
+      "maxLength": 80,
+      "minLength": 2,
+      "title": "Sar Sensor",
+      "type": "string"
+    },
+    "optical_acquired_at": {
+      "format": "date-time",
+      "title": "Optical Acquired At",
+      "type": "string"
+    },
+    "sar_acquired_at": {
+      "format": "date-time",
+      "title": "Sar Acquired At",
+      "type": "string"
+    },
+    "calibration_reference": {
+      "maxLength": 500,
+      "minLength": 8,
+      "title": "Calibration Reference",
+      "type": "string"
+    },
+    "ndwi_threshold": {
+      "default": 0.2,
+      "maximum": 1,
+      "minimum": -1,
+      "title": "Ndwi Threshold",
+      "type": "number"
+    },
+    "sar_threshold_db": {
+      "default": -17,
+      "maximum": 20,
+      "minimum": -80,
+      "title": "Sar Threshold Db",
+      "type": "number"
+    }
+  },
+  "required": [
+    "green_band",
+    "nir_band",
+    "sar_band",
+    "optical_units",
+    "sar_units",
+    "polarization",
+    "backscatter_quantity",
+    "optical_sensor",
+    "sar_sensor",
+    "optical_acquired_at",
+    "sar_acquired_at",
+    "calibration_reference"
+  ],
+  "title": "FusionUploadSpec",
+  "type": "object"
+}

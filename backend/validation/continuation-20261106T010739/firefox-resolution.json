@@ -1,0 +1,86 @@
+{
+  "root_cause": "macOS27 Firefox profile-system protected default data directories. Isolated MOZ_APP_DATA/MOZ_LOCAL_APP_DATA works without changing security protections.",
+  "primary_source": "https://bugzilla.mozilla.org/show_bug.cgi?id=2060476",
+  "recovery": "Per-launch isolated application/local data under new QA output; no personal browser directory access; no sandbox preference changes.",
+  "all_engines_evidence": "qa-output/continuation-20261106T010739/all-engines-isolated/browser-qa.json",
+  "results": {
+    "scope": "Offline UI fixtures, not satellite or model accuracy",
+    "checks": [
+      {
+        "engine": "chromium",
+        "api_requests": 43,
+        "viewports": [
+          "1440\u00d71000",
+          "1366\u00d7768",
+          "1280\u00d7720",
+          "1024\u00d7768",
+          "820\u00d71180",
+          "390\u00d7844",
+          "320\u00d7568",
+          "844\u00d7390"
+        ],
+        "routes": [
+          "/",
+          "/query",
+          "/analysis",
+          "/change",
+          "/radar",
+          "/landcover",
+          "/uploads",
+          "/reports"
+        ],
+        "status": "passed"
+      },
+      {
+        "engine": "firefox",
+        "api_requests": 43,
+        "viewports": [
+          "1440\u00d71000",
+          "1366\u00d7768",
+          "1280\u00d7720",
+          "1024\u00d7768",
+          "820\u00d71180",
+          "390\u00d7844",
+          "320\u00d7568",
+          "844\u00d7390"
+        ],
+        "routes": [
+          "/",
+          "/query",
+          "/analysis",
+          "/change",
+          "/radar",
+          "/landcover",
+          "/uploads",
+          "/reports"
+        ],
+        "status": "passed"
+      },
+      {
+        "engine": "webkit",
+        "api_requests": 44,
+        "viewports": [
+          "1440\u00d71000",
+          "1366\u00d7768",
+          "1280\u00d7720",
+          "1024\u00d7768",
+          "820\u00d71180",
+          "390\u00d7844",
+          "320\u00d7568",
+          "844\u00d7390"
+        ],
+        "routes": [
+          "/",
+          "/query",
+          "/analysis",
+          "/change",
+          "/radar",
+          "/landcover",
+          "/uploads",
+          "/reports"
+        ],
+        "status": "passed"
+      }
+    ]
+  }
+}

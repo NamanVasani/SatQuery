@@ -1,0 +1,7 @@
+{
+  "id": "dw_6.0764969914_34.1544395141-20190328",
+  "split": "train",
+  "error": "HTTPException",
+  "detail": "CDSE authentication service is temporarily unavailable",
+  "seconds": 24.13294479198521
+}

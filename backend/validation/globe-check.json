@@ -1,0 +1,55 @@
+{
+  "checked_at": "2026-10-13T19:03:26.621667+00:00",
+  "scope": "Applied globe and infrastructure update; provider checks from this computer",
+  "backend_tests_passed": 73,
+  "browser_engines": [
+    "chromium",
+    "firefox",
+    "webkit"
+  ],
+  "browser_widths": [
+    1440,
+    390,
+    320
+  ],
+  "browser_fixtures": "Final applied checkout: mocked tiles and analysis APIs in Chromium/Firefox/WebKit; desktop,390px,320px; outage/retry, popup accessibility and layout passed",
+  "geography_checks": "Passed: 242 country/territory records, spherical clipping, date-line bounds and bounded viewport splitting",
+  "lint": "passed",
+  "production_build": "passed on final applied checkout",
+  "live_analysis_api_checks_passed": 13,
+  "live_analysis_scope": "Current applied API: local LLM, CDSE optical/change/SAR with contributing-tile provenance, local DL and uploaded GeoTIFF; execution checks, not model accuracy",
+  "live_infrastructure": {
+    "latest_http_status": 200,
+    "bbox": {
+      "west": 72.57357001304626,
+      "south": 23.027735889026246,
+      "east": 72.58191704750061,
+      "north": 23.036957810312327
+    },
+    "feature_count": 660,
+    "categories": {
+      "amenity": 4,
+      "shop": 5,
+      "hospital": 7,
+      "healthcare": 2,
+      "road": 139,
+      "building": 503
+    },
+    "provider_url": "https://overpass-api.de/api/interpreter",
+    "source_updated_at": "2026-10-13T18:49:49Z",
+    "hospital_popup_live_verification": "passed; address and source link shown",
+    "building_popup_live_verification": "passed; mapped apartment levels and source link shown",
+    "popup_preserves_location": true,
+    "tile_rendering": "Mocked during headless checks to respect provider policy"
+  },
+  "remaining_release_issues": [
+    "One unpatched braces advisory causes 10 high npm dependency-tree flags",
+    "Aerial DL model failed its Sentinel-2 pilot; a suitable satellite model and representative validation are still required",
+    "Public map providers are best effort; mapped coverage cannot guarantee every building",
+    "Public deployment and service-level guarantees were not checked"
+  ],
+  "type_check": "passed",
+  "satellite_provenance": "Actual contributing TILE sources, acquisition dates, data paths and raster hashes verified in current live optical, mask, radar and DL responses",
+  "sentinel2_validation": "Failed domain-shift pilot: 12 labeled chips, 589590 pixels, grouped agreement 0.60248, mean IoU 0.23389; experimental outputs",
+  "development_watcher": "Generated QA HTML no longer reloads the page or clears selected country"
+}

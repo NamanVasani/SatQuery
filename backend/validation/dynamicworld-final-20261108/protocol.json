@@ -1,0 +1,73 @@
+{
+  "source": "https://doi.org/10.1594/PANGAEA.933475",
+  "license": "CC-BY-4.0",
+  "attribution": "Dynamic World Project, National Geographic Society, Google and World Resources Institute; funded in part by Gordon and Betty Moore Foundation.",
+  "archive_sha256": "63bc6c4fefcf6192411a101c8c289701e27c030234ac9059571950ed55760623",
+  "metadata_sha256": "4aacc1cb27f9699752eb229c7ea7dc48fb78d7026ddd220bf3263c192f38e01f",
+  "raster": "Central 256x256 crop at native 10m label grid; retrieve six S2 L2A bands, SCL and dataMask in exact native CRS/transform for labelled acquisition within 15 minutes; verify contributing tile/date. No label-dependent cropping.",
+  "class_mapping": {
+    "0": 255,
+    "1": 3,
+    "2": 2,
+    "3": 0,
+    "4": 255,
+    "5": 0,
+    "6": 2,
+    "7": 1,
+    "8": 0,
+    "9": 0,
+    "10": 255
+  },
+  "mask": "SCL4/5/6/7 and dataMask and finite inputs and labels1/2/3/5/6/7/8/9; flooded vegetation excluded a priori because woody/herbaceous ambiguous; clouds/unmarked ignored.",
+  "gates": {
+    "pixel_accuracy": 0.7,
+    "mean_iou": 0.5,
+    "balanced_accuracy": 0.6,
+    "every_class_iou": 0.25
+  },
+  "frozen_at": "2026-11-08T05:00:54.856959+00:00",
+  "stage": "one untouched spatial final test; no fitting or candidate reselection",
+  "seed": "SatQuery-DW-final-20261108-v1",
+  "selection": "Experts training-archive labels never previously opened at these centres; same metadata strata/cloud rule; SHA256(seed+ID), 12 per built/water/woody/other, distinct MGRS tiles and >=100km from every listed prior centre and each selected centre. No substitutions after acquisition or label outcomes. Filenames/metadata only during selection.",
+  "excluded_manifests": {
+    "backend/validation/completion-20261105T230416/manifest.json": "f6adee1897dea46a7d65c8e100ea46fbcb71f6ab09146815ac31cd76c4790ff3",
+    "backend/validation/expanded-geography-20261106T163100Z/development-manifest.json": "020529d2beb5889c7e9bb07c995875e6c2bd5f84e54a5a9eaa3e5b31e244b0ef",
+    "backend/validation/renewed-20261106T055211Z/tree-development/development-manifest.json": "911a224d402768ae84eb68ff9a34bfbd31f1a3145f3978a083664e68967d9334",
+    "backend/validation/continuation-20261106T010739/external-protocol.json": "637dcf080762c592cc5ad959025e8028c4d2dda07f0f2400941ef0e97cbd3d2f",
+    "backend/validation/continuation-20261106T010739/external-corrected/external-protocol.json": "b530636403647467bee63177b06d8e8542eba03e929d97781bc626913d6635f9",
+    "backend/validation/dynamicworld-20261107T0353Z/development-manifest.json": "ed73b91a08599e83c009572752318a94722332b1091bb15b5833f76e9d194841",
+    "backend/validation/dynamicworld-20261107T0353Z/pilot-geography-check.json": "45286f2ea3a4d7adbe7075a129d49ca2441e5d564e53b1121d9348c9e87dbfde"
+  },
+  "script_sha256": "d5b7613eb83e1cefe329ad7fd71d23ceb4992c91b4dc9971d49fac0a7e20a9dd",
+  "shared_source_sha256": {
+    "scripts/acquire_dynamicworld.py": "92de171136fad8db3491c02aaa65d386eb0d54e3d2487f8c9b85bed97d384758",
+    "scripts/recover_dynamicworld_cog.py": "2d61c0e8eda04002afced22742fd07bd4ff50b4a5985a2e3dbf345d5eab81679",
+    "scripts/develop_expanded_satellite_unet.py": "fca9541332c976d515e8c507e377bf0ee24b460ba7fff76205fafdfd4879bce4",
+    "scripts/independent_landcover.py": "eff0c700d6e474828f6d985afe80455b73409c8bf8498b1247125818ef0e61eb",
+    "backend/app/landcover.py": "c64576a7dfd80eeaf71dc7427b1e7adc0f4ad50393cce7bd781c8fa529195094",
+    "backend/app/landcover_metrics.py": "2bc8df87026dad749517fde72acec489b01a08925b28dd7138b7067f7d2dc865"
+  },
+  "development_results_sha256": "94d8515bdb1ca6f986ae875573116a6c743e1b97705781f1df492ead4c4b6d9d",
+  "checkpoint": "backend/validation/dynamicworld-20261107T0353Z/epoch-60.pt",
+  "checkpoint_sha256": "314b40ceb09085d89e1a0a8d36180963146e94598f487791a1aa605aff7cbf3e",
+  "support": {
+    "minimum_chips": 36,
+    "pixels_per_class": 20000,
+    "regions_per_class": 8
+  },
+  "training_majority": 2,
+  "baselines": [
+    "training-majority",
+    "preserved production RGB gain2.5/app bilinear512 then nearest256",
+    "fixed prior LCN epoch40"
+  ],
+  "evaluation": "One pass of selected fixed model on all supported test pixels; no post-test tuning. Per-class precision/recall/F1/IoU, confusion, per-tile/stratum/biome/hemisphere, region-bootstrap95% 2000 draws seed20261108, CPU forward latency and RSS. Same four gates as development; support failure bars qualification. No evaluation on a smaller acquired manifest.",
+  "request_limits": "At most48 EarthSearch catalogue requests plus336 public asset windows, serial30s no retries; missing exact acquisitions retained. Only for those missing, at most48 CDSE catalogue/process pairs, serial60s no processing retries; stop on authentication/quota/transport/alignment failure. Cached records reused. No paid services.",
+  "limitations": [
+    "A new spatial holdout within the same expert-annotated dataset, not an independent annotation campaign or global prevalence estimate.",
+    "Single expert annotations may be incomplete. Reprocessed imagery may differ from original label imagery.",
+    "Four grouped multispectral classes cannot validate separate building/road classes or replace the RGB upload model.",
+    "Original production checkpoint upstream membership is unknown.",
+    "Final scores never used for training, checkpoint reselection or threshold changes."
+  ]
+}

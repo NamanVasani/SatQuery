@@ -1,0 +1,6 @@
+-r requirements.txt
+# Optional build-time parser. Runtime queries use only standard-library SQLite.
+osmium==4.3.2
+requests==2.34.2
+charset-normalizer==3.5.2
+urllib3==2.8.0

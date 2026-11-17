@@ -1,0 +1,18 @@
+{
+  "seed": 20261117,
+  "epochs": 60,
+  "batch_size": 512,
+  "learning_rate": 0.001,
+  "device": "cpu",
+  "architecture": "Frozen ResNet18 features [before,after,after-before] + learned question embedding/fusion classifier",
+  "gates": {
+    "validation_accuracy": 0.6,
+    "macro_type_accuracy": 0.45,
+    "minimum_type_accuracy": 0.2,
+    "image_shuffle_drop": 0.02
+  },
+  "selection": "Highest validation accuracy; no final test annotations loaded",
+  "temporal_order_sha256": "5c5debcd5daf32305f15944e7ba1ffee7483de62ed0df2e0d273fb00ef9055dc",
+  "feature_manifest_sha256": "da5f667e8d580886cb0958559490b13d33d5c32eacf6a78d43b9571b091ddab1",
+  "script_sha256": "f924006dc150acc015e3ce93a768c8466308415795d4eb35ddb75872e4122435"
+}

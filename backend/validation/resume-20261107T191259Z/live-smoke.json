@@ -1,0 +1,67 @@
+{
+  "checked_at": "2026-11-07T19:18:54.493153+00:00",
+  "status": "in_progress",
+  "scope": "Real local API and providers; not accuracy validation",
+  "observations": [
+    {
+      "check": "local_llm",
+      "question": "Measure vegetation coverage",
+      "plan": {
+        "mode": "current",
+        "index": "ndvi",
+        "before_year": null,
+        "after_year": null,
+        "model": "llama3.2:3b",
+        "privacy": {
+          "processed_locally": true,
+          "redacted_categories": []
+        }
+      }
+    },
+    {
+      "check": "local_llm",
+      "question": "Compare surface water in 2019 and 2023",
+      "plan": {
+        "mode": "change",
+        "index": "ndwi",
+        "before_year": 2019,
+        "after_year": 2023,
+        "model": "llama3.2:3b",
+        "privacy": {
+          "processed_locally": true,
+          "redacted_categories": []
+        }
+      }
+    },
+    {
+      "check": "local_llm",
+      "question": "Analyze infrastructure with SAR radar",
+      "plan": {
+        "mode": "sar",
+        "index": "ndbi",
+        "before_year": null,
+        "after_year": null,
+        "model": "llama3.2:3b",
+        "privacy": {
+          "processed_locally": true,
+          "redacted_categories": []
+        }
+      }
+    },
+    {
+      "check": "local_llm",
+      "question": "Segment land cover with deep learning",
+      "plan": {
+        "mode": "landcover",
+        "index": "ndvi",
+        "before_year": null,
+        "after_year": null,
+        "model": "llama3.2:3b",
+        "privacy": {
+          "processed_locally": true,
+          "redacted_categories": []
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,200 @@
+[
+  {
+    "file": ".gitignore",
+    "before_sha256": "d3e8f83d2876f86f956398889ed4f4d77d313efb3618d3d13fb96c6b950ff34a",
+    "after_sha256": "dda9f8b1723bba34667f55e389fc3b2068ce82a2d1e928ba92b0c67ef5f64f8f",
+    "bytes": 610
+  },
+  {
+    "file": ".oxlintrc.json",
+    "before_sha256": "1a7aa1c7d83b05939e4e697eed9316224caea8958c4ad12837f8be740c13a47d",
+    "after_sha256": "4ee92bafb5e37c6432565089646c07f5c05950708e0865f439b20a19e511f464",
+    "bytes": 1419
+  },
+  {
+    "file": "README.md",
+    "before_sha256": "34eff217ee2e645e340a640a5654318bbb85a5ea3a81e3c44833c0469da980b4",
+    "after_sha256": "b2b2e6935f34748961c34622727c265951e71818b24ebe61bc06dd8ed32eb0c3",
+    "bytes": 16707
+  },
+  {
+    "file": "app/globals.css",
+    "before_sha256": "86ee3ccbe782e7b4c7c61ac701c3fbfd6c527fd60c4a6bd0ec75af68d51023c2",
+    "after_sha256": "87e78aa288fbe3fea56ba87d29352e4b51480bae17883d2cac9fdd1ecfb2b25a",
+    "bytes": 42524
+  },
+  {
+    "file": "backend/app/assistant.py",
+    "before_sha256": "f0635c0c6a3635feebb84f21b3c244959e4de966d0c2dac5da5222ef7da57d7e",
+    "after_sha256": "13f72b9fd1f6ba9738338fe944c5e6d66779e50d7035c8c957f4513fa376f01c",
+    "bytes": 10068
+  },
+  {
+    "file": "backend/app/infrastructure.py",
+    "before_sha256": "711beaf28a7591fce5b8472595494f8674a72877fc0d4497bd204f015a074b0d",
+    "after_sha256": "495bb58d41517172570b1903cc0150613eab0ee4360f1b185ea4a4d0ab8f09b8",
+    "bytes": 14338
+  },
+  {
+    "file": "backend/app/landcover.py",
+    "before_sha256": "633c2594ef733718888186c689b6ac352ab4cb2942b628afdc94f03959d1deac",
+    "after_sha256": "c64576a7dfd80eeaf71dc7427b1e7adc0f4ad50393cce7bd781c8fa529195094",
+    "bytes": 6811
+  },
+  {
+    "file": "backend/app/local_osm.py",
+    "before_sha256": null,
+    "after_sha256": "5e8400d0947d14cf9bde2baa55c194604520f85133d649411e29bdc6f426645e",
+    "bytes": 5457
+  },
+  {
+    "file": "backend/app/main.py",
+    "before_sha256": "dcec9c7fcfd4891ca97aafb0a0b1b5417f8c4d1f59520f8787e2569707091467",
+    "after_sha256": "04179e2fc5f8d0c0733e0ddc7ece06757b678fc8ce867bc3e5bd42d72ee5c138",
+    "bytes": 22563
+  },
+  {
+    "file": "backend/app/models.py",
+    "before_sha256": "ea6266331209fe0035940e3ad4eaaca002d149e4373dde32f3cf1525bfbc0917",
+    "after_sha256": "d01f343cc246830dd9e066972c9d09ff4d4be6f61684296d9748a7008c19a557",
+    "bytes": 10485
+  },
+  {
+    "file": "backend/requirements-maps.txt",
+    "before_sha256": null,
+    "after_sha256": "acc9532a402d800610601d19f3b23d12222990c6eaa7a6835ccfda2c3c453185",
+    "bytes": 172
+  },
+  {
+    "file": "backend/tests/conftest.py",
+    "before_sha256": null,
+    "after_sha256": "5caf219bfe0018478e2a70325b18d407fee6b968bbe5e6734a0a2cf48f145df7",
+    "bytes": 265
+  },
+  {
+    "file": "backend/tests/test_alpha_nodata.py",
+    "before_sha256": null,
+    "after_sha256": "c14a4581d46f4c8dfb188584f187129b6d813336903b08ec658e342c839c8ac0",
+    "bytes": 844
+  },
+  {
+    "file": "backend/tests/test_assistant.py",
+    "before_sha256": "b5f91b48a5c9590acf7bdb5fb0a6386c8a0cfe24840906b261505dd61d6ce6c1",
+    "after_sha256": "91cf038018c759f3773ea30765f389d97c704fa40fa0940f35eba529cac5a6f3",
+    "bytes": 6128
+  },
+  {
+    "file": "backend/tests/test_local_maps.py",
+    "before_sha256": null,
+    "after_sha256": "6052f8fead1f5b98d899b8bbc3f01c560ba5ce8d8e84e9e9cb1da65a31264d7c",
+    "bytes": 7848
+  },
+  {
+    "file": "backend/tests/test_map_installer.py",
+    "before_sha256": null,
+    "after_sha256": "f9af43e51ab73181d55a5217e4aa96f2bda81b75e13fe5147318892917525514",
+    "bytes": 2872
+  },
+  {
+    "file": "components/aoi-map.tsx",
+    "before_sha256": "bc0e75064956732a5a9fbc6205bfbda7269dfba1dfe55d932c105fb77dc42eda",
+    "after_sha256": "e90b1a9424b5e00305da56b8a151595f3eccbbb98bfa55be524169292ff90e18",
+    "bytes": 16654
+  },
+  {
+    "file": "components/satquery-provider.tsx",
+    "before_sha256": "c496a6be6a43bdce0ff3cd62290919428d93fff96f0b67f38fe5aaf22daa9c12",
+    "after_sha256": "af165aa27b82b743f470705a9463e92020474eb0d08673d06e978670dbf7bd60",
+    "bytes": 39433
+  },
+  {
+    "file": "lib/geography.ts",
+    "before_sha256": "493ea6379c631f264e43999233984615b17f3ea760f3f25fa300f1505d6d96ea",
+    "after_sha256": "29fe75999435d8c346180bcc602b070af19657df1bc9751578aa6d49562ac374",
+    "bytes": 1727
+  },
+  {
+    "file": "scripts/browser_qa.py",
+    "before_sha256": "0f6db1ed35b1d0623fe62fee02a44770943ecf44c33a890400125c5576d3a382",
+    "after_sha256": "6b24b166cf9112fdc95eb2d177316b5b7fecb95f26c1d6cf8901a6efa117b442",
+    "bytes": 30956
+  },
+  {
+    "file": "scripts/diagnose_map_access.py",
+    "before_sha256": null,
+    "after_sha256": "1ced7e88541bb3441e23061ccea38fa295913c419f3c4ceed08bf38bedbe8e3f",
+    "bytes": 2055
+  },
+  {
+    "file": "scripts/evaluate_planner.py",
+    "before_sha256": "29016da77616f92bc5bd9c61eeb7e169046abb44d3efa2e6c61c568e0eae9be6",
+    "after_sha256": "dbcabd8c6bb6c2198a57b8b4961cb1d3436bcb9ca465105e2b2743ba6327d13c",
+    "bytes": 5270
+  },
+  {
+    "file": "scripts/external_spacenet.py",
+    "before_sha256": null,
+    "after_sha256": "c9b18fb519da5f68a3a8f17823f8e69cd70cb9cd72afe83dc9de3871610abb7f",
+    "bytes": 13881
+  },
+  {
+    "file": "scripts/inspect_reports.py",
+    "before_sha256": null,
+    "after_sha256": "f914bf957a3dc16b59fefdcc7764115279a1e97c5f799357e0de8a3da1c40446",
+    "bytes": 3240
+  },
+  {
+    "file": "scripts/live_browser.py",
+    "before_sha256": "3da09d5fadff568708b01078f915a9923b0841ef5f1507d26aeffb6dc26dadb2",
+    "after_sha256": "723d2bb31d96d0f4f7d55a5647486111dba4195a291fe5c28f2f19ebc33e5ba4",
+    "bytes": 7702
+  },
+  {
+    "file": "scripts/live_maps.py",
+    "before_sha256": null,
+    "after_sha256": "ca02996bb53bf03737fa9f2241b1e3e7a3767e93298e219627c2c8c3bff2f263",
+    "bytes": 11422
+  },
+  {
+    "file": "scripts/live_planner_recovery.py",
+    "before_sha256": null,
+    "after_sha256": "f2002cf4f1431d69c1341b624896426c3523e3648ca96d469c3ece7e52c7e06f",
+    "bytes": 3396
+  },
+  {
+    "file": "scripts/map_runtime_check.py",
+    "before_sha256": null,
+    "after_sha256": "0a08341f7eeba80c11d1171d2b3c3db85ed845a91e4320bc0700c808baf4c51c",
+    "bytes": 1477
+  },
+  {
+    "file": "scripts/public_data_catalogues.py",
+    "before_sha256": null,
+    "after_sha256": "bdcf8ca154e4a220a6ee5b325360e453bffb324cb3497a5b0390940b28c69d36",
+    "bytes": 2321
+  },
+  {
+    "file": "scripts/requirements_inventory.py",
+    "before_sha256": "cc4b5e0a429620e76b44ffe2864ba7e8fd58458c6f89587e5132be8e1de33021",
+    "after_sha256": "00f98a1f29f5b718869ff677f0df1363db871b87d75b41dcb1a1ea0741187744",
+    "bytes": 5426
+  },
+  {
+    "file": "scripts/setup_maps.py",
+    "before_sha256": null,
+    "after_sha256": "75b5400b2e15ba2059206f5605b87a9b16183debd0b7c9bb208e622c76fe1257",
+    "bytes": 8392
+  },
+  {
+    "file": "scripts/test_geography.mjs",
+    "before_sha256": "154f3860f7de7b329e9b6c3f07b6d376117fe554258aa8901a4dfab7379b3c3c",
+    "after_sha256": "ffe6ce6cedd360177775edb554c3c76d38ec0aae3fd3d1c39fee860890ea4769",
+    "bytes": 1908
+  },
+  {
+    "file": "tsconfig.json",
+    "before_sha256": "81aca06cd76be09d9b65c7dff6a031c38664263b506ea792a28f36b17be25f2a",
+    "after_sha256": "1e7fea334f24b67225531b77fd090c2e732baf783f41f902b54178da0b49f660",
+    "bytes": 741
+  }
+]

@@ -1,0 +1,24 @@
+{
+  "seed": 20261116,
+  "epochs": 60,
+  "learning_rate": 0.001,
+  "batch_size": 512,
+  "device": "mps",
+  "encoder": "torchvision ResNet18 IMAGENET1K_V1 frozen; 224 bilinear; standard ImageNet normalization",
+  "selection": "Highest validation exact-match; no test labels accessed",
+  "qualification": {
+    "validation_accuracy": 0.7,
+    "minimum_type_accuracy": 0.5,
+    "shuffled_image_accuracy_drop": 0.01
+  },
+  "train_val_md5": {
+    "LR_split_train_answers.json": "a5ff787f9977b0050b9bbf4e32bbb533",
+    "LR_split_train_questions.json": "935d59a05d126496fe61c541b4ab2d55",
+    "LR_split_train_images.json": "7d1e7c099c65e39b3e773578cdabe79a",
+    "LR_split_val_answers.json": "61ba49ece26c989f81a9a1e2fe0d475b",
+    "LR_split_val_questions.json": "67b99979ebd468330355d656bf4d6d29",
+    "LR_split_val_images.json": "7a9f267d2cd106025c45a2b68dce5351"
+  },
+  "script_sha256": "69cf2b0d5dd3f43aa1874f202b26ab94acf73012db644a9d05d98e5c8cf7a690",
+  "prior_test_exposure": "Old class-fraction baseline was evaluated; this candidate cannot treat that test as never previously opened. No test records are read by training."
+}

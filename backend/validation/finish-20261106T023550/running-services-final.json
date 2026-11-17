@@ -1,0 +1,39 @@
+{
+  "at": "2026-11-06T04:13:17.675551+00:00",
+  "scope": "Final local liveness/source identity; CDSE credentials and provider execution recorded separately",
+  "checks": [
+    {
+      "service": "frontend",
+      "status": 200,
+      "bytes": 61929
+    },
+    {
+      "service": "api",
+      "status": 200,
+      "bytes": 75,
+      "body": {
+        "status": "ok",
+        "collection": "sentinel-2-l2a",
+        "credentials_configured": true
+      }
+    },
+    {
+      "service": "ollama",
+      "status": 200,
+      "bytes": 443,
+      "configured_model_installed": true
+    }
+  ],
+  "current_source_sha256": {
+    "app/globals.css": "87e78aa288fbe3fea56ba87d29352e4b51480bae17883d2cac9fdd1ecfb2b25a",
+    "backend/app/assistant.py": "13f72b9fd1f6ba9738338fe944c5e6d66779e50d7035c8c957f4513fa376f01c",
+    "backend/app/main.py": "04179e2fc5f8d0c0733e0ddc7ece06757b678fc8ce867bc3e5bd42d72ee5c138",
+    "backend/app/local_osm.py": "5e8400d0947d14cf9bde2baa55c194604520f85133d649411e29bdc6f426645e",
+    "backend/app/landcover.py": "c64576a7dfd80eeaf71dc7427b1e7adc0f4ad50393cce7bd781c8fa529195094",
+    "components/aoi-map.tsx": "e90b1a9424b5e00305da56b8a151595f3eccbbb98bfa55be524169292ff90e18",
+    "backend/run.py": "40ac6f40906a1e600ecb53e3d089a8e5371177327ef928eaa0ade1f27f6cda3f",
+    "package.json": "bb012d44e31b5e1833d62b715dd6fe22d58e5c7be1bf4fdbf00d6c803d792306",
+    "vite.config.ts": "a4f457268b80def6f88b754c390052f1343d7767e8be111c6a0fe6e01f1adce5"
+  },
+  "listeners": "COMMAND   PID        USER   FD   TYPE             DEVICE SIZE/OFF NODE NAME\nollama    892 namanvasani    4u  IPv4 0x8dd84bcd6d6ef9fe      0t0  TCP 127.0.0.1:11434 (LISTEN)\nnode    28081 namanvasani   37u  IPv4 0x4a284ad942bddd22      0t0  TCP 127.0.0.1:3000 (LISTEN)\nPython  29813 namanvasani    3u  IPv4 0xd63e9cc92c282afb      0t0  TCP 127.0.0.1:8004 (LISTEN)\nPython  36214 namanvasani    3u  IPv4 0xd63e9cc92c282afb      0t0  TCP 127.0.0.1:8004 (LISTEN)\n"
+}

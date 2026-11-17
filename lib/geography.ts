@@ -1,0 +1,51 @@
+export type BBox = [number, number, number, number];
+
+export const wrapLongitude = (longitude: number) =>
+  ((((longitude + 180) % 360) + 360) % 360) - 180;
+
+export function geometryBBox(coordinates: unknown): BBox | null {
+  const longitudes: number[] = [];
+  let south = 90,
+    north = -90;
+  const visit = (value: unknown) => {
+    if (!Array.isArray(value)) return;
+    if (typeof value[0] === 'number' && typeof value[1] === 'number') {
+      if (!Number.isFinite(value[0]) || !Number.isFinite(value[1]) || Math.abs(value[1]) > 90) return;
+      longitudes.push(wrapLongitude(value[0]));
+      south = Math.min(south, value[1]);
+      north = Math.max(north, value[1]);
+    } else value.forEach(visit);
+  };
+  visit(coordinates);
+  if (!longitudes.length) return null;
+  longitudes.sort((a, b) => a - b);
+  let gap = -1,
+    start = 0;
+  for (let i = 0; i < longitudes.length; i++) {
+    const next = (i + 1) % longitudes.length;
+    const distance = longitudes[next] + (next === 0 ? 360 : 0) - longitudes[i];
+    if (distance > gap) {
+      gap = distance;
+      start = next;
+    }
+  }
+  const west = longitudes[start];
+  return [west, south, west + 360 - gap, north];
+}
+
+export function visibleBBoxes([west, south, east, north]: BBox): BBox[] {
+  if (![west, south, east, north].every(Number.isFinite)) return [];
+  const width = east - west;
+  south = Math.max(-85, south);
+  north = Math.min(85, north);
+  if (width <= 0 || width > 0.04 + 1e-10 || north <= south || north - south > 0.04 + 1e-10)
+    return [];
+  west = wrapLongitude(west);
+  east = west + width;
+  return east <= 180
+    ? [[west, south, east, north]]
+    : [
+        [west, south, 180, north],
+        [-180, south, east - 360, north],
+      ];
+}

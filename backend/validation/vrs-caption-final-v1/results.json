@@ -1,0 +1,20 @@
+{
+  "images": 9350,
+  "metrics": {
+    "BLEU_1": 0.41551666594260084,
+    "BLEU_2": 0.25847203478266356,
+    "BLEU_3": 0.16632527211235298,
+    "BLEU_4": 0.10975983879045449,
+    "ROUGE_L": 0.3347366038592796,
+    "CIDEr": 0.2090509558848384,
+    "METEOR": 0.1820804938977324
+  },
+  "unique_caption_fraction": 0.9357219251336898,
+  "qualified": true,
+  "prediction_sha256": "2a91f0a88fe9243d556d7861539e79925b104423a48047aadd56f004cd57d02f",
+  "remote_judge_metrics": "Not run; no cloud credentials/authorization configured",
+  "limitations": [
+    "Automatic lexical metrics do not guarantee factual object counts, spatial relationships or correctness on private/sensor-shifted data.",
+    "CIDEr is reported in raw pycocoevalcap units; BLEU/ROUGE/METEOR are fractions, not percentages."
+  ]
+}

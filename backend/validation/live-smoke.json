@@ -1,0 +1,476 @@
+{
+  "checked_at": "2026-10-13T18:49:50.916671+00:00",
+  "scope": "Public Ahmedabad AOI; live API smoke checks, not model accuracy",
+  "observations": [
+    {
+      "check": "local_llm",
+      "question": "Measure vegetation coverage",
+      "plan": {
+        "mode": "current",
+        "index": "ndvi",
+        "before_year": null,
+        "after_year": null,
+        "model": "llama3.2:3b",
+        "privacy": {
+          "processed_locally": true,
+          "redacted_categories": []
+        }
+      }
+    },
+    {
+      "check": "local_llm",
+      "question": "Compare surface water in 2019 and 2023",
+      "plan": {
+        "mode": "change",
+        "index": "ndwi",
+        "before_year": 2019,
+        "after_year": 2023,
+        "model": "llama3.2:3b",
+        "privacy": {
+          "processed_locally": true,
+          "redacted_categories": []
+        }
+      }
+    },
+    {
+      "check": "local_llm",
+      "question": "Analyze infrastructure with SAR radar",
+      "plan": {
+        "mode": "sar",
+        "index": "ndbi",
+        "before_year": null,
+        "after_year": null,
+        "model": "llama3.2:3b",
+        "privacy": {
+          "processed_locally": true,
+          "redacted_categories": []
+        }
+      }
+    },
+    {
+      "check": "local_llm",
+      "question": "Segment land cover with deep learning",
+      "plan": {
+        "mode": "landcover",
+        "index": "ndvi",
+        "before_year": null,
+        "after_year": null,
+        "model": "llama3.2:3b",
+        "privacy": {
+          "processed_locally": true,
+          "redacted_categories": []
+        }
+      }
+    },
+    {
+      "check": "optical",
+      "result": {
+        "intent": "vegetation",
+        "answer": "Vegetation coverage is 21.5% of valid pixels in the selected area. The NDVI mean is 0.160.",
+        "confidence": 1.0,
+        "confidence_kind": "data_quality",
+        "scene": {
+          "id": "S2A_MSIL2A_20250314T054241_N0511_R005_T43QBF_20250314T103620",
+          "datetime": "2025-03-14T05:42:41.024000Z",
+          "cloud_cover": 0.0,
+          "bbox": [
+            72.06277765081033,
+            22.492285747429843,
+            73.15072331054475,
+            23.499415707380248
+          ],
+          "collection": "sentinel-2-l2a"
+        },
+        "provenance": {
+          "collection": "sentinel-2-l2a",
+          "time_from": "2025-03-14T00:00:00Z",
+          "time_to": "2025-03-15T00:00:00Z",
+          "mosaicking_order": "leastCC",
+          "sources": [
+            {
+              "id": 48885989,
+              "datetime": "2025-03-14T05:52:56.337000Z",
+              "data_path": "creo://eodata/Sentinel-2/MSI/L2A/2025/03/14/S2A_MSIL2A_20250314T054241_N0511_R005_T42QZL_20250314T103620.SAFE/GRANULE/L2A_T42QZL_A050796_20250314T054244/IMG_DATA/RRESOLUTION/T42QZL_20250314T054241_TILEBAND_RESOLUTION",
+              "cloud_cover": 0.0
+            }
+          ],
+          "raster_sha256": "8fd68d68ddd8b0f42e980ab612e9868debb5a3646af971235b6ba795abd03fc5",
+          "description": "Contributing tiles selected per valid pixel; catalogue scene is a search reference."
+        },
+        "statistics": {
+          "index": "ndvi",
+          "mean": 0.1601,
+          "median": 0.1246,
+          "p10": -0.0748,
+          "p90": 0.446,
+          "target_fraction": 0.2146,
+          "valid_fraction": 1.0
+        },
+        "limitations": [
+          "This is a deterministic spectral-index result, not a visual-language model opinion.",
+          "Cloud, shadow, season, mixed pixels, and the 10 m Sentinel-2 resolution can affect the measurement."
+        ]
+      }
+    },
+    {
+      "check": "render_true_color",
+      "sha256": "14fb7075b70adf0392a27465c561a9b1cedb3525de8f5593edec66f38007eeba",
+      "provenance": {
+        "collection": "sentinel-2-l2a",
+        "time_from": "2025-03-14T00:00:00Z",
+        "time_to": "2025-03-15T00:00:00Z",
+        "mosaicking_order": "leastCC",
+        "sources": [
+          {
+            "id": 48885989,
+            "datetime": "2025-03-14T05:52:56.337000Z",
+            "data_path": "creo://eodata/Sentinel-2/MSI/L2A/2025/03/14/S2A_MSIL2A_20250314T054241_N0511_R005_T42QZL_20250314T103620.SAFE/GRANULE/L2A_T42QZL_A050796_20250314T054244/IMG_DATA/RRESOLUTION/T42QZL_20250314T054241_TILEBAND_RESOLUTION",
+            "cloud_cover": 0.0
+          }
+        ],
+        "raster_sha256": "14fb7075b70adf0392a27465c561a9b1cedb3525de8f5593edec66f38007eeba",
+        "description": "Contributing tiles selected per valid pixel; catalogue scene is a search reference."
+      }
+    },
+    {
+      "check": "render_ndvi",
+      "sha256": "2ee58e135c2e4a759781cc85b9fd9925edaa4f943baf95a53535386b3273213b",
+      "provenance": {
+        "collection": "sentinel-2-l2a",
+        "time_from": "2025-03-14T00:00:00Z",
+        "time_to": "2025-03-15T00:00:00Z",
+        "mosaicking_order": "leastCC",
+        "sources": [
+          {
+            "id": 48885989,
+            "datetime": "2025-03-14T05:52:56.337000Z",
+            "data_path": "creo://eodata/Sentinel-2/MSI/L2A/2025/03/14/S2A_MSIL2A_20250314T054241_N0511_R005_T42QZL_20250314T103620.SAFE/GRANULE/L2A_T42QZL_A050796_20250314T054244/IMG_DATA/RRESOLUTION/T42QZL_20250314T054241_TILEBAND_RESOLUTION",
+            "cloud_cover": 0.0
+          }
+        ],
+        "raster_sha256": "2ee58e135c2e4a759781cc85b9fd9925edaa4f943baf95a53535386b3273213b",
+        "description": "Contributing tiles selected per valid pixel; catalogue scene is a search reference."
+      }
+    },
+    {
+      "check": "render_ndwi",
+      "sha256": "f0023269b5c3ab67c30cd2fbaeb9ccd3d2f62e957337b9c029ed0f5b1f645794",
+      "provenance": {
+        "collection": "sentinel-2-l2a",
+        "time_from": "2025-03-14T00:00:00Z",
+        "time_to": "2025-03-15T00:00:00Z",
+        "mosaicking_order": "leastCC",
+        "sources": [
+          {
+            "id": 48885989,
+            "datetime": "2025-03-14T05:52:56.337000Z",
+            "data_path": "creo://eodata/Sentinel-2/MSI/L2A/2025/03/14/S2A_MSIL2A_20250314T054241_N0511_R005_T42QZL_20250314T103620.SAFE/GRANULE/L2A_T42QZL_A050796_20250314T054244/IMG_DATA/RRESOLUTION/T42QZL_20250314T054241_TILEBAND_RESOLUTION",
+            "cloud_cover": 0.0
+          }
+        ],
+        "raster_sha256": "f0023269b5c3ab67c30cd2fbaeb9ccd3d2f62e957337b9c029ed0f5b1f645794",
+        "description": "Contributing tiles selected per valid pixel; catalogue scene is a search reference."
+      }
+    },
+    {
+      "check": "render_ndbi",
+      "sha256": "01e730fab4acd218353cd97b04a8d7291923d9f2f76a1fe3af24c9cc4d3bae1c",
+      "provenance": {
+        "collection": "sentinel-2-l2a",
+        "time_from": "2025-03-14T00:00:00Z",
+        "time_to": "2025-03-15T00:00:00Z",
+        "mosaicking_order": "leastCC",
+        "sources": [
+          {
+            "id": 48885989,
+            "datetime": "2025-03-14T05:52:56.337000Z",
+            "data_path": "creo://eodata/Sentinel-2/MSI/L2A/2025/03/14/S2A_MSIL2A_20250314T054241_N0511_R005_T42QZL_20250314T103620.SAFE/GRANULE/L2A_T42QZL_A050796_20250314T054244/IMG_DATA/RRESOLUTION/T42QZL_20250314T054241_TILEBAND_RESOLUTION",
+            "cloud_cover": 0.0
+          }
+        ],
+        "raster_sha256": "01e730fab4acd218353cd97b04a8d7291923d9f2f76a1fe3af24c9cc4d3bae1c",
+        "description": "Contributing tiles selected per valid pixel; catalogue scene is a search reference."
+      }
+    },
+    {
+      "check": "change",
+      "result": {
+        "index": "ndwi",
+        "answer": "The surface-water indication shows increase: mean NDWI changed from -0.205 to -0.164. 23.8% of valid pixels increased and 9.0% decreased beyond the 0.12 threshold.",
+        "confidence": 1.0,
+        "confidence_kind": "data_quality",
+        "before_scene": {
+          "id": "S2B_MSIL2A_20190329T053649_N0500_R005_T43QBF_20221116T054213",
+          "datetime": "2019-03-29T05:36:49.024000Z",
+          "cloud_cover": 0.0,
+          "bbox": [
+            72.06277765081033,
+            22.492285747429843,
+            73.15072331054475,
+            23.499415707380248
+          ],
+          "collection": "sentinel-2-l2a"
+        },
+        "after_scene": {
+          "id": "S2A_MSIL2A_20250314T054241_N0511_R005_T43QBF_20250314T103620",
+          "datetime": "2025-03-14T05:42:41.024000Z",
+          "cloud_cover": 0.0,
+          "bbox": [
+            72.06277765081033,
+            22.492285747429843,
+            73.15072331054475,
+            23.499415707380248
+          ],
+          "collection": "sentinel-2-l2a"
+        },
+        "before_provenance": {
+          "collection": "sentinel-2-l2a",
+          "time_from": "2019-03-29T00:00:00Z",
+          "time_to": "2019-03-30T00:00:00Z",
+          "mosaicking_order": "leastCC",
+          "sources": [
+            {
+              "id": 36068350,
+              "datetime": "2019-03-29T05:52:45.459000Z",
+              "data_path": "creo://eodata/Sentinel-2/MSI/L2A_N0500/2019/03/29/S2B_MSIL2A_20190329T053649_N0500_R005_T42QZL_20221116T054213.SAFE/GRANULE/L2A_T42QZL_A010756_20190329T054258/IMG_DATA/RRESOLUTION/T42QZL_20190329T053649_TILEBAND_RESOLUTION",
+              "cloud_cover": 0.0
+            }
+          ],
+          "raster_sha256": "56aff4b79ec87c58054ce1a851222049e82e1d93b6188602e1027095eeba9234",
+          "description": "Contributing tiles selected per valid pixel; catalogue scene is a search reference."
+        },
+        "after_provenance": {
+          "collection": "sentinel-2-l2a",
+          "time_from": "2025-03-14T00:00:00Z",
+          "time_to": "2025-03-15T00:00:00Z",
+          "mosaicking_order": "leastCC",
+          "sources": [
+            {
+              "id": 48885989,
+              "datetime": "2025-03-14T05:52:56.337000Z",
+              "data_path": "creo://eodata/Sentinel-2/MSI/L2A/2025/03/14/S2A_MSIL2A_20250314T054241_N0511_R005_T42QZL_20250314T103620.SAFE/GRANULE/L2A_T42QZL_A050796_20250314T054244/IMG_DATA/RRESOLUTION/T42QZL_20250314T054241_TILEBAND_RESOLUTION",
+              "cloud_cover": 0.0
+            }
+          ],
+          "raster_sha256": "cca41f4a03dd7c5f70385753a2fd14dfeb49b8b153297d71dd1840ddf90d4369",
+          "description": "Contributing tiles selected per valid pixel; catalogue scene is a search reference."
+        },
+        "mean_before": -0.2046,
+        "mean_after": -0.1644,
+        "mean_delta": 0.0402,
+        "gain_fraction": 0.2385,
+        "loss_fraction": 0.0904,
+        "stable_fraction": 0.6711,
+        "valid_fraction": 1.0,
+        "estimated_gain_km2": 0.271,
+        "estimated_loss_km2": 0.103,
+        "limitations": [
+          "Change is derived from spectral-index pixels, not cadastral building counts.",
+          "Different seasons, shadows, atmospheric conditions, and bare soil can create apparent change; inspect both source scenes."
+        ]
+      }
+    },
+    {
+      "check": "sar",
+      "result": {
+        "intent": "infrastructure",
+        "answer": "Strong VV radar backscatter, which can include buildings and other rough structures, covers 48.6% of valid pixels.",
+        "confidence": 1.0,
+        "confidence_kind": "data_quality",
+        "scene": {
+          "id": "S1A_IW_GRDH_1SDV_20250320T010208_20250320T010233_058381_073817_77B2_COG",
+          "datetime": "2025-03-20T01:02:08.316401Z",
+          "cloud_cover": 0.0,
+          "bbox": [
+            71.998161,
+            22.402206,
+            74.767738,
+            24.334948
+          ],
+          "collection": "sentinel-1-grd"
+        },
+        "provenance": {
+          "collection": "sentinel-1-grd",
+          "time_from": "2025-03-20T00:00:00Z",
+          "time_to": "2025-03-21T00:00:00Z",
+          "mosaicking_order": "mostRecent",
+          "sources": [
+            {
+              "id": 3330577,
+              "datetime": "2025-03-20T01:02:08Z",
+              "data_path": "creo://eodata/Sentinel-1/SAR/IW_GRDH_1S-COG/2025/03/20/S1A_IW_GRDH_1SDV_20250320T010208_20250320T010233_058381_073817_77B2_COG.SAFE",
+              "cloud_cover": null
+            }
+          ],
+          "raster_sha256": "5dc008fdc592c910ffc606b8504cba33030e3222a8c3fe4bfb9df1b26e2eba99",
+          "description": "Contributing tiles selected per valid pixel; catalogue scene is a search reference."
+        },
+        "statistics": {
+          "mean_vv_db": -8.933,
+          "mean_vh_db": -16.909,
+          "mean_vv_vh_difference_db": 7.976,
+          "low_backscatter_fraction": 0.1469,
+          "strong_backscatter_fraction": 0.4865,
+          "valid_fraction": 1.0
+        },
+        "limitations": [
+          "Radar backscatter is not a direct object label: smooth surfaces, soil moisture, geometry, and speckle can affect it.",
+          "Flood or infrastructure conclusions should be cross-checked with optical imagery and multi-date SAR when available."
+        ]
+      },
+      "image_sha256": "250f88b4ef410b6e2f2e24de6af61aa8d47ee90c10153d1d53d15179475bc205"
+    },
+    {
+      "check": "satellite_dl",
+      "result": {
+        "answer": "Model-estimated land cover among valid pixels: background 80.5%, building 11.1%, woodland 0.0%, water 7.1%, road 1.4%.",
+        "model": "DeepLabV3+ \u00b7 LandCover.ai",
+        "model_sha256": "3c82806dfe6a582ba26642427ef5533595981ec2bb6d4d3a3c4a3f06ac4753c4",
+        "model_source": "https://github.com/PUTvision/qgis-plugin-deepness/tree/71d01437097dd6eba6f610a02077ed99261ae574/examples/deeplabv3_segmentation_landcover",
+        "classes": [
+          {
+            "id": 0,
+            "label": "background",
+            "fraction": 0.8049,
+            "color": "#5c6870"
+          },
+          {
+            "id": 1,
+            "label": "building",
+            "fraction": 0.1107,
+            "color": "#ef9f43"
+          },
+          {
+            "id": 2,
+            "label": "woodland",
+            "fraction": 0.0,
+            "color": "#57ab61"
+          },
+          {
+            "id": 3,
+            "label": "water",
+            "fraction": 0.0706,
+            "color": "#4b98e0"
+          },
+          {
+            "id": 4,
+            "label": "road",
+            "fraction": 0.0138,
+            "color": "#d0c9ad"
+          }
+        ],
+        "valid_fraction": 1.0,
+        "source_sha256": "a343ef07a59f029070b75a5f8e6acfa507a66c865c8edabf840b831552f7c1cd",
+        "scene": {
+          "id": "S2A_MSIL2A_20250314T054241_N0511_R005_T43QBF_20250314T103620",
+          "datetime": "2025-03-14T05:42:41.024000Z",
+          "cloud_cover": 0.0,
+          "bbox": [
+            72.06277765081033,
+            22.492285747429843,
+            73.15072331054475,
+            23.499415707380248
+          ],
+          "collection": "sentinel-2-l2a"
+        },
+        "provenance": {
+          "collection": "sentinel-2-l2a",
+          "time_from": "2025-03-14T00:00:00Z",
+          "time_to": "2025-03-15T00:00:00Z",
+          "mosaicking_order": "leastCC",
+          "sources": [
+            {
+              "id": 48885989,
+              "datetime": "2025-03-14T05:52:56.337000Z",
+              "data_path": "creo://eodata/Sentinel-2/MSI/L2A/2025/03/14/S2A_MSIL2A_20250314T054241_N0511_R005_T42QZL_20250314T103620.SAFE/GRANULE/L2A_T42QZL_A050796_20250314T054244/IMG_DATA/RRESOLUTION/T42QZL_20250314T054241_TILEBAND_RESOLUTION",
+              "cloud_cover": 0.0
+            }
+          ],
+          "raster_sha256": "a343ef07a59f029070b75a5f8e6acfa507a66c865c8edabf840b831552f7c1cd",
+          "description": "Contributing tiles selected per valid pixel; catalogue scene is a search reference."
+        },
+        "raster": null,
+        "limitations": [
+          "Predictions come from a pretrained DeepLabV3+ model, not verified ground truth or individual-object counts.",
+          "Training used 25\u201350 cm LandCover.ai aerial imagery. Sentinel-2 results are experimental; a small human-labelled 10 m pilot showed poor generalization, not reliable satellite mapping accuracy.",
+          "Inputs are sampled to 512\u00d7512 RGB pixels; resampling, cloud, shadows, season, and geographic differences can affect predictions.",
+          "Upstream code/model repository: Apache-2.0; LandCover.ai training/evaluation data: CC BY-NC-SA 4.0.",
+          "Sentinel-2 validation failed: on 12 human-labelled LandCoverNet chips, grouped pixel agreement was 60.2% and mean IoU 23.4%. Woodland and artificial surfaces were especially poor; do not use these satellite estimates as reliable mapping measurements."
+        ]
+      }
+    },
+    {
+      "check": "uploaded_geotiff_dl",
+      "result": {
+        "answer": "Model-estimated land cover among valid pixels: background 81.0%, building 13.7%, woodland 0.0%, water 0.5%, road 4.8%.",
+        "model": "DeepLabV3+ \u00b7 LandCover.ai",
+        "model_sha256": "3c82806dfe6a582ba26642427ef5533595981ec2bb6d4d3a3c4a3f06ac4753c4",
+        "model_source": "https://github.com/PUTvision/qgis-plugin-deepness/tree/71d01437097dd6eba6f610a02077ed99261ae574/examples/deeplabv3_segmentation_landcover",
+        "classes": [
+          {
+            "id": 0,
+            "label": "background",
+            "fraction": 0.8105,
+            "color": "#5c6870"
+          },
+          {
+            "id": 1,
+            "label": "building",
+            "fraction": 0.1365,
+            "color": "#ef9f43"
+          },
+          {
+            "id": 2,
+            "label": "woodland",
+            "fraction": 0.0001,
+            "color": "#57ab61"
+          },
+          {
+            "id": 3,
+            "label": "water",
+            "fraction": 0.0052,
+            "color": "#4b98e0"
+          },
+          {
+            "id": 4,
+            "label": "road",
+            "fraction": 0.0477,
+            "color": "#d0c9ad"
+          }
+        ],
+        "valid_fraction": 1.0,
+        "source_sha256": "0b82e3861cc40b090a9d194518b0358328ac4eeb535b2b4f0a8a3db659e69caa",
+        "scene": null,
+        "provenance": null,
+        "raster": {
+          "filename": "sentinel-smoke.tif",
+          "driver": "GTiff",
+          "width": 256,
+          "height": 256,
+          "band_count": 4,
+          "data_types": [
+            "uint8",
+            "uint8",
+            "uint8",
+            "uint8"
+          ],
+          "crs": "EPSG:4326",
+          "bounds": [
+            72.57,
+            23.02,
+            72.58,
+            23.03
+          ],
+          "has_georeferencing": true,
+          "size_bytes": 262730
+        },
+        "limitations": [
+          "Predictions come from a pretrained DeepLabV3+ model, not verified ground truth or individual-object counts.",
+          "Training used 25\u201350 cm LandCover.ai aerial imagery. Sentinel-2 results are experimental; a small human-labelled 10 m pilot showed poor generalization, not reliable satellite mapping accuracy.",
+          "Inputs are sampled to 512\u00d7512 RGB pixels; resampling, cloud, shadows, season, and geographic differences can affect predictions.",
+          "Upstream code/model repository: Apache-2.0; LandCover.ai training/evaluation data: CC BY-NC-SA 4.0."
+        ]
+      }
+    }
+  ]
+}

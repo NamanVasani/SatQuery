@@ -1,0 +1,15 @@
+{
+  "at": "2026-11-06T02:36:05.114541+00:00",
+  "baseline": "/Users/namanvasani/Desktop/PROJECT/SatQuery-AI/qa-output/finish-20261106T023550/baseline",
+  "source_sha256": {
+    "components/aoi-map.tsx": "8f9af82663dd15da3aa2bf12bf431d79708d556871aa573b4b0cf6355068bcc2",
+    "scripts/live_maps.py": "5c187dc5f54ae4562c729e2b78f7aae276730efeefae1390ba5041f89d3a94fb",
+    "scripts/live_browser.py": "723d2bb31d96d0f4f7d55a5647486111dba4195a291fe5c28f2f19ebc33e5ba4",
+    "README.md": "34eff217ee2e645e340a640a5654318bbb85a5ea3a81e3c44833c0469da980b4",
+    "scripts/browser_qa.py": "6b24b166cf9112fdc95eb2d177316b5b7fecb95f26c1d6cf8901a6efa117b442",
+    "backend/app/local_osm.py": "5e8400d0947d14cf9bde2baa55c194604520f85133d649411e29bdc6f426645e",
+    "backend/app/infrastructure.py": "495bb58d41517172570b1903cc0150613eab0ee4360f1b185ea4a4d0ab8f09b8",
+    "backend/tests/test_local_maps.py": "b46ac5c80c736b69fbba76077213eadbadebe012b5e5d5cd711cdd7a5098f0e9",
+    "backend/app/main.py": "04179e2fc5f8d0c0733e0ddc7ece06757b678fc8ce867bc3e5bd42d72ee5c138"
+  }
+}

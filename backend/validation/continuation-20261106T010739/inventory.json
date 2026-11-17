@@ -1,0 +1,239 @@
+{
+  "pages": [
+    "app/analysis/page.tsx",
+    "app/change/page.tsx",
+    "app/explore/page.tsx",
+    "app/landcover/page.tsx",
+    "app/page.tsx",
+    "app/query/page.tsx",
+    "app/radar/page.tsx",
+    "app/reports/page.tsx",
+    "app/uploads/page.tsx"
+  ],
+  "api": [
+    {
+      "method": "POST",
+      "path": "/api/analysis/plan",
+      "file": "backend/app/main.py",
+      "function": "plan_question"
+    },
+    {
+      "method": "GET",
+      "path": "/health",
+      "file": "backend/app/main.py",
+      "function": "health"
+    },
+    {
+      "method": "GET",
+      "path": "/docs",
+      "file": "backend/app/main.py",
+      "function": "docs"
+    },
+    {
+      "method": "GET",
+      "path": "/redoc",
+      "file": "backend/app/main.py",
+      "function": "legacy_docs"
+    },
+    {
+      "method": "POST",
+      "path": "/api/satellite/search",
+      "file": "backend/app/main.py",
+      "function": "search"
+    },
+    {
+      "method": "POST",
+      "path": "/api/satellite/image",
+      "file": "backend/app/main.py",
+      "function": "image"
+    },
+    {
+      "method": "POST",
+      "path": "/api/analysis/question",
+      "file": "backend/app/main.py",
+      "function": "analyze_question"
+    },
+    {
+      "method": "POST",
+      "path": "/api/analysis/change",
+      "file": "backend/app/main.py",
+      "function": "analyze_change"
+    },
+    {
+      "method": "POST",
+      "path": "/api/infrastructure/history",
+      "file": "backend/app/main.py",
+      "function": "infrastructure_history"
+    },
+    {
+      "method": "POST",
+      "path": "/api/infrastructure/features",
+      "file": "backend/app/main.py",
+      "function": "infrastructure_features"
+    },
+    {
+      "method": "POST",
+      "path": "/api/analysis/sar",
+      "file": "backend/app/main.py",
+      "function": "analyze_sar"
+    },
+    {
+      "method": "POST",
+      "path": "/api/satellite/sar-image",
+      "file": "backend/app/main.py",
+      "function": "sar_image"
+    },
+    {
+      "method": "POST",
+      "path": "/api/uploads/geotiff/validate",
+      "file": "backend/app/main.py",
+      "function": "validate_geotiff"
+    },
+    {
+      "method": "POST",
+      "path": "/api/uploads/geotiff/analyze",
+      "file": "backend/app/main.py",
+      "function": "analyze_geotiff"
+    },
+    {
+      "method": "POST",
+      "path": "/api/analysis/landcover",
+      "file": "backend/app/main.py",
+      "function": "analyze_landcover"
+    }
+  ],
+  "components": [
+    "components/analysis-workspace.tsx",
+    "components/aoi-map.tsx",
+    "components/earth-globe.tsx",
+    "components/evidence-panel.tsx",
+    "components/explore-map.tsx",
+    "components/module-shell.tsx",
+    "components/observation-settings.tsx",
+    "components/place-picker.tsx",
+    "components/satquery-provider.tsx"
+  ],
+  "shared_ui": [
+    "components/ui/accordion.tsx",
+    "components/ui/alert-dialog.tsx",
+    "components/ui/alert.tsx",
+    "components/ui/aspect-ratio.tsx",
+    "components/ui/attachment.tsx",
+    "components/ui/avatar.tsx",
+    "components/ui/badge.tsx",
+    "components/ui/breadcrumb.tsx",
+    "components/ui/bubble.tsx",
+    "components/ui/button-group.tsx",
+    "components/ui/button.tsx",
+    "components/ui/calendar.tsx",
+    "components/ui/card.tsx",
+    "components/ui/carousel.tsx",
+    "components/ui/chart.tsx",
+    "components/ui/checkbox.tsx",
+    "components/ui/collapsible.tsx",
+    "components/ui/combobox.tsx",
+    "components/ui/command.tsx",
+    "components/ui/context-menu.tsx",
+    "components/ui/dialog.tsx",
+    "components/ui/direction.tsx",
+    "components/ui/drawer.tsx",
+    "components/ui/dropdown-menu.tsx",
+    "components/ui/empty.tsx",
+    "components/ui/field.tsx",
+    "components/ui/hover-card.tsx",
+    "components/ui/input-group.tsx",
+    "components/ui/input-otp.tsx",
+    "components/ui/input.tsx",
+    "components/ui/item.tsx",
+    "components/ui/kbd.tsx",
+    "components/ui/label.tsx",
+    "components/ui/marker.tsx",
+    "components/ui/menubar.tsx",
+    "components/ui/message-scroller.tsx",
+    "components/ui/message.tsx",
+    "components/ui/native-select.tsx",
+    "components/ui/navigation-menu.tsx",
+    "components/ui/pagination.tsx",
+    "components/ui/popover.tsx",
+    "components/ui/progress.tsx",
+    "components/ui/radio-group.tsx",
+    "components/ui/resizable.tsx",
+    "components/ui/scroll-area.tsx",
+    "components/ui/select.tsx",
+    "components/ui/separator.tsx",
+    "components/ui/sheet.tsx",
+    "components/ui/sidebar.tsx",
+    "components/ui/skeleton.tsx",
+    "components/ui/slider.tsx",
+    "components/ui/spinner.tsx",
+    "components/ui/switch.tsx",
+    "components/ui/table.tsx",
+    "components/ui/tabs.tsx",
+    "components/ui/textarea.tsx",
+    "components/ui/toast.tsx",
+    "components/ui/toggle-group.tsx",
+    "components/ui/toggle.tsx",
+    "components/ui/tooltip.tsx"
+  ],
+  "libraries": [
+    "lib/earth-texture.ts",
+    "lib/geography.ts",
+    "lib/modules.ts",
+    "lib/utils.ts"
+  ],
+  "pipelines": [
+    "backend/app/__init__.py",
+    "backend/app/api_docs.py",
+    "backend/app/assistant.py",
+    "backend/app/cdse.py",
+    "backend/app/config.py",
+    "backend/app/infrastructure.py",
+    "backend/app/landcover.py",
+    "backend/app/landcover_metrics.py",
+    "backend/app/local_osm.py",
+    "backend/app/main.py",
+    "backend/app/models.py",
+    "backend/app/request_limits.py"
+  ],
+  "scripts": [
+    "scripts/benchmark_audit.py",
+    "scripts/browser_qa.py",
+    "scripts/dependency_osv.py",
+    "scripts/diagnose_map_access.py",
+    "scripts/discovery_qa.py",
+    "scripts/evaluate_landcover.py",
+    "scripts/evaluate_planner.py",
+    "scripts/evaluate_sentinel2.py",
+    "scripts/external_spacenet.py",
+    "scripts/independent_landcover.py",
+    "scripts/live_browser.py",
+    "scripts/live_maps.py",
+    "scripts/live_smoke.py",
+    "scripts/provider_diagnostic.py",
+    "scripts/public_data_catalogues.py",
+    "scripts/readiness_check.py",
+    "scripts/requirements_inventory.py",
+    "scripts/setup_landcover.py",
+    "scripts/setup_maps.py",
+    "scripts/test_earth_texture.mjs",
+    "scripts/test_geography.mjs",
+    "scripts/verify_derived_reports.py"
+  ],
+  "providers": [
+    "NASA historical Blue Marble; Natural Earth bundled",
+    "OSM tiles/Overpass explicit consent; optional Geofabrik ODbL dated regional SQLite/RTree cache",
+    "ohsome optional mapping history",
+    "CDSE STAC/OAuth/Process",
+    "Ollama downloaded local GGUF fixed11434 optional",
+    "Deepness ONNX CPU, LandCover.ai licensing"
+  ],
+  "dependencies": [
+    "Node>=22.13 Vinext/Vite/React/Leaflet/D3; frontend strict3000",
+    "Python3.11 FastAPI/httpx/rasterio/NumPy/ONNX; API loopback8004",
+    "Optional map builder pyosmium, no runtime downloads, explicit coverage/source date/hash",
+    "Model SHA256/integrity installer; no request downloads",
+    "CDSE configured credentials, public quota/service availability",
+    "In-memory singlelatest session and JSON export; no persistent history",
+    "D1/R2 config placeholders; no implemented database"
+  ]
+}

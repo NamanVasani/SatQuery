@@ -1,0 +1,65 @@
+{
+  "scope": "Offline UI fixtures, not satellite or model accuracy",
+  "checks": [
+    {
+      "engine": "chromium",
+      "api_requests": 37,
+      "viewports": [
+        1440,
+        390,
+        320
+      ],
+      "routes": [
+        "/",
+        "/query",
+        "/analysis",
+        "/change",
+        "/radar",
+        "/landcover",
+        "/uploads",
+        "/reports"
+      ],
+      "status": "passed"
+    },
+    {
+      "engine": "firefox",
+      "api_requests": 37,
+      "viewports": [
+        1440,
+        390,
+        320
+      ],
+      "routes": [
+        "/",
+        "/query",
+        "/analysis",
+        "/change",
+        "/radar",
+        "/landcover",
+        "/uploads",
+        "/reports"
+      ],
+      "status": "passed"
+    },
+    {
+      "engine": "webkit",
+      "api_requests": 38,
+      "viewports": [
+        1440,
+        390,
+        320
+      ],
+      "routes": [
+        "/",
+        "/query",
+        "/analysis",
+        "/change",
+        "/radar",
+        "/landcover",
+        "/uploads",
+        "/reports"
+      ],
+      "status": "passed"
+    }
+  ]
+}

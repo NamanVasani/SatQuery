@@ -1,0 +1,5 @@
+COMMAND   PID        USER   FD   TYPE             DEVICE SIZE/OFF NODE NAME
+ollama    892 namanvasani    4u  IPv4 0x8dd84bcd6d6ef9fe      0t0  TCP 127.0.0.1:11434 (LISTEN)
+node    28081 namanvasani   37u  IPv4 0x4a284ad942bddd22      0t0  TCP 127.0.0.1:3000 (LISTEN)
+Python  29813 namanvasani    3u  IPv4 0xd63e9cc92c282afb      0t0  TCP 127.0.0.1:8004 (LISTEN)
+Python  33983 namanvasani    3u  IPv4 0xd63e9cc92c282afb      0t0  TCP 127.0.0.1:8004 (LISTEN)

@@ -46,9 +46,18 @@ export default defineConfig(async () => {
 
   return {
     css: { postcss: { plugins: [tailwindcss()] } },
-    server: isCodexSeatbeltSandbox
-      ? { watch: { useFsEvents: false, usePolling: true } }
-      : undefined,
+    server: {
+      host: '127.0.0.1',
+      port: 3000,
+      strictPort: true,
+      watch: {
+        ignored: ['**/qa-output/**', '**/*.tsbuildinfo', '**/backend/**'],
+        ...(isCodexSeatbeltSandbox
+          ? { useFsEvents: false, usePolling: true }
+          : {}),
+      },
+    },
+    preview: { host: '127.0.0.1', port: 3000, strictPort: true },
     plugins: [
       vinext(),
       sites(),

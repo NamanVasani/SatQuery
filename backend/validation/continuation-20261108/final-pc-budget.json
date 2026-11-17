@@ -1,0 +1,7 @@
+{
+  "at": "2026-11-08T05:11:30.212161+00:00",
+  "purpose": "Look for one exact frozen final acquisition absent from CDSE and EarthSearch. No geography/date/label/mask/gate changes.",
+  "id": "dw_134.9802838866_48.6065214317-20191002",
+  "caps": "One anonymous PlanetaryComputer catalogue query; if exact legacy baseline exists, one XML calibration read, eight anonymous SAS signatures and seven band windows,30s serial no retries. Stage separately until the dataset writer exits. No candidate scoring before complete48record audit.",
+  "final_model_evaluation_started": false
+}

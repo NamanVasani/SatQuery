@@ -4,6 +4,8 @@ import * as React from 'react';
 
 import { cn } from '@/lib/utils';
 
+/* oxlint-disable jsx-a11y/label-has-associated-control -- Association is supplied by each consumer through htmlFor or nested control composition. */
+
 function Label({ className, ...props }: React.ComponentProps<'label'>) {
   return (
     <label

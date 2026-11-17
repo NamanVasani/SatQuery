@@ -7,6 +7,8 @@ import useEmblaCarousel, {
 
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
+
+/* oxlint-disable jsx-a11y/prefer-tag-over-role -- Carousel semantics require ARIA roles on layout-neutral elements. */
 import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react';
 
 type CarouselApi = UseEmblaCarouselType[1];
@@ -88,6 +90,7 @@ function Carousel({
     [scrollPrev, scrollNext],
   );
 
+  /* oxlint-disable-next-line react/react-compiler -- The external carousel API is intentionally published after initialization. */
   React.useEffect(() => {
     if (!api || !setApi) return;
     setApi(api);
@@ -95,7 +98,7 @@ function Carousel({
 
   React.useEffect(() => {
     if (!api) return;
-    onSelect(api);
+    queueMicrotask(() => onSelect(api));
     api.on('reInit', onSelect);
     api.on('select', onSelect);
 

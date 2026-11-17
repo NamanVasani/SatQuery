@@ -6,6 +6,8 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@/lib/utils';
 import { Separator } from '@/components/ui/separator';
 
+/* oxlint-disable jsx-a11y/prefer-tag-over-role -- Generic item children are not guaranteed to be valid li elements, so this remains a styled ARIA list. */
+
 function ItemGroup({ className, ...props }: React.ComponentProps<'div'>) {
   return (
     <div

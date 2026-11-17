@@ -1,0 +1,31 @@
+{
+  "frozen_at": "2026-11-06T16:23:18.476806+00:00",
+  "purpose": "Development only. Single compact satellite U-Net trained from scratch. Existing24training/12validationregions and166chips; no old final labels. Reused validation is not independent evidence.",
+  "script_sha256": "50699d7fb2ed6df728f9da32f736a13ee7ba586f7591b1a14035aa93866430c3",
+  "previous_results_sha256": "f9e98cd1ffd4dae71bf3bcead6e4fc71efb96a01fa8fc9364e904036b5733d75",
+  "parent_manifest_sha256": "7e994c0baed4905b2f5c49be75d95b672549eb08636cca20465e2b23d263817c",
+  "helper_sha256": {
+    "scripts/develop_spatial_landcover.py": "cc618c18a6e955d6b916e01f0df7c9d9ce0617a754cea065888b43e5a3671e26",
+    "scripts/independent_landcover.py": "eff0c700d6e474828f6d985afe80455b73409c8bf8498b1247125818ef0e61eb",
+    "backend/app/landcover_metrics.py": "2bc8df87026dad749517fde72acec489b01a08925b28dd7138b7067f7d2dc865"
+  },
+  "torch_version": "2.15.0",
+  "device": "mps",
+  "preprocessing": "Six reflectance bands DN/10000 clipped0..1 plus NDVI/NDWI/NDBI. Standardize using training-only imagery-clear mean/std floor.001. Zero image-invalid inputs and append imagery-valid channel. Never include label/confidence channels. SCL4/5/6/7; reference confidence>=90 masks unchanged. Targets255 ignored.",
+  "architecture": "U-Net10input,4output; encoder widths16/32/64,each two3x3conv,GroupNorm4,ReLU;2maxpool stages;bilinear align_cornersFalse upsampling with skipconcatenation;decoder32/16;1x1 output. No pretrained weights.",
+  "training": "Seed20261106;60epochs;4crops64x64 per nonempty train chip per epoch,center uniformly sampled from labelled valid pixels without class oversampling;random90degree rotations/horizontal flip;batch16;AdamWlr.001,weight_decay.0001;cosine eta_min.00001;classweights sqrt(total/fulltrainclasscounts) normalizedmean1;gradientclip5;CPUthreads2;MPS execution can have nondeterminism.",
+  "selection": "Save epochs20,40,60. Do not inspect validation until all60epochs finish. Select highest validation meanIoU then balancedaccuracy among fixed3checkpoints. No additional tuning/candidates in this protocol.",
+  "gates": {
+    "accuracy": 0.7,
+    "mean_iou": 0.5,
+    "balanced_accuracy": 0.6,
+    "min_class_iou": 0.25,
+    "train_class_support": 5000,
+    "validation_class_support": 2000,
+    "train_regions_per_class": 3,
+    "validation_regions_per_class": 2
+  },
+  "data": "LandCoverNetv1.0,RadiantEarth,CCBY4.0,2018annual labels,same1328cached assets rehashed. Offline only. Minimum crosssplit513.663km. All dates/grids/hashes inherited. Unknown production upstream membership; no candidate pretraining.",
+  "uncertainty": "Bootstrap2000 draws over12independent validation MGRStiles,seed20261106,95%percentile intervals after selection. Report allclass metrics/confusion/geographic breakdown,speed,memory,exclusions.",
+  "qualification": "No final evaluation unless all unchanged gates pass; then freeze new untouched geography before once-only final. No production replacement without six-band operational integration; RGBuploads remain separate. Four grouped labels cannot validate original5classes or individual objects."
+}
