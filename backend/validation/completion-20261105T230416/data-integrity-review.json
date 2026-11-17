@@ -1,0 +1,56 @@
+{
+  "unique_tiles": true,
+  "no_historical_tile_overlap": true,
+  "geographic_distance_km_min": 231.60136554954536,
+  "split_chips": {
+    "train": 24,
+    "validation": 12,
+    "test": 18
+  },
+  "test_opened_after_selection": true,
+  "assets_hashed": 4830,
+  "unknown_upstream_membership": true,
+  "temporal_holdout": false,
+  "annual_year": 2018,
+  "label_definition": "Seven annual classes grouped into four; consensus>=90; single clear scene vs annual truth",
+  "validation_support_failure": {
+    "counts": [
+      351120,
+      1544,
+      236619,
+      3438
+    ],
+    "chips_per_class": [
+      12,
+      3,
+      9,
+      1
+    ],
+    "qualified": false
+  },
+  "production_replaced": false,
+  "final_candidate_selected_before_test": true,
+  "independent_dataset": "Not completed. Official DFC2020 data link at IEEE DataPort denied by browsing robots policy; no verified licensed downloadable compatible asset acquired. No external-dataset generalization claim.",
+  "evaluated_val_test_duplicate_six_band_bundles": [],
+  "all_cached_asset_hashes_verified": true,
+  "cached_assets_verified": 4830,
+  "duplicate_six_band_bundles_all_splits": [],
+  "training_bundle_audit_complete": true,
+  "candidate_512_speed_only": {
+    "input": "Synthetic nine-feature512x512 matrix, not accuracy evaluation",
+    "seconds": [
+      0.013434416992822662,
+      0.005903749988647178,
+      0.00554179199389182,
+      0.005663542018737644,
+      0.005281499994453043,
+      0.005299916985677555,
+      0.005334040994057432,
+      0.005321333010215312
+    ],
+    "median_seconds": 0.005334040994057432,
+    "p95_seconds": 0.0058316875976743175,
+    "finite_logits": true,
+    "weights_sha256": "9b2e73ee98c582e153374883b66b9afc75cead4a60b5abccdc5a445bd1414d92"
+  }
+}

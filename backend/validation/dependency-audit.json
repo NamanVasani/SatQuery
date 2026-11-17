@@ -1,0 +1,303 @@
+{
+  "checked_at": "2026-10-13T18:55:22.256277+00:00",
+  "npm_before": {
+    "total": 27,
+    "critical": 3,
+    "high": 19,
+    "moderate": 4,
+    "low": 1
+  },
+  "npm_after": {
+    "info": 0,
+    "low": 0,
+    "moderate": 0,
+    "high": 10,
+    "critical": 0,
+    "total": 10
+  },
+  "npm_remaining_root_advisories": [
+    {
+      "source": 1240992,
+      "name": "braces",
+      "dependency": "braces",
+      "title": "braces vulnerable to stack-exhaustion denial of service through deeply nested patterns",
+      "url": "https://github.com/advisories/GHSA-vfj7-8cjw-p6xm",
+      "severity": "high",
+      "cwe": [
+        "CWE-674"
+      ],
+      "cvss": {
+        "score": 7.5,
+        "vectorString": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H"
+      },
+      "range": "<=3.0.3"
+    }
+  ],
+  "npm_remaining_dependency_entries": [
+    "@shadcn/registry",
+    "@ts-morph/common",
+    "braces",
+    "fast-glob",
+    "micromatch",
+    "shadcn",
+    "ts-morph",
+    "vinext",
+    "vite-plugin-commonjs",
+    "vite-plugin-dynamic-import"
+  ],
+  "assessment": "One unpatched braces denial-of-service advisory produces 10 dependency-tree flags. It is reached by repository-source glob scanning in framework tooling and shadcn CLI; no SatQuery UI/API accepts or passes user glob patterns. Keep localhost development private; this is a release risk, not a clean npm audit.",
+  "python_before_vulnerabilities": 27,
+  "python_after_vulnerabilities": 0,
+  "python_version": "3.11",
+  "python_packages": [
+    {
+      "name": "affine",
+      "version": "3.0.1"
+    },
+    {
+      "name": "annotated-doc",
+      "version": "0.0.5"
+    },
+    {
+      "name": "annotated-types",
+      "version": "0.8.0"
+    },
+    {
+      "name": "anyio",
+      "version": "4.15.1"
+    },
+    {
+      "name": "attrs",
+      "version": "26.1.0"
+    },
+    {
+      "name": "certifi",
+      "version": "2026.7.22"
+    },
+    {
+      "name": "click",
+      "version": "8.5.0"
+    },
+    {
+      "name": "click-plugins",
+      "version": "1.1.1.2"
+    },
+    {
+      "name": "cligj",
+      "version": "0.7.2"
+    },
+    {
+      "name": "coloredlogs",
+      "version": "15.0.1"
+    },
+    {
+      "name": "fastapi",
+      "version": "0.143.0"
+    },
+    {
+      "name": "flatbuffers",
+      "version": "25.12.19"
+    },
+    {
+      "name": "h11",
+      "version": "0.16.0"
+    },
+    {
+      "name": "httpcore",
+      "version": "1.0.9"
+    },
+    {
+      "name": "httptools",
+      "version": "0.9.0"
+    },
+    {
+      "name": "httpx",
+      "version": "0.28.1"
+    },
+    {
+      "name": "humanfriendly",
+      "version": "10.0"
+    },
+    {
+      "name": "idna",
+      "version": "3.20"
+    },
+    {
+      "name": "iniconfig",
+      "version": "2.3.1"
+    },
+    {
+      "name": "mpmath",
+      "version": "1.3.0"
+    },
+    {
+      "name": "numpy",
+      "version": "2.0.2"
+    },
+    {
+      "name": "onnxruntime",
+      "version": "1.19.2"
+    },
+    {
+      "name": "opentelemetry-api",
+      "version": "1.45.1"
+    },
+    {
+      "name": "packaging",
+      "version": "26.3"
+    },
+    {
+      "name": "pip",
+      "version": "26.2"
+    },
+    {
+      "name": "pluggy",
+      "version": "1.6.0"
+    },
+    {
+      "name": "protobuf",
+      "version": "7.36.2"
+    },
+    {
+      "name": "pydantic",
+      "version": "2.14.1"
+    },
+    {
+      "name": "pydantic-core",
+      "version": "2.50.1"
+    },
+    {
+      "name": "pydantic-settings",
+      "version": "2.10.1"
+    },
+    {
+      "name": "pygments",
+      "version": "2.21.0"
+    },
+    {
+      "name": "pyparsing",
+      "version": "3.3.3"
+    },
+    {
+      "name": "pytest",
+      "version": "9.0.3"
+    },
+    {
+      "name": "python-dotenv",
+      "version": "1.2.2"
+    },
+    {
+      "name": "python-multipart",
+      "version": "0.0.31"
+    },
+    {
+      "name": "pyyaml",
+      "version": "6.0.3"
+    },
+    {
+      "name": "rasterio",
+      "version": "1.4.3"
+    },
+    {
+      "name": "setuptools",
+      "version": "83.0.0"
+    },
+    {
+      "name": "starlette",
+      "version": "1.8.0"
+    },
+    {
+      "name": "sympy",
+      "version": "1.14.0"
+    },
+    {
+      "name": "typing-extensions",
+      "version": "4.16.0"
+    },
+    {
+      "name": "typing-inspection",
+      "version": "0.4.4"
+    },
+    {
+      "name": "uvicorn",
+      "version": "0.35.0"
+    },
+    {
+      "name": "uvloop",
+      "version": "0.23.0"
+    },
+    {
+      "name": "watchfiles",
+      "version": "1.3.0"
+    },
+    {
+      "name": "websockets",
+      "version": "17.2"
+    }
+  ],
+  "patched_direct_packages": {
+    "name": "sites-project",
+    "version": "0.1.0",
+    "private": true,
+    "engines": {
+      "node": ">=22.13.0"
+    },
+    "scripts": {
+      "dev": "vinext dev --port 3000",
+      "build": "vinext build",
+      "start": "wrangler dev --config dist/server/wrangler.json --port 3000",
+      "lint": "oxlint",
+      "format": "oxfmt"
+    },
+    "dependencies": {
+      "@base-ui/react": "1.7.0",
+      "@shadcn/react": "0.3.0",
+      "class-variance-authority": "0.7.1",
+      "clsx": "2.1.1",
+      "cmdk": "1.1.1",
+      "d3-geo": "3.1.1",
+      "date-fns": "4.1.0",
+      "embla-carousel-react": "8.5.2",
+      "input-otp": "1.4.2",
+      "leaflet": "^1.9.4",
+      "lucide-react": "1.31.0",
+      "react": "19.2.8",
+      "react-day-picker": "9.8.1",
+      "react-dom": "19.2.8",
+      "react-leaflet": "^5.0.0",
+      "react-resizable-panels": "4.5.8",
+      "react-server-dom-webpack": "19.2.8",
+      "recharts": "3.8.0",
+      "shadcn": "4.21.4",
+      "tailwind-merge": "3.6.0",
+      "tw-animate-css": "1.4.0",
+      "vinext": "1.1.0"
+    },
+    "devDependencies": {
+      "@cloudflare/vite-plugin": "1.63.2",
+      "@cloudflare/workers-types": "5.20261006.1",
+      "@openai/sites-vite-plugin": "0.2.0",
+      "@tailwindcss/postcss": "4.2.1",
+      "@types/d3-geo": "3.1.0",
+      "@types/leaflet": "^1.9.22",
+      "@types/node": "22.19.19",
+      "@types/react": "19.2.14",
+      "@types/react-dom": "19.2.3",
+      "@vitejs/plugin-react": "6.0.2",
+      "@vitejs/plugin-rsc": "0.5.37",
+      "oxfmt": "0.73.0",
+      "oxlint": "1.76.0",
+      "oxlint-tsgolint": "7.0.2001",
+      "tailwindcss": "4.2.1",
+      "typescript": "5.9.3",
+      "vite": "8.3.4",
+      "wrangler": "4.150.0"
+    },
+    "type": "module",
+    "overrides": {
+      "fflate": "0.7.5"
+    }
+  },
+  "tests": "73 backend tests pass on Python 3.11; all three browser engines pass at 1440/390/320px; production build and lint pass.",
+  "installed_checkout_verification": "Re-audited after installing locked packages in the actual project, API restarted on Python 3.11, 73 tests and 13 live smoke checks passed"
+}

@@ -1,0 +1,225 @@
+{
+  "llm": [
+    {
+      "question": "Measure vegetation coverage",
+      "plan": {
+        "mode": "current",
+        "index": "ndvi",
+        "before_year": null,
+        "after_year": null,
+        "model": "llama3.2:3b",
+        "privacy": {
+          "processed_locally": true,
+          "redacted_categories": []
+        }
+      }
+    },
+    {
+      "question": "Compare surface water in 2019 and 2023",
+      "plan": {
+        "mode": "change",
+        "index": "ndwi",
+        "before_year": 2019,
+        "after_year": 2023,
+        "model": "llama3.2:3b",
+        "privacy": {
+          "processed_locally": true,
+          "redacted_categories": []
+        }
+      }
+    },
+    {
+      "question": "Analyze infrastructure with SAR radar",
+      "plan": {
+        "mode": "sar",
+        "index": "ndbi",
+        "before_year": null,
+        "after_year": null,
+        "model": "llama3.2:3b",
+        "privacy": {
+          "processed_locally": true,
+          "redacted_categories": []
+        }
+      }
+    }
+  ],
+  "satellite": [
+    {
+      "mode": "optical",
+      "status": "passed",
+      "result": {
+        "intent": "vegetation",
+        "answer": "Vegetation coverage is 21.5% of valid pixels in the selected area. The NDVI mean is 0.160.",
+        "confidence": 1.0,
+        "confidence_kind": "data_quality",
+        "scene": {
+          "id": "S2A_MSIL2A_20250314T054241_N0511_R005_T43QBF_20250314T103620",
+          "datetime": "2025-03-14T05:42:41.024000Z",
+          "cloud_cover": 0.0,
+          "bbox": [
+            72.06277765081033,
+            22.492285747429843,
+            73.15072331054475,
+            23.499415707380248
+          ],
+          "collection": "sentinel-2-l2a"
+        },
+        "statistics": {
+          "index": "ndvi",
+          "mean": 0.1601,
+          "median": 0.1246,
+          "p10": -0.0748,
+          "p90": 0.446,
+          "target_fraction": 0.2146,
+          "valid_fraction": 1.0
+        },
+        "limitations": [
+          "This is a deterministic spectral-index result, not a visual-language model opinion.",
+          "Cloud, shadow, season, mixed pixels, and the 10 m Sentinel-2 resolution can affect the measurement."
+        ],
+        "provenance": {
+          "collection": "sentinel-2-l2a",
+          "time_from": "2025-03-14T05:42:41.024000Z",
+          "time_to": "2025-03-14T05:42:41.024000Z",
+          "mosaicking_order": "fixture",
+          "sources": [
+            {
+              "id": 1,
+              "datetime": "2025-03-14T05:42:41.024000Z",
+              "data_path": "fixture://UI-test-not-real-data"
+            }
+          ],
+          "raster_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "description": "UI fixture, not satellite evidence."
+        }
+      }
+    },
+    {
+      "mode": "change",
+      "status": "passed",
+      "result": {
+        "index": "ndwi",
+        "answer": "The surface-water indication shows increase: mean NDWI changed from -0.205 to -0.164. 23.8% of valid pixels increased and 9.0% decreased beyond the 0.12 threshold.",
+        "confidence": 1.0,
+        "confidence_kind": "data_quality",
+        "before_scene": {
+          "id": "S2B_MSIL2A_20190329T053649_N0500_R005_T43QBF_20221116T054213",
+          "datetime": "2019-03-29T05:36:49.024000Z",
+          "cloud_cover": 0.0,
+          "bbox": [
+            72.06277765081033,
+            22.492285747429843,
+            73.15072331054475,
+            23.499415707380248
+          ],
+          "collection": "sentinel-2-l2a"
+        },
+        "after_scene": {
+          "id": "S2A_MSIL2A_20250314T054241_N0511_R005_T43QBF_20250314T103620",
+          "datetime": "2025-03-14T05:42:41.024000Z",
+          "cloud_cover": 0.0,
+          "bbox": [
+            72.06277765081033,
+            22.492285747429843,
+            73.15072331054475,
+            23.499415707380248
+          ],
+          "collection": "sentinel-2-l2a"
+        },
+        "mean_before": -0.2046,
+        "mean_after": -0.1644,
+        "mean_delta": 0.0402,
+        "gain_fraction": 0.2385,
+        "loss_fraction": 0.0904,
+        "stable_fraction": 0.6711,
+        "valid_fraction": 1.0,
+        "estimated_gain_km2": 0.271,
+        "estimated_loss_km2": 0.103,
+        "limitations": [
+          "Change is derived from spectral-index pixels, not cadastral building counts.",
+          "Different seasons, shadows, atmospheric conditions, and bare soil can create apparent change; inspect both source scenes."
+        ],
+        "before_provenance": {
+          "collection": "sentinel-2-l2a",
+          "time_from": "2019-03-29T05:36:49.024000Z",
+          "time_to": "2019-03-29T05:36:49.024000Z",
+          "mosaicking_order": "fixture",
+          "sources": [
+            {
+              "id": 1,
+              "datetime": "2019-03-29T05:36:49.024000Z",
+              "data_path": "fixture://UI-test-not-real-data"
+            }
+          ],
+          "raster_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "description": "UI fixture, not satellite evidence."
+        },
+        "after_provenance": {
+          "collection": "sentinel-2-l2a",
+          "time_from": "2025-03-14T05:42:41.024000Z",
+          "time_to": "2025-03-14T05:42:41.024000Z",
+          "mosaicking_order": "fixture",
+          "sources": [
+            {
+              "id": 1,
+              "datetime": "2025-03-14T05:42:41.024000Z",
+              "data_path": "fixture://UI-test-not-real-data"
+            }
+          ],
+          "raster_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "description": "UI fixture, not satellite evidence."
+        }
+      }
+    },
+    {
+      "mode": "sar",
+      "status": "passed",
+      "result": {
+        "intent": "infrastructure",
+        "answer": "Strong VV radar backscatter, which can include buildings and other rough structures, covers 48.6% of valid pixels.",
+        "confidence": 1.0,
+        "confidence_kind": "data_quality",
+        "scene": {
+          "id": "S1A_IW_GRDH_1SDV_20250320T010208_20250320T010233_058381_073817_77B2_COG",
+          "datetime": "2025-03-20T01:02:08.316401Z",
+          "cloud_cover": 0.0,
+          "bbox": [
+            71.998161,
+            22.402206,
+            74.767738,
+            24.334948
+          ],
+          "collection": "sentinel-1-grd"
+        },
+        "statistics": {
+          "mean_vv_db": -8.933,
+          "mean_vh_db": -16.909,
+          "mean_vv_vh_difference_db": 7.976,
+          "low_backscatter_fraction": 0.1469,
+          "strong_backscatter_fraction": 0.4865,
+          "valid_fraction": 1.0
+        },
+        "limitations": [
+          "Radar backscatter is not a direct object label: smooth surfaces, soil moisture, geometry, and speckle can affect it.",
+          "Flood or infrastructure conclusions should be cross-checked with optical imagery and multi-date SAR when available."
+        ],
+        "provenance": {
+          "collection": "sentinel-1-grd",
+          "time_from": "2025-03-20T01:02:08.316401Z",
+          "time_to": "2025-03-20T01:02:08.316401Z",
+          "mosaicking_order": "fixture",
+          "sources": [
+            {
+              "id": 1,
+              "datetime": "2025-03-20T01:02:08.316401Z",
+              "data_path": "fixture://UI-test-not-real-data"
+            }
+          ],
+          "raster_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "description": "UI fixture, not satellite evidence."
+        }
+      }
+    }
+  ],
+  "credentials_configured": true
+}

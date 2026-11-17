@@ -1,0 +1,54 @@
+{
+  "frozen_at": "2026-11-07T03:59:41.625958+00:00",
+  "seed": "SatQuery-DW-development-20261107-v1",
+  "stage": "development only; no final-test selection or labels",
+  "source": "https://doi.org/10.1594/PANGAEA.933475",
+  "license": "CC-BY-4.0",
+  "attribution": "Dynamic World Project, National Geographic Society, Google and World Resources Institute; funded in part by Gordon and Betty Moore Foundation.",
+  "script_sha256": "38ab93ee839cbf91494483622280e621aaca435ee67bd75d5076168847962dde",
+  "metadata_sha256": "4aacc1cb27f9699752eb229c7ea7dc48fb78d7026ddd220bf3263c192f38e01f",
+  "archive_sha256": "63bc6c4fefcf6192411a101c8c289701e27c030234ac9059571950ed55760623",
+  "excluded_manifests": {
+    "backend/validation/completion-20261105T230416/manifest.json": "f6adee1897dea46a7d65c8e100ea46fbcb71f6ab09146815ac31cd76c4790ff3",
+    "backend/validation/expanded-geography-20261106T163100Z/development-manifest.json": "020529d2beb5889c7e9bb07c995875e6c2bd5f84e54a5a9eaa3e5b31e244b0ef"
+  },
+  "selection": "Experts only; >=5% built stratum first, otherwise dominant grouped land class; metadata clouds<=5%; sorted SHA256 seed+ID; tile hash mod5=0 validation; otherwise train; 12 validation and 32 training per stratum; every selected centre and prior manifest centre separated by >=100km; no replacement after imagery or model outcomes.",
+  "raster": "Central 256x256 crop at native 10m label grid; retrieve six S2 L2A bands, SCL and dataMask in exact native CRS/transform for labelled acquisition within 15 minutes; verify contributing tile/date. No label-dependent cropping.",
+  "class_mapping": {
+    "0": 255,
+    "1": 3,
+    "2": 2,
+    "3": 0,
+    "4": 255,
+    "5": 0,
+    "6": 2,
+    "7": 1,
+    "8": 0,
+    "9": 0,
+    "10": 255
+  },
+  "mask": "SCL4/5/6/7 and dataMask and finite inputs and labels1/2/3/5/6/7/8/9; flooded vegetation excluded a priori because woody/herbaceous ambiguous; clouds/unmarked ignored.",
+  "support": {
+    "train_pixels_per_class": 100000,
+    "validation_pixels_per_class": 20000,
+    "regions_per_class": 8,
+    "minimum_train_chips": 100,
+    "minimum_validation_chips": 36
+  },
+  "candidates": "One compact U-Net from scratch with existing 60-epoch training recipe; checkpoints20/40/60; select maximum validation mIoU then balanced accuracy. Compare preserved production and prior LCN model on equivalent pixels. Detailed training script must be hashed before fitting.",
+  "gates": {
+    "pixel_accuracy": 0.7,
+    "mean_iou": 0.5,
+    "balanced_accuracy": 0.6,
+    "every_class_iou": 0.25
+  },
+  "metrics": "Accuracy, mIoU, balanced accuracy, macroF1, per-class precision/recall/IoU/confusion, per-region and stratum, region bootstrap95%, exclusions, CPU latency and RSS.",
+  "request_limits": "One request per sample, at most 176; concurrency1; 60s request timeout, no automatic processing retry. Stop on authentication/quota failure. One training-sample feasibility request first.",
+  "limitations": [
+    "Deliberately class-stratified development sample; accuracy is not a global population estimate.",
+    "Expert training annotations are single-rater and may be incomplete; frozen confidence threshold cannot be inferred.",
+    "Four grouped classes cannot validate separate buildings/roads. Flooded vegetation is not validated.",
+    "Prior original ONNX upstream membership remains unknown. DW model itself cannot be evaluated independently on its own training tiles.",
+    "Pilot geographic exclusion must be additionally checked against stored pilot coordinates before acquiring full data."
+  ]
+}

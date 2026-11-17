@@ -20,8 +20,9 @@
 .DS_Store
 *.pem
 backend/.venv/
+backend/.venv-*/
 backend/public/
-backend/**/__pycache__/
+__pycache__/
 .pytest_cache/
 
 # debug
@@ -32,6 +33,8 @@ yarn-error.log*
 
 # local environment
 .env*
+/backend/API_KEY.env
+/backend/KEY.env.pages
 
 # deployment and generated files
 .vercel
@@ -40,3 +43,39 @@ next-env.d.ts
 /.wrangler/
 /outputs/
 /work/
+
+# Local pretrained weights and generated QA artifacts
+/backend/models/*.onnx
+/backend/models/*.download
+/qa-output/
+*.tsbuildinfo
+/backend/data/osm/
+
+# Downloaded public inputs, derived features and task-local Java (keep manifests)
+/backend/validation/public-benchmarks/**/*.zip
+/backend/validation/public-benchmarks/**/*.rar
+/backend/validation/public-benchmarks/**/*.npz
+/backend/validation/public-benchmarks/second/images/
+/backend/validation/public-benchmarks/tools/
+
+# Large re-creatable artifacts: downloaded datasets, archives, checkpoints and
+# feature caches. Reports, manifests and hashes stay tracked.
+/backend/validation/public-benchmarks/
+/backend/validation/public-rsvqa-lr/
+/backend/validation/**/*.zip
+/backend/validation/**/*.joblib
+/backend/validation/**/*.pt
+/backend/validation/**/*.pth
+/backend/validation/**/*.npy
+/backend/validation/**/*.npz
+/backend/validation/**/*.tif
+/backend/validation/**/*.tiff
+/backend/validation/**/*.onnx
+/backend/validation/**/*.pkl
+/backend/validation/**/*.log
+/backend/data/
+/backend/validation/**/training-metadata.json
+/backend/validation/**/*.xlsx
+
+# Personal career notes (demo script, posts, interview prep)
+/career/

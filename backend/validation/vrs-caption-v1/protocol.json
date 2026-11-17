@@ -1,0 +1,19 @@
+{
+  "seed": 20261117,
+  "epochs": 25,
+  "batch_size": 64,
+  "learning_rate": 0.001,
+  "device": "cpu",
+  "split": "Official training images only; deterministic 10% source-parent-group holdout",
+  "selection": "Lowest internal validation token loss; official evaluation captions never opened",
+  "gates": {
+    "BLEU_4": 0.05,
+    "CIDEr": 0.1,
+    "shuffled_image_CIDEr_drop": 0.02,
+    "unique_caption_fraction": 0.1
+  },
+  "feature_manifest_sha256": "a964887b7b76176729229c87e92c8f3cb8b10ff3874bb3fbc5f18508c3ecd144",
+  "script_sha256": "c377557d569523215c64d3a8841cdfbc3c9f60621f4b2911a98b89df3254ca98",
+  "train_images": 18144,
+  "validation_images": 2118
+}

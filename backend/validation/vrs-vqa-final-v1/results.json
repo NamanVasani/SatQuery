@@ -1,0 +1,69 @@
+{
+  "questions": 37409,
+  "exact_match_accuracy": 0.5402443262316555,
+  "per_type": {
+    "object color": {
+      "questions": 3550,
+      "correct": 1672,
+      "accuracy": 0.47098591549295776
+    },
+    "object quantity": {
+      "questions": 6374,
+      "correct": 2501,
+      "accuracy": 0.392375274552871
+    },
+    "object existence": {
+      "questions": 7789,
+      "correct": 6829,
+      "accuracy": 0.8767492617794326
+    },
+    "object position": {
+      "questions": 5828,
+      "correct": 2114,
+      "accuracy": 0.36273164035689776
+    },
+    "object category": {
+      "questions": 5434,
+      "correct": 2547,
+      "accuracy": 0.4687154950312845
+    },
+    "object direction": {
+      "questions": 477,
+      "correct": 199,
+      "accuracy": 0.4171907756813417
+    },
+    "object size": {
+      "questions": 1011,
+      "correct": 503,
+      "accuracy": 0.49752720079129575
+    },
+    "object shape": {
+      "questions": 1423,
+      "correct": 753,
+      "accuracy": 0.5291637385804638
+    },
+    "scene type": {
+      "questions": 3197,
+      "correct": 1386,
+      "accuracy": 0.4335314357209884
+    },
+    "reasoning": {
+      "questions": 902,
+      "correct": 477,
+      "accuracy": 0.5288248337028825
+    },
+    "image": {
+      "questions": 1129,
+      "correct": 1010,
+      "accuracy": 0.8945969884853853
+    },
+    "rural or urban": {
+      "questions": 295,
+      "correct": 219,
+      "accuracy": 0.7423728813559322
+    }
+  },
+  "prediction_sha256": "8efd22586e0c88b7a5575602842abaf6cae5e41497a82267dbec1541b423c89d",
+  "semantic_judge": "Unrun; no authorized cloud judge configured. Exact match is not an equivalent score.",
+  "limitations": "Engineering development gates and public exact-match results do not establish official SIH qualification or sensor-transfer accuracy."
+}

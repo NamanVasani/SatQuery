@@ -1,0 +1,85 @@
+{
+  "evaluated_at": "2026-10-13T11:29:02.895663+00:00",
+  "model_sha256": "3c82806dfe6a582ba26642427ef5533595981ec2bb6d4d3a3c4a3f06ac4753c4",
+  "dataset": "LandCoverAI100",
+  "source": "https://huggingface.co/datasets/isaaccorley/landcoverai/resolve/5cdf9299bd6c1232506cf79373df01f6e6596b50/landcoverai100.zip",
+  "archive_sha256": "bfe5bcf501a54cfd8ebf985346da50be5e8b751d3491812cd0c226b5a3abff41",
+  "license": "CC BY-NC-SA 4.0",
+  "split": "15 images also in the official test split",
+  "images": 15,
+  "image_ids": [
+    "M-34-68-B-a-1-3_44",
+    "N-34-97-C-b-1-2_33",
+    "N-33-139-C-d-2-4_199",
+    "M-33-20-D-c-4-2_22",
+    "N-33-139-C-d-2-2_288",
+    "N-34-106-A-c-1-3_184",
+    "M-33-20-D-c-4-2_70",
+    "N-33-139-C-d-2-2_235",
+    "N-33-139-C-d-2-4_126",
+    "M-34-56-A-b-1-4_243",
+    "N-33-96-D-d-1-1_59",
+    "N-34-106-A-c-1-3_135",
+    "M-34-5-D-d-4-2_267",
+    "M-33-20-D-d-3-3_11",
+    "M-34-77-B-c-2-3_49"
+  ],
+  "official_test_split": {
+    "source": "https://huggingface.co/datasets/dragon7/LandCover.ai/resolve/262c75fbbf77d107f0a8335e9eef1f6234481d08/test.txt",
+    "sha256": "df381ab217cb7bfd526cca4249bc863cb11d8b99edbe6837b086f513fe9c123f",
+    "membership_verified": true
+  },
+  "metrics": {
+    "pixel_accuracy": 0.9538785298665364,
+    "mean_iou": 0.7866376743665893,
+    "class_iou": {
+      "background": 0.9328766983730257,
+      "building": 0.6018032268269535,
+      "woodland": 0.8921750624890492,
+      "water": 0.9284772740670872,
+      "road": 0.5778561100768308
+    },
+    "confusion_matrix": [
+      [
+        2472363,
+        8120,
+        83235,
+        21309,
+        25691
+      ],
+      [
+        3820,
+        19023,
+        14,
+        0,
+        619
+      ],
+      [
+        11167,
+        0,
+        804526,
+        252,
+        945
+      ],
+      [
+        8671,
+        0,
+        99,
+        393744,
+        0
+      ],
+      [
+        15881,
+        14,
+        1520,
+        0,
+        61147
+      ]
+    ]
+  },
+  "limitations": [
+    "This is a 15-image aerial smoke evaluation, not a full benchmark or evidence of Sentinel-2 accuracy.",
+    "Checkpoint training membership has not been independently audited; official split membership cannot prove absence of training leakage.",
+    "No task confidence is calibrated by this evaluation."
+  ]
+}

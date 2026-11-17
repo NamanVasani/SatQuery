@@ -1,0 +1,16 @@
+{
+  "seed": 20261117,
+  "epochs": 60,
+  "batch_size": 512,
+  "learning_rate": 0.001,
+  "selection": "Highest internal development exact-match accuracy; source-parent split of official training only",
+  "gates": {
+    "accuracy": 0.5,
+    "minimum_question_kind_accuracy": 0.2,
+    "shuffled_image_drop": 0.02
+  },
+  "final_vqa_answers_read": false,
+  "metric": "Lowercase trimmed exact match; not the authors' cloud semantic judge",
+  "script_sha256": "a0cfd411e285f9f319facaab510e797f90a47644eff4d983341051750145b1cd",
+  "limitations": "Shared caption inputs have previously been evaluated, but final VQA references are not read by training. Engineering gates are not official SIH qualification."
+}

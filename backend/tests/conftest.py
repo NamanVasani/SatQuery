@@ -1,0 +1,40 @@
+"""Unit tests never depend on an operator's optional regional map cache."""
+import pytest
+
+
+@pytest.fixture(autouse=True)
+def isolate_local_map_index(monkeypatch, tmp_path):
+    monkeypatch.setattr('app.local_osm.MAP_INDEX_PATH', tmp_path / 'not-installed.sqlite')
+    from app.config import Settings
+    monkeypatch.setattr('app.infrastructure.get_settings', lambda: Settings(_env_file=None, ohsome_api_key=None))
+
+
+# Trained weights (ONNX files and the frozen U-Net checkpoint) are kept out of
+# Git. These tests exercise real model inference, so a fresh clone or CI run
+# skips them with a clear reason instead of reporting false failures.
+from pathlib import Path
+
+_MODELS = Path(__file__).resolve().parents[1] / 'models'
+_WEIGHT_TESTS = {
+    'test_caption.py': ['test_caption_has_distinct_model_and_input_provenance', 'test_caption_cannot_invent_acquisition_source_or_date'],
+    'test_change_vqa.py': ['test_normal_sentence_plan_and_distinct_model_provenance', 'test_identical_inputs_do_not_create_a_learned_change_claim', 'test_change_qa_runtime_failure_preserves_measured_difference'],
+    'test_satellite_model.py': ['test_frozen_architecture_normalization_and_predictions_match', 'test_exported_model_retains_frozen_normalization_and_predictions'],
+    'test_upload_pair.py': ['test_pair_measures_known_difference_and_preserves_sources', 'test_pair_upload_endpoint'],
+    'test_vqa.py': ['test_vqa_rejects_untrained_or_unmeasurable_questions', 'test_learned_uploaded_answer_has_distinct_model_and_input_provenance', 'test_vqa_failure_preserves_valid_class_output'],
+    'test_vrs_vqa.py': ['test_aerial_specialist_is_explicit_and_preserves_rgb_workflow', 'test_missing_optional_aerial_head_does_not_hide_valid_classes', 'test_unreferenced_benchmark_tiff_is_question_only_not_geographic_analysis'],
+}
+
+
+def _weights_present() -> bool:
+    onnx = list(_MODELS.glob('*.onnx'))
+    satellite = Path(__file__).resolve().parents[1] / 'validation'
+    return len(onnx) >= 8 and any(satellite.glob('**/*.pt'))
+
+
+def pytest_collection_modifyitems(config, items):
+    if _weights_present():
+        return
+    skip = pytest.mark.skip(reason='trained model weights not installed (kept out of Git); see README')
+    for item in items:
+        if item.originalname in _WEIGHT_TESTS.get(Path(str(item.fspath)).name, []):
+            item.add_marker(skip)

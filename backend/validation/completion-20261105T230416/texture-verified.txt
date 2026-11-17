@@ -1,0 +1,1 @@
+Earth texture: round clipping, longitude, latitude and date-line checks passed

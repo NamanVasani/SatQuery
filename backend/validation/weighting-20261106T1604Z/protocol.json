@@ -1,0 +1,31 @@
+{
+  "frozen_at": "2026-11-06T16:05:41.011613+00:00",
+  "purpose": "Exploratory development ablation prompted by previous validation false positives. Reuses development validation; no independent performance claim. Old final tests excluded.",
+  "dataset": "LandCoverNet v1.0 CC-BY-4.0, 2018 annual labels, existing asset-version/hash provenance retained",
+  "geography": "Reuse original 24 training/12 validation tiles; no cross-split tile movement. Old 18 final tiles excluded. Per tile original chip plus next four v1 SHA256-ranked chips; selection uses no labels. Adjacent chips count as one independent region.",
+  "scene": "Clearest existing reference chip SCL4/5/6/7 date, same date for all additional chips; absent date excluded without substitution. Native 10m CRS/transform checks and consensus>=90 mask unchanged.",
+  "preprocessing": "Existing six reflectance bands DN/10000 clipped0..1 plus NDVI/NDWI/NDBI; same valid pixels and four-class labels. No changed mask based on outcomes.",
+  "candidates": [
+    "HistGradientBoosting150 depth31 lr.1 L2=1 no early stopping; weights=native train class count / sampled train class count",
+    "Same model; square-root of native/sampled ratio"
+  ],
+  "training": "seed20261106, up to1024 pixels/class/chip sampled without replacement, train only. At most two prespecified candidates.",
+  "selection": "Highest validation mIoU, then balanced accuracy. Same acceptance gates. At most two candidates, no post-outcome changes. If all gates pass, freeze new untouched geographically separated final test before one evaluation.",
+  "gates": {
+    "accuracy": 0.7,
+    "mean_iou": 0.5,
+    "balanced_accuracy": 0.6,
+    "min_class_iou": 0.25,
+    "train_class_support": 5000,
+    "validation_class_support": 2000,
+    "train_regions_per_class": 3,
+    "validation_regions_per_class": 2
+  },
+  "limitations": [
+    "Validation geography reused for development, not independent final evidence.",
+    "Four-group spectral classifier cannot validate five original DL classes or individual buildings/roads.",
+    "If qualified later, six-band operational integration is mandatory; RGB upload behavior cannot silently use six-band inputs.",
+    "Global class weights approximate native prevalence; per-chip sampling can still bias within-class geography."
+  ],
+  "experiment": "training-prevalence-v1"
+}

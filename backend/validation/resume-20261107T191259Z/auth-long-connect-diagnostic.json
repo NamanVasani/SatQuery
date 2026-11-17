@@ -1,0 +1,7 @@
+{
+  "connect_timeout_seconds": 30,
+  "read_timeout_seconds": 10,
+  "attempts": 1,
+  "error": "ConnectTimeout",
+  "seconds": 32.801
+}

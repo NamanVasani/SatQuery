@@ -1,0 +1,100 @@
+{
+  "Test": {
+    "accuracy": 0.6886559492012296,
+    "macro_type_accuracy": 0.5973260522268427,
+    "per_type": {
+      "change_or_not": {
+        "total": 13882,
+        "correct": 11482,
+        "accuracy": 0.827114248667339
+      },
+      "increase_or_not": {
+        "total": 4600,
+        "correct": 3508,
+        "accuracy": 0.7626086956521739
+      },
+      "decrease_or_not": {
+        "total": 4658,
+        "correct": 3493,
+        "accuracy": 0.7498926577930443
+      },
+      "smallest_change": {
+        "total": 2904,
+        "correct": 834,
+        "accuracy": 0.2871900826446281
+      },
+      "largest_change": {
+        "total": 2904,
+        "correct": 1497,
+        "accuracy": 0.515495867768595
+      },
+      "change_to_what": {
+        "total": 2991,
+        "correct": 1688,
+        "accuracy": 0.5643597459043798
+      },
+      "change_ratio": {
+        "total": 1936,
+        "correct": 700,
+        "accuracy": 0.3615702479338843
+      },
+      "change_ratio_types": {
+        "total": 5811,
+        "correct": 4128,
+        "accuracy": 0.710376871450697
+      }
+    },
+    "questions": 39686,
+    "qualified": true,
+    "prediction_sha256": "5ea8759d66fe633b8748ad8453500a4073ef958e67a76a54ec2b289cb2c923c5"
+  },
+  "Test2": {
+    "accuracy": 0.6410619925248099,
+    "macro_type_accuracy": 0.5997330584414747,
+    "per_type": {
+      "change_or_not": {
+        "total": 5126,
+        "correct": 4236,
+        "accuracy": 0.8263753413968006
+      },
+      "increase_or_not": {
+        "total": 1805,
+        "correct": 1386,
+        "accuracy": 0.7678670360110803
+      },
+      "decrease_or_not": {
+        "total": 1754,
+        "correct": 1340,
+        "accuracy": 0.7639680729760547
+      },
+      "smallest_change": {
+        "total": 2904,
+        "correct": 861,
+        "accuracy": 0.2964876033057851
+      },
+      "largest_change": {
+        "total": 2904,
+        "correct": 1485,
+        "accuracy": 0.5113636363636364
+      },
+      "change_to_what": {
+        "total": 2991,
+        "correct": 1693,
+        "accuracy": 0.5660314276161819
+      },
+      "change_ratio": {
+        "total": 1936,
+        "correct": 697,
+        "accuracy": 0.3600206611570248
+      },
+      "change_ratio_types": {
+        "total": 11616,
+        "correct": 8198,
+        "accuracy": 0.7057506887052342
+      }
+    },
+    "questions": 31036,
+    "qualified": true,
+    "prediction_sha256": "a03ebf5589f2e95408944b6c058d47480f348183b3392c808a7dc40ec4239f2f"
+  }
+}

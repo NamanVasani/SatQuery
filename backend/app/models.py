@@ -1,8 +1,8 @@
 from __future__ import annotations
 
 from datetime import date, datetime
-from typing import Optional
-from pydantic import BaseModel, Field, model_validator
+from typing import Literal, Optional
+from pydantic import AwareDatetime, BaseModel, Field, model_validator
 
 class SearchParams(BaseModel):
     west: float = Field(ge=-180, le=180)
@@ -19,6 +19,10 @@ class SearchParams(BaseModel):
             raise ValueError("Bounding box must satisfy west < east and south < north")
         if self.date_from > self.date_to:
             raise ValueError("date_from must be on or before date_to")
+        if (self.date_to - self.date_from).days > 366:
+            raise ValueError("Observation window cannot exceed 366 days")
+        if self.east - self.west > 2 or self.north - self.south > 2:
+            raise ValueError("Area of interest cannot exceed 2 degrees per axis")
         return self
 
     @property
@@ -27,19 +31,266 @@ class SearchParams(BaseModel):
     def interval(self) -> str: return f"{self.date_from.isoformat()}T00:00:00Z/{self.date_to.isoformat()}T23:59:59Z"
 
 class Scene(BaseModel):
-    id: str
-    datetime: datetime
-    cloud_cover: float
-    bbox: list[float]
+    id: str = Field(min_length=1)
+    datetime: AwareDatetime
+    cloud_cover: float = Field(ge=0, le=100)
+    bbox: list[float] = Field(min_length=4, max_length=4)
     collection: str = "sentinel-2-l2a"
+
+    @model_validator(mode="after")
+    def validate_bbox(self):
+        west,south,east,north=self.bbox
+        if not (-180<=west<east<=180 and -90<=south<north<=90):
+            raise ValueError("Scene has invalid geographic bounds")
+        return self
+
+class ProcessingSource(BaseModel):
+    id: int
+    datetime: datetime
+    data_path: str = Field(min_length=1, max_length=2048)
+    cloud_cover: Optional[float] = Field(default=None, ge=0, le=100)
+
+class ProcessingProvenance(BaseModel):
+    collection: Literal["sentinel-2-l2a", "sentinel-1-grd"]
+    time_from: datetime
+    time_to: datetime
+    mosaicking_order: str
+    sources: list[ProcessingSource]
+    raster_sha256: str = Field(pattern="^[a-f0-9]{64}$")
+    description: str = "Contributing tiles selected per valid pixel; catalogue scene is a search reference."
 
 class ImageRequest(SearchParams):
     width: int = Field(default=512)
     height: int = Field(default=512)
     scene_id: Optional[str] = None
+    render: Literal["true_color", "ndvi", "ndwi", "ndbi"] = "true_color"
 
     @model_validator(mode="after")
     def validate_size(self):
-        if self.width not in (512, 1024) or self.height not in (512, 1024):
-            raise ValueError("width and height must be 512 or 1024")
+        if self.width not in (256, 512, 1024) or self.height not in (256, 512, 1024):
+            raise ValueError("width and height must be 256, 512, or 1024")
         return self
+
+class RasterMetadata(BaseModel):
+    filename: str
+    driver: str
+    width: int
+    height: int
+    band_count: int
+    data_types: list[str]
+    crs: Optional[str]
+    bounds: list[float]
+    has_georeferencing: bool
+    size_bytes: int
+
+SpectralIndex = Literal["ndvi", "ndwi", "ndbi"]
+
+class SpectralAnalysisRequest(ImageRequest):
+    question: str = Field(min_length=3, max_length=500)
+    analysis_index: Optional[SpectralIndex] = None
+
+class IndexStatistics(BaseModel):
+    index: SpectralIndex
+    mean: float
+    median: float
+    p10: float
+    p90: float
+    target_fraction: float
+    valid_fraction: float
+    target_threshold: float = 0.10
+    units: str = "dimensionless index; fractions among valid pixels"
+    valid_pixels: int = 0
+    total_pixels: int = 0
+
+class SpectralAnalysisResponse(BaseModel):
+    intent: Literal["vegetation", "water", "built_up"]
+    answer: str
+    confidence: float
+    confidence_kind: str = "data_quality"
+    scene: Scene
+    provenance: ProcessingProvenance
+    statistics: IndexStatistics
+    limitations: list[str]
+
+class ChangeRequest(BaseModel):
+    west: float = Field(ge=-180, le=180)
+    south: float = Field(ge=-90, le=90)
+    east: float = Field(ge=-180, le=180)
+    north: float = Field(ge=-90, le=90)
+    before_from: date
+    before_to: date
+    after_from: date
+    after_to: date
+    max_cloud_cover: float = Field(default=30, ge=0, le=100)
+    index: SpectralIndex = "ndbi"
+    threshold: float = Field(default=0.12, ge=0.01, le=0.5)
+    width: int = Field(default=512)
+    height: int = Field(default=512)
+
+    @model_validator(mode="after")
+    def validate_change_request(self):
+        if self.west >= self.east or self.south >= self.north:
+            raise ValueError("Bounding box must satisfy west < east and south < north")
+        if self.east - self.west > 2 or self.north - self.south > 2:
+            raise ValueError("Area of interest cannot exceed 2 degrees per axis")
+        if self.before_from > self.before_to or self.after_from > self.after_to:
+            raise ValueError("Each observation window must have a valid date order")
+        if (self.before_to - self.before_from).days > 366 or (self.after_to - self.after_from).days > 366:
+            raise ValueError("Each observation window cannot exceed 366 days")
+        if self.before_to >= self.after_from:
+            raise ValueError("The before period must end before the after period starts")
+        if self.width not in (256, 512, 1024) or self.height not in (256, 512, 1024):
+            raise ValueError("Change analysis dimensions must be 256, 512, or 1024")
+        return self
+
+    @property
+    def bbox(self) -> list[float]:
+        return [self.west, self.south, self.east, self.north]
+
+    def search_params(self, period: Literal["before", "after"]) -> SearchParams:
+        return SearchParams(
+            west=self.west,
+            south=self.south,
+            east=self.east,
+            north=self.north,
+            date_from=self.before_from if period == "before" else self.after_from,
+            date_to=self.before_to if period == "before" else self.after_to,
+            max_cloud_cover=self.max_cloud_cover,
+        )
+
+class ChangeAnalysisResponse(BaseModel):
+    index: SpectralIndex
+    answer: str
+    confidence: float
+    confidence_kind: str = "data_quality"
+    before_scene: Scene
+    after_scene: Scene
+    before_provenance: ProcessingProvenance
+    after_provenance: ProcessingProvenance
+    mean_before: float
+    mean_after: float
+    mean_delta: float
+    gain_fraction: float
+    loss_fraction: float
+    stable_fraction: float
+    valid_fraction: float
+    estimated_gain_km2: float
+    estimated_loss_km2: float
+    limitations: list[str]
+
+class InfrastructureHistoryRequest(BaseModel):
+    west: float = Field(ge=-180, le=180)
+    south: float = Field(ge=-90, le=90)
+    east: float = Field(ge=-180, le=180)
+    north: float = Field(ge=-90, le=90)
+    year_from: int = Field(default=2017, ge=2008, le=2026)
+    year_to: int = Field(default=2026, ge=2008, le=2026)
+
+    @model_validator(mode="after")
+    def validate_history_request(self):
+        if self.west >= self.east or self.south >= self.north:
+            raise ValueError("Bounding box must satisfy west < east and south < north")
+        if self.east - self.west > 0.25 or self.north - self.south > 0.25:
+            raise ValueError("Infrastructure history is limited to 0.25 degrees per axis")
+        if self.year_from > self.year_to:
+            raise ValueError("year_from must not be later than year_to")
+        return self
+
+    @property
+    def bbox(self) -> list[float]:
+        return [self.west, self.south, self.east, self.north]
+
+class InfrastructureYear(BaseModel):
+    year: int
+    building_count: int
+    building_area_km2: float
+    road_length_km: float
+    shop_count: int
+    amenity_count: int
+
+class InfrastructureHistoryResponse(BaseModel):
+    source: str = "OpenStreetMap history via ohsome API"
+    provider_url: str = "https://api.ohsome.org/v1"
+    retrieved_at: Optional[str] = None
+    attribution: str = "© OpenStreetMap contributors"
+    records: list[InfrastructureYear]
+    limitations: list[str]
+
+class InfrastructureFeaturesRequest(BaseModel):
+    west: float = Field(ge=-180, le=180)
+    south: float = Field(ge=-90, le=90)
+    east: float = Field(ge=-180, le=180)
+    north: float = Field(ge=-90, le=90)
+
+    @model_validator(mode="after")
+    def validate_feature_request(self):
+        if self.west >= self.east or self.south >= self.north:
+            raise ValueError("Bounding box must satisfy west < east and south < north")
+        if self.east - self.west > 0.04 + 1e-10 or self.north - self.south > 0.04 + 1e-10:
+            raise ValueError("Detailed infrastructure is limited to 0.04 degrees per axis")
+        return self
+
+    @property
+    def bbox(self) -> list[float]:
+        return [self.west, self.south, self.east, self.north]
+
+class InfrastructureFeaturesResponse(BaseModel):
+    type: Literal["FeatureCollection"] = "FeatureCollection"
+    features: list[dict]
+    feature_count: int
+    truncated: bool
+    attribution: str = "© OpenStreetMap contributors"
+    source_updated_at: Optional[str] = None
+    provider_url: str = "https://overpass-api.de/api/interpreter"
+    retrieved_at: Optional[str] = None
+    source_kind: Literal['overpass','local_extract'] = 'overpass'
+    source_name: str = 'Overpass API'
+    source_sha256: Optional[str] = None
+
+class SarAnalysisRequest(ImageRequest):
+    question: str = Field(default="Analyze radar backscatter", min_length=3, max_length=500)
+    analysis_index: Optional[SpectralIndex] = None
+
+class SarStatistics(BaseModel):
+    mean_vv_db: float
+    mean_vh_db: float
+    mean_vv_vh_difference_db: float
+    low_backscatter_fraction: float
+    strong_backscatter_fraction: float
+    valid_fraction: float
+
+class SarAnalysisResponse(BaseModel):
+    intent: Literal["surface_water", "infrastructure", "general_backscatter"]
+    answer: str
+    confidence: float
+    confidence_kind: str = "data_quality"
+    scene: Scene
+    provenance: ProcessingProvenance
+    statistics: SarStatistics
+    limitations: list[str]
+
+
+class LandcoverClass(BaseModel):
+    id: int
+    label: str
+    fraction: float
+    color: str
+
+
+class LandcoverAnalysisResponse(BaseModel):
+    answer: str
+    model: str
+    model_sha256: str
+    model_source: str
+    classes: list[LandcoverClass]
+    valid_fraction: float
+    source_sha256: str
+    scene: Optional[Scene] = None
+    provenance: Optional[ProcessingProvenance] = None
+    raster: Optional[RasterMetadata] = None
+    preview_png: str
+    mask_png: str
+    preview_sha256: str
+    mask_sha256: str
+    preprocessing: str
+    limitations: list[str]

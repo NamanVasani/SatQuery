@@ -1,0 +1,4 @@
+  PID  PPID    RSS  %CPU     ELAPSED COMM
+  892   864  18976   0.0 02-15:00:48 /Applications/Ollama.app/Contents/Resources/ollama
+28081 28061 302144   0.0       53:22 node
+29813 20684  17920   0.0       26:33 /opt/homebrew/Cellar/python@3.11/3.11.15_3/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python

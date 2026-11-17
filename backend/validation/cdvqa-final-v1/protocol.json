@@ -1,0 +1,12 @@
+{
+  "checkpoint_sha256": "14a98213e8c24cd62d0f7b500abbc2877fc079bc6b29e3523a955ea1e0cb8fa3",
+  "export_metadata_sha256": "e8e90d80c0e63e47e6297660198c1e4850080c9dc2eb8761a6b46af8ed274b10",
+  "script_sha256": "23c13a5ac5f0a247e9cc92e473ade59009fd08ae4ff59cd3e46fc3399be2cf69",
+  "gates": {
+    "accuracy": 0.6,
+    "macro_type_accuracy": 0.45,
+    "minimum_type_accuracy": 0.2
+  },
+  "cohorts": "Test and Test2 share 968 image pairs; report separately, never as independent images",
+  "test_based_tuning": false
+}

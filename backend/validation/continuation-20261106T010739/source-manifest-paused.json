@@ -1,0 +1,112 @@
+[
+  {
+    "file": ".gitignore",
+    "before_sha256": "d3e8f83d2876f86f956398889ed4f4d77d313efb3618d3d13fb96c6b950ff34a",
+    "after_sha256": "dda9f8b1723bba34667f55e389fc3b2068ce82a2d1e928ba92b0c67ef5f64f8f"
+  },
+  {
+    "file": ".oxlintrc.json",
+    "before_sha256": "1a7aa1c7d83b05939e4e697eed9316224caea8958c4ad12837f8be740c13a47d",
+    "after_sha256": "4ee92bafb5e37c6432565089646c07f5c05950708e0865f439b20a19e511f464"
+  },
+  {
+    "file": "backend/app/infrastructure.py",
+    "before_sha256": "711beaf28a7591fce5b8472595494f8674a72877fc0d4497bd204f015a074b0d",
+    "after_sha256": "495bb58d41517172570b1903cc0150613eab0ee4360f1b185ea4a4d0ab8f09b8"
+  },
+  {
+    "file": "backend/app/landcover.py",
+    "before_sha256": "633c2594ef733718888186c689b6ac352ab4cb2942b628afdc94f03959d1deac",
+    "after_sha256": "c64576a7dfd80eeaf71dc7427b1e7adc0f4ad50393cce7bd781c8fa529195094"
+  },
+  {
+    "file": "backend/app/local_osm.py",
+    "before_sha256": null,
+    "after_sha256": "5e8400d0947d14cf9bde2baa55c194604520f85133d649411e29bdc6f426645e"
+  },
+  {
+    "file": "backend/app/main.py",
+    "before_sha256": "dcec9c7fcfd4891ca97aafb0a0b1b5417f8c4d1f59520f8787e2569707091467",
+    "after_sha256": "04179e2fc5f8d0c0733e0ddc7ece06757b678fc8ce867bc3e5bd42d72ee5c138"
+  },
+  {
+    "file": "backend/app/models.py",
+    "before_sha256": "ea6266331209fe0035940e3ad4eaaca002d149e4373dde32f3cf1525bfbc0917",
+    "after_sha256": "df74c2a5b81db37c21506a70574e6fe9b9e6fb3f234dd9737629fbc1e2979a46"
+  },
+  {
+    "file": "backend/requirements-maps.txt",
+    "before_sha256": null,
+    "after_sha256": "acc9532a402d800610601d19f3b23d12222990c6eaa7a6835ccfda2c3c453185"
+  },
+  {
+    "file": "backend/tests/conftest.py",
+    "before_sha256": null,
+    "after_sha256": "5caf219bfe0018478e2a70325b18d407fee6b968bbe5e6734a0a2cf48f145df7"
+  },
+  {
+    "file": "backend/tests/test_alpha_nodata.py",
+    "before_sha256": null,
+    "after_sha256": "c14a4581d46f4c8dfb188584f187129b6d813336903b08ec658e342c839c8ac0"
+  },
+  {
+    "file": "backend/tests/test_local_maps.py",
+    "before_sha256": null,
+    "after_sha256": "b46ac5c80c736b69fbba76077213eadbadebe012b5e5d5cd711cdd7a5098f0e9"
+  },
+  {
+    "file": "components/aoi-map.tsx",
+    "before_sha256": "bc0e75064956732a5a9fbc6205bfbda7269dfba1dfe55d932c105fb77dc42eda",
+    "after_sha256": "8f9af82663dd15da3aa2bf12bf431d79708d556871aa573b4b0cf6355068bcc2"
+  },
+  {
+    "file": "components/satquery-provider.tsx",
+    "before_sha256": "c496a6be6a43bdce0ff3cd62290919428d93fff96f0b67f38fe5aaf22daa9c12",
+    "after_sha256": "af165aa27b82b743f470705a9463e92020474eb0d08673d06e978670dbf7bd60"
+  },
+  {
+    "file": "scripts/browser_qa.py",
+    "before_sha256": "0f6db1ed35b1d0623fe62fee02a44770943ecf44c33a890400125c5576d3a382",
+    "after_sha256": "6b24b166cf9112fdc95eb2d177316b5b7fecb95f26c1d6cf8901a6efa117b442"
+  },
+  {
+    "file": "scripts/diagnose_map_access.py",
+    "before_sha256": null,
+    "after_sha256": "1ced7e88541bb3441e23061ccea38fa295913c419f3c4ceed08bf38bedbe8e3f"
+  },
+  {
+    "file": "scripts/external_spacenet.py",
+    "before_sha256": null,
+    "after_sha256": "c9b18fb519da5f68a3a8f17823f8e69cd70cb9cd72afe83dc9de3871610abb7f"
+  },
+  {
+    "file": "scripts/live_browser.py",
+    "before_sha256": "3da09d5fadff568708b01078f915a9923b0841ef5f1507d26aeffb6dc26dadb2",
+    "after_sha256": "723d2bb31d96d0f4f7d55a5647486111dba4195a291fe5c28f2f19ebc33e5ba4"
+  },
+  {
+    "file": "scripts/live_maps.py",
+    "before_sha256": null,
+    "after_sha256": "5c187dc5f54ae4562c729e2b78f7aae276730efeefae1390ba5041f89d3a94fb"
+  },
+  {
+    "file": "scripts/public_data_catalogues.py",
+    "before_sha256": null,
+    "after_sha256": "bdcf8ca154e4a220a6ee5b325360e453bffb324cb3497a5b0390940b28c69d36"
+  },
+  {
+    "file": "scripts/requirements_inventory.py",
+    "before_sha256": "cc4b5e0a429620e76b44ffe2864ba7e8fd58458c6f89587e5132be8e1de33021",
+    "after_sha256": "00f98a1f29f5b718869ff677f0df1363db871b87d75b41dcb1a1ea0741187744"
+  },
+  {
+    "file": "scripts/setup_maps.py",
+    "before_sha256": null,
+    "after_sha256": "f56ef7147e67cc61cf53605147b4eb73b6cc42088df599369e754d9b317485a7"
+  },
+  {
+    "file": "tsconfig.json",
+    "before_sha256": "81aca06cd76be09d9b65c7dff6a031c38664263b506ea792a28f36b17be25f2a",
+    "after_sha256": "1e7fea334f24b67225531b77fd090c2e732baf783f41f902b54178da0b49f660"
+  }
+]

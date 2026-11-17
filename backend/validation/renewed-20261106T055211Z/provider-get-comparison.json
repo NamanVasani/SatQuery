@@ -1,0 +1,23 @@
+[
+  {
+    "check": "history_get_buildings",
+    "url": "https://api.ohsome.org/v1/elements/count",
+    "params": {
+      "bboxes": "72.5131,22.9787,72.6431,23.0853",
+      "time": "2019-01-01/2025-01-01/P1Y",
+      "filter": "building=* and building!=no and geometry:polygon"
+    },
+    "error": "ReadTimeout",
+    "seconds": 35.36926391700399
+  },
+  {
+    "check": "overpass_small_view",
+    "url": "https://overpass-api.de/api/interpreter",
+    "params": {
+      "data": "[out:json][timeout:8][maxsize:33554432];(nwr[\"building\"][\"building\"!=\"no\"](51.511,-0.130,51.513,-0.128);nwr[\"shop\"](51.511,-0.130,51.513,-0.128);nwr[\"amenity\"](51.511,-0.130,51.513,-0.128);nwr[\"healthcare\"](51.511,-0.130,51.513,-0.128);way[\"highway\"](51.511,-0.130,51.513,-0.128);)->.all;(node.all;way.all;);out body geom 5001;rel.all;out tags center 5001;"
+    },
+    "status": 502,
+    "payload": "# 502 Gateway Timeout\n\nThis Overpass API server is currently at capacity. All query workers are busy\nand the request queue is full.\n\n## What to do\n\nRetry your request using exponential backoff: wait a short interval, then retry.\nIf the request fails again, double the wait time and retry again.\n\n## For heavy or automated use\n\nThis public endpoint is intended for browser-based and human-operated tools.\nFor automated or high-volume use, run a local Overpass API instance:\n\nhttps://github.com/b1tw153/Overpass-API/blob/main/README.md\n",
+    "seconds": 0.4791816660144832
+  }
+]

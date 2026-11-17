@@ -1,0 +1,26 @@
+{
+  "seed": 20261117,
+  "epochs": 25,
+  "batch_size": 64,
+  "learning_rate": 0.001,
+  "device": "cpu",
+  "split": "Official training images only; deterministic 10% source-parent-group holdout",
+  "selection": "Lowest internal validation token loss; official evaluation captions never opened",
+  "integrity_correction": "Exclude training copies byte-identical to evaluation inputs; v1 result invalidated; model, epochs and gates unchanged",
+  "excluded_training_images": [
+    "00708_0000.png",
+    "01048_0000.png",
+    "03762_0000.png",
+    "04818_0000.png"
+  ],
+  "gates": {
+    "BLEU_4": 0.05,
+    "CIDEr": 0.1,
+    "shuffled_image_CIDEr_drop": 0.02,
+    "unique_caption_fraction": 0.1
+  },
+  "feature_manifest_sha256": "a964887b7b76176729229c87e92c8f3cb8b10ff3874bb3fbc5f18508c3ecd144",
+  "script_sha256": "895b1a41f0a1174897a26d7d25785f5c5e6aa59c21fb6da730ef10b08fdfb803",
+  "train_images": 18140,
+  "validation_images": 2118
+}

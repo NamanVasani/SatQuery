@@ -1,0 +1,38 @@
+{
+  "recorded_at": "2026-11-05T19:21:40.300502+00:00",
+  "task_complete": false,
+  "functional": "Core local research workflows verified; live current Overpass details and Firefox engine remain blocked",
+  "scientific": "Frozen independent training/comparison/final evaluation completed; no candidate qualified; original model preserved",
+  "external_blockers": [
+    "FOSSGIS Overpass406; Private.coffee and kumi timeouts",
+    "Protected Firefox macOS sandbox/framebuffer launch failure"
+  ],
+  "scientific_gaps": [
+    "Failed rare-class validation support and accuracy/IoU gates",
+    "No additional independent dataset evaluation",
+    "Unknown upstream original model training membership"
+  ],
+  "modified_source_files": 40,
+  "backend_tests": 173,
+  "browser_fixture_engines_passed": [
+    "chromium",
+    "webkit"
+  ],
+  "real_api_checks_passed": 13,
+  "real_browser_modes_passed": [
+    "current",
+    "change",
+    "sar",
+    "landcover",
+    "uploads"
+  ],
+  "planner_evaluation_all_pass": 30,
+  "npm_advisories": 0,
+  "python_osv_vulnerable_packages": 0,
+  "ports": {
+    "frontend": 3000,
+    "api": 8004,
+    "ollama": 11434
+  },
+  "production_model_sha256": "3c82806dfe6a582ba26642427ef5533595981ec2bb6d4d3a3c4a3f06ac4753c4"
+}

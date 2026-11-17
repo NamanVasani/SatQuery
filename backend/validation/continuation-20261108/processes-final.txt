@@ -1,0 +1,6 @@
+ 1046   995 namanvasani      01:53:35 /Applications/Ollama.app/Contents/Resources/ollama serve
+ 5471  5451 namanvasani         26:27 node /Users/namanvasani/Desktop/PROJECT/SatQuery-AI/node_modules/.bin/vinext dev --port 3000
+ 5472  5471 namanvasani         26:26 /Users/namanvasani/Desktop/PROJECT/SatQuery-AI/node_modules/@cloudflare/workerd-darwin-arm64/bin/workerd serve --binary --experimental --socket-addr=entry=127.0.0.1:0 --external-addr=loopback=127.0.0.1:49813 --control-fd=3 - --inspector-addr=127.0.0.1:0 --debug-port=127.0.0.1:0
+ 5473  4765 namanvasani         25:55 /opt/homebrew/Cellar/python@3.11/3.11.15_3/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python run.py
+ 6390  4765 namanvasani         00:00 /bin/zsh -lc ps -axo pid,ppid,user,etime,command | rg 'SatQuery-AI|final_remaining.py|final_experiment.py|recover_final_cdse.py|develop_dynamicworld.py|uvicorn|ollama serve|python.*run.py|vite' > backend/validation/continuation-20261108/processes-final.txt\012lsof -nP -iTCP:3000 -iTCP:8004 -iTCP:11434 -sTCP:LISTEN > backend/validation/continuation-20261108/services-final.txt
+ 6399  6390 namanvasani         00:00 rg SatQuery-AI|final_remaining.py|final_experiment.py|recover_final_cdse.py|develop_dynamicworld.py|uvicorn|ollama serve|python.*run.py|vite

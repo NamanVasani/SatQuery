@@ -1,0 +1,20 @@
+{
+  "scripts/expand_landcover_training.py": "73166f46ba0198f75965c5fd76fe911fdedbcf9257bcd9efb8fce30d9f95d228",
+  "scripts/develop_expanded_satellite_unet.py": "fca9541332c976d515e8c507e377bf0ee24b460ba7fff76205fafdfd4879bce4",
+  "scripts/supplement_expanded_satellite_unet.py": "09b18672b24f334c59d1e2071bdb7d6efd712029f4ad8d4f3bd709828c4ac334",
+  "scripts/test_expand_landcover_training.py": "50e18514e2fecd05dcb6c790fa8d75f714f900a6f6b026f690929f38ff1ce685",
+  "backend/validation/expanded-geography-20261106T163100Z/baseline/expand_landcover_training.frozen.py": "05a047ccfb7381837f5e618a72d3aad32edbaa7e868f90691524400c7a82fc3b",
+  "backend/validation/expanded-geography-20261106T163100Z/protocol.json": "6eab38251a49f5a6daaff86d2530bf97e8476621be321388e7fc3c95d11a0872",
+  "backend/validation/expanded-geography-20261106T163100Z/training-protocol.json": "38002a105472b884e0e801255d07b13ba431935086e5e1b9e74ceffec4fe2cd0",
+  "backend/validation/expanded-geography-20261106T163100Z/development-manifest.json": "020529d2beb5889c7e9bb07c995875e6c2bd5f84e54a5a9eaa3e5b31e244b0ef",
+  "backend/validation/expanded-geography-20261106T163100Z/dataset.json": "c9581dc2be0dd2ca8cf4d81b308ebad626de8280fd3aa6e7b9191a76f717c311",
+  "backend/validation/expanded-geography-20261106T163100Z/training.json": "871cc42695dd9fad439b75de93e149d4500516c1172abf403f683a68e5e02f96",
+  "backend/validation/expanded-geography-20261106T163100Z/results.json": "392c6929750669bb28f63f8a5771ac9977d0faa3f7e7ee493e34b47fd21a05bb",
+  "backend/validation/expanded-geography-20261106T163100Z/supplement.json": "94bf3336dee8cc4ccd6017bdb8905e43b8e1e036632949428801ddf80f54b9f5",
+  "backend/validation/expanded-geography-20261106T163100Z/epoch-20.pt": "a8088f324f0744bee395cea4cb5f58084af2d3907e2855327cc9df1b10310598",
+  "backend/validation/expanded-geography-20261106T163100Z/epoch-40.pt": "2682b86e79f4175cdcb5747e55b77197f1cbcb3541d02b958faa35d142b25e54",
+  "backend/validation/expanded-geography-20261106T163100Z/epoch-60.pt": "3f215e1134c39d6269c33dcf000c60594fd50375366b3c06316d25fa45c4e1f1",
+  "backend/validation/unet-20261106T162400Z/results.json": "6863abc4128ec7aae66dcf88fc0d15647dba531f31e031debd6fc654dee5319c",
+  "backend/validation/weighting-20261106T1604Z/supplement.json": "08edf3d5702050d80349de7027c6a72bbf0a5621fbc8e3d67df46013dacc2bc8",
+  "backend/models/landcover.onnx": "3c82806dfe6a582ba26642427ef5533595981ec2bb6d4d3a3c4a3f06ac4753c4"
+}

@@ -1,0 +1,3385 @@
+{
+  "at": "2026-11-06T06:16:13.519375+00:00",
+  "previous_sha256": "f6adee1897dea46a7d65c8e100ea46fbcb71f6ab09146815ac31cd76c4790ff3",
+  "protocol_sha256": "d321eae96662c368be4adc34f5b43bc50eb6669528e1e7125bd083e2a958af69",
+  "samples": [
+    {
+      "region": "af",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/37NGE/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/37NGE/18/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/37NGE/18/37NGE_18_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        41.53124705844023,
+        3.676339332155191
+      ],
+      "bounds_wgs84": [
+        41.51969914053186,
+        3.664737830467587,
+        41.5427949763486,
+        3.6879408338427955
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/37NGE/18/S2/37NGE_18_20180101/"
+      ]
+    },
+    {
+      "region": "af",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/37NGE/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/37NGE/27/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/37NGE/27/37NGE_27_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        41.53124705844023,
+        3.676339332155191
+      ],
+      "bounds_wgs84": [
+        41.51969914053186,
+        3.664737830467587,
+        41.5427949763486,
+        3.6879408338427955
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/37NGE/27/S2/37NGE_27_20180101/"
+      ]
+    },
+    {
+      "region": "af",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/37NGE/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/37NGE/28/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/37NGE/28/37NGE_28_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        41.53124705844023,
+        3.676339332155191
+      ],
+      "bounds_wgs84": [
+        41.51969914053186,
+        3.664737830467587,
+        41.5427949763486,
+        3.6879408338427955
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/37NGE/28/S2/37NGE_28_20180101/"
+      ]
+    },
+    {
+      "region": "af",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/37NGE/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/37NGE/23/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/37NGE/23/37NGE_23_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        41.53124705844023,
+        3.676339332155191
+      ],
+      "bounds_wgs84": [
+        41.51969914053186,
+        3.664737830467587,
+        41.5427949763486,
+        3.6879408338427955
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/37NGE/23/S2/37NGE_23_20180101/"
+      ]
+    },
+    {
+      "region": "af",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/37NGE/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/37NGE/03/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/37NGE/03/37NGE_03_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        41.53124705844023,
+        3.676339332155191
+      ],
+      "bounds_wgs84": [
+        41.51969914053186,
+        3.664737830467587,
+        41.5427949763486,
+        3.6879408338427955
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/37NGE/03/S2/37NGE_03_20180101/"
+      ]
+    },
+    {
+      "region": "af",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/33LUD/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/33LUD/10/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/33LUD/10/33LUD_10_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        13.392246373408055,
+        -14.616019578094548
+      ],
+      "bounds_wgs84": [
+        13.380281727604803,
+        -14.627670089297448,
+        13.404211019211306,
+        -14.604369066891648
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/33LUD/10/S2/33LUD_10_20180103/"
+      ]
+    },
+    {
+      "region": "af",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/33LUD/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/33LUD/00/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/33LUD/00/33LUD_00_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        13.392246373408055,
+        -14.616019578094548
+      ],
+      "bounds_wgs84": [
+        13.380281727604803,
+        -14.627670089297448,
+        13.404211019211306,
+        -14.604369066891648
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/33LUD/00/S2/33LUD_00_20180103/"
+      ]
+    },
+    {
+      "region": "af",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/33LUD/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/33LUD/22/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/33LUD/22/33LUD_22_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        13.392246373408055,
+        -14.616019578094548
+      ],
+      "bounds_wgs84": [
+        13.380281727604803,
+        -14.627670089297448,
+        13.404211019211306,
+        -14.604369066891648
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/33LUD/22/S2/33LUD_22_20180103/"
+      ]
+    },
+    {
+      "region": "af",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/33LUD/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/33LUD/18/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/33LUD/18/33LUD_18_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        13.392246373408055,
+        -14.616019578094548
+      ],
+      "bounds_wgs84": [
+        13.380281727604803,
+        -14.627670089297448,
+        13.404211019211306,
+        -14.604369066891648
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/33LUD/18/S2/33LUD_18_20180103/"
+      ]
+    },
+    {
+      "region": "af",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/33LUD/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/33LUD/26/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/33LUD/26/33LUD_26_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        13.392246373408055,
+        -14.616019578094548
+      ],
+      "bounds_wgs84": [
+        13.380281727604803,
+        -14.627670089297448,
+        13.404211019211306,
+        -14.604369066891648
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/33LUD/26/S2/33LUD_26_20180103/"
+      ]
+    },
+    {
+      "region": "af",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/38KMA/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/38KMA/22/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/38KMA/22/38KMA_22_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        44.57999929788825,
+        -22.07555849188928
+      ],
+      "bounds_wgs84": [
+        44.56755827215217,
+        -22.08715417810862,
+        44.592440323624324,
+        -22.063962805669938
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/38KMA/22/S2/38KMA_22_20180114/"
+      ]
+    },
+    {
+      "region": "af",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/38KMA/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/38KMA/11/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/38KMA/11/38KMA_11_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        44.57999929788825,
+        -22.07555849188928
+      ],
+      "bounds_wgs84": [
+        44.56755827215217,
+        -22.08715417810862,
+        44.592440323624324,
+        -22.063962805669938
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/38KMA/11/S2/38KMA_11_20180114/"
+      ]
+    },
+    {
+      "region": "af",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/38KMA/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/38KMA/15/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/38KMA/15/38KMA_15_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        44.57999929788825,
+        -22.07555849188928
+      ],
+      "bounds_wgs84": [
+        44.56755827215217,
+        -22.08715417810862,
+        44.592440323624324,
+        -22.063962805669938
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/38KMA/15/S2/38KMA_15_20180114/"
+      ]
+    },
+    {
+      "region": "af",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/38KMA/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/38KMA/14/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/38KMA/14/38KMA_14_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        44.57999929788825,
+        -22.07555849188928
+      ],
+      "bounds_wgs84": [
+        44.56755827215217,
+        -22.08715417810862,
+        44.592440323624324,
+        -22.063962805669938
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/38KMA/14/S2/38KMA_14_20180114/"
+      ]
+    },
+    {
+      "region": "af",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/38KMA/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/38KMA/07/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/38KMA/07/38KMA_07_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        44.57999929788825,
+        -22.07555849188928
+      ],
+      "bounds_wgs84": [
+        44.56755827215217,
+        -22.08715417810862,
+        44.592440323624324,
+        -22.063962805669938
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/38KMA/07/S2/38KMA_07_20180114/"
+      ]
+    },
+    {
+      "region": "af",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/32PLR/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/32PLR/23/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/32PLR/23/32PLR_23_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        7.815969890093484,
+        9.46443179030361
+      ],
+      "bounds_wgs84": [
+        7.804272051146637,
+        9.45281752253798,
+        7.827667729040332,
+        9.476046058069242
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/32PLR/23/S2/32PLR_23_20180103/"
+      ]
+    },
+    {
+      "region": "af",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/32PLR/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/32PLR/12/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/32PLR/12/32PLR_12_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        7.815969890093484,
+        9.46443179030361
+      ],
+      "bounds_wgs84": [
+        7.804272051146637,
+        9.45281752253798,
+        7.827667729040332,
+        9.476046058069242
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/32PLR/12/S2/32PLR_12_20180103/"
+      ]
+    },
+    {
+      "region": "af",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/32PLR/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/32PLR/22/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/32PLR/22/32PLR_22_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        7.815969890093484,
+        9.46443179030361
+      ],
+      "bounds_wgs84": [
+        7.804272051146637,
+        9.45281752253798,
+        7.827667729040332,
+        9.476046058069242
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/32PLR/22/S2/32PLR_22_20180103/"
+      ]
+    },
+    {
+      "region": "af",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/32PLR/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/32PLR/20/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/32PLR/20/32PLR_20_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        7.815969890093484,
+        9.46443179030361
+      ],
+      "bounds_wgs84": [
+        7.804272051146637,
+        9.45281752253798,
+        7.827667729040332,
+        9.476046058069242
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/32PLR/20/S2/32PLR_20_20180103/"
+      ]
+    },
+    {
+      "region": "af",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/32PLR/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/32PLR/25/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/32PLR/25/32PLR_25_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        7.815969890093484,
+        9.46443179030361
+      ],
+      "bounds_wgs84": [
+        7.804272051146637,
+        9.45281752253798,
+        7.827667729040332,
+        9.476046058069242
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/32PLR/25/S2/32PLR_25_20180103/"
+      ]
+    },
+    {
+      "region": "af",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/35NRD/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/35NRD/17/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/35NRD/17/35NRD_17_2018_LC_10m.tif",
+      "split": "validation",
+      "centre": [
+        30.47177372685305,
+        3.3293770793229744
+      ],
+      "bounds_wgs84": [
+        30.46023213663898,
+        3.3177775784168757,
+        30.483315317067127,
+        3.340976580229073
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/35NRD/17/S2/35NRD_17_20180103/"
+      ]
+    },
+    {
+      "region": "af",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/35NRD/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/35NRD/16/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/35NRD/16/35NRD_16_2018_LC_10m.tif",
+      "split": "validation",
+      "centre": [
+        30.47177372685305,
+        3.3293770793229744
+      ],
+      "bounds_wgs84": [
+        30.46023213663898,
+        3.3177775784168757,
+        30.483315317067127,
+        3.340976580229073
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/35NRD/16/S2/35NRD_16_20180103/"
+      ]
+    },
+    {
+      "region": "af",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/35NRD/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/35NRD/22/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/35NRD/22/35NRD_22_2018_LC_10m.tif",
+      "split": "validation",
+      "centre": [
+        30.47177372685305,
+        3.3293770793229744
+      ],
+      "bounds_wgs84": [
+        30.46023213663898,
+        3.3177775784168757,
+        30.483315317067127,
+        3.340976580229073
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/35NRD/22/S2/35NRD_22_20180103/"
+      ]
+    },
+    {
+      "region": "af",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/35NRD/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/35NRD/00/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/35NRD/00/35NRD_00_2018_LC_10m.tif",
+      "split": "validation",
+      "centre": [
+        30.47177372685305,
+        3.3293770793229744
+      ],
+      "bounds_wgs84": [
+        30.46023213663898,
+        3.3177775784168757,
+        30.483315317067127,
+        3.340976580229073
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/35NRD/00/S2/35NRD_00_20180103/"
+      ]
+    },
+    {
+      "region": "af",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/35NRD/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/35NRD/19/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/35NRD/19/35NRD_19_2018_LC_10m.tif",
+      "split": "validation",
+      "centre": [
+        30.47177372685305,
+        3.3293770793229744
+      ],
+      "bounds_wgs84": [
+        30.46023213663898,
+        3.3177775784168757,
+        30.483315317067127,
+        3.340976580229073
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/35NRD/19/S2/35NRD_19_20180103/"
+      ]
+    },
+    {
+      "region": "af",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/36MWU/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/36MWU/20/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/36MWU/20/36MWU_20_2018_LC_10m.tif",
+      "split": "validation",
+      "centre": [
+        33.36741447196628,
+        -6.2873200288680895
+      ],
+      "bounds_wgs84": [
+        33.35583440533694,
+        -6.298907087522189,
+        33.37899453859561,
+        -6.275732970213991
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/36MWU/20/S2/36MWU_20_20180527/"
+      ]
+    },
+    {
+      "region": "af",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/36MWU/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/36MWU/01/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/36MWU/01/36MWU_01_2018_LC_10m.tif",
+      "split": "validation",
+      "centre": [
+        33.36741447196628,
+        -6.2873200288680895
+      ],
+      "bounds_wgs84": [
+        33.35583440533694,
+        -6.298907087522189,
+        33.37899453859561,
+        -6.275732970213991
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/36MWU/01/S2/36MWU_01_20180527/"
+      ]
+    },
+    {
+      "region": "af",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/36MWU/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/36MWU/22/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/36MWU/22/36MWU_22_2018_LC_10m.tif",
+      "split": "validation",
+      "centre": [
+        33.36741447196628,
+        -6.2873200288680895
+      ],
+      "bounds_wgs84": [
+        33.35583440533694,
+        -6.298907087522189,
+        33.37899453859561,
+        -6.275732970213991
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/36MWU/22/S2/36MWU_22_20180527/"
+      ]
+    },
+    {
+      "region": "af",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/36MWU/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/36MWU/07/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/36MWU/07/36MWU_07_2018_LC_10m.tif",
+      "split": "validation",
+      "centre": [
+        33.36741447196628,
+        -6.2873200288680895
+      ],
+      "bounds_wgs84": [
+        33.35583440533694,
+        -6.298907087522189,
+        33.37899453859561,
+        -6.275732970213991
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/36MWU/07/S2/36MWU_07_20180527/"
+      ]
+    },
+    {
+      "region": "af",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/36MWU/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/36MWU/24/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/36MWU/24/36MWU_24_2018_LC_10m.tif",
+      "split": "validation",
+      "centre": [
+        33.36741447196628,
+        -6.2873200288680895
+      ],
+      "bounds_wgs84": [
+        33.35583440533694,
+        -6.298907087522189,
+        33.37899453859561,
+        -6.275732970213991
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/36MWU/24/S2/36MWU_24_20180527/"
+      ]
+    },
+    {
+      "region": "as",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/54MYA/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/54MYA/06/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/54MYA/06/54MYA_06_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        143.45370178294576,
+        -3.8077075478530165
+      ],
+      "bounds_wgs84": [
+        143.4421513319423,
+        -3.819309831203398,
+        143.46525223394923,
+        -3.7961052645026347
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/54MYA/06/S2/54MYA_06_20180503/"
+      ]
+    },
+    {
+      "region": "as",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/54MYA/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/54MYA/21/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/54MYA/21/54MYA_21_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        143.45370178294576,
+        -3.8077075478530165
+      ],
+      "bounds_wgs84": [
+        143.4421513319423,
+        -3.819309831203398,
+        143.46525223394923,
+        -3.7961052645026347
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/54MYA/21/S2/54MYA_21_20180503/"
+      ]
+    },
+    {
+      "region": "as",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/54MYA/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/54MYA/02/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/54MYA/02/54MYA_02_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        143.45370178294576,
+        -3.8077075478530165
+      ],
+      "bounds_wgs84": [
+        143.4421513319423,
+        -3.819309831203398,
+        143.46525223394923,
+        -3.7961052645026347
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/54MYA/02/S2/54MYA_02_20180503/"
+      ]
+    },
+    {
+      "region": "as",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/54MYA/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/54MYA/18/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/54MYA/18/54MYA_18_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        143.45370178294576,
+        -3.8077075478530165
+      ],
+      "bounds_wgs84": [
+        143.4421513319423,
+        -3.819309831203398,
+        143.46525223394923,
+        -3.7961052645026347
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/54MYA/18/S2/54MYA_18_20180503/"
+      ]
+    },
+    {
+      "region": "as",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/54MYA/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/54MYA/29/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/54MYA/29/54MYA_29_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        143.45370178294576,
+        -3.8077075478530165
+      ],
+      "bounds_wgs84": [
+        143.4421513319423,
+        -3.819309831203398,
+        143.46525223394923,
+        -3.7961052645026347
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/54MYA/29/S2/54MYA_29_20180503/"
+      ]
+    },
+    {
+      "region": "as",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/40UEB/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/40UEB/21/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/40UEB/21/40UEB_21_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        57.53876769904791,
+        50.91957718942344
+      ],
+      "bounds_wgs84": [
+        57.52042552831524,
+        50.907983121448794,
+        57.55710986978057,
+        50.93117125739809
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/40UEB/21/S2/40UEB_21_20180428/"
+      ]
+    },
+    {
+      "region": "as",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/40UEB/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/40UEB/03/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/40UEB/03/40UEB_03_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        57.53876769904791,
+        50.91957718942344
+      ],
+      "bounds_wgs84": [
+        57.52042552831524,
+        50.907983121448794,
+        57.55710986978057,
+        50.93117125739809
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/40UEB/03/S2/40UEB_03_20180428/"
+      ]
+    },
+    {
+      "region": "as",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/40UEB/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/40UEB/17/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/40UEB/17/40UEB_17_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        57.53876769904791,
+        50.91957718942344
+      ],
+      "bounds_wgs84": [
+        57.52042552831524,
+        50.907983121448794,
+        57.55710986978057,
+        50.93117125739809
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/40UEB/17/S2/40UEB_17_20180428/"
+      ]
+    },
+    {
+      "region": "as",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/40UEB/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/40UEB/26/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/40UEB/26/40UEB_26_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        57.53876769904791,
+        50.91957718942344
+      ],
+      "bounds_wgs84": [
+        57.52042552831524,
+        50.907983121448794,
+        57.55710986978057,
+        50.93117125739809
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/40UEB/26/S2/40UEB_26_20180428/"
+      ]
+    },
+    {
+      "region": "as",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/40UEB/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/40UEB/08/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/40UEB/08/40UEB_08_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        57.53876769904791,
+        50.91957718942344
+      ],
+      "bounds_wgs84": [
+        57.52042552831524,
+        50.907983121448794,
+        57.55710986978057,
+        50.93117125739809
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/40UEB/08/S2/40UEB_08_20180428/"
+      ]
+    },
+    {
+      "region": "as",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/53TLM/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/53TLM/15/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/53TLM/15/53TLM_15_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        132.70892486273118,
+        46.79569805283121
+      ],
+      "bounds_wgs84": [
+        132.6916769344702,
+        46.78385279322593,
+        132.72617279099217,
+        46.80754331243649
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/53TLM/15/S2/53TLM_15_20180813/"
+      ]
+    },
+    {
+      "region": "as",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/53TLM/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/53TLM/18/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/53TLM/18/53TLM_18_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        132.70892486273118,
+        46.79569805283121
+      ],
+      "bounds_wgs84": [
+        132.6916769344702,
+        46.78385279322593,
+        132.72617279099217,
+        46.80754331243649
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/53TLM/18/S2/53TLM_18_20180813/"
+      ]
+    },
+    {
+      "region": "as",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/53TLM/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/53TLM/13/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/53TLM/13/53TLM_13_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        132.70892486273118,
+        46.79569805283121
+      ],
+      "bounds_wgs84": [
+        132.6916769344702,
+        46.78385279322593,
+        132.72617279099217,
+        46.80754331243649
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/53TLM/13/S2/53TLM_13_20180813/"
+      ]
+    },
+    {
+      "region": "as",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/53TLM/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/53TLM/09/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/53TLM/09/53TLM_09_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        132.70892486273118,
+        46.79569805283121
+      ],
+      "bounds_wgs84": [
+        132.6916769344702,
+        46.78385279322593,
+        132.72617279099217,
+        46.80754331243649
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/53TLM/09/S2/53TLM_09_20180813/"
+      ]
+    },
+    {
+      "region": "as",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/53TLM/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/53TLM/20/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/53TLM/20/53TLM_20_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        132.70892486273118,
+        46.79569805283121
+      ],
+      "bounds_wgs84": [
+        132.6916769344702,
+        46.78385279322593,
+        132.72617279099217,
+        46.80754331243649
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/53TLM/20/S2/53TLM_20_20180813/"
+      ]
+    },
+    {
+      "region": "as",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/50UMF/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/50UMF/22/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/50UMF/22/50UMF_22_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        116.95259143087216,
+        54.23131864868672
+      ],
+      "bounds_wgs84": [
+        116.93294201617903,
+        54.2198068415329,
+        116.9722408455653,
+        54.24283045584053
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/50UMF/22/S2/50UMF_22_20180516/"
+      ]
+    },
+    {
+      "region": "as",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/57UWA/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/57UWA/01/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/57UWA/01/57UWA_01_2018_LC_10m.tif",
+      "split": "validation",
+      "centre": [
+        159.6985154766142,
+        54.11533777084294
+      ],
+      "bounds_wgs84": [
+        159.67874214055303,
+        54.10372068539547,
+        159.7182888126754,
+        54.1269548562904
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/57UWA/01/S2/57UWA_01_20181211/"
+      ]
+    },
+    {
+      "region": "as",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/57UWA/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/57UWA/26/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/57UWA/26/57UWA_26_2018_LC_10m.tif",
+      "split": "validation",
+      "centre": [
+        159.6985154766142,
+        54.11533777084294
+      ],
+      "bounds_wgs84": [
+        159.67874214055303,
+        54.10372068539547,
+        159.7182888126754,
+        54.1269548562904
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/57UWA/26/S2/57UWA_26_20181211/"
+      ]
+    },
+    {
+      "region": "as",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/57UWA/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/57UWA/20/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/57UWA/20/57UWA_20_2018_LC_10m.tif",
+      "split": "validation",
+      "centre": [
+        159.6985154766142,
+        54.11533777084294
+      ],
+      "bounds_wgs84": [
+        159.67874214055303,
+        54.10372068539547,
+        159.7182888126754,
+        54.1269548562904
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/57UWA/20/S2/57UWA_20_20181211/"
+      ]
+    },
+    {
+      "region": "as",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/57UWA/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/57UWA/14/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/57UWA/14/57UWA_14_2018_LC_10m.tif",
+      "split": "validation",
+      "centre": [
+        159.6985154766142,
+        54.11533777084294
+      ],
+      "bounds_wgs84": [
+        159.67874214055303,
+        54.10372068539547,
+        159.7182888126754,
+        54.1269548562904
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/57UWA/14/S2/57UWA_14_20181211/"
+      ]
+    },
+    {
+      "region": "as",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/45TYH/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/45TYH/14/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/45TYH/14/45TYH_14_2018_LC_10m.tif",
+      "split": "validation",
+      "centre": [
+        90.16540312930661,
+        43.00856963728219
+      ],
+      "bounds_wgs84": [
+        90.14912947054464,
+        42.996626612018595,
+        90.18167678806857,
+        43.02051266254579
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/45TYH/14/S2/45TYH_14_20180111/"
+      ]
+    },
+    {
+      "region": "as",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/45TYH/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/45TYH/18/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/45TYH/18/45TYH_18_2018_LC_10m.tif",
+      "split": "validation",
+      "centre": [
+        90.16540312930661,
+        43.00856963728219
+      ],
+      "bounds_wgs84": [
+        90.14912947054464,
+        42.996626612018595,
+        90.18167678806857,
+        43.02051266254579
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/45TYH/18/S2/45TYH_18_20180111/"
+      ]
+    },
+    {
+      "region": "as",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/45TYH/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/45TYH/09/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/45TYH/09/45TYH_09_2018_LC_10m.tif",
+      "split": "validation",
+      "centre": [
+        90.16540312930661,
+        43.00856963728219
+      ],
+      "bounds_wgs84": [
+        90.14912947054464,
+        42.996626612018595,
+        90.18167678806857,
+        43.02051266254579
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/45TYH/09/S2/45TYH_09_20180111/"
+      ]
+    },
+    {
+      "region": "as",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/45TYH/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/45TYH/00/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/45TYH/00/45TYH_00_2018_LC_10m.tif",
+      "split": "validation",
+      "centre": [
+        90.16540312930661,
+        43.00856963728219
+      ],
+      "bounds_wgs84": [
+        90.14912947054464,
+        42.996626612018595,
+        90.18167678806857,
+        43.02051266254579
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/45TYH/00/S2/45TYH_00_20180111/"
+      ]
+    },
+    {
+      "region": "as",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/45TYH/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/45TYH/10/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/45TYH/10/45TYH_10_2018_LC_10m.tif",
+      "split": "validation",
+      "centre": [
+        90.16540312930661,
+        43.00856963728219
+      ],
+      "bounds_wgs84": [
+        90.14912947054464,
+        42.996626612018595,
+        90.18167678806857,
+        43.02051266254579
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/45TYH/10/S2/45TYH_10_20180111/"
+      ]
+    },
+    {
+      "region": "au",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/53JMG/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/53JMG/29/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/53JMG/29/53JMG_29_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        134.19937797790817,
+        -30.011955296754003
+      ],
+      "bounds_wgs84": [
+        134.18601347797124,
+        -30.02358637904484,
+        134.21274247784507,
+        -30.000324214463163
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/53JMG/29/S2/53JMG_29_20180106/"
+      ]
+    },
+    {
+      "region": "au",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/53JMG/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/53JMG/18/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/53JMG/18/53JMG_18_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        134.19937797790817,
+        -30.011955296754003
+      ],
+      "bounds_wgs84": [
+        134.18601347797124,
+        -30.02358637904484,
+        134.21274247784507,
+        -30.000324214463163
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/53JMG/18/S2/53JMG_18_20180106/"
+      ]
+    },
+    {
+      "region": "au",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/53JMG/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/53JMG/03/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/53JMG/03/53JMG_03_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        134.19937797790817,
+        -30.011955296754003
+      ],
+      "bounds_wgs84": [
+        134.18601347797124,
+        -30.02358637904484,
+        134.21274247784507,
+        -30.000324214463163
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/53JMG/03/S2/53JMG_03_20180106/"
+      ]
+    },
+    {
+      "region": "au",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/53JMG/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/53JMG/27/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/53JMG/27/53JMG_27_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        134.19937797790817,
+        -30.011955296754003
+      ],
+      "bounds_wgs84": [
+        134.18601347797124,
+        -30.02358637904484,
+        134.21274247784507,
+        -30.000324214463163
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/53JMG/27/S2/53JMG_27_20180106/"
+      ]
+    },
+    {
+      "region": "au",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/53JMG/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/53JMG/05/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/53JMG/05/53JMG_05_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        134.19937797790817,
+        -30.011955296754003
+      ],
+      "bounds_wgs84": [
+        134.18601347797124,
+        -30.02358637904484,
+        134.21274247784507,
+        -30.000324214463163
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/53JMG/05/S2/53JMG_05_20180106/"
+      ]
+    },
+    {
+      "region": "au",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/59GNM/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/59GNM/11/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/59GNM/11/59GNM_11_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        171.33673329527744,
+        -43.417010737492035
+      ],
+      "bounds_wgs84": [
+        171.32085844290708,
+        -43.428582765871546,
+        171.35260814764783,
+        -43.405438709112524
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/59GNM/11/S2/59GNM_11_20181215/"
+      ]
+    },
+    {
+      "region": "au",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/59GNM/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/59GNM/21/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/59GNM/21/59GNM_21_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        171.33673329527744,
+        -43.417010737492035
+      ],
+      "bounds_wgs84": [
+        171.32085844290708,
+        -43.428582765871546,
+        171.35260814764783,
+        -43.405438709112524
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/59GNM/21/S2/59GNM_21_20181215/"
+      ]
+    },
+    {
+      "region": "au",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/59GNM/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/59GNM/14/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/59GNM/14/59GNM_14_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        171.33673329527744,
+        -43.417010737492035
+      ],
+      "bounds_wgs84": [
+        171.32085844290708,
+        -43.428582765871546,
+        171.35260814764783,
+        -43.405438709112524
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/59GNM/14/S2/59GNM_14_20181215/"
+      ]
+    },
+    {
+      "region": "au",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/59GNM/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/59GNM/04/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/59GNM/04/59GNM_04_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        171.33673329527744,
+        -43.417010737492035
+      ],
+      "bounds_wgs84": [
+        171.32085844290708,
+        -43.428582765871546,
+        171.35260814764783,
+        -43.405438709112524
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/59GNM/04/S2/59GNM_04_20181215/"
+      ]
+    },
+    {
+      "region": "au",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/59GNM/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/59GNM/10/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/59GNM/10/59GNM_10_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        171.33673329527744,
+        -43.417010737492035
+      ],
+      "bounds_wgs84": [
+        171.32085844290708,
+        -43.428582765871546,
+        171.35260814764783,
+        -43.405438709112524
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/59GNM/10/S2/59GNM_10_20181215/"
+      ]
+    },
+    {
+      "region": "au",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/51JXK/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/51JXK/25/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/51JXK/25/51JXK_25_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        124.85118190532381,
+        -27.52074685300732
+      ],
+      "bounds_wgs84": [
+        124.83803373862953,
+        -27.532469026035724,
+        124.86433007201808,
+        -27.509024679978918
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/51JXK/25/S2/51JXK_25_20180108/"
+      ]
+    },
+    {
+      "region": "au",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/51JXK/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/51JXK/18/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/51JXK/18/51JXK_18_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        124.85118190532381,
+        -27.52074685300732
+      ],
+      "bounds_wgs84": [
+        124.83803373862953,
+        -27.532469026035724,
+        124.86433007201808,
+        -27.509024679978918
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/51JXK/18/S2/51JXK_18_20180108/"
+      ]
+    },
+    {
+      "region": "au",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/51JXK/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/51JXK/01/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/51JXK/01/51JXK_01_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        124.85118190532381,
+        -27.52074685300732
+      ],
+      "bounds_wgs84": [
+        124.83803373862953,
+        -27.532469026035724,
+        124.86433007201808,
+        -27.509024679978918
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/51JXK/01/S2/51JXK_01_20180108/"
+      ]
+    },
+    {
+      "region": "au",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/51JXK/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/51JXK/19/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/51JXK/19/51JXK_19_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        124.85118190532381,
+        -27.52074685300732
+      ],
+      "bounds_wgs84": [
+        124.83803373862953,
+        -27.532469026035724,
+        124.86433007201808,
+        -27.509024679978918
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/51JXK/19/S2/51JXK_19_20180108/"
+      ]
+    },
+    {
+      "region": "au",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/51JXK/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/51JXK/22/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/51JXK/22/51JXK_22_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        124.85118190532381,
+        -27.52074685300732
+      ],
+      "bounds_wgs84": [
+        124.83803373862953,
+        -27.532469026035724,
+        124.86433007201808,
+        -27.509024679978918
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/51JXK/22/S2/51JXK_22_20180108/"
+      ]
+    },
+    {
+      "region": "au",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/54HYE/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/54HYE/18/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/54HYE/18/54HYE_18_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        144.0829267262369,
+        -36.93136621461719
+      ],
+      "bounds_wgs84": [
+        144.0681101385924,
+        -36.94326094280926,
+        144.09774331388144,
+        -36.919471486425124
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/54HYE/18/S2/54HYE_18_20181212/"
+      ]
+    },
+    {
+      "region": "au",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/54HYE/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/54HYE/08/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/54HYE/08/54HYE_08_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        144.0829267262369,
+        -36.93136621461719
+      ],
+      "bounds_wgs84": [
+        144.0681101385924,
+        -36.94326094280926,
+        144.09774331388144,
+        -36.919471486425124
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/54HYE/08/S2/54HYE_08_20181212/"
+      ]
+    },
+    {
+      "region": "au",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/54HYE/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/54HYE/01/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/54HYE/01/54HYE_01_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        144.0829267262369,
+        -36.93136621461719
+      ],
+      "bounds_wgs84": [
+        144.0681101385924,
+        -36.94326094280926,
+        144.09774331388144,
+        -36.919471486425124
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/54HYE/01/S2/54HYE_01_20181212/"
+      ]
+    },
+    {
+      "region": "au",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/54HYE/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/54HYE/12/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/54HYE/12/54HYE_12_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        144.0829267262369,
+        -36.93136621461719
+      ],
+      "bounds_wgs84": [
+        144.0681101385924,
+        -36.94326094280926,
+        144.09774331388144,
+        -36.919471486425124
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/54HYE/12/S2/54HYE_12_20181212/"
+      ]
+    },
+    {
+      "region": "au",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/54HYE/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/54HYE/25/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/54HYE/25/54HYE_25_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        144.0829267262369,
+        -36.93136621461719
+      ],
+      "bounds_wgs84": [
+        144.0681101385924,
+        -36.94326094280926,
+        144.09774331388144,
+        -36.919471486425124
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/54HYE/25/S2/54HYE_25_20181212/"
+      ]
+    },
+    {
+      "region": "au",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/55JFN/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/55JFN/26/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/55JFN/26/55JFN_26_2018_LC_10m.tif",
+      "split": "validation",
+      "centre": [
+        148.27303979578625,
+        -24.9314553469011
+      ],
+      "bounds_wgs84": [
+        148.26024662856278,
+        -24.943120645454698,
+        148.2858329630097,
+        -24.9197900483475
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/55JFN/26/S2/55JFN_26_20180312/"
+      ]
+    },
+    {
+      "region": "au",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/55JFN/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/55JFN/13/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/55JFN/13/55JFN_13_2018_LC_10m.tif",
+      "split": "validation",
+      "centre": [
+        148.27303979578625,
+        -24.9314553469011
+      ],
+      "bounds_wgs84": [
+        148.26024662856278,
+        -24.943120645454698,
+        148.2858329630097,
+        -24.9197900483475
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/55JFN/13/S2/55JFN_13_20180312/"
+      ]
+    },
+    {
+      "region": "au",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/55JFN/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/55JFN/24/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/55JFN/24/55JFN_24_2018_LC_10m.tif",
+      "split": "validation",
+      "centre": [
+        148.27303979578625,
+        -24.9314553469011
+      ],
+      "bounds_wgs84": [
+        148.26024662856278,
+        -24.943120645454698,
+        148.2858329630097,
+        -24.9197900483475
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/55JFN/24/S2/55JFN_24_20180312/"
+      ]
+    },
+    {
+      "region": "au",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/55JFN/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/55JFN/08/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/55JFN/08/55JFN_08_2018_LC_10m.tif",
+      "split": "validation",
+      "centre": [
+        148.27303979578625,
+        -24.9314553469011
+      ],
+      "bounds_wgs84": [
+        148.26024662856278,
+        -24.943120645454698,
+        148.2858329630097,
+        -24.9197900483475
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/55JFN/08/S2/55JFN_08_20180312/"
+      ]
+    },
+    {
+      "region": "au",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/55JFN/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/55JFN/22/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/55JFN/22/55JFN_22_2018_LC_10m.tif",
+      "split": "validation",
+      "centre": [
+        148.27303979578625,
+        -24.9314553469011
+      ],
+      "bounds_wgs84": [
+        148.26024662856278,
+        -24.943120645454698,
+        148.2858329630097,
+        -24.9197900483475
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/55JFN/22/S2/55JFN_22_20180312/"
+      ]
+    },
+    {
+      "region": "au",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/52KDU/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/52KDU/09/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/52KDU/09/52KDU_09_2018_LC_10m.tif",
+      "split": "validation",
+      "centre": [
+        128.04116151943697,
+        -23.903556934002758
+      ],
+      "bounds_wgs84": [
+        128.02850270659928,
+        -23.915195175392412,
+        128.05382033227468,
+        -23.891918692613103
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/52KDU/09/S2/52KDU_09_20180105/"
+      ]
+    },
+    {
+      "region": "au",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/52KDU/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/52KDU/04/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/52KDU/04/52KDU_04_2018_LC_10m.tif",
+      "split": "validation",
+      "centre": [
+        128.04116151943697,
+        -23.903556934002758
+      ],
+      "bounds_wgs84": [
+        128.02850270659928,
+        -23.915195175392412,
+        128.05382033227468,
+        -23.891918692613103
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/52KDU/04/S2/52KDU_04_20180105/"
+      ]
+    },
+    {
+      "region": "au",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/52KDU/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/52KDU/13/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/52KDU/13/52KDU_13_2018_LC_10m.tif",
+      "split": "validation",
+      "centre": [
+        128.04116151943697,
+        -23.903556934002758
+      ],
+      "bounds_wgs84": [
+        128.02850270659928,
+        -23.915195175392412,
+        128.05382033227468,
+        -23.891918692613103
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/52KDU/13/S2/52KDU_13_20180105/"
+      ]
+    },
+    {
+      "region": "au",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/52KDU/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/52KDU/03/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/52KDU/03/52KDU_03_2018_LC_10m.tif",
+      "split": "validation",
+      "centre": [
+        128.04116151943697,
+        -23.903556934002758
+      ],
+      "bounds_wgs84": [
+        128.02850270659928,
+        -23.915195175392412,
+        128.05382033227468,
+        -23.891918692613103
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/52KDU/03/S2/52KDU_03_20180105/"
+      ]
+    },
+    {
+      "region": "au",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/52KDU/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/52KDU/27/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/52KDU/27/52KDU_27_2018_LC_10m.tif",
+      "split": "validation",
+      "centre": [
+        128.04116151943697,
+        -23.903556934002758
+      ],
+      "bounds_wgs84": [
+        128.02850270659928,
+        -23.915195175392412,
+        128.05382033227468,
+        -23.891918692613103
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/52KDU/27/S2/52KDU_27_20180105/"
+      ]
+    },
+    {
+      "region": "eu",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/30TYN/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/30TYN/27/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/30TYN/27/30TYN_27_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        0.654566021196992,
+        42.62283510002473
+      ],
+      "bounds_wgs84": [
+        0.638315310975617,
+        42.610833751110306,
+        0.6708167314183671,
+        42.63483644893915
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/30TYN/27/S2/30TYN_27_20180923/"
+      ]
+    },
+    {
+      "region": "eu",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/30TYN/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/30TYN/21/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/30TYN/21/30TYN_21_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        0.654566021196992,
+        42.62283510002473
+      ],
+      "bounds_wgs84": [
+        0.638315310975617,
+        42.610833751110306,
+        0.6708167314183671,
+        42.63483644893915
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/30TYN/21/S2/30TYN_21_20180923/"
+      ]
+    },
+    {
+      "region": "eu",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/30TYN/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/30TYN/03/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/30TYN/03/30TYN_03_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        0.654566021196992,
+        42.62283510002473
+      ],
+      "bounds_wgs84": [
+        0.638315310975617,
+        42.610833751110306,
+        0.6708167314183671,
+        42.63483644893915
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/30TYN/03/S2/30TYN_03_20180923/"
+      ]
+    },
+    {
+      "region": "eu",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/30TYN/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/30TYN/24/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/30TYN/24/30TYN_24_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        0.654566021196992,
+        42.62283510002473
+      ],
+      "bounds_wgs84": [
+        0.638315310975617,
+        42.610833751110306,
+        0.6708167314183671,
+        42.63483644893915
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/30TYN/24/S2/30TYN_24_20180923/"
+      ]
+    },
+    {
+      "region": "eu",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/30TYN/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/30TYN/28/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/30TYN/28/30TYN_28_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        0.654566021196992,
+        42.62283510002473
+      ],
+      "bounds_wgs84": [
+        0.638315310975617,
+        42.610833751110306,
+        0.6708167314183671,
+        42.63483644893915
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/30TYN/28/S2/30TYN_28_20180923/"
+      ]
+    },
+    {
+      "region": "eu",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/39UYU/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/39UYU/18/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/39UYU/18/39UYU_18_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        55.12725235739997,
+        52.653456461602055
+      ],
+      "bounds_wgs84": [
+        55.107296926053145,
+        52.64132078800405,
+        55.14720778874678,
+        52.66559213520006
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/39UYU/18/S2/39UYU_18_20180516/"
+      ]
+    },
+    {
+      "region": "eu",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/39UYU/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/39UYU/19/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/39UYU/19/39UYU_19_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        55.12725235739997,
+        52.653456461602055
+      ],
+      "bounds_wgs84": [
+        55.107296926053145,
+        52.64132078800405,
+        55.14720778874678,
+        52.66559213520006
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/39UYU/19/S2/39UYU_19_20180516/"
+      ]
+    },
+    {
+      "region": "eu",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/39UYU/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/39UYU/13/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/39UYU/13/39UYU_13_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        55.12725235739997,
+        52.653456461602055
+      ],
+      "bounds_wgs84": [
+        55.107296926053145,
+        52.64132078800405,
+        55.14720778874678,
+        52.66559213520006
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/39UYU/13/S2/39UYU_13_20180516/"
+      ]
+    },
+    {
+      "region": "eu",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/39UYU/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/39UYU/00/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/39UYU/00/39UYU_00_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        55.12725235739997,
+        52.653456461602055
+      ],
+      "bounds_wgs84": [
+        55.107296926053145,
+        52.64132078800405,
+        55.14720778874678,
+        52.66559213520006
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/39UYU/00/S2/39UYU_00_20180516/"
+      ]
+    },
+    {
+      "region": "eu",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/39UYU/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/39UYU/05/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/39UYU/05/39UYU_05_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        55.12725235739997,
+        52.653456461602055
+      ],
+      "bounds_wgs84": [
+        55.107296926053145,
+        52.64132078800405,
+        55.14720778874678,
+        52.66559213520006
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/39UYU/05/S2/39UYU_05_20180516/"
+      ]
+    },
+    {
+      "region": "eu",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/38UNV/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/38UNV/15/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/38UNV/15/38UNV_15_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        45.24623097561354,
+        49.10987933469542
+      ],
+      "bounds_wgs84": [
+        45.22863546520021,
+        49.09832786639621,
+        45.26382648602687,
+        49.121430802994624
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/38UNV/15/S2/38UNV_15_20180505/"
+      ]
+    },
+    {
+      "region": "eu",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/38UNV/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/38UNV/23/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/38UNV/23/38UNV_23_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        45.24623097561354,
+        49.10987933469542
+      ],
+      "bounds_wgs84": [
+        45.22863546520021,
+        49.09832786639621,
+        45.26382648602687,
+        49.121430802994624
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/38UNV/23/S2/38UNV_23_20180505/"
+      ]
+    },
+    {
+      "region": "eu",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/38UNV/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/38UNV/09/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/38UNV/09/38UNV_09_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        45.24623097561354,
+        49.10987933469542
+      ],
+      "bounds_wgs84": [
+        45.22863546520021,
+        49.09832786639621,
+        45.26382648602687,
+        49.121430802994624
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/38UNV/09/S2/38UNV_09_20180505/"
+      ]
+    },
+    {
+      "region": "eu",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/38UNV/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/38UNV/18/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/38UNV/18/38UNV_18_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        45.24623097561354,
+        49.10987933469542
+      ],
+      "bounds_wgs84": [
+        45.22863546520021,
+        49.09832786639621,
+        45.26382648602687,
+        49.121430802994624
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/38UNV/18/S2/38UNV_18_20180505/"
+      ]
+    },
+    {
+      "region": "eu",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/38UNV/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/38UNV/08/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/38UNV/08/38UNV_08_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        45.24623097561354,
+        49.10987933469542
+      ],
+      "bounds_wgs84": [
+        45.22863546520021,
+        49.09832786639621,
+        45.26382648602687,
+        49.121430802994624
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/38UNV/08/S2/38UNV_08_20180505/"
+      ]
+    },
+    {
+      "region": "eu",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/38UPE/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/38UPE/19/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/38UPE/19/38UPE_19_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        47.20152890552683,
+        53.38123754827144
+      ],
+      "bounds_wgs84": [
+        47.181706826479896,
+        53.369385570978274,
+        47.22135098457375,
+        53.39308952556462
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/38UPE/19/S2/38UPE_19_20180617/"
+      ]
+    },
+    {
+      "region": "eu",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/38UPE/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/38UPE/27/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/38UPE/27/38UPE_27_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        47.20152890552683,
+        53.38123754827144
+      ],
+      "bounds_wgs84": [
+        47.181706826479896,
+        53.369385570978274,
+        47.22135098457375,
+        53.39308952556462
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/38UPE/27/S2/38UPE_27_20180617/"
+      ]
+    },
+    {
+      "region": "eu",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/38UPE/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/38UPE/26/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/38UPE/26/38UPE_26_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        47.20152890552683,
+        53.38123754827144
+      ],
+      "bounds_wgs84": [
+        47.181706826479896,
+        53.369385570978274,
+        47.22135098457375,
+        53.39308952556462
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/38UPE/26/S2/38UPE_26_20180617/"
+      ]
+    },
+    {
+      "region": "eu",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/30UYU/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/30UYU/04/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/30UYU/04/30UYU_04_2018_LC_10m.tif",
+      "split": "validation",
+      "centre": [
+        1.1363071468701977,
+        48.13244546908122
+      ],
+      "bounds_wgs84": [
+        1.1182246633940571,
+        48.12034079283248,
+        1.1543896303463386,
+        48.14455014532995
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/30UYU/04/S2/30UYU_04_20180419/"
+      ]
+    },
+    {
+      "region": "eu",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/30UYU/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/30UYU/28/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/30UYU/28/30UYU_28_2018_LC_10m.tif",
+      "split": "validation",
+      "centre": [
+        1.1363071468701977,
+        48.13244546908122
+      ],
+      "bounds_wgs84": [
+        1.1182246633940571,
+        48.12034079283248,
+        1.1543896303463386,
+        48.14455014532995
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/30UYU/28/S2/30UYU_28_20180419/"
+      ]
+    },
+    {
+      "region": "eu",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/30UYU/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/30UYU/03/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/30UYU/03/30UYU_03_2018_LC_10m.tif",
+      "split": "validation",
+      "centre": [
+        1.1363071468701977,
+        48.13244546908122
+      ],
+      "bounds_wgs84": [
+        1.1182246633940571,
+        48.12034079283248,
+        1.1543896303463386,
+        48.14455014532995
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/30UYU/03/S2/30UYU_03_20180419/"
+      ]
+    },
+    {
+      "region": "eu",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/30UYU/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/30UYU/08/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/30UYU/08/30UYU_08_2018_LC_10m.tif",
+      "split": "validation",
+      "centre": [
+        1.1363071468701977,
+        48.13244546908122
+      ],
+      "bounds_wgs84": [
+        1.1182246633940571,
+        48.12034079283248,
+        1.1543896303463386,
+        48.14455014532995
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/30UYU/08/S2/30UYU_08_20180419/"
+      ]
+    },
+    {
+      "region": "eu",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/30UYU/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/30UYU/16/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/30UYU/16/30UYU_16_2018_LC_10m.tif",
+      "split": "validation",
+      "centre": [
+        1.1363071468701977,
+        48.13244546908122
+      ],
+      "bounds_wgs84": [
+        1.1182246633940571,
+        48.12034079283248,
+        1.1543896303463386,
+        48.14455014532995
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/30UYU/16/S2/30UYU_16_20180419/"
+      ]
+    },
+    {
+      "region": "eu",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/32UQD/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/32UQD/18/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/32UQD/18/32UQD_18_2018_LC_10m.tif",
+      "split": "validation",
+      "centre": [
+        12.022894025900005,
+        52.2717619794812
+      ],
+      "bounds_wgs84": [
+        12.003378767693977,
+        52.25979012879139,
+        12.042409284106032,
+        52.283733830171
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/32UQD/18/S2/32UQD_18_20180422/"
+      ]
+    },
+    {
+      "region": "eu",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/32UQD/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/32UQD/03/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/32UQD/03/32UQD_03_2018_LC_10m.tif",
+      "split": "validation",
+      "centre": [
+        12.022894025900005,
+        52.2717619794812
+      ],
+      "bounds_wgs84": [
+        12.003378767693977,
+        52.25979012879139,
+        12.042409284106032,
+        52.283733830171
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/32UQD/03/S2/32UQD_03_20180422/"
+      ]
+    },
+    {
+      "region": "eu",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/32UQD/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/32UQD/05/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/32UQD/05/32UQD_05_2018_LC_10m.tif",
+      "split": "validation",
+      "centre": [
+        12.022894025900005,
+        52.2717619794812
+      ],
+      "bounds_wgs84": [
+        12.003378767693977,
+        52.25979012879139,
+        12.042409284106032,
+        52.283733830171
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/32UQD/05/S2/32UQD_05_20180422/"
+      ]
+    },
+    {
+      "region": "eu",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/32UQD/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/32UQD/14/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/32UQD/14/32UQD_14_2018_LC_10m.tif",
+      "split": "validation",
+      "centre": [
+        12.022894025900005,
+        52.2717619794812
+      ],
+      "bounds_wgs84": [
+        12.003378767693977,
+        52.25979012879139,
+        12.042409284106032,
+        52.283733830171
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/32UQD/14/S2/32UQD_14_20180422/"
+      ]
+    },
+    {
+      "region": "eu",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/32UQD/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/32UQD/25/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/32UQD/25/32UQD_25_2018_LC_10m.tif",
+      "split": "validation",
+      "centre": [
+        12.022894025900005,
+        52.2717619794812
+      ],
+      "bounds_wgs84": [
+        12.003378767693977,
+        52.25979012879139,
+        12.042409284106032,
+        52.283733830171
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/32UQD/25/S2/32UQD_25_20180422/"
+      ]
+    },
+    {
+      "region": "na",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/18UUC/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/18UUC/26/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/18UUC/26/18UUC_26_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        -76.39911905401642,
+        51.76493208975103
+      ],
+      "bounds_wgs84": [
+        -76.4180174117294,
+        51.753205908725334,
+        -76.38022069630345,
+        51.776658270776714
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/18UUC/26/S2/18UUC_26_20180909/"
+      ]
+    },
+    {
+      "region": "na",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/18UUC/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/18UUC/19/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/18UUC/19/18UUC_19_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        -76.39911905401642,
+        51.76493208975103
+      ],
+      "bounds_wgs84": [
+        -76.4180174117294,
+        51.753205908725334,
+        -76.38022069630345,
+        51.776658270776714
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/18UUC/19/S2/18UUC_19_20180909/"
+      ]
+    },
+    {
+      "region": "na",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/18UUC/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/18UUC/28/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/18UUC/28/18UUC_28_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        -76.39911905401642,
+        51.76493208975103
+      ],
+      "bounds_wgs84": [
+        -76.4180174117294,
+        51.753205908725334,
+        -76.38022069630345,
+        51.776658270776714
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/18UUC/28/S2/18UUC_28_20180909/"
+      ]
+    },
+    {
+      "region": "na",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/18UUC/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/18UUC/13/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/18UUC/13/18UUC_13_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        -76.39911905401642,
+        51.76493208975103
+      ],
+      "bounds_wgs84": [
+        -76.4180174117294,
+        51.753205908725334,
+        -76.38022069630345,
+        51.776658270776714
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/18UUC/13/S2/18UUC_13_20180909/"
+      ]
+    },
+    {
+      "region": "na",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/18UUC/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/18UUC/24/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/18UUC/24/18UUC_24_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        -76.39911905401642,
+        51.76493208975103
+      ],
+      "bounds_wgs84": [
+        -76.4180174117294,
+        51.753205908725334,
+        -76.38022069630345,
+        51.776658270776714
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/18UUC/24/S2/18UUC_24_20180909/"
+      ]
+    },
+    {
+      "region": "na",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/18STF/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/18STF/17/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/18STF/17/18STF_17_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        -77.41909476549529,
+        36.255931182676136
+      ],
+      "bounds_wgs84": [
+        -77.43368595944062,
+        36.24411352343889,
+        -77.40450357154997,
+        36.267748841913374
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/18STF/17/S2/18STF_17_20181013/"
+      ]
+    },
+    {
+      "region": "na",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/18STF/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/18STF/25/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/18STF/25/18STF_25_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        -77.41909476549529,
+        36.255931182676136
+      ],
+      "bounds_wgs84": [
+        -77.43368595944062,
+        36.24411352343889,
+        -77.40450357154997,
+        36.267748841913374
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/18STF/25/S2/18STF_25_20181013/"
+      ]
+    },
+    {
+      "region": "na",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/18STF/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/18STF/01/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/18STF/01/18STF_01_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        -77.41909476549529,
+        36.255931182676136
+      ],
+      "bounds_wgs84": [
+        -77.43368595944062,
+        36.24411352343889,
+        -77.40450357154997,
+        36.267748841913374
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/18STF/01/S2/18STF_01_20181013/"
+      ]
+    },
+    {
+      "region": "na",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/18STF/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/18STF/18/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/18STF/18/18STF_18_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        -77.41909476549529,
+        36.255931182676136
+      ],
+      "bounds_wgs84": [
+        -77.43368595944062,
+        36.24411352343889,
+        -77.40450357154997,
+        36.267748841913374
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/18STF/18/S2/18STF_18_20181013/"
+      ]
+    },
+    {
+      "region": "na",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/18STF/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/18STF/28/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/18STF/28/18STF_28_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        -77.41909476549529,
+        36.255931182676136
+      ],
+      "bounds_wgs84": [
+        -77.43368595944062,
+        36.24411352343889,
+        -77.40450357154997,
+        36.267748841913374
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/18STF/28/S2/18STF_28_20181013/"
+      ]
+    },
+    {
+      "region": "na",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/15UWS/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/15UWS/05/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/15UWS/05/15UWS_05_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        -92.80901386471119,
+        51.4191041967854
+      ],
+      "bounds_wgs84": [
+        -92.82746957768525,
+        51.407564699598794,
+        -92.79055815173713,
+        51.43064369397201
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/15UWS/05/S2/15UWS_05_20180811/"
+      ]
+    },
+    {
+      "region": "na",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/15UWS/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/15UWS/19/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/15UWS/19/15UWS_19_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        -92.80901386471119,
+        51.4191041967854
+      ],
+      "bounds_wgs84": [
+        -92.82746957768525,
+        51.407564699598794,
+        -92.79055815173713,
+        51.43064369397201
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/15UWS/19/S2/15UWS_19_20180811/"
+      ]
+    },
+    {
+      "region": "na",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/15UWS/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/15UWS/20/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/15UWS/20/15UWS_20_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        -92.80901386471119,
+        51.4191041967854
+      ],
+      "bounds_wgs84": [
+        -92.82746957768525,
+        51.407564699598794,
+        -92.79055815173713,
+        51.43064369397201
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/15UWS/20/S2/15UWS_20_20180811/"
+      ]
+    },
+    {
+      "region": "na",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/12SYE/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/12SYE/13/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/12SYE/13/12SYE_13_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        -108.39681442803644,
+        35.29376848857754
+      ],
+      "bounds_wgs84": [
+        -108.41124691674732,
+        35.28193579751448,
+        -108.38238193932554,
+        35.3056011796406
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/12SYE/13/S2/12SYE_13_20180402/"
+      ]
+    },
+    {
+      "region": "na",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/12SYE/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/12SYE/17/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/12SYE/17/12SYE_17_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        -108.39681442803644,
+        35.29376848857754
+      ],
+      "bounds_wgs84": [
+        -108.41124691674732,
+        35.28193579751448,
+        -108.38238193932554,
+        35.3056011796406
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/12SYE/17/S2/12SYE_17_20180402/"
+      ]
+    },
+    {
+      "region": "na",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/12SYE/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/12SYE/03/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/12SYE/03/12SYE_03_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        -108.39681442803644,
+        35.29376848857754
+      ],
+      "bounds_wgs84": [
+        -108.41124691674732,
+        35.28193579751448,
+        -108.38238193932554,
+        35.3056011796406
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/12SYE/03/S2/12SYE_03_20180402/"
+      ]
+    },
+    {
+      "region": "na",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/12SYE/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/12SYE/28/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/12SYE/28/12SYE_28_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        -108.39681442803644,
+        35.29376848857754
+      ],
+      "bounds_wgs84": [
+        -108.41124691674732,
+        35.28193579751448,
+        -108.38238193932554,
+        35.3056011796406
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/12SYE/28/S2/12SYE_28_20180402/"
+      ]
+    },
+    {
+      "region": "na",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/12SYE/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/12SYE/07/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/12SYE/07/12SYE_07_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        -108.39681442803644,
+        35.29376848857754
+      ],
+      "bounds_wgs84": [
+        -108.41124691674732,
+        35.28193579751448,
+        -108.38238193932554,
+        35.3056011796406
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/12SYE/07/S2/12SYE_07_20180402/"
+      ]
+    },
+    {
+      "region": "na",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/13QDF/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/13QDF/15/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/13QDF/15/13QDF_15_2018_LC_10m.tif",
+      "split": "validation",
+      "centre": [
+        -105.80253890360456,
+        23.061288473271105
+      ],
+      "bounds_wgs84": [
+        -105.81510193510478,
+        23.049663450855597,
+        -105.78997587210432,
+        23.072913495686617
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/13QDF/15/S2/13QDF_15_20180225/"
+      ]
+    },
+    {
+      "region": "na",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/13QDF/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/13QDF/16/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/13QDF/16/13QDF_16_2018_LC_10m.tif",
+      "split": "validation",
+      "centre": [
+        -105.80253890360456,
+        23.061288473271105
+      ],
+      "bounds_wgs84": [
+        -105.81510193510478,
+        23.049663450855597,
+        -105.78997587210432,
+        23.072913495686617
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/13QDF/16/S2/13QDF_16_20180225/"
+      ]
+    },
+    {
+      "region": "na",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/13QDF/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/13QDF/29/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/13QDF/29/13QDF_29_2018_LC_10m.tif",
+      "split": "validation",
+      "centre": [
+        -105.80253890360456,
+        23.061288473271105
+      ],
+      "bounds_wgs84": [
+        -105.81510193510478,
+        23.049663450855597,
+        -105.78997587210432,
+        23.072913495686617
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/13QDF/29/S2/13QDF_29_20180225/"
+      ]
+    },
+    {
+      "region": "na",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/13QDF/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/13QDF/03/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/13QDF/03/13QDF_03_2018_LC_10m.tif",
+      "split": "validation",
+      "centre": [
+        -105.80253890360456,
+        23.061288473271105
+      ],
+      "bounds_wgs84": [
+        -105.81510193510478,
+        23.049663450855597,
+        -105.78997587210432,
+        23.072913495686617
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/13QDF/03/S2/13QDF_03_20180225/"
+      ]
+    },
+    {
+      "region": "na",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/13QDF/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/13QDF/26/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/13QDF/26/13QDF_26_2018_LC_10m.tif",
+      "split": "validation",
+      "centre": [
+        -105.80253890360456,
+        23.061288473271105
+      ],
+      "bounds_wgs84": [
+        -105.81510193510478,
+        23.049663450855597,
+        -105.78997587210432,
+        23.072913495686617
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/13QDF/26/S2/13QDF_26_20180225/"
+      ]
+    },
+    {
+      "region": "na",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/19VEC/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/19VEC/28/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/19VEC/28/19VEC_28_2018_LC_10m.tif",
+      "split": "validation",
+      "centre": [
+        -67.75983561434333,
+        56.575656346250724
+      ],
+      "bounds_wgs84": [
+        -67.78104122096177,
+        56.563951663544515,
+        -67.73863000772491,
+        56.58736102895694
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/19VEC/28/S2/19VEC_28_20180727/"
+      ]
+    },
+    {
+      "region": "na",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/19VEC/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/19VEC/11/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/19VEC/11/19VEC_11_2018_LC_10m.tif",
+      "split": "validation",
+      "centre": [
+        -67.75983561434333,
+        56.575656346250724
+      ],
+      "bounds_wgs84": [
+        -67.78104122096177,
+        56.563951663544515,
+        -67.73863000772491,
+        56.58736102895694
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/19VEC/11/S2/19VEC_11_20180727/"
+      ]
+    },
+    {
+      "region": "na",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/19VEC/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/19VEC/10/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/19VEC/10/19VEC_10_2018_LC_10m.tif",
+      "split": "validation",
+      "centre": [
+        -67.75983561434333,
+        56.575656346250724
+      ],
+      "bounds_wgs84": [
+        -67.78104122096177,
+        56.563951663544515,
+        -67.73863000772491,
+        56.58736102895694
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/19VEC/10/S2/19VEC_10_20180727/"
+      ]
+    },
+    {
+      "region": "na",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/19VEC/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/19VEC/07/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/19VEC/07/19VEC_07_2018_LC_10m.tif",
+      "split": "validation",
+      "centre": [
+        -67.75983561434333,
+        56.575656346250724
+      ],
+      "bounds_wgs84": [
+        -67.78104122096177,
+        56.563951663544515,
+        -67.73863000772491,
+        56.58736102895694
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/19VEC/07/S2/19VEC_07_20180727/"
+      ]
+    },
+    {
+      "region": "na",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/19VEC/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/19VEC/04/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/19VEC/04/19VEC_04_2018_LC_10m.tif",
+      "split": "validation",
+      "centre": [
+        -67.75983561434333,
+        56.575656346250724
+      ],
+      "bounds_wgs84": [
+        -67.78104122096177,
+        56.563951663544515,
+        -67.73863000772491,
+        56.58736102895694
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/19VEC/04/S2/19VEC_04_20180727/"
+      ]
+    },
+    {
+      "region": "sa",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/21LXK/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/21LXK/20/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/21LXK/20/21LXK_20_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        -55.8345697073172,
+        -9.725475339430421
+      ],
+      "bounds_wgs84": [
+        -55.846277022269405,
+        -9.737089950046196,
+        -55.822862392364996,
+        -9.713860728814648
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/21LXK/20/S2/21LXK_20_20180721/"
+      ]
+    },
+    {
+      "region": "sa",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/21LXK/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/21LXK/09/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/21LXK/09/21LXK_09_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        -55.8345697073172,
+        -9.725475339430421
+      ],
+      "bounds_wgs84": [
+        -55.846277022269405,
+        -9.737089950046196,
+        -55.822862392364996,
+        -9.713860728814648
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/21LXK/09/S2/21LXK_09_20180721/"
+      ]
+    },
+    {
+      "region": "sa",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/21LXK/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/21LXK/06/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/21LXK/06/21LXK_06_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        -55.8345697073172,
+        -9.725475339430421
+      ],
+      "bounds_wgs84": [
+        -55.846277022269405,
+        -9.737089950046196,
+        -55.822862392364996,
+        -9.713860728814648
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/21LXK/06/S2/21LXK_06_20180721/"
+      ]
+    },
+    {
+      "region": "sa",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/21LXK/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/21LXK/05/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/21LXK/05/21LXK_05_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        -55.8345697073172,
+        -9.725475339430421
+      ],
+      "bounds_wgs84": [
+        -55.846277022269405,
+        -9.737089950046196,
+        -55.822862392364996,
+        -9.713860728814648
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/21LXK/05/S2/21LXK_05_20180721/"
+      ]
+    },
+    {
+      "region": "sa",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/21LXK/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/21LXK/03/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/21LXK/03/21LXK_03_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        -55.8345697073172,
+        -9.725475339430421
+      ],
+      "bounds_wgs84": [
+        -55.846277022269405,
+        -9.737089950046196,
+        -55.822862392364996,
+        -9.713860728814648
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/21LXK/03/S2/21LXK_03_20180721/"
+      ]
+    },
+    {
+      "region": "sa",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/20PMR/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/20PMR/09/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/20PMR/09/20PMR_09_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        -63.619086777696175,
+        9.658436547737887
+      ],
+      "bounds_wgs84": [
+        -63.630774575169085,
+        9.646838952579728,
+        -63.607398980223266,
+        9.670034142896046
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/20PMR/09/S2/20PMR_09_20181228/"
+      ]
+    },
+    {
+      "region": "sa",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/20PMR/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/20PMR/05/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/20PMR/05/20PMR_05_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        -63.619086777696175,
+        9.658436547737887
+      ],
+      "bounds_wgs84": [
+        -63.630774575169085,
+        9.646838952579728,
+        -63.607398980223266,
+        9.670034142896046
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/20PMR/05/S2/20PMR_05_20181228/"
+      ]
+    },
+    {
+      "region": "sa",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/20PMR/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/20PMR/20/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/20PMR/20/20PMR_20_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        -63.619086777696175,
+        9.658436547737887
+      ],
+      "bounds_wgs84": [
+        -63.630774575169085,
+        9.646838952579728,
+        -63.607398980223266,
+        9.670034142896046
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/20PMR/20/S2/20PMR_20_20181228/"
+      ]
+    },
+    {
+      "region": "sa",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/20PMR/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/20PMR/14/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/20PMR/14/20PMR_14_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        -63.619086777696175,
+        9.658436547737887
+      ],
+      "bounds_wgs84": [
+        -63.630774575169085,
+        9.646838952579728,
+        -63.607398980223266,
+        9.670034142896046
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/20PMR/14/S2/20PMR_14_20181228/"
+      ]
+    },
+    {
+      "region": "sa",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/20PMR/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/20PMR/18/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/20PMR/18/20PMR_18_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        -63.619086777696175,
+        9.658436547737887
+      ],
+      "bounds_wgs84": [
+        -63.630774575169085,
+        9.646838952579728,
+        -63.607398980223266,
+        9.670034142896046
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/20PMR/18/S2/20PMR_18_20181228/"
+      ]
+    },
+    {
+      "region": "sa",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/19GCN/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/19GCN/27/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/19GCN/27/19GCN_27_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        -70.74887908278389,
+        -43.025763739981514
+      ],
+      "bounds_wgs84": [
+        -70.76490938266217,
+        -43.037524849938656,
+        -70.7328487829056,
+        -43.014002630024365
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/19GCN/27/S2/19GCN_27_20181219/"
+      ]
+    },
+    {
+      "region": "sa",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/19GCN/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/19GCN/23/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/19GCN/23/19GCN_23_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        -70.74887908278389,
+        -43.025763739981514
+      ],
+      "bounds_wgs84": [
+        -70.76490938266217,
+        -43.037524849938656,
+        -70.7328487829056,
+        -43.014002630024365
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/19GCN/23/S2/19GCN_23_20181219/"
+      ]
+    },
+    {
+      "region": "sa",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/19GCN/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/19GCN/14/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/19GCN/14/19GCN_14_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        -70.74887908278389,
+        -43.025763739981514
+      ],
+      "bounds_wgs84": [
+        -70.76490938266217,
+        -43.037524849938656,
+        -70.7328487829056,
+        -43.014002630024365
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/19GCN/14/S2/19GCN_14_20181219/"
+      ]
+    },
+    {
+      "region": "sa",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/23LKC/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/23LKC/01/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/23LKC/01/23LKC_01_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        -47.61015673155713,
+        -15.449643258813976
+      ],
+      "bounds_wgs84": [
+        -47.62222047557478,
+        -15.461343882946556,
+        -47.59809298753949,
+        -15.437942634681397
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/23LKC/01/S2/23LKC_01_20180612/"
+      ]
+    },
+    {
+      "region": "sa",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/23LKC/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/23LKC/09/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/23LKC/09/23LKC_09_2018_LC_10m.tif",
+      "split": "train",
+      "centre": [
+        -47.61015673155713,
+        -15.449643258813976
+      ],
+      "bounds_wgs84": [
+        -47.62222047557478,
+        -15.461343882946556,
+        -47.59809298753949,
+        -15.437942634681397
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/23LKC/09/S2/23LKC_09_20180612/"
+      ]
+    },
+    {
+      "region": "sa",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/20JQL/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/20JQL/11/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/20JQL/11/20JQL_11_2018_LC_10m.tif",
+      "split": "validation",
+      "centre": [
+        -60.716482156069844,
+        -31.338954157451056
+      ],
+      "bounds_wgs84": [
+        -60.73020601320247,
+        -31.35073340621705,
+        -60.70275829893721,
+        -31.327174908685063
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/20JQL/11/S2/20JQL_11_20180206/"
+      ]
+    },
+    {
+      "region": "sa",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/20JQL/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/20JQL/24/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/20JQL/24/20JQL_24_2018_LC_10m.tif",
+      "split": "validation",
+      "centre": [
+        -60.716482156069844,
+        -31.338954157451056
+      ],
+      "bounds_wgs84": [
+        -60.73020601320247,
+        -31.35073340621705,
+        -60.70275829893721,
+        -31.327174908685063
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/20JQL/24/S2/20JQL_24_20180206/"
+      ]
+    },
+    {
+      "region": "sa",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/20JQL/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/20JQL/14/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/20JQL/14/20JQL_14_2018_LC_10m.tif",
+      "split": "validation",
+      "centre": [
+        -60.716482156069844,
+        -31.338954157451056
+      ],
+      "bounds_wgs84": [
+        -60.73020601320247,
+        -31.35073340621705,
+        -60.70275829893721,
+        -31.327174908685063
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/20JQL/14/S2/20JQL_14_20180206/"
+      ]
+    },
+    {
+      "region": "sa",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/20JQL/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/20JQL/05/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/20JQL/05/20JQL_05_2018_LC_10m.tif",
+      "split": "validation",
+      "centre": [
+        -60.716482156069844,
+        -31.338954157451056
+      ],
+      "bounds_wgs84": [
+        -60.73020601320247,
+        -31.35073340621705,
+        -60.70275829893721,
+        -31.327174908685063
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/20JQL/05/S2/20JQL_05_20180206/"
+      ]
+    },
+    {
+      "region": "sa",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/20JQL/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/20JQL/08/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/20JQL/08/20JQL_08_2018_LC_10m.tif",
+      "split": "validation",
+      "centre": [
+        -60.716482156069844,
+        -31.338954157451056
+      ],
+      "bounds_wgs84": [
+        -60.73020601320247,
+        -31.35073340621705,
+        -60.70275829893721,
+        -31.327174908685063
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/20JQL/08/S2/20JQL_08_20180206/"
+      ]
+    },
+    {
+      "region": "sa",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/19LCK/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/19LCK/12/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/19LCK/12/19LCK_12_2018_LC_10m.tif",
+      "split": "validation",
+      "centre": [
+        -70.50026006186903,
+        -9.234370279805804
+      ],
+      "bounds_wgs84": [
+        -70.51195806848047,
+        -9.245992494960998,
+        -70.48856205525759,
+        -9.22274806465061
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/19LCK/12/S2/19LCK_12_20180525/"
+      ]
+    },
+    {
+      "region": "sa",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/19LCK/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/19LCK/15/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/19LCK/15/19LCK_15_2018_LC_10m.tif",
+      "split": "validation",
+      "centre": [
+        -70.50026006186903,
+        -9.234370279805804
+      ],
+      "bounds_wgs84": [
+        -70.51195806848047,
+        -9.245992494960998,
+        -70.48856205525759,
+        -9.22274806465061
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/19LCK/15/S2/19LCK_15_20180525/"
+      ]
+    },
+    {
+      "region": "sa",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/19LCK/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/19LCK/07/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/19LCK/07/19LCK_07_2018_LC_10m.tif",
+      "split": "validation",
+      "centre": [
+        -70.50026006186903,
+        -9.234370279805804
+      ],
+      "bounds_wgs84": [
+        -70.51195806848047,
+        -9.245992494960998,
+        -70.48856205525759,
+        -9.22274806465061
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/19LCK/07/S2/19LCK_07_20180525/"
+      ]
+    },
+    {
+      "region": "sa",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/19LCK/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/19LCK/04/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/19LCK/04/19LCK_04_2018_LC_10m.tif",
+      "split": "validation",
+      "centre": [
+        -70.50026006186903,
+        -9.234370279805804
+      ],
+      "bounds_wgs84": [
+        -70.51195806848047,
+        -9.245992494960998,
+        -70.48856205525759,
+        -9.22274806465061
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/19LCK/04/S2/19LCK_04_20180525/"
+      ]
+    },
+    {
+      "region": "sa",
+      "tile": "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/19LCK/",
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/19LCK/00/",
+      "label": "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/19LCK/00/19LCK_00_2018_LC_10m.tif",
+      "split": "validation",
+      "centre": [
+        -70.50026006186903,
+        -9.234370279805804
+      ],
+      "bounds_wgs84": [
+        -70.51195806848047,
+        -9.245992494960998,
+        -70.48856205525759,
+        -9.22274806465061
+      ],
+      "dates": [
+        "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/19LCK/00/S2/19LCK_00_20180525/"
+      ]
+    }
+  ],
+  "excluded": [
+    {
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/50UMF/08/",
+      "reason": "Reference observation absent; no substitution"
+    },
+    {
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/50UMF/03/",
+      "reason": "Reference observation absent; no substitution"
+    },
+    {
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/50UMF/07/",
+      "reason": "Reference observation absent; no substitution"
+    },
+    {
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/50UMF/04/",
+      "reason": "Reference observation absent; no substitution"
+    },
+    {
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/57UWA/24/",
+      "reason": "Reference observation absent; no substitution"
+    },
+    {
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/38UPE/13/",
+      "reason": "Reference observation absent; no substitution"
+    },
+    {
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/38UPE/07/",
+      "reason": "Reference observation absent; no substitution"
+    },
+    {
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/15UWS/13/",
+      "reason": "Reference observation absent; no substitution"
+    },
+    {
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/15UWS/06/",
+      "reason": "Reference observation absent; no substitution"
+    },
+    {
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/19GCN/16/",
+      "reason": "Reference observation absent; no substitution"
+    },
+    {
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/19GCN/09/",
+      "reason": "Reference observation absent; no substitution"
+    },
+    {
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/23LKC/16/",
+      "reason": "Reference observation absent; no substitution"
+    },
+    {
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/23LKC/04/",
+      "reason": "Reference observation absent; no substitution"
+    },
+    {
+      "chip": "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/23LKC/06/",
+      "reason": "Reference observation absent; no substitution"
+    }
+  ]
+}

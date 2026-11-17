@@ -1,0 +1,12 @@
+{
+  "checkpoint_sha256": "b38e8f4bcd7edc7583678190429df1b3ecd1babc0b4103fc55de7bb69bfbd571",
+  "export_metadata_sha256": "7c01df4bbbc86c59ede838c26f932633ab6574cf32f1bcc3a1072148a4bdfeb6",
+  "script_sha256": "ca6926d68a51c3c694d04f5f89e63a8bf27c228c9058efe089e141cc19f4e05b",
+  "gates": {
+    "BLEU_4": 0.05,
+    "CIDEr": 0.1,
+    "unique_caption_fraction": 0.1
+  },
+  "metrics": "pycocoevalcap 1.2, published PTB tokenization, Java 11; raw metric units, no remote judging",
+  "test_based_tuning": false
+}

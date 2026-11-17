@@ -1,0 +1,10 @@
+{
+  "frozen_at": "2026-11-06T16:32:11.828022+00:00",
+  "purpose": "Development training-geography expansion only; keep original validation and closed final tests unchanged. No new labels opened during geography selection.",
+  "script_sha256": "05a047ccfb7381837f5e618a72d3aad32edbaa7e868f90691524400c7a82fc3b",
+  "selection": "Per continent af/as/au/eu/na/sa choose first2tiles by existing SatQuery-independent-v1 SHA256rank,excluding all original54tiles and12pilot tiles. Reference chip first ranked; minimum150km from every old original/pilot/development chip centre and new reference centres. Choose10chips by same rank per new tile; each actual chip must be100km from old centres.",
+  "scene": "Use referencechip maximumSCL4/5/6/7fraction over <=100available dates,earliest lexical tie; same date for otherchips; missing date excluded without substitution. No label content used for selection.",
+  "data": "LandCoverNet v1.0,2018,RadiantEarth,CCBY4.0; hashes/CRS/transforms required; same6bands9features/consensus>=90/SCL4,5,6,7 masks and4groups. Labels used only in cache stage after geometry manifest saved.",
+  "quota": "4concurrent HTTP connections,45s requesttimeout10sconnect,one transient retry,no retry for4xx;30minstage deadline;cachedassets reused",
+  "next": "Freeze separate U-Net training protocol after dataset support/split/hash checks,using unchanged60epoch architecture and original acceptance gates. No final evaluation until all gates pass."
+}

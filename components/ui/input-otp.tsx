@@ -6,6 +6,8 @@ import { OTPInput, OTPInputContext } from 'input-otp';
 import { cn } from '@/lib/utils';
 import { MinusIcon } from 'lucide-react';
 
+/* oxlint-disable jsx-a11y/prefer-tag-over-role -- The visual separator contains an icon, so the void hr element is not a compatible replacement. */
+
 function InputOTP({
   className,
   containerClassName,

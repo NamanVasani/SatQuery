@@ -1,0 +1,12 @@
+[
+  {
+    "transport": "default",
+    "http_status": 405,
+    "seconds": 8.379
+  },
+  {
+    "transport": "ipv4",
+    "error": "ConnectTimeout",
+    "seconds": 7.226
+  }
+]

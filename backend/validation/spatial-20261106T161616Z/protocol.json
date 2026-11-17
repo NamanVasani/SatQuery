@@ -1,0 +1,27 @@
+{
+  "frozen_at": "2026-11-06T16:18:06.298475+00:00",
+  "purpose": "Exploratory spatial-context development on existing 24 train / 12 validation MGRS tiles; no final labels. Two prespecified candidates only. Development validation reused; no independent accuracy claim.",
+  "script_sha256": "cc618c18a6e955d6b916e01f0df7c9d9ce0617a754cea065888b43e5a3671e26",
+  "previous_results_sha256": "f9e98cd1ffd4dae71bf3bcead6e4fc71efb96a01fa8fc9364e904036b5733d75",
+  "parent_manifest_sha256": "7e994c0baed4905b2f5c49be75d95b672549eb08636cca20465e2b23d263817c",
+  "data": "LandCoverNet v1.0 CC BY 4.0, 2018 annual labels. Reuse 166 frozen dev chips, eight rehashed assets/chip; cache-only. Unknown production upstream membership; no pretraining for candidates.",
+  "preprocessing": "B02/B03/B04/B08/B11/B12 DN/10000 clipped [0,1], NDVI/NDWI/NDBI. Source imagery usable mask SCL4/5/6/7 and band masks. Add each nine-channel mean and standard deviation plus coverage fraction over 5x5 and 21x21 neighborhoods (50m/210m at dataset 10m grid). Constant-zero padding excluded from means. Context must never use labels/confidence. Evaluation mask remains unchanged: imagery valid intersect label mask,class>0,confidence>=90. Four grouped labels unchanged.",
+  "training": "Seed20261106, <=1024 train pixels/class/chip; exact per-chip-class inverse sampling probability weights normalized to mean1; at most2CPUthreads. Empty chips explicitly excluded.",
+  "candidates": [
+    "HistGradientBoosting150,max_leaf_nodes31,learning_rate0.1,L2=1,no early stopping",
+    "ExtraTrees96,max_depth24,min_samples_leaf4,n_jobs2"
+  ],
+  "selection": "Highest validation meanIoU then balanced accuracy; no threshold tuning or additional candidates in this protocol.",
+  "gates": {
+    "accuracy": 0.7,
+    "mean_iou": 0.5,
+    "balanced_accuracy": 0.6,
+    "min_class_iou": 0.25,
+    "train_class_support": 5000,
+    "validation_class_support": 2000,
+    "train_regions_per_class": 3,
+    "validation_regions_per_class": 2
+  },
+  "uncertainty": "2000 bootstrap draws over12independent MGRS regions,seed20261106,95%percentile intervals; perclass/confusion and geographic breakdowns",
+  "qualification": "Only if every gate passes, freeze a new geographically untouched final split before one evaluation. No old final access or production replacement. Six-band operational integration mandatory before any adoption. RGB uploads remain distinct."
+}
