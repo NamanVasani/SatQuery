@@ -75,11 +75,14 @@ export default function PlacePicker() {
           <span>{refineKind === 'state' ? 'State / union territory' : 'City'} in {selectedOption.countryName}</span>
           {refineOptions.length ? (
             <select
-              value={selectedOption.kind === refineKind ? selectedOption.label : ''}
+              value={selectedOption.kind === 'country' ? '' : selectedOption.label}
               disabled={status === 'searching'}
               onChange={(event) => resolvePlace(event.target.value || countryLabel || '')}
             >
-              <option value="">Whole country (sample box only)</option>
+              <option value="">{selectedOption.kind === 'country' && !selectedOption.coversWhole ? 'Whole country (sample box only)' : 'Whole country'}</option>
+              {selectedOption.kind !== 'country' && selectedOption.kind !== refineKind && (
+                <option value={selectedOption.label}>{selectedOption.label.replace(/ — (state\/province|city)$/, '')} ({selectedOption.kind})</option>
+              )}
               {refineOptions.map((option) => (
                 <option key={option.label} value={option.label}>
                   {option.label.replace(/ — (state\/province|city)$/, '').replace(`, ${option.countryName}`, '')}

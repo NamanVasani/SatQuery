@@ -1,0 +1,10 @@
+node_modules
+.git
+backend
+qa-output
+dist
+.vinext
+.wrangler
+docs
+*.md
+.env*

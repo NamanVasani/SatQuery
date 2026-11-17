@@ -145,12 +145,12 @@ Schema: {schema}"""
         try:
             # A fixed loopback endpoint prevents an environment override from exporting prompts.
             async with httpx.AsyncClient(timeout=45, trust_env=False) as client:
-                metadata = await client.post("http://127.0.0.1:11434/api/show", json={"model": self.settings.llm_model})
+                metadata = await client.post(f"{self.settings.ollama_url.rstrip('/')}/api/show", json={"model": self.settings.llm_model})
                 metadata.raise_for_status()
                 info = metadata.json()
                 if info.get("remote_host") or info.get("remote_model") or info.get("details", {}).get("format") != "gguf":
                     raise HTTPException(503, "SatQuery requires a downloaded local GGUF model. Cloud models are disabled.")
-                response = await client.post("http://127.0.0.1:11434/api/chat", json={
+                response = await client.post(f"{self.settings.ollama_url.rstrip('/')}/api/chat", json={
                     "model": self.settings.llm_model,
                     "messages": [{"role": "system", "content": prompt}, {"role": "user", "content": clean}],
                     "stream": False, "format": schema,

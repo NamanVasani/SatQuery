@@ -1,6 +1,7 @@
 from functools import lru_cache
 from typing import Optional
-from pydantic import SecretStr
+from urllib.parse import urlparse
+from pydantic import SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
@@ -12,9 +13,20 @@ class Settings(BaseSettings):
     cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
     local_only: bool = True
     llm_model: str = "llama3.2:3b"
+    # Docker reaches the host's Ollama via host.docker.internal.
+    ollama_url: str = "http://127.0.0.1:11434"
     ohsome_api_key: Optional[SecretStr] = None
     overpass_api_key: Optional[SecretStr] = None
     model_config = SettingsConfigDict(env_file=(".env", "API_KEY.env"), extra="ignore")
+
+    @field_validator("ollama_url")
+    @classmethod
+    def ollama_stays_local(cls, value: str) -> str:
+        # Prompts must never leave this computer: loopback, or Docker's host alias.
+        host = urlparse(value).hostname
+        if host not in {"127.0.0.1", "localhost", "::1", "host.docker.internal"}:
+            raise ValueError("OLLAMA_URL must point to this computer")
+        return value
 
     @property
     def origins(self) -> list[str]:

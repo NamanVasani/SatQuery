@@ -121,7 +121,7 @@ export default function ObservationSettings({ mode }: { mode: AnalysisMode }) {
       )}
       {mode === 'landcover' ? (
         <p className="module-note">
-          The DL model uses 512 × 512 sampled RGB pixels.
+          The DL model uses 512 × 512 sampled multispectral pixels (RGB for uploads).
         </p>
       ) : (
         <div className="output-settings">

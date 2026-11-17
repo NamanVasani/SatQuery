@@ -4,6 +4,8 @@ Ask questions about real satellite imagery of any place on Earth and get answers
 
 SatQuery AI fetches live **Sentinel-2** (optical) and **Sentinel-1** (radar) data from the European Copernicus programme. It measures vegetation, water and built-up surfaces, compares years, and runs local AI models. Every answer shows the images, the numbers and the exact satellite sources it came from.
 
+![Optical analysis of Ahmedabad: true-colour Sentinel-2 image beside an NDVI vegetation highlight](docs/screenshots/optical-analysis.png)
+
 ## What you can do
 
 | Module | What it does |
@@ -16,6 +18,50 @@ SatQuery AI fetches live **Sentinel-2** (optical) and **Sentinel-1** (radar) dat
 | **DL Land Cover** | A deep-learning model that maps water, trees, built-up and other land. |
 | **GeoTIFF Uploads** | Analyse your own image: ask questions, get a caption, compare two images. |
 | **Reports & Evidence** | Every run is saved automatically in your browser. Reopen it, download it as JSON, or delete it. |
+
+## Screenshots
+
+| Historical change (2019 → 2025) | SAR radar |
+|---|---|
+| ![Before and after Sentinel-2 images of Ahmedabad](docs/screenshots/historical-change.png) | ![Sentinel-1 radar backscatter image](docs/screenshots/sar-radar.png) |
+| **DL land cover** | **Saved history** |
+| ![Land-cover class map beside the source image](docs/screenshots/land-cover.png) | ![Reports page listing saved runs](docs/screenshots/reports-history.png) |
+
+## How it works
+
+```mermaid
+flowchart LR
+    U[User] -->|question or settings| FE[React frontend<br/>vinext + Leaflet + Recharts]
+    FE -->|JSON over HTTP| API[FastAPI backend]
+    API -->|plain-language question| LLM[Ollama planner<br/>llama3.2:3b, local]
+    LLM -->|chosen tool + parameters| API
+    API -->|scene search| STAC[Copernicus STAC catalogue]
+    API -->|bands, masks, mosaics| SH[Sentinel Hub Process API<br/>Sentinel-2 L2A, Sentinel-1 GRD]
+    API --> IDX[Index maths<br/>NDVI / NDWI / NDBI / dB]
+    API --> ML[ONNX models<br/>U-Net, VQA, captions, change QA]
+    API -->|optional| OSM[OpenStreetMap / ohsome]
+    API -->|images + measurements + provenance| FE
+    FE -->|auto-save| DB[(Browser IndexedDB<br/>run history)]
+```
+
+1. You choose an area and dates (or ask a question, and the local planner chooses the tool).
+2. The backend finds matching satellite scenes, then requests exactly the bands it needs. Clouds are masked, and gaps are filled from nearby dates.
+3. Measurements come straight from pixels. AI models run locally through ONNX Runtime.
+4. Every result carries its **provenance**: scene IDs, acquisition dates and raster SHA-256 hashes.
+
+## Model results
+
+Scores are on held-out test sets that were never used for training or model selection.
+
+| Task | Model | Test data | Result |
+|---|---|---|---|
+| Land cover (4 classes) | Multispectral U-Net | 48-scene frozen holdout | 74.4% pixel accuracy · 58.0% mean IoU |
+| Visual question answering | ResNet18 features + language fusion | RSVQA-LR, 10,004 questions | **75.5%** accuracy |
+| Aerial visual QA | VRSBench specialist | 37,409 questions | 54.0% exact match |
+| Change question answering | CDVQA specialist | Test 39,686 / Test2 31,036 questions | 68.9% / 64.1% |
+| Image captioning | Image-conditioned decoder | VRSBench, 9,350 images | BLEU-4 0.103 · CIDEr 0.208 · METEOR 0.178 |
+
+**Known weaknesses:** counting and position questions score lowest, and building detection is the weakest land-cover class. The app warns about these in its answers. Full evidence: [docs/TECHNICAL_NOTES.md](docs/TECHNICAL_NOTES.md).
 
 ## Quick start
 
@@ -33,6 +79,14 @@ python3.11 -m venv .venv
 cp .env.example .env             # add CDSE_CLIENT_ID and CDSE_CLIENT_SECRET
 .venv/bin/python run.py          # http://127.0.0.1:8004
 ```
+
+**Or with Docker** (needs `backend/.env` filled in, as above):
+
+```sh
+docker compose up --build        # frontend :3000, API :8004 (published on 127.0.0.1 only)
+```
+
+The API container reaches Ollama on your computer through `host.docker.internal`. Trained weights in `backend/models/` are mounted read-only, not baked into the image.
 
 Optional extras:
 
@@ -56,7 +110,8 @@ app/          pages (one folder per module)
 components/   UI components; satquery-provider.tsx holds app state
 lib/          geography, area descriptions, saved history
 backend/app/  FastAPI service: Copernicus access, analysis, models
-backend/tests/  automated tests (cd backend && .venv/bin/python -m pytest -q)
+backend/tests/  300+ automated tests (cd backend && .venv/bin/python -m pytest -q)
+.github/      CI: backend tests, lint, type check and geography checks on every push
 scripts/      dataset download, training, evaluation and QA tools
 docs/         technical notes, accuracy evidence and limitations
 ```

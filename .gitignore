@@ -76,3 +76,6 @@ next-env.d.ts
 /backend/data/
 /backend/validation/**/training-metadata.json
 /backend/validation/**/*.xlsx
+
+# Personal career notes (demo script, posts, interview prep)
+/career/

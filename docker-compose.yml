@@ -1,0 +1,33 @@
+# One-command local run:  docker compose up --build
+# Ports are published on 127.0.0.1 only, so nothing is reachable from your network.
+services:
+  api:
+    build: ./backend
+    ports:
+      - "127.0.0.1:8004:8004"
+    env_file:
+      - path: ./backend/.env
+        required: true
+      - path: ./backend/API_KEY.env
+        required: false
+    environment:
+      # Requests arrive from Docker's bridge, not loopback; the 127.0.0.1-only
+      # port binding above keeps the API local instead.
+      LOCAL_ONLY: "false"
+      OLLAMA_URL: http://host.docker.internal:11434
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      # Trained weights stay on your disk (they are not in Git).
+      - ./backend/models:/srv/backend/models:ro
+    restart: unless-stopped
+
+  web:
+    build: .
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      NEXT_PUBLIC_API_URL: http://127.0.0.1:8004
+    depends_on:
+      - api
+    restart: unless-stopped
