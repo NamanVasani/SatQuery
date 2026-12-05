@@ -33,6 +33,7 @@ yarn-error.log*
 
 # local environment
 .env*
+!/backend/.env.example
 /backend/API_KEY.env
 /backend/KEY.env.pages
 

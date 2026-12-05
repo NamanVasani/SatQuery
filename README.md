@@ -1,123 +1,123 @@
 # SatQuery AI
 
-Ask questions about real satellite imagery of any place on Earth and get answers backed by evidence.
+Ask a plain-English question about any place on Earth ("Has vegetation
+decreased in Ahmedabad since 2019?") and get an answer measured from real
+Sentinel-2 and Sentinel-1 satellite data, with the images, numbers and exact
+source scenes shown next to it.
 
-SatQuery AI fetches live **Sentinel-2** (optical) and **Sentinel-1** (radar) data from the European Copernicus programme. It measures vegetation, water and built-up surfaces, compares years, and runs local AI models. Every answer shows the images, the numbers and the exact satellite sources it came from.
+## The problem
 
-![Optical analysis of Ahmedabad: true-colour Sentinel-2 image beside an NDVI vegetation highlight](docs/screenshots/optical-analysis.png)
+Free satellite data is everywhere, but using it still means knowing which
+bands to request, how to mask clouds, which index answers which question, and
+how far to trust a model. SatQuery AI handles those steps and shows its
+working. Measurements come straight from pixels. Model guesses are labelled
+as guesses. Every answer carries scene IDs, dates and file hashes.
 
-## What you can do
+## Demo
 
-| Module | What it does |
-|---|---|
-| **Home** | Spin the globe, then pick a country → state (India) or city. Or draw your own area on the map. |
-| **AI Query** | Ask in plain English, for example "Has vegetation decreased in Ahmedabad since 2019?". A local AI picks and runs the right tool. |
-| **Optical Analysis** | Measure vegetation (NDVI), water (NDWI) or built-up surfaces (NDBI) from Sentinel-2. |
-| **Historical Change** | Compare two years side by side. Shows gain and loss in km². |
-| **SAR Radar** | Sentinel-1 radar, which sees through clouds and at night. Useful for water and built-up signals. Can be paired with optical data. |
-| **DL Land Cover** | A deep-learning model that maps water, trees, built-up and other land. |
-| **GeoTIFF Uploads** | Analyse your own image: ask questions, get a caption, compare two images. |
-| **Reports & Evidence** | Every run is saved automatically in your browser. Reopen it, download it as JSON, or delete it. |
+![SatQuery AI demo: globe, place search, land-cover segmentation and scene Q&A on real Sentinel-2 data](docs/media/satquery-demo.gif)
 
-## Screenshots
+48 seconds of the real app ([MP4](docs/media/satquery-demo.mp4)): pick a
+place, upload a Sentinel-2 chip, get a land-cover map, a caption and a VQA
+answer, then reopen the saved report. All outputs are unedited model output.
+The scenes are real Copernicus chips cached during evaluation, converted to RGB
+with `scripts/sentinel_chip_to_rgb.py`. In the first scene the aerial land-cover
+model labels dark desert as water: a real weakness, left in on purpose.
 
-| Historical change (2019 → 2025) | SAR radar |
-|---|---|
-| ![Before and after Sentinel-2 images of Ahmedabad](docs/screenshots/historical-change.png) | ![Sentinel-1 radar backscatter image](docs/screenshots/sar-radar.png) |
-| **DL land cover** | **Saved history** |
-| ![Land-cover class map beside the source image](docs/screenshots/land-cover.png) | ![Reports page listing saved runs](docs/screenshots/reports-history.png) |
-
-## How it works
+## Architecture
 
 ```mermaid
 flowchart LR
-    U[User] -->|question or settings| FE[React frontend<br/>vinext + Leaflet + Recharts]
-    FE -->|JSON over HTTP| API[FastAPI backend]
-    API -->|plain-language question| LLM[Ollama planner<br/>llama3.2:3b, local]
-    LLM -->|chosen tool + parameters| API
-    API -->|scene search| STAC[Copernicus STAC catalogue]
-    API -->|bands, masks, mosaics| SH[Sentinel Hub Process API<br/>Sentinel-2 L2A, Sentinel-1 GRD]
-    API --> IDX[Index maths<br/>NDVI / NDWI / NDBI / dB]
-    API --> ML[ONNX models<br/>U-Net, VQA, captions, change QA]
-    API -->|optional| OSM[OpenStreetMap / ohsome]
-    API -->|images + measurements + provenance| FE
-    FE -->|auto-save| DB[(Browser IndexedDB<br/>run history)]
+    U[User] --> FE[React frontend<br/>vinext, shadcn, Leaflet, d3 globe]
+    FE -->|JSON| API[FastAPI backend]
+    API --> PL{Planner}
+    PL -->|default| LLM[Ollama, local LLM]
+    PL -->|no LLM / invalid LLM output| RB[Rule-based plan]
+    API --> CDSE[Copernicus STAC + Process API<br/>Sentinel-2 L2A, Sentinel-1 GRD]
+    API --> IDX[NDVI / NDWI / NDBI / radar dB]
+    API --> ML[ONNX models on CPU<br/>U-Net, VQA, captions, change QA]
+    API -->|images, numbers, provenance| FE
+    FE --> DB[(IndexedDB<br/>saved reports)]
 ```
 
-1. You choose an area and dates (or ask a question, and the local planner chooses the tool).
-2. The backend finds matching satellite scenes, then requests exactly the bands it needs. Clouds are masked, and gaps are filled from nearby dates.
-3. Measurements come straight from pixels. AI models run locally through ONNX Runtime.
-4. Every result carries its **provenance**: scene IDs, acquisition dates and raster SHA-256 hashes.
+1. The planner turns the question into a tool call. Before any LLM sees the
+   question, a deterministic check decides whether it is answerable at all (no
+   forecasts, object counts or water-quality claims). The LLM only fills in
+   details, and if it returns an unknown tool or broken JSON, the rule-based
+   plan is used instead.
+2. The backend finds matching scenes, requests only the bands it needs, masks
+   clouds with the scene classification layer and fills gaps from nearby dates.
+3. Indices are computed from reflectance, and the models run locally through
+   ONNX Runtime.
+4. The frontend shows the evidence and saves each run in the browser.
 
 ## Model results
 
-Scores are on held-out test sets that were never used for training or model selection.
+All scores are from held-out test sets, each scored once with no tuning on
+test data. Baselines guess the most common training answer without looking at
+the image. Details, data and training recipes are in
+[docs/MODEL_CARD.md](docs/MODEL_CARD.md).
 
-| Task | Model | Test data | Result |
-|---|---|---|---|
-| Land cover (4 classes) | Multispectral U-Net | 48-scene frozen holdout | 74.4% pixel accuracy · 58.0% mean IoU |
-| Visual question answering | ResNet18 features + language fusion | RSVQA-LR, 10,004 questions | **75.5%** accuracy |
-| Aerial visual QA | VRSBench specialist | 37,409 questions | 54.0% exact match |
-| Change question answering | CDVQA specialist | Test 39,686 / Test2 31,036 questions | 68.9% / 64.1% |
-| Image captioning | Image-conditioned decoder | VRSBench, 9,350 images | BLEU-4 0.103 · CIDEr 0.208 · METEOR 0.178 |
+| Model | Test set | Score | Baseline |
+| --- | --- | --- | --- |
+| Sentinel-2 land-cover U-Net (4 classes) | 48 geographic holdout scenes | 58.0 % mIoU, 74.4 % pixel acc. | 24.2 % mIoU (previous model) |
+| RSVQA-LR VQA | 10,004 questions | 75.5 % | 57.5 % |
+| CDVQA change VQA | 39,686 questions | 68.9 % | 50.8 % |
+| VRSBench VQA | 37,409 questions | 54.0 % exact match | 31.0 % |
+| VRSBench captioning | 9,350 images | CIDEr 0.208, BLEU-4 0.103 | not computed |
 
-**Known weaknesses:** counting and position questions score lowest, and building detection is the weakest land-cover class. The app warns about these in its answers. Full evidence: [docs/TECHNICAL_NOTES.md](docs/TECHNICAL_NOTES.md).
+## Limitations
 
-## Quick start
+- **Models are estimates.** Counting and position questions are the weakest
+  (36-39 %). Built-up land is over-predicted by the U-Net (35 % precision).
+- **The RGB upload model was trained on 25-50 cm aerial photos**, not 10 m
+  Sentinel-2, and the app says so in its answers.
+- **Live satellite data needs a free Copernicus account.** Without one, the
+  upload, model and planner features still work.
+- **One analysis covers at most 2° x 2° (about 220 km)** and a 366-day window.
+- **History is stored only in your browser.** Download a report to share it.
 
-You need **Node 22.13+**, **Python 3.11**, and a free [Copernicus Data Space](https://dataspace.copernicus.eu/) account.
+## Run it locally
+
+You need Node 22.13+, Python 3.11 and (for live data) a free
+[Copernicus Data Space](https://dataspace.copernicus.eu/) account.
 
 ```sh
-# 1. Frontend (terminal 1)
-npm ci
-npm run dev                      # http://localhost:3000
+# Frontend: http://localhost:3000
+npm ci && npm run dev
 
-# 2. Backend (terminal 2)
+# API: http://127.0.0.1:8004
 cd backend
 python3.11 -m venv .venv
-.venv/bin/python -m pip install -r requirements.txt
-cp .env.example .env             # add CDSE_CLIENT_ID and CDSE_CLIENT_SECRET
-.venv/bin/python run.py          # http://127.0.0.1:8004
+.venv/bin/pip install -r requirements.txt
+cp .env.example .env          # add your Copernicus client ID and secret
+.venv/bin/python run.py
 ```
 
-**Or with Docker** (needs `backend/.env` filled in, as above):
+No Ollama? Set `PLANNER=rules` in `backend/.env`. With Ollama, run
+`ollama pull llama3.2:3b` (or set `LLM_MODEL`). `docker compose up --build`
+runs both services on 127.0.0.1. Trained weights (`backend/models/*.onnx`)
+are not in Git, and tests that need them skip automatically.
 
-```sh
-docker compose up --build        # frontend :3000, API :8004 (published on 127.0.0.1 only)
-```
+Tests: `cd backend && .venv/bin/python -m pytest -q`, then `npm run lint`,
+`npx tsc --noEmit` and `npm run build`. CI runs all of them on every push.
 
-The API container reaches Ollama on your computer through `host.docker.internal`. Trained weights in `backend/models/` are mounted read-only, not baked into the image.
+A free public demo setup (Hugging Face Space plus Cloudflare Workers) is
+described in [DEPLOY.md](DEPLOY.md).
 
-Optional extras:
+## Tech stack
 
-- **AI Query planner:** install [Ollama](https://ollama.com/) and run `ollama pull llama3.2:3b`.
-- **Land-cover weights:** `backend/.venv/bin/python scripts/setup_landcover.py`.
+- **Frontend:** React 19, vinext (Next.js-style on Vite), shadcn/ui, Tailwind,
+  Leaflet, d3-geo globe, Recharts
+- **Backend:** Python 3.11, FastAPI, rasterio, NumPy, httpx, Pydantic
+- **ML:** PyTorch for training, ONNX Runtime for CPU inference, Ollama for
+  local LLM planning
+- **Data:** Copernicus Sentinel-2 L2A and Sentinel-1 GRD, Dynamic World,
+  RSVQA-LR, VRSBench, CDVQA, OpenStreetMap, Natural Earth, NASA Blue Marble
+- **Quality:** pytest (330 tests with weights installed), oxlint, TypeScript,
+  GitHub Actions
 
-Ports are fixed: frontend **3000**, API **8004**, Ollama **11434**. The API listens only on your own computer.
+More depth: [docs/TECHNICAL_NOTES.md](docs/TECHNICAL_NOTES.md).
 
-## Good to know
-
-- **Area size:** one analysis covers at most **2° × 2° (~220 km)**. That limit comes from satellite processing. Small countries and states are analysed in full. For large ones (like India), pick a state or city, or draw an area.
-- **Dates:** a search window can be at most 366 days. Longer ranges automatically use the most recent 366 days, and the app tells you.
-- **Clouds:** the *Maximum cloud cover* slider filters out cloudy photos. Remaining clouds are masked, and gaps are filled from nearby dates.
-- **AI models are estimates.** Measured indices (NDVI, NDWI, NDBI, radar dB) come straight from satellite pixels. Model outputs (land cover, image Q&A, captions) can be wrong, and counting answers are unreliable. Accuracy figures are in the technical notes.
-- **History stays in your browser.** It survives refreshes but is not synced anywhere. Download a report to share it.
-
-## Project layout
-
-```
-app/          pages (one folder per module)
-components/   UI components; satquery-provider.tsx holds app state
-lib/          geography, area descriptions, saved history
-backend/app/  FastAPI service: Copernicus access, analysis, models
-backend/tests/  300+ automated tests (cd backend && .venv/bin/python -m pytest -q)
-.github/      CI: backend tests, lint, type check and geography checks on every push
-scripts/      dataset download, training, evaluation and QA tools
-docs/         technical notes, accuracy evidence and limitations
-```
-
-## More detail
-
-See [docs/TECHNICAL_NOTES.md](docs/TECHNICAL_NOTES.md) for model accuracy, validation evidence, map data sources, licences and every known limitation.
-
-Data: Copernicus Sentinel data (ESA). Maps: © OpenStreetMap contributors (ODbL). Globe: NASA Blue Marble. Boundaries: Natural Earth.
+Data: Copernicus Sentinel data (ESA). Maps: © OpenStreetMap contributors
+(ODbL). Globe: NASA Blue Marble. Boundaries: Natural Earth.
