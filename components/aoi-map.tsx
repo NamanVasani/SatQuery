@@ -7,6 +7,7 @@ import type { GeoJsonObject } from "geojson";
 import { GeoJSON, MapContainer, Rectangle, TileLayer, useMap, useMapEvents } from "react-leaflet";
 import type { LatLngBoundsExpression, Layer } from "leaflet";
 import "leaflet/dist/leaflet.css";
+import { usePrefersReducedMotion } from "@/hooks/use-reduced-motion";
 
 type BBox = [number, number, number, number];
 type FeatureProperties = Record<string, string | number | null>;
@@ -525,6 +526,8 @@ export default function AOIMap({
   onDrawn?: (bbox: BBox) => void;
 }) {
   const [restoredView] = useState(initialView);
+  // Leaflet reads these once at creation; reduced motion turns off zoom/fade tweens.
+  const reducedMotion = usePrefersReducedMotion();
   const bounds: LatLngBoundsExpression = [
     [bbox[1], bbox[0]],
     [bbox[3], bbox[2]],
@@ -536,6 +539,9 @@ export default function AOIMap({
       minZoom={1}
       maxZoom={18}
       worldCopyJump
+      zoomAnimation={!reducedMotion}
+      fadeAnimation={!reducedMotion}
+      markerZoomAnimation={!reducedMotion}
       zoomControl
       attributionControl
       preferCanvas
