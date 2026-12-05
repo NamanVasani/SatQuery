@@ -54,7 +54,7 @@ app.add_middleware(
     allow_credentials=False,
     expose_headers=["X-SatQuery-Provenance"],
 )
-app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"])
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=settings.hosts)
 app.add_middleware(UploadBodyLimit, max_bytes=MAX_UPLOAD_BYTES + 1024 * 1024)
 # Bounded: idle clients expire after the window and at most 10k keys are kept.
 request_times = SlidingWindowLimiter(window_seconds=60, max_keys=10_000)
