@@ -1,6 +1,6 @@
 # Model cards
 
-SatQuery-AI ships four small models, all exported to ONNX and run on CPU.
+SatQuery-AI ships five small models, all exported to ONNX and run on CPU.
 Every number below is copied from a frozen evaluation file in
 `backend/validation/` (linked in each section). Each test set was scored once,
 with no tuning on test data. Nothing here was re-estimated or rounded up.
@@ -8,6 +8,7 @@ with no tuning on test data. Nothing here was re-estimated or rounded up.
 | Model | Task | Test set | Main metric | Model | Baseline |
 | --- | --- | --- | --- | --- | --- |
 | Sentinel-2 U-Net | 4-class land cover | 48 held-out Dynamic World scenes, 2.12 M pixels | mean IoU | **58.0 %** | 24.2 % (previous production model) |
+| RSVQA-LR VQA | Sentinel-2 RGB question answering | RSVQA-LR test, 10,004 questions | accuracy | **75.5 %** | 57.5 % (answer prior per question type) |
 | VRSBench VQA | image question answering | VRSBench eval, 37,409 questions | exact match | **54.0 %** | 31.0 % (answer prior per question kind) |
 | CDVQA change VQA | before/after change questions | CDVQA Test, 39,686 questions | accuracy | **68.9 %** | 50.8 % (answer prior per question type) |
 | VRSBench captioning | one-sentence caption | VRSBench eval, 9,350 images | CIDEr / BLEU-4 | **0.208 / 0.103** | not computed (see below) |
@@ -57,7 +58,28 @@ question type without looking at the image. They are produced by
 The test set is class-stratified on purpose, so these numbers are not a
 global map-accuracy estimate. Expert labels come from a single annotator.
 
-## 2. VRSBench visual question answering
+## 2. RSVQA-LR visual question answering (Sentinel-2 RGB)
+
+- **What it does:** answers presence, comparison, count-range and rural/urban
+  questions about a low-resolution Sentinel-2 RGB image. Used by the
+  scene-question panel.
+- **Architecture:** frozen ImageNet ResNet-18 image features (512-d) plus a
+  question embedding, classified by a small MLP over answer categories.
+  Counts are predicted as the dataset authors' ranges (e.g. "between 0 and 10").
+- **Data:** RSVQA-LR train split; checkpoint chosen on the validation split.
+- **Test:** RSVQA-LR test, 10,004 questions on 100 images, scored once.
+  Source: [`rsvqa-lr-final-v2/results.json`](../backend/validation/rsvqa-lr-final-v2/results.json).
+
+| | Accuracy |
+| --- | --- |
+| **Model** | **75.5 %** |
+| Answer prior per question type (no image) | 57.5 % |
+
+Per type: presence 90.5 %, rural/urban 83.0 %, count range 69.5 %,
+comparison 68.5 %. Scores are uncalibrated and count ranges are not measured
+object counts.
+
+## 3. VRSBench visual question answering
 
 - **What it does:** answers short questions about an RGB aerial or satellite
   image ("What colour are the large vehicles?").
@@ -81,7 +103,7 @@ questions (89.5 %). It is weak on counting (39.2 %) and position (36.3 %).
 Exact match undercounts correct paraphrases. The VRSBench authors' GPT-based
 judge was not run, so these numbers cannot be compared with the paper.
 
-## 3. CDVQA change-detection VQA
+## 4. CDVQA change-detection VQA
 
 - **What it does:** answers questions about what changed between two images of
   the same place ("Did the water area increase?").
@@ -99,7 +121,7 @@ judge was not run, so these numbers cannot be compared with the paper.
 
 Weakest question types: "smallest change" (28.7 %) and "change ratio" (36.2 %).
 
-## 4. VRSBench captioning
+## 5. VRSBench captioning
 
 - **What it does:** writes one sentence describing an RGB image.
 - **Architecture:** a GRU decoder (256 hidden units) over frozen image

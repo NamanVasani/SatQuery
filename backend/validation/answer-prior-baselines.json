@@ -33,5 +33,15 @@
       "questions": 31036,
       "per_type_majority_accuracy": 0.4560188168578425
     }
+  },
+  "rsvqa_lr": {
+    "per_type_majority_answers": {
+      "rural_urban": "rural",
+      "presence": "yes",
+      "count": "between 0 and 10",
+      "comp": "no"
+    },
+    "questions": 10004,
+    "per_type_majority_accuracy": 0.5748700519792083
   }
 }

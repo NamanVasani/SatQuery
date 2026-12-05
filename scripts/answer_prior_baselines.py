@@ -7,9 +7,12 @@ them with the same exact-match rule as the frozen evaluations:
 * VRSBench VQA: global majority answer, and majority answer per question
   kind (same keyword heuristic the training script uses).
 * CDVQA: majority training answer per official question type.
+* RSVQA-LR: majority training answer category per question type, scored
+  with the same count bins (app.vqa_labels.answer_category) as the model.
 
 Writes backend/validation/answer-prior-baselines.json.
-Needs the public benchmarks from scripts/acquire_public_benchmarks.py.
+Needs the public benchmarks from scripts/acquire_public_benchmarks.py and
+scripts/acquire_rsvqa.py.
 """
 import json
 import sys
@@ -18,9 +21,12 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
+sys.path.insert(0, str(ROOT / "backend"))
 from train_vrs_vqa import question_kind, question_text  # noqa: E402
+from app.vqa_labels import answer_category  # noqa: E402
 
 DATA = ROOT / "backend/validation/public-benchmarks"
+RSVQA = ROOT / "backend/validation/public-rsvqa-lr"
 OUTPUT = ROOT / "backend/validation/answer-prior-baselines.json"
 
 
@@ -71,9 +77,27 @@ def cdvqa():
     return report
 
 
+def rsvqa_split(name):
+    questions = [q for q in json.loads((RSVQA / f"LR_split_{name}_questions.json").read_text())["questions"] if q["active"]]
+    answers = {a["id"]: answer_category(a["answer"])
+               for a in json.loads((RSVQA / f"LR_split_{name}_answers.json").read_text())["answers"] if a["active"]}
+    return [(q["type"], [answers[i] for i in q["answers_ids"] if i in answers]) for q in questions]
+
+
+def rsvqa():
+    by_type = defaultdict(Counter)
+    for kind, refs in rsvqa_split("train"):
+        for answer in refs:
+            by_type[kind][answer] += 1
+    prior = {kind: counts.most_common(1)[0][0] for kind, counts in by_type.items()}
+    rows = rsvqa_split("test")
+    return {"per_type_majority_answers": prior, "questions": len(rows),
+            "per_type_majority_accuracy": sum(prior.get(k) in refs for k, refs in rows) / len(rows)}
+
+
 def main():
     report = {"method": "Answer priors fitted on training split only; lowercase trimmed exact match; no images",
-              "vrsbench_vqa": vrsbench(), "cdvqa": cdvqa()}
+              "vrsbench_vqa": vrsbench(), "cdvqa": cdvqa(), "rsvqa_lr": rsvqa()}
     OUTPUT.write_text(json.dumps(report, indent=2) + "\n")
     print(json.dumps(report, indent=2))
 
