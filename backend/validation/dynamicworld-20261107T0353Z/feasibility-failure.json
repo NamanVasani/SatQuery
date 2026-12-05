@@ -1,7 +1,0 @@
-{
-  "id": "dw_104.8422200390_11.5014531157-20190312",
-  "split": "train",
-  "error": "HTTPException",
-  "detail": "No usable satellite pixels with contributing source metadata were returned. Try different dates or another area.",
-  "seconds": 1.3995017080160324
-}

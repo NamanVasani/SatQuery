@@ -1,8 +1,0 @@
-{
-  "at": "2026-11-05T20:36:39.983488+00:00",
-  "status": "paused_by_explicit_user_request",
-  "resume_trigger": "User says continue",
-  "task_complete": false,
-  "checkpoint": "/Users/namanvasani/Desktop/PROJECT/SatQuery-AI/backend/validation/continuation-20261106T010739/PAUSED.md",
-  "modified_source_files": 22
-}
