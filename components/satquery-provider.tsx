@@ -203,7 +203,7 @@ function useWorkspaceState() {
       setQueryPlan(plan);
       router.push(destination);
       const planStep: TraceStep = {
-        name: `Local LLM plan · ${plan.model}`,
+        name: plan.model.startsWith("rules") ? `Rule-based plan · ${plan.model}` : `Local LLM plan · ${plan.model}`,
         duration_ms: Math.round(performance.now() - started),
         status: "complete",
       };
