@@ -1,9 +1,0 @@
-{
-  "at": "2026-11-08T05:13:25.134296+00:00",
-  "purpose": "Finish independent frozen acquisitions while preserving exact-acquisition blockers. CDSE/public missing exact matches may be recorded and permit moving to the next frozen sample. All other transport/auth/quota/grid/malformed errors still stop the writer. Never assemble or evaluate a smaller dataset.",
-  "reason": "Frozen sample dw_134.9802838866_48.6065214317-20191002 names product53UNP but metadataS2_GRID53UMP; central frozen crop is west of the53UNPcore. All three archive searches at the frozen location returned no exact53UNPproduct. No product/tile/date/location substitution is allowed.",
-  "unchanged": "All48manifest rows, selected candidate, labels, grids, masks, gates and one-evaluation rule. Original protocol and original driver source remain unchanged; this addendum controls only the acquisition continuation.",
-  "request_cap": "Reuse cached catalogues; combined total at most48CDSEcatalogue/process pairs and48EarthSearchcatalogues/336windows, serial60sCDSE/30sEarthSearch/GDAL, no processing retry. Known missing sample uses cached responses, not repeated provider requests.",
-  "script_sha256": "ff50577c5f2ed55543eb86e422d427613ea2920366a376b02f08badfc205e9f5",
-  "final_model_evaluation_started": false
-}

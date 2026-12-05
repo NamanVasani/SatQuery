@@ -1,7 +1,0 @@
-{
-  "external_final_sha256": "0b1c9ce84991d021e4558dfb3f9795d04e89c721de5adf6ed2badd22c5f829b0",
-  "status": "diagnostic_only_preprocessing_deviation",
-  "defect": "GDAL nodata shadowed alpha in the application read_rgb helper. Frozen alpha/nodata intersection was not fully implemented. Original outcomes preserved, no retuning or rescoring.",
-  "repair": "Explicit alpha intersection added with regression coverage. A new external protocol with previously unused regions is required for a clean test.",
-  "production_weights_replaced": false
-}

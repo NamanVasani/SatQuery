@@ -79,3 +79,14 @@ next-env.d.ts
 
 # Personal career notes (demo script, posts, interview prep)
 /career/
+
+# Validation runs: only the small reports are tracked (results, protocol,
+# REPORT, manifests and top-level summaries). Raw predictions, per-tile
+# data and logs are re-creatable with scripts/ and stay local.
+/backend/validation/*/*
+!/backend/validation/*/results.json
+!/backend/validation/*/protocol.json
+!/backend/validation/*/REPORT.md
+!/backend/validation/*/manifest.json
+!/backend/validation/*/development-manifest.json
+!/backend/validation/audit-20261105/sentinel2-new-mask-resume.json

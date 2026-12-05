@@ -1,7 +1,0 @@
-{
-  "VRSBench_train.json": "8a126b8342eeeb364e5673c166be09f92ebaae81a60dd43885d64dc084be7e73",
-  "features-train.json": "a964887b7b76176729229c87e92c8f3cb8b10ff3874bb3fbc5f18508c3ecd144",
-  "features-val.json": "9f0c058d8a3558c10a23128b4401f39253540bbbad830b212c99113ca51df41d",
-  "training-exclusions.json": "a9c0d2bc9d6772d2ec2c2e63c4d5169412105837e1f7e06434f11ff4ea663744",
-  "VRSBench_EVAL_vqa.json": "4a797f5fc456331a55938b689350228bb7aa200b7e9a3972a6604b14dcfc175c"
-}

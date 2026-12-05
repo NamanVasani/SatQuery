@@ -1,9 +1,0 @@
-{
-  "AST_equal_to_training_snapshot": [
-    "features",
-    "label_grid",
-    "matching_acquisition",
-    "tile_markers"
-  ],
-  "scope": "Only acquisition driver final-mode routing changed after development fitting."
-}
