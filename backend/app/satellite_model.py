@@ -1,4 +1,5 @@
 """Frozen four-class Sentinel-2 U-Net; RGB uploads keep their aerial model."""
+
 import base64
 import hashlib
 import json
@@ -25,21 +26,53 @@ def make_model():
     import torch
 
     def block(a, b):
-        return nn.Sequential(nn.Conv2d(a, b, 3, padding=1), nn.GroupNorm(4, b), nn.ReLU(),
-                             nn.Conv2d(b, b, 3, padding=1), nn.GroupNorm(4, b), nn.ReLU())
+        return nn.Sequential(
+            nn.Conv2d(a, b, 3, padding=1),
+            nn.GroupNorm(4, b),
+            nn.ReLU(),
+            nn.Conv2d(b, b, 3, padding=1),
+            nn.GroupNorm(4, b),
+            nn.ReLU(),
+        )
 
     class UNet(nn.Module):
         def __init__(self):
             super().__init__()
-            self.e1 = block(10, 16); self.e2 = block(16, 32); self.e3 = block(32, 64)
-            self.d2 = block(96, 32); self.d1 = block(48, 16); self.out = nn.Conv2d(16, 4, 1)
+            self.e1 = block(10, 16)
+            self.e2 = block(16, 32)
+            self.e3 = block(32, 64)
+            self.d2 = block(96, 32)
+            self.d1 = block(48, 16)
+            self.out = nn.Conv2d(16, 4, 1)
 
         def forward(self, x):
-            e1 = self.e1(x); e2 = self.e2(nn.functional.max_pool2d(e1, 2))
+            e1 = self.e1(x)
+            e2 = self.e2(nn.functional.max_pool2d(e1, 2))
             e3 = self.e3(nn.functional.max_pool2d(e2, 2))
-            d2 = self.d2(torch.cat([nn.functional.interpolate(e3, size=e2.shape[-2:], mode="bilinear", align_corners=False), e2], 1))
-            d1 = self.d1(torch.cat([nn.functional.interpolate(d2, size=e1.shape[-2:], mode="bilinear", align_corners=False), e1], 1))
+            d2 = self.d2(
+                torch.cat(
+                    [
+                        nn.functional.interpolate(
+                            e3, size=e2.shape[-2:], mode="bilinear", align_corners=False
+                        ),
+                        e2,
+                    ],
+                    1,
+                )
+            )
+            d1 = self.d1(
+                torch.cat(
+                    [
+                        nn.functional.interpolate(
+                            d2, size=e1.shape[-2:], mode="bilinear", align_corners=False
+                        ),
+                        e1,
+                    ],
+                    1,
+                )
+            )
             return self.out(d1)
+
     return UNet()
 
 
@@ -49,11 +82,20 @@ def load_model():
         raise HTTPException(503, "The qualified satellite checkpoint is missing or failed its hash check.")
     try:
         import torch
+
         torch.set_num_threads(2)
         saved = torch.load(CHECKPOINT, map_location="cpu", weights_only=True)
-        model = make_model(); model.load_state_dict(saved["state_dict"], strict=True); model.eval()
+        model = make_model()
+        model.load_state_dict(saved["state_dict"], strict=True)
+        model.eval()
         mean, std = saved["mean"].numpy(), saved["std"].numpy()
-        if mean.shape != (9,) or std.shape != (9,) or not np.isfinite(mean).all() or not np.isfinite(std).all() or (std <= 0).any():
+        if (
+            mean.shape != (9,)
+            or std.shape != (9,)
+            or not np.isfinite(mean).all()
+            or not np.isfinite(std).all()
+            or (std <= 0).any()
+        ):
             raise ValueError("Invalid normalization")
         return model, mean, std
     except Exception as exc:
@@ -63,15 +105,20 @@ def load_model():
 def features(reflectance, clear, mean, std):
     refl = np.clip(reflectance.astype("float32"), 0, 1)
     _, green, red, nir, swir, _ = refl
+
     def ratio(a, b):
-        return np.divide(a-b, a+b, out=np.zeros_like(a), where=np.abs(a+b) > 1e-6)
+        return np.divide(a - b, a + b, out=np.zeros_like(a), where=np.abs(a + b) > 1e-6)
+
     x = np.concatenate([refl, np.stack([ratio(nir, red), ratio(green, nir), ratio(swir, nir)])])
-    return np.concatenate([np.where(clear[None], (x-mean[:, None, None])/std[:, None, None], 0), clear[None]]).astype("float32")
+    return np.concatenate(
+        [np.where(clear[None], (x - mean[:, None, None]) / std[:, None, None], 0), clear[None]]
+    ).astype("float32")
 
 
 @lru_cache(maxsize=1)
 def onnx_model():
     import onnxruntime as ort
+
     try:
         if hashlib.sha256(ONNX_PATH.read_bytes()).hexdigest() != ONNX_SHA256:
             raise ValueError("ONNX hash mismatch")
@@ -83,13 +130,26 @@ def onnx_model():
             raise ValueError("Export provenance mismatch")
         mean = np.array(metadata["mean"], dtype="float64")
         std = np.array(metadata["std"], dtype="float64")
-        if mean.shape != (9,) or std.shape != (9,) or not np.isfinite(mean).all() or not np.isfinite(std).all() or (std <= 0).any():
+        if (
+            mean.shape != (9,)
+            or std.shape != (9,)
+            or not np.isfinite(mean).all()
+            or not np.isfinite(std).all()
+            or (std <= 0).any()
+        ):
             raise ValueError("Invalid normalization")
-        options = ort.SessionOptions(); options.intra_op_num_threads = 2; options.inter_op_num_threads = 1
-        session = ort.InferenceSession(str(ONNX_PATH), sess_options=options, providers=["CPUExecutionProvider"])
+        options = ort.SessionOptions()
+        options.intra_op_num_threads = 2
+        options.inter_op_num_threads = 1
+        session = ort.InferenceSession(
+            str(ONNX_PATH), sess_options=options, providers=["CPUExecutionProvider"]
+        )
         return session, mean, std
     except Exception as exc:
-        raise HTTPException(503, "Satellite ONNX artifact or normalization is unavailable or invalid. Verify the frozen export.") from exc
+        raise HTTPException(
+            503,
+            "Satellite ONNX artifact or normalization is unavailable or invalid. Verify the frozen export.",
+        ) from exc
 
 
 def analyze_multispectral(data):
@@ -101,23 +161,42 @@ def analyze_multispectral(data):
     if not clear.any():
         raise HTTPException(422, "No clear valid pixels for satellite classification.")
     session, mean, std = onnx_model()
-    logits = session.run(None, {"input":features(refl, clear, mean, std)[None]})[0]
+    logits = session.run(None, {"input": features(refl, clear, mean, std)[None]})[0]
     if logits.shape != (1, 4, *clear.shape) or not np.isfinite(logits).all():
         raise HTTPException(502, "Invalid satellite model predictions.")
     labels = logits[0].argmax(0)
     counts = np.bincount(labels[clear], minlength=4)
-    classes = [{"id": i, "label": name, "fraction": round(float(counts[i]/clear.sum()), 4),
-                "color": "#"+"".join(f"{v:02x}" for v in PALETTE[i])} for i, name in enumerate(CLASSES)]
-    rgb = (np.minimum(1, np.maximum(0, refl[[2, 1, 0]]*3)**.85)*255).astype("uint8")
-    alpha = (clear.astype("uint8")*255)[None]
+    classes = [
+        {
+            "id": i,
+            "label": name,
+            "fraction": round(float(counts[i] / clear.sum()), 4),
+            "color": "#" + "".join(f"{v:02x}" for v in PALETTE[i]),
+        }
+        for i, name in enumerate(CLASSES)
+    ]
+    rgb = (np.minimum(1, np.maximum(0, refl[[2, 1, 0]] * 3) ** 0.85) * 255).astype("uint8")
+    alpha = (clear.astype("uint8") * 255)[None]
     preview = png_data_uri(np.concatenate([rgb, alpha]))
     mask = png_data_uri(np.concatenate([PALETTE[labels].transpose(2, 0, 1), alpha]))
     digest = lambda uri: hashlib.sha256(base64.b64decode(uri.split(",", 1)[1])).hexdigest()
-    return {"answer": "Model-estimated land cover: "+", ".join(f"{c['label']} {c['fraction']:.1%}" for c in classes)+".",
-            "model": "Compact multispectral U-Net · Dynamic World", "model_sha256": SHA256,
-            "model_source": "Local frozen experiment: backend/validation/dynamicworld-final-amended-20261114/protocol.json",
-            "classes": classes, "valid_fraction": float(clear.mean()), "source_sha256": hashlib.sha256(data).hexdigest(),
-            "preview_png": preview, "preview_sha256": digest(preview), "mask_png": mask, "mask_sha256": digest(mask),
-            "preprocessing": "B02,B03,B04,B08,B11,B12 reflectance clipped [0,1]; NDVI,NDWI,NDBI; frozen train mean/std; masked tenth channel. SCL classes 4,5,6,7 only.",
-            "limitations": ["Experimental four-class model; 48-scene frozen holdout: 74.36% pixel accuracy, 58.04% mean IoU. Artificial-surface IoU 31%; no object counts.",
-                            "Live mosaics, resampling, cloud and domain differences can affect accuracy; holdout metrics are not per-image confidence."]}
+    return {
+        "answer": "Model-estimated land cover: "
+        + ", ".join(f"{c['label']} {c['fraction']:.1%}" for c in classes)
+        + ".",
+        "model": "Compact multispectral U-Net · Dynamic World",
+        "model_sha256": SHA256,
+        "model_source": "Local frozen experiment: backend/validation/dynamicworld-final-amended-20261114/protocol.json",
+        "classes": classes,
+        "valid_fraction": float(clear.mean()),
+        "source_sha256": hashlib.sha256(data).hexdigest(),
+        "preview_png": preview,
+        "preview_sha256": digest(preview),
+        "mask_png": mask,
+        "mask_sha256": digest(mask),
+        "preprocessing": "B02,B03,B04,B08,B11,B12 reflectance clipped [0,1]; NDVI,NDWI,NDBI; frozen train mean/std; masked tenth channel. SCL classes 4,5,6,7 only.",
+        "limitations": [
+            "Experimental four-class model; 48-scene frozen holdout: 74.36% pixel accuracy, 58.04% mean IoU. Artificial-surface IoU 31%; no object counts.",
+            "Live mosaics, resampling, cloud and domain differences can affect accuracy; holdout metrics are not per-image confidence.",
+        ],
+    }

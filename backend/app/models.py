@@ -4,6 +4,7 @@ from datetime import date, datetime
 from typing import Literal, Optional
 from pydantic import AwareDatetime, BaseModel, Field, model_validator
 
+
 class SearchParams(BaseModel):
     west: float = Field(ge=-180, le=180)
     south: float = Field(ge=-90, le=90)
@@ -26,9 +27,13 @@ class SearchParams(BaseModel):
         return self
 
     @property
-    def bbox(self) -> list[float]: return [self.west, self.south, self.east, self.north]
+    def bbox(self) -> list[float]:
+        return [self.west, self.south, self.east, self.north]
+
     @property
-    def interval(self) -> str: return f"{self.date_from.isoformat()}T00:00:00Z/{self.date_to.isoformat()}T23:59:59Z"
+    def interval(self) -> str:
+        return f"{self.date_from.isoformat()}T00:00:00Z/{self.date_to.isoformat()}T23:59:59Z"
+
 
 class Scene(BaseModel):
     id: str = Field(min_length=1)
@@ -39,16 +44,18 @@ class Scene(BaseModel):
 
     @model_validator(mode="after")
     def validate_bbox(self):
-        west,south,east,north=self.bbox
-        if not (-180<=west<east<=180 and -90<=south<north<=90):
+        west, south, east, north = self.bbox
+        if not (-180 <= west < east <= 180 and -90 <= south < north <= 90):
             raise ValueError("Scene has invalid geographic bounds")
         return self
+
 
 class ProcessingSource(BaseModel):
     id: int
     datetime: datetime
     data_path: str = Field(min_length=1, max_length=2048)
     cloud_cover: Optional[float] = Field(default=None, ge=0, le=100)
+
 
 class ProcessingProvenance(BaseModel):
     collection: Literal["sentinel-2-l2a", "sentinel-1-grd"]
@@ -58,6 +65,7 @@ class ProcessingProvenance(BaseModel):
     sources: list[ProcessingSource]
     raster_sha256: str = Field(pattern="^[a-f0-9]{64}$")
     description: str = "Contributing tiles selected per valid pixel; catalogue scene is a search reference."
+
 
 class ImageRequest(SearchParams):
     width: int = Field(default=512)
@@ -71,6 +79,7 @@ class ImageRequest(SearchParams):
             raise ValueError("width and height must be 256, 512, or 1024")
         return self
 
+
 class RasterMetadata(BaseModel):
     filename: str
     driver: str
@@ -83,11 +92,14 @@ class RasterMetadata(BaseModel):
     has_georeferencing: bool
     size_bytes: int
 
+
 SpectralIndex = Literal["ndvi", "ndwi", "ndbi"]
+
 
 class SpectralAnalysisRequest(ImageRequest):
     question: str = Field(min_length=3, max_length=500)
     analysis_index: Optional[SpectralIndex] = None
+
 
 class IndexStatistics(BaseModel):
     index: SpectralIndex
@@ -102,6 +114,7 @@ class IndexStatistics(BaseModel):
     valid_pixels: int = 0
     total_pixels: int = 0
 
+
 class SpectralAnalysisResponse(BaseModel):
     intent: Literal["vegetation", "water", "built_up"]
     answer: str
@@ -111,6 +124,7 @@ class SpectralAnalysisResponse(BaseModel):
     provenance: ProcessingProvenance
     statistics: IndexStatistics
     limitations: list[str]
+
 
 class ChangeRequest(BaseModel):
     west: float = Field(ge=-180, le=180)
@@ -158,6 +172,7 @@ class ChangeRequest(BaseModel):
             max_cloud_cover=self.max_cloud_cover,
         )
 
+
 class ChangeAnalysisResponse(BaseModel):
     index: SpectralIndex
     answer: str
@@ -177,6 +192,7 @@ class ChangeAnalysisResponse(BaseModel):
     estimated_gain_km2: float
     estimated_loss_km2: float
     limitations: list[str]
+
 
 class InfrastructureHistoryRequest(BaseModel):
     west: float = Field(ge=-180, le=180)
@@ -200,6 +216,7 @@ class InfrastructureHistoryRequest(BaseModel):
     def bbox(self) -> list[float]:
         return [self.west, self.south, self.east, self.north]
 
+
 class InfrastructureYear(BaseModel):
     year: int
     building_count: int
@@ -208,6 +225,7 @@ class InfrastructureYear(BaseModel):
     shop_count: int
     amenity_count: int
 
+
 class InfrastructureHistoryResponse(BaseModel):
     source: str = "OpenStreetMap history via ohsome API"
     provider_url: str = "https://api.ohsome.org/v1"
@@ -215,6 +233,7 @@ class InfrastructureHistoryResponse(BaseModel):
     attribution: str = "© OpenStreetMap contributors"
     records: list[InfrastructureYear]
     limitations: list[str]
+
 
 class InfrastructureFeaturesRequest(BaseModel):
     west: float = Field(ge=-180, le=180)
@@ -234,6 +253,7 @@ class InfrastructureFeaturesRequest(BaseModel):
     def bbox(self) -> list[float]:
         return [self.west, self.south, self.east, self.north]
 
+
 class InfrastructureFeaturesResponse(BaseModel):
     type: Literal["FeatureCollection"] = "FeatureCollection"
     features: list[dict]
@@ -243,13 +263,15 @@ class InfrastructureFeaturesResponse(BaseModel):
     source_updated_at: Optional[str] = None
     provider_url: str = "https://overpass-api.de/api/interpreter"
     retrieved_at: Optional[str] = None
-    source_kind: Literal['overpass','local_extract'] = 'overpass'
-    source_name: str = 'Overpass API'
+    source_kind: Literal["overpass", "local_extract"] = "overpass"
+    source_name: str = "Overpass API"
     source_sha256: Optional[str] = None
+
 
 class SarAnalysisRequest(ImageRequest):
     question: str = Field(default="Analyze radar backscatter", min_length=3, max_length=500)
     analysis_index: Optional[SpectralIndex] = None
+
 
 class SarStatistics(BaseModel):
     mean_vv_db: float
@@ -258,6 +280,7 @@ class SarStatistics(BaseModel):
     low_backscatter_fraction: float
     strong_backscatter_fraction: float
     valid_fraction: float
+
 
 class SarAnalysisResponse(BaseModel):
     intent: Literal["surface_water", "infrastructure", "general_backscatter"]

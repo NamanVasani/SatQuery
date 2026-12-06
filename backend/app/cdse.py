@@ -69,9 +69,14 @@ function norm(db,min,max){return Math.max(0,Math.min(1,(db-min)/(max-min)))}
 function evaluatePixel(s){if(!(s.VV>0&&s.VH>0))return [0,0,0,0];let vv=10*Math.log10(s.VV);let vh=10*Math.log10(s.VH);let r=norm(vv,-22,2),g=norm(vh,-28,-3);return [r,g,Math.max(0,Math.min(1,r-g+.35)),s.dataMask]}
 """
 
+
 def with_provenance(evalscript: str) -> str:
     # TILE exposes the source of each selected sample; SIMPLE hides its mosaic sources.
-    return evalscript.replace('output:{', 'mosaicking:"TILE",output:{').replace('function evaluatePixel(s)', 'function renderSample(s)') + """
+    return (
+        evalscript.replace("output:{", 'mosaicking:"TILE",output:{').replace(
+            "function evaluatePixel(s)", "function renderSample(s)"
+        )
+        + """
 var usedSources = {};
 function evaluatePixel(samples, scenes) {
   for (var i=0; i<samples.length; i++) {
@@ -91,48 +96,83 @@ function updateOutputMetadata(scenes, inputMetadata, outputMetadata) {
   outputMetadata.userData={sources:Object.values(usedSources)};
 }
 """
+    )
 
 
 def unpack_processing(response: httpx.Response, media_type: str, collection: str, start, end, order: str):
     try:
-        if len(response.content) > 65*1024*1024: raise ValueError("Oversized processing response")
+        if len(response.content) > 65 * 1024 * 1024:
+            raise ValueError("Oversized processing response")
         files = {}
         image_name = "default.png" if media_type == "image/png" else "default.tif"
         content_type = response.headers.get("content-type", "")
         if content_type.startswith("multipart/"):
-            message = BytesParser(policy=default).parsebytes(("Content-Type: " + content_type + "\r\nMIME-Version: 1.0\r\n\r\n").encode() + response.content)
-            if not message.is_multipart(): raise ValueError("Invalid multipart response")
+            message = BytesParser(policy=default).parsebytes(
+                ("Content-Type: " + content_type + "\r\nMIME-Version: 1.0\r\n\r\n").encode()
+                + response.content
+            )
+            if not message.is_multipart():
+                raise ValueError("Invalid multipart response")
             part_names = {media_type: image_name, "application/json": "userdata.json"}
-            parts = [(part_names.get(part.get_content_type()), part.get_payload(decode=True)) for part in message.iter_parts()]
+            parts = [
+                (part_names.get(part.get_content_type()), part.get_payload(decode=True))
+                for part in message.iter_parts()
+            ]
         else:
             with tarfile.open(fileobj=io.BytesIO(response.content), mode="r:*") as archive:
-                if len(archive.getmembers()) != 2: raise ValueError("Unexpected processing archive")
+                if len(archive.getmembers()) != 2:
+                    raise ValueError("Unexpected processing archive")
                 parts = []
                 for member in archive.getmembers():
-                    if not member.isfile() or member.size > 32*1024*1024: raise ValueError("Invalid processing part")
+                    if not member.isfile() or member.size > 32 * 1024 * 1024:
+                        raise ValueError("Invalid processing part")
                     parts.append((member.name, archive.extractfile(member).read()))
         for name, data in parts:
-            if not isinstance(name, str) or name in files or not isinstance(data, bytes) or len(data)>32*1024*1024: raise ValueError("Invalid processing part")
+            if (
+                not isinstance(name, str)
+                or name in files
+                or not isinstance(data, bytes)
+                or len(data) > 32 * 1024 * 1024
+            ):
+                raise ValueError("Invalid processing part")
             files[name] = data
         image_name = "default.png" if media_type == "image/png" else "default.tif"
-        if set(files) != {image_name, "userdata.json"} or len(files["userdata.json"]) > 1024*1024:
+        if set(files) != {image_name, "userdata.json"} or len(files["userdata.json"]) > 1024 * 1024:
             raise ValueError("Missing raster or source metadata")
         raster = files[image_name]
-        if media_type == "image/png" and not raster.startswith(b"\x89PNG\r\n\x1a\n"): raise ValueError("Invalid PNG")
-        if media_type == "image/tiff" and not raster.startswith((b"II*\x00",b"MM\x00*")): raise ValueError("Invalid TIFF")
+        if media_type == "image/png" and not raster.startswith(b"\x89PNG\r\n\x1a\n"):
+            raise ValueError("Invalid PNG")
+        if media_type == "image/tiff" and not raster.startswith((b"II*\x00", b"MM\x00*")):
+            raise ValueError("Invalid TIFF")
         metadata = json.loads(files["userdata.json"])
-        provenance = ProcessingProvenance(collection=collection, time_from=start, time_to=end,
-            mosaicking_order=order, sources=metadata["sources"], raster_sha256=hashlib.sha256(raster).hexdigest())
+        provenance = ProcessingProvenance(
+            collection=collection,
+            time_from=start,
+            time_to=end,
+            mosaicking_order=order,
+            sources=metadata["sources"],
+            raster_sha256=hashlib.sha256(raster).hexdigest(),
+        )
         if not provenance.sources:
-            raise HTTPException(422,"No usable satellite pixels with contributing source metadata were returned. Try different dates or another area.")
-        if len(provenance.sources) > 200 or len({source.id for source in provenance.sources}) != len(provenance.sources):
+            raise HTTPException(
+                422,
+                "No usable satellite pixels with contributing source metadata were returned. Try different dates or another area.",
+            )
+        if len(provenance.sources) > 200 or len({source.id for source in provenance.sources}) != len(
+            provenance.sources
+        ):
             raise ValueError("Invalid source list")
-        if any(not start <= source.datetime < end for source in provenance.sources): raise ValueError("Source outside processing interval")
+        if any(not start <= source.datetime < end for source in provenance.sources):
+            raise ValueError("Source outside processing interval")
         return raster, provenance
     except (ValueError, TypeError, KeyError, AttributeError, tarfile.TarError) as exc:
-        raise HTTPException(502, "Sentinel Hub returned an invalid raster or missing source metadata") from exc
+        raise HTTPException(
+            502, "Sentinel Hub returned an invalid raster or missing source metadata"
+        ) from exc
 
-RATE_LIMIT_DELAYS=(3.0,6.0)
+
+RATE_LIMIT_DELAYS = (3.0, 6.0)
+
 
 def fill_window(request, scene, days: int):
     """Window around the anchor scene, inside the requested dates.
@@ -150,151 +190,276 @@ def fill_window(request, scene, days: int):
     # Always include the anchor scene's own day.
     return min(start, day), max(end, day + timedelta(days=1))
 
+
 class CDSEClient:
     def __init__(self, settings: Settings):
-        self.settings=settings; self._token: str|None=None; self._expires_at=0.0; self._lock=asyncio.Lock(); self._scene_cache:dict[str,Scene]={}
+        self.settings = settings
+        self._token: str | None = None
+        self._expires_at = 0.0
+        self._lock = asyncio.Lock()
+        self._scene_cache: dict[str, Scene] = {}
 
-    def cached_scene(self, scene_id:str|None, params:SearchParams, collection="sentinel-2-l2a")->Scene|None:
+    def cached_scene(
+        self, scene_id: str | None, params: SearchParams, collection="sentinel-2-l2a"
+    ) -> Scene | None:
         scene = self._scene_cache.get(scene_id) if scene_id else None
-        if scene is None or scene.collection != collection or not params.date_from <= scene.datetime.date() <= params.date_to:
+        if (
+            scene is None
+            or scene.collection != collection
+            or not params.date_from <= scene.datetime.date() <= params.date_to
+        ):
             return None
-        west,south,east,north=scene.bbox
+        west, south, east, north = scene.bbox
         if east <= params.west or west >= params.east or north <= params.south or south >= params.north:
             return None
         if collection == "sentinel-2-l2a" and scene.cloud_cover > params.max_cloud_cover:
             return None
         return scene
 
-    def _remember(self, scenes:list[Scene])->list[Scene]:
+    def _remember(self, scenes: list[Scene]) -> list[Scene]:
         for scene in scenes:
-            self._scene_cache[scene.id]=scene
-        while len(self._scene_cache)>256:
+            self._scene_cache[scene.id] = scene
+        while len(self._scene_cache) > 256:
             self._scene_cache.pop(next(iter(self._scene_cache)))
         return scenes
 
-    async def token(self, client:httpx.AsyncClient)->str:
-        if self._token and time.monotonic()<self._expires_at-30:return self._token
+    async def token(self, client: httpx.AsyncClient) -> str:
+        if self._token and time.monotonic() < self._expires_at - 30:
+            return self._token
         async with self._lock:
-            if self._token and time.monotonic()<self._expires_at-30:return self._token
+            if self._token and time.monotonic() < self._expires_at - 30:
+                return self._token
             if not self.settings.cdse_client_id or not self.settings.cdse_client_secret:
-                raise HTTPException(503,"CDSE credentials are not configured")
+                raise HTTPException(503, "CDSE credentials are not configured")
             for attempt in range(2):
                 try:
-                    response=await client.post(self.settings.token_url,data={"grant_type":"client_credentials","client_id":self.settings.cdse_client_id,"client_secret":self.settings.cdse_client_secret.get_secret_value()},timeout=10)
-                    if response.status_code in (502,503,504) and attempt==0:
-                        await asyncio.sleep(.25);continue
+                    response = await client.post(
+                        self.settings.token_url,
+                        data={
+                            "grant_type": "client_credentials",
+                            "client_id": self.settings.cdse_client_id,
+                            "client_secret": self.settings.cdse_client_secret.get_secret_value(),
+                        },
+                        timeout=10,
+                    )
+                    if response.status_code in (502, 503, 504) and attempt == 0:
+                        await asyncio.sleep(0.25)
+                        continue
                     break
                 except httpx.HTTPError as exc:
-                    if attempt==0:
-                        await asyncio.sleep(.25);continue
-                    raise HTTPException(502,"CDSE authentication service is temporarily unavailable") from exc
-            if response.is_error: raise HTTPException(502,"CDSE authentication failed")
+                    if attempt == 0:
+                        await asyncio.sleep(0.25)
+                        continue
+                    raise HTTPException(
+                        502, "CDSE authentication service is temporarily unavailable"
+                    ) from exc
+            if response.is_error:
+                raise HTTPException(502, "CDSE authentication failed")
             try:
-                payload=response.json(); token=payload["access_token"]; lifetime=float(payload.get("expires_in",600))
-                if not isinstance(token,str) or not token.strip() or not math.isfinite(lifetime) or lifetime<=0:
+                payload = response.json()
+                token = payload["access_token"]
+                lifetime = float(payload.get("expires_in", 600))
+                if (
+                    not isinstance(token, str)
+                    or not token.strip()
+                    or not math.isfinite(lifetime)
+                    or lifetime <= 0
+                ):
                     raise ValueError("Invalid token or expiry")
-            except (ValueError,KeyError,TypeError,AttributeError) as exc:
-                raise HTTPException(502,"CDSE authentication returned an invalid token response") from exc
-            self._token=token; self._expires_at=time.monotonic()+lifetime
+            except (ValueError, KeyError, TypeError, AttributeError) as exc:
+                raise HTTPException(502, "CDSE authentication returned an invalid token response") from exc
+            self._token = token
+            self._expires_at = time.monotonic() + lifetime
             return self._token
 
-    def _catalogue_scenes(self,response:httpx.Response,collection:str)->list[Scene]:
+    def _catalogue_scenes(self, response: httpx.Response, collection: str) -> list[Scene]:
         try:
-            features=response.json()["features"]
-            if not isinstance(features,list): raise ValueError("Invalid feature list")
-            scenes=[]
+            features = response.json()["features"]
+            if not isinstance(features, list):
+                raise ValueError("Invalid feature list")
+            scenes = []
             for item in features:
-                props=item["properties"]
-                if collection=="sentinel-1-grd":
-                    polarizations=props["sar:polarizations"]
-                    if not isinstance(polarizations,list) or any(not isinstance(p,str) for p in polarizations):
+                props = item["properties"]
+                if collection == "sentinel-1-grd":
+                    polarizations = props["sar:polarizations"]
+                    if not isinstance(polarizations, list) or any(
+                        not isinstance(p, str) for p in polarizations
+                    ):
                         raise ValueError("Invalid SAR polarization metadata")
-                    if props["sar:instrument_mode"]!="IW" or not {"VV","VH"}.issubset(polarizations):
+                    if props["sar:instrument_mode"] != "IW" or not {"VV", "VH"}.issubset(polarizations):
                         continue
-                scene=Scene(id=item["id"],datetime=props["datetime"],
-                    cloud_cover=props.get("eo:cloud_cover",100) if collection=="sentinel-2-l2a" else 0,
-                    bbox=item["bbox"],collection=item.get("collection",collection))
-                if scene.collection!=collection: raise ValueError("Unexpected collection")
+                scene = Scene(
+                    id=item["id"],
+                    datetime=props["datetime"],
+                    cloud_cover=props.get("eo:cloud_cover", 100) if collection == "sentinel-2-l2a" else 0,
+                    bbox=item["bbox"],
+                    collection=item.get("collection", collection),
+                )
+                if scene.collection != collection:
+                    raise ValueError("Unexpected collection")
                 scenes.append(scene)
-        except (ValueError,KeyError,TypeError,AttributeError) as exc:
-            raise HTTPException(502,"CDSE catalogue returned malformed scene data") from exc
+        except (ValueError, KeyError, TypeError, AttributeError) as exc:
+            raise HTTPException(502, "CDSE catalogue returned malformed scene data") from exc
         return self._remember(scenes)
 
-    async def search(self, params:SearchParams)->list[Scene]:
-        body={"collections":["sentinel-2-l2a"],"bbox":params.bbox,"datetime":params.interval,"query":{"eo:cloud_cover":{"lte":params.max_cloud_cover}},"sortby":[{"field":"properties.eo:cloud_cover","direction":"asc"},{"field":"properties.datetime","direction":"desc"}],"limit":10,"fields":{"include":["id","bbox","collection","properties.datetime","properties.eo:cloud_cover"]}}
+    async def search(self, params: SearchParams) -> list[Scene]:
+        body = {
+            "collections": ["sentinel-2-l2a"],
+            "bbox": params.bbox,
+            "datetime": params.interval,
+            "query": {"eo:cloud_cover": {"lte": params.max_cloud_cover}},
+            "sortby": [
+                {"field": "properties.eo:cloud_cover", "direction": "asc"},
+                {"field": "properties.datetime", "direction": "desc"},
+            ],
+            "limit": 10,
+            "fields": {
+                "include": ["id", "bbox", "collection", "properties.datetime", "properties.eo:cloud_cover"]
+            },
+        }
         try:
             async with httpx.AsyncClient(timeout=30) as client:
-                response=await client.post(f"{self.settings.stac_url}/search",json=body)
+                response = await client.post(f"{self.settings.stac_url}/search", json=body)
         except httpx.HTTPError as exc:
-            raise HTTPException(502,"CDSE catalogue search timed out") from exc
-        if response.is_error: raise HTTPException(502,"CDSE catalogue search failed")
-        return self._catalogue_scenes(response,"sentinel-2-l2a")
+            raise HTTPException(502, "CDSE catalogue search timed out") from exc
+        if response.is_error:
+            raise HTTPException(502, "CDSE catalogue search failed")
+        return self._catalogue_scenes(response, "sentinel-2-l2a")
 
-    async def search_sar(self, params:SearchParams)->list[Scene]:
-        body={"collections":["sentinel-1-grd"],"bbox":params.bbox,"datetime":params.interval,"query":{"sar:instrument_mode":{"eq":"IW"}},"sortby":[{"field":"properties.datetime","direction":"desc"}],"limit":10,"fields":{"include":["id","bbox","collection","properties.datetime","properties.sar:instrument_mode","properties.sar:polarizations"]}}
+    async def search_sar(self, params: SearchParams) -> list[Scene]:
+        body = {
+            "collections": ["sentinel-1-grd"],
+            "bbox": params.bbox,
+            "datetime": params.interval,
+            "query": {"sar:instrument_mode": {"eq": "IW"}},
+            "sortby": [{"field": "properties.datetime", "direction": "desc"}],
+            "limit": 10,
+            "fields": {
+                "include": [
+                    "id",
+                    "bbox",
+                    "collection",
+                    "properties.datetime",
+                    "properties.sar:instrument_mode",
+                    "properties.sar:polarizations",
+                ]
+            },
+        }
         try:
             async with httpx.AsyncClient(timeout=30) as client:
-                response=await client.post(f"{self.settings.stac_url}/search",json=body)
+                response = await client.post(f"{self.settings.stac_url}/search", json=body)
         except httpx.HTTPError as exc:
-            raise HTTPException(502,"CDSE Sentinel-1 catalogue search timed out") from exc
-        if response.is_error: raise HTTPException(502,"CDSE Sentinel-1 catalogue search failed")
-        return self._catalogue_scenes(response,"sentinel-1-grd")
+            raise HTTPException(502, "CDSE Sentinel-1 catalogue search timed out") from exc
+        if response.is_error:
+            raise HTTPException(502, "CDSE Sentinel-1 catalogue search failed")
+        return self._catalogue_scenes(response, "sentinel-1-grd")
 
-    async def image(self, request:ImageRequest, scene:Scene)->tuple[bytes,ProcessingProvenance]:
-        evalscript=EVALSCRIPT if request.render=="true_color" else VISUAL_EVALSCRIPTS[request.render]
+    async def image(self, request: ImageRequest, scene: Scene) -> tuple[bytes, ProcessingProvenance]:
+        evalscript = EVALSCRIPT if request.render == "true_color" else VISUAL_EVALSCRIPTS[request.render]
         return await self._process(request, scene, evalscript, "image/png")
 
-    async def _authorized_process(self,client:httpx.AsyncClient,body:dict)->httpx.Response:
-        token=await self.token(client)
+    async def _authorized_process(self, client: httpx.AsyncClient, body: dict) -> httpx.Response:
+        token = await self.token(client)
         count_processing_call()
-        response=await client.post(self.settings.process_url,json=body,headers={"Authorization":f"Bearer {token}","Accept":"multipart/mixed"})
-        if response.status_code==401:
+        response = await client.post(
+            self.settings.process_url,
+            json=body,
+            headers={"Authorization": f"Bearer {token}", "Accept": "multipart/mixed"},
+        )
+        if response.status_code == 401:
             count_auth_retry()
             # Revocation/clock drift can precede expires_in. Refresh once; never
             # retry quota errors or successful (potentially billable) processing.
-            if self._token==token:self._token=None
-            token=await self.token(client)
+            if self._token == token:
+                self._token = None
+            token = await self.token(client)
             count_processing_call()
-            response=await client.post(self.settings.process_url,json=body,headers={"Authorization":f"Bearer {token}","Accept":"multipart/mixed"})
+            response = await client.post(
+                self.settings.process_url,
+                json=body,
+                headers={"Authorization": f"Bearer {token}", "Accept": "multipart/mixed"},
+            )
         # 429 is a short-lived per-minute rate limit: the request was rejected
         # unprocessed (not billed), so a bounded, delayed retry is safe.
         for delay in RATE_LIMIT_DELAYS:
-            if response.status_code!=429: break
-            try: wait=min(float(response.headers.get("retry-after",delay)),10.0)
-            except ValueError: wait=delay
-            await asyncio.sleep(max(wait,0))
+            if response.status_code != 429:
+                break
+            try:
+                wait = min(float(response.headers.get("retry-after", delay)), 10.0)
+            except ValueError:
+                wait = delay
+            await asyncio.sleep(max(wait, 0))
             count_processing_call()
-            response=await client.post(self.settings.process_url,json=body,headers={"Authorization":f"Bearer {token}","Accept":"multipart/mixed"})
+            response = await client.post(
+                self.settings.process_url,
+                json=body,
+                headers={"Authorization": f"Bearer {token}", "Accept": "multipart/mixed"},
+            )
         return response
 
-    async def _process(self, request:ImageRequest, scene:Scene, evalscript:str, media_type:str)->tuple[bytes,ProcessingProvenance]:
-        start,end=fill_window(request,scene,30)
-        body={"input":{"bounds":{"bbox":request.bbox,"properties":{"crs":"http://www.opengis.net/def/crs/OGC/1.3/CRS84"}},"data":[{"type":"sentinel-2-l2a","dataFilter":{"timeRange":{"from":start.isoformat().replace("+00:00","Z"),"to":end.isoformat().replace("+00:00","Z")},"maxCloudCoverage":request.max_cloud_cover,"mosaickingOrder":"leastCC"}}]},"output":{"width":request.width,"height":request.height,"responses":[{"identifier":"default","format":{"type":media_type}},{"identifier":"userdata","format":{"type":"application/json"}}]},"evalscript":with_provenance(evalscript)}
+    async def _process(
+        self, request: ImageRequest, scene: Scene, evalscript: str, media_type: str
+    ) -> tuple[bytes, ProcessingProvenance]:
+        start, end = fill_window(request, scene, 30)
+        body = {
+            "input": {
+                "bounds": {
+                    "bbox": request.bbox,
+                    "properties": {"crs": "http://www.opengis.net/def/crs/OGC/1.3/CRS84"},
+                },
+                "data": [
+                    {
+                        "type": "sentinel-2-l2a",
+                        "dataFilter": {
+                            "timeRange": {
+                                "from": start.isoformat().replace("+00:00", "Z"),
+                                "to": end.isoformat().replace("+00:00", "Z"),
+                            },
+                            "maxCloudCoverage": request.max_cloud_cover,
+                            "mosaickingOrder": "leastCC",
+                        },
+                    }
+                ],
+            },
+            "output": {
+                "width": request.width,
+                "height": request.height,
+                "responses": [
+                    {"identifier": "default", "format": {"type": media_type}},
+                    {"identifier": "userdata", "format": {"type": "application/json"}},
+                ],
+            },
+            "evalscript": with_provenance(evalscript),
+        }
         try:
             async with httpx.AsyncClient(timeout=90) as client:
-                response=await self._authorized_process(client,body)
+                response = await self._authorized_process(client, body)
         except httpx.HTTPError as exc:
-            raise HTTPException(502,"Sentinel Hub image processing timed out") from exc
-        if response.is_error: raise HTTPException(502,f"Sentinel Hub image processing failed ({response.status_code})")
-        return unpack_processing(response,media_type,"sentinel-2-l2a",start,end,"leastCC")
+            raise HTTPException(502, "Sentinel Hub image processing timed out") from exc
+        if response.is_error:
+            raise HTTPException(502, f"Sentinel Hub image processing failed ({response.status_code})")
+        return unpack_processing(response, media_type, "sentinel-2-l2a", start, end, "leastCC")
 
-    async def index_data(self, request:ImageRequest, scene:Scene, index:str)->tuple[np.ndarray,np.ndarray,ProcessingProvenance]:
-        evalscript=INDEX_EVALSCRIPTS.get(index)
-        if evalscript is None: raise HTTPException(422,"Unsupported spectral index")
-        data,provenance=await self._process(request,scene,evalscript,"image/tiff")
+    async def index_data(
+        self, request: ImageRequest, scene: Scene, index: str
+    ) -> tuple[np.ndarray, np.ndarray, ProcessingProvenance]:
+        evalscript = INDEX_EVALSCRIPTS.get(index)
+        if evalscript is None:
+            raise HTTPException(422, "Unsupported spectral index")
+        data, provenance = await self._process(request, scene, evalscript, "image/tiff")
         try:
             with MemoryFile(data) as memory, memory.open() as dataset:
-                if dataset.shape!=(request.height,request.width) or dataset.count!=2:
+                if dataset.shape != (request.height, request.width) or dataset.count != 2:
                     raise ValueError("Unexpected spectral grid or bands")
-                self._validate_grid(dataset,request)
-                values=dataset.read(1).astype("float32",copy=False)
-                mask=dataset.read(2)==1
+                self._validate_grid(dataset, request)
+                values = dataset.read(1).astype("float32", copy=False)
+                mask = dataset.read(2) == 1
         except Exception as exc:
-            raise HTTPException(502,"Sentinel Hub returned an invalid analysis raster") from exc
+            raise HTTPException(502, "Sentinel Hub returned an invalid analysis raster") from exc
         mask &= np.isfinite(values)
-        return values,mask,provenance
+        return values, mask, provenance
 
-    async def multispectral_data(self, request:ImageRequest, scene:Scene):
+    async def multispectral_data(self, request: ImageRequest, scene: Scene):
         data, provenance = await self._process(request, scene, MULTISPECTRAL_EVALSCRIPT, "image/tiff")
         try:
             with MemoryFile(data) as memory, memory.open() as raster:
@@ -306,34 +471,80 @@ class CDSEClient:
         return data, provenance
 
     @staticmethod
-    def _validate_grid(dataset,request):
-        expected=from_bounds(*request.bbox,request.width,request.height)
-        if not dataset.crs or dataset.crs.to_epsg()!=4326 or not np.allclose(tuple(dataset.transform),tuple(expected),rtol=1e-8,atol=1e-9):
+    def _validate_grid(dataset, request):
+        expected = from_bounds(*request.bbox, request.width, request.height)
+        if (
+            not dataset.crs
+            or dataset.crs.to_epsg() != 4326
+            or not np.allclose(tuple(dataset.transform), tuple(expected), rtol=1e-8, atol=1e-9)
+        ):
             raise ValueError("Processing raster georeferencing differs from the requested WGS84 grid")
 
-    async def sar_data(self, request:ImageRequest, scene:Scene)->tuple[np.ndarray,np.ndarray,np.ndarray,ProcessingProvenance]:
-        data,provenance=await self._process_sar(request,scene,SAR_EVALSCRIPT,"image/tiff")
+    async def sar_data(
+        self, request: ImageRequest, scene: Scene
+    ) -> tuple[np.ndarray, np.ndarray, np.ndarray, ProcessingProvenance]:
+        data, provenance = await self._process_sar(request, scene, SAR_EVALSCRIPT, "image/tiff")
         try:
             with MemoryFile(data) as memory, memory.open() as dataset:
-                if dataset.shape!=(request.height,request.width) or dataset.count!=3:
+                if dataset.shape != (request.height, request.width) or dataset.count != 3:
                     raise ValueError("Unexpected SAR grid or bands")
-                self._validate_grid(dataset,request)
-                vv=dataset.read(1).astype("float32",copy=False); vh=dataset.read(2).astype("float32",copy=False); mask=dataset.read(3)==1
+                self._validate_grid(dataset, request)
+                vv = dataset.read(1).astype("float32", copy=False)
+                vh = dataset.read(2).astype("float32", copy=False)
+                mask = dataset.read(3) == 1
         except Exception as exc:
-            raise HTTPException(502,"Sentinel Hub returned an invalid SAR raster") from exc
-        mask &= np.isfinite(vv)&np.isfinite(vh)
-        return vv,vh,mask,provenance
+            raise HTTPException(502, "Sentinel Hub returned an invalid SAR raster") from exc
+        mask &= np.isfinite(vv) & np.isfinite(vh)
+        return vv, vh, mask, provenance
 
-    async def sar_image(self, request:ImageRequest, scene:Scene)->tuple[bytes,ProcessingProvenance]:
-        return await self._process_sar(request,scene,SAR_VISUAL_EVALSCRIPT,"image/png")
+    async def sar_image(self, request: ImageRequest, scene: Scene) -> tuple[bytes, ProcessingProvenance]:
+        return await self._process_sar(request, scene, SAR_VISUAL_EVALSCRIPT, "image/png")
 
-    async def _process_sar(self, request:ImageRequest, scene:Scene, evalscript:str, media_type:str)->tuple[bytes,ProcessingProvenance]:
-        start,end=fill_window(request,scene,12)
-        body={"input":{"bounds":{"bbox":request.bbox,"properties":{"crs":"http://www.opengis.net/def/crs/OGC/1.3/CRS84"}},"data":[{"type":"sentinel-1-grd","dataFilter":{"timeRange":{"from":start.isoformat().replace("+00:00","Z"),"to":end.isoformat().replace("+00:00","Z")},"polarization":"DV","acquisitionMode":"IW","mosaickingOrder":"mostRecent"},"processing":{"orthorectify":"true","backCoeff":"GAMMA0_TERRAIN","demInstance":"COPERNICUS_30"}}]},"output":{"width":request.width,"height":request.height,"responses":[{"identifier":"default","format":{"type":media_type}},{"identifier":"userdata","format":{"type":"application/json"}}]},"evalscript":with_provenance(evalscript)}
+    async def _process_sar(
+        self, request: ImageRequest, scene: Scene, evalscript: str, media_type: str
+    ) -> tuple[bytes, ProcessingProvenance]:
+        start, end = fill_window(request, scene, 12)
+        body = {
+            "input": {
+                "bounds": {
+                    "bbox": request.bbox,
+                    "properties": {"crs": "http://www.opengis.net/def/crs/OGC/1.3/CRS84"},
+                },
+                "data": [
+                    {
+                        "type": "sentinel-1-grd",
+                        "dataFilter": {
+                            "timeRange": {
+                                "from": start.isoformat().replace("+00:00", "Z"),
+                                "to": end.isoformat().replace("+00:00", "Z"),
+                            },
+                            "polarization": "DV",
+                            "acquisitionMode": "IW",
+                            "mosaickingOrder": "mostRecent",
+                        },
+                        "processing": {
+                            "orthorectify": "true",
+                            "backCoeff": "GAMMA0_TERRAIN",
+                            "demInstance": "COPERNICUS_30",
+                        },
+                    }
+                ],
+            },
+            "output": {
+                "width": request.width,
+                "height": request.height,
+                "responses": [
+                    {"identifier": "default", "format": {"type": media_type}},
+                    {"identifier": "userdata", "format": {"type": "application/json"}},
+                ],
+            },
+            "evalscript": with_provenance(evalscript),
+        }
         try:
             async with httpx.AsyncClient(timeout=120) as client:
-                response=await self._authorized_process(client,body)
+                response = await self._authorized_process(client, body)
         except httpx.HTTPError as exc:
-            raise HTTPException(502,"Sentinel-1 processing timed out") from exc
-        if response.is_error: raise HTTPException(502,f"Sentinel-1 processing failed ({response.status_code})")
-        return unpack_processing(response,media_type,"sentinel-1-grd",start,end,"mostRecent")
+            raise HTTPException(502, "Sentinel-1 processing timed out") from exc
+        if response.is_error:
+            raise HTTPException(502, f"Sentinel-1 processing failed ({response.status_code})")
+        return unpack_processing(response, media_type, "sentinel-1-grd", start, end, "mostRecent")

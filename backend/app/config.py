@@ -4,6 +4,7 @@ from urllib.parse import urlparse
 from pydantic import SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+
 class Settings(BaseSettings):
     cdse_client_id: str = ""
     cdse_client_secret: Optional[SecretStr] = None
@@ -33,6 +34,7 @@ class Settings(BaseSettings):
     @property
     def origins(self) -> list[str]:
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
+
 
 @lru_cache
 def get_settings() -> Settings:

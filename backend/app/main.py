@@ -34,261 +34,586 @@ from .assistant import QuestionInterpreter, QuestionPlan, QuestionRequest
 from .cdse import CDSEClient
 from .config import Settings, get_settings
 from .infrastructure import InfrastructureClient
-from .models import ChangeAnalysisResponse, ChangeRequest, ImageRequest, IndexStatistics, InfrastructureFeaturesRequest, InfrastructureFeaturesResponse, InfrastructureHistoryRequest, InfrastructureHistoryResponse, RasterMetadata, LandcoverAnalysisResponse, SarAnalysisRequest, SarAnalysisResponse, SarStatistics, Scene, SearchParams, SpectralAnalysisRequest, SpectralAnalysisResponse
+from .models import (
+    ChangeAnalysisResponse,
+    ChangeRequest,
+    ImageRequest,
+    IndexStatistics,
+    InfrastructureFeaturesRequest,
+    InfrastructureFeaturesResponse,
+    InfrastructureHistoryRequest,
+    InfrastructureHistoryResponse,
+    RasterMetadata,
+    LandcoverAnalysisResponse,
+    SarAnalysisRequest,
+    SarAnalysisResponse,
+    SarStatistics,
+    Scene,
+    SearchParams,
+    SpectralAnalysisRequest,
+    SpectralAnalysisResponse,
+)
 
 MAX_UPLOAD_BYTES = 50 * 1024 * 1024
 TIFF_SIGNATURES = (b"II*\x00", b"MM\x00*", b"II+\x00", b"MM\x00+")
 
-app=FastAPI(title="SatQuery API",version="0.1.0",description="Local evidence-first Sentinel-2, Sentinel-1 and raster analysis",docs_url=None,redoc_url=None)
-settings=get_settings()
-app.add_middleware(CORSMiddleware,allow_origins=settings.origins,allow_methods=["GET","POST"],allow_headers=["Content-Type"],allow_credentials=False,expose_headers=["X-SatQuery-Provenance","X-SatQuery-Demo"])
-app.add_middleware(TrustedHostMiddleware,allowed_hosts=["localhost","127.0.0.1","testserver"])
-app.add_middleware(UploadBodyLimit,max_bytes=MAX_UPLOAD_BYTES+1024*1024)
-request_times:dict[tuple[str,str],deque[float]]=defaultdict(deque)
+app = FastAPI(
+    title="SatQuery API",
+    version="0.1.0",
+    description="Local evidence-first Sentinel-2, Sentinel-1 and raster analysis",
+    docs_url=None,
+    redoc_url=None,
+)
+settings = get_settings()
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.origins,
+    allow_methods=["GET", "POST"],
+    allow_headers=["Content-Type"],
+    allow_credentials=False,
+    expose_headers=["X-SatQuery-Provenance", "X-SatQuery-Demo"],
+)
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"])
+app.add_middleware(UploadBodyLimit, max_bytes=MAX_UPLOAD_BYTES + 1024 * 1024)
+request_times: dict[tuple[str, str], deque[float]] = defaultdict(deque)
 landcover_jobs = asyncio.Semaphore(1)
 SECURITY_HEADERS = {
-    "X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY",
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
     "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'",
-    "Cross-Origin-Resource-Policy": "same-site", "Referrer-Policy": "no-referrer",
-    "Permissions-Policy": "camera=(), microphone=(), geolocation=()", "Cache-Control": "no-store",
+    "Cross-Origin-Resource-Policy": "same-site",
+    "Referrer-Policy": "no-referrer",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+    "Cache-Control": "no-store",
 }
 
-@app.middleware("http")
-async def local_security(request:Request,call_next):
-    client=request.client.host if request.client else ""
-    try: is_local=ip_address(client).is_loopback
-    except ValueError: is_local=client=="testclient"
-    if settings.local_only and not is_local:
-        return JSONResponse({"detail":"Local access only"},status_code=403)
-    origin=request.headers.get("origin")
-    if request.method in {"POST","PUT","PATCH","DELETE"} and origin and origin not in settings.origins and origin!=str(request.base_url).rstrip("/"):
-        return JSONResponse({"detail":"Browser origin is not allowed"},status_code=403)
-    if request.url.path.startswith("/api/uploads/"):
-        length=request.headers.get("content-length")
-        if length and (not length.isdecimal() or int(length)>MAX_UPLOAD_BYTES+1024*1024):
-            return JSONResponse({"detail":"Upload request exceeds the 50 MiB file limit"},status_code=413)
-    if request.method!="OPTIONS" and request.url.path.startswith("/api/"):
-        group="upload" if "/uploads/" in request.url.path else "image" if request.url.path.endswith(("/image","/sar-image")) else "planner" if request.url.path.endswith("/plan") else "analysis" if "/analysis/" in request.url.path else "search"
-        limit = {"upload": 60, "image": 300, "planner": 120, "analysis": 120, "search": 120}[group]; now=time.monotonic(); bucket=request_times[(client,group)]
-        while bucket and bucket[0]<now-60: bucket.popleft()
-        if len(bucket)>=limit: return JSONResponse({"detail":"Rate limit exceeded"},status_code=429,headers={"Retry-After":"60"})
-        bucket.append(now)
-    if settings.satquery_demo and request.method=="POST" and request.url.path in demo.REPLAYED:
-        try: body=json.loads(await request.body() or b"{}")
-        except ValueError: body={}
-        return demo.replay(request.url.path, body if isinstance(body,dict) else {})
-    if settings.satquery_demo and request.method=="POST" and request.url.path.startswith(demo.LIVE_ONLY_PREFIXES):
-        # Never mix live provider results into the recorded sample.
-        return JSONResponse({"detail":demo.NOT_IN_DEMO},status_code=503,headers=demo.DEMO_HEADER)
-    return await call_next(request)
 
 @app.middleware("http")
-async def response_security(request:Request,call_next):
+async def local_security(request: Request, call_next):
+    client = request.client.host if request.client else ""
+    try:
+        is_local = ip_address(client).is_loopback
+    except ValueError:
+        is_local = client == "testclient"
+    if settings.local_only and not is_local:
+        return JSONResponse({"detail": "Local access only"}, status_code=403)
+    origin = request.headers.get("origin")
+    if (
+        request.method in {"POST", "PUT", "PATCH", "DELETE"}
+        and origin
+        and origin not in settings.origins
+        and origin != str(request.base_url).rstrip("/")
+    ):
+        return JSONResponse({"detail": "Browser origin is not allowed"}, status_code=403)
+    if request.url.path.startswith("/api/uploads/"):
+        length = request.headers.get("content-length")
+        if length and (not length.isdecimal() or int(length) > MAX_UPLOAD_BYTES + 1024 * 1024):
+            return JSONResponse({"detail": "Upload request exceeds the 50 MiB file limit"}, status_code=413)
+    if request.method != "OPTIONS" and request.url.path.startswith("/api/"):
+        group = (
+            "upload"
+            if "/uploads/" in request.url.path
+            else "image"
+            if request.url.path.endswith(("/image", "/sar-image"))
+            else "planner"
+            if request.url.path.endswith("/plan")
+            else "analysis"
+            if "/analysis/" in request.url.path
+            else "search"
+        )
+        limit = {"upload": 60, "image": 300, "planner": 120, "analysis": 120, "search": 120}[group]
+        now = time.monotonic()
+        bucket = request_times[(client, group)]
+        while bucket and bucket[0] < now - 60:
+            bucket.popleft()
+        if len(bucket) >= limit:
+            return JSONResponse(
+                {"detail": "Rate limit exceeded"}, status_code=429, headers={"Retry-After": "60"}
+            )
+        bucket.append(now)
+    if settings.satquery_demo and request.method == "POST" and request.url.path in demo.REPLAYED:
+        try:
+            body = json.loads(await request.body() or b"{}")
+        except ValueError:
+            body = {}
+        return demo.replay(request.url.path, body if isinstance(body, dict) else {})
+    if (
+        settings.satquery_demo
+        and request.method == "POST"
+        and request.url.path.startswith(demo.LIVE_ONLY_PREFIXES)
+    ):
+        # Never mix live provider results into the recorded sample.
+        return JSONResponse({"detail": demo.NOT_IN_DEMO}, status_code=503, headers=demo.DEMO_HEADER)
+    return await call_next(request)
+
+
+@app.middleware("http")
+async def response_security(request: Request, call_next):
     counts = {"raster": 0}
     token = processing_calls.set(counts)
     try:
-        response=await call_next(request)
+        response = await call_next(request)
     finally:
         processing_calls.reset(token)
     response.headers["X-SatQuery-Processing-Requests"] = str(counts["raster"])
     response.headers["X-SatQuery-Auth-Retries"] = str(counts.get("auth_retries", 0))
     response.headers["X-SatQuery-Peak-RSS-MiB"] = f"{peak_rss_mib():.2f}"
-    for name,value in SECURITY_HEADERS.items():
-        if name not in response.headers:response.headers[name]=value
+    for name, value in SECURITY_HEADERS.items():
+        if name not in response.headers:
+            response.headers[name] = value
     return response
 
-@app.exception_handler(Exception)
-async def unexpected_error(request:Request,exc:Exception):
-    # Do not return provider URLs, credentials or native raster/runtime errors.
-    return JSONResponse({"detail":"The local service could not complete this request. Check the server log and retry."},status_code=500,headers=SECURITY_HEADERS)
 
-async def service(config:Settings=Depends(get_settings))->CDSEClient:
-    if not hasattr(app.state,"cdse"): app.state.cdse=CDSEClient(config)
+@app.exception_handler(Exception)
+async def unexpected_error(request: Request, exc: Exception):
+    # Do not return provider URLs, credentials or native raster/runtime errors.
+    return JSONResponse(
+        {"detail": "The local service could not complete this request. Check the server log and retry."},
+        status_code=500,
+        headers=SECURITY_HEADERS,
+    )
+
+
+async def service(config: Settings = Depends(get_settings)) -> CDSEClient:
+    if not hasattr(app.state, "cdse"):
+        app.state.cdse = CDSEClient(config)
     return app.state.cdse
 
-async def interpreter_service(config:Settings=Depends(get_settings))->QuestionInterpreter:
+
+async def interpreter_service(config: Settings = Depends(get_settings)) -> QuestionInterpreter:
     return QuestionInterpreter(config)
 
+
 @app.post("/api/analysis/plan", response_model=QuestionPlan)
-async def plan_question(request:QuestionRequest, interpreter:QuestionInterpreter=Depends(interpreter_service)):
+async def plan_question(
+    request: QuestionRequest, interpreter: QuestionInterpreter = Depends(interpreter_service)
+):
     if request.context_index:
         return await interpreter.plan(request.question, context_index=request.context_index)
     return await interpreter.plan(request.question)
 
-async def infrastructure_service()->InfrastructureClient:
-    if not hasattr(app.state,"infrastructure"): app.state.infrastructure=InfrastructureClient()
+
+async def infrastructure_service() -> InfrastructureClient:
+    if not hasattr(app.state, "infrastructure"):
+        app.state.infrastructure = InfrastructureClient()
     return app.state.infrastructure
 
+
 @app.get("/health")
-async def health(): return {"status":"ok","collection":"sentinel-2-l2a","credentials_configured":bool(settings.cdse_client_id and settings.cdse_client_secret),"demo":settings.satquery_demo}
+async def health():
+    return {
+        "status": "ok",
+        "collection": "sentinel-2-l2a",
+        "credentials_configured": bool(settings.cdse_client_id and settings.cdse_client_secret),
+        "demo": settings.satquery_demo,
+    }
 
-@app.get("/docs",include_in_schema=False)
-async def docs():return api_docs(app.openapi())
 
-@app.get("/redoc",include_in_schema=False)
-async def legacy_docs():return api_docs(app.openapi())
+@app.get("/docs", include_in_schema=False)
+async def docs():
+    return api_docs(app.openapi())
 
-@app.post("/api/satellite/search",response_model=list[Scene])
-async def search(params:SearchParams,client:CDSEClient=Depends(service)): return await client.search(params)
 
-@app.post("/api/satellite/image",responses={200:{"content":{"image/png":{}}}})
-async def image(request:ImageRequest,client:CDSEClient=Depends(service)):
-    scene=client.cached_scene(request.scene_id,request)
+@app.get("/redoc", include_in_schema=False)
+async def legacy_docs():
+    return api_docs(app.openapi())
+
+
+@app.post("/api/satellite/search", response_model=list[Scene])
+async def search(params: SearchParams, client: CDSEClient = Depends(service)):
+    return await client.search(params)
+
+
+@app.post("/api/satellite/image", responses={200: {"content": {"image/png": {}}}})
+async def image(request: ImageRequest, client: CDSEClient = Depends(service)):
+    scene = client.cached_scene(request.scene_id, request)
     if scene is None:
-        scenes=await client.search(request); scene=next((s for s in scenes if s.id==request.scene_id),None) if request.scene_id else (scenes[0] if scenes else None)
-    if scene is None: raise HTTPException(404,"No matching low-cloud Sentinel-2 L2A scene was found")
-    data,provenance=await client.image(request,scene)
-    return Response(data,media_type="image/png",headers={"X-SatQuery-Scene-Id":scene.id,"X-SatQuery-Cloud-Cover":str(scene.cloud_cover),"X-SatQuery-Provenance":provenance.model_dump_json()})
-
-def route_question(question:str,index=None)->tuple[str,str,float,str]:
-    text=question.casefold()
-    if index=="ndvi" or (index is None and any(word in text for word in ("vegetation","green","crop","forest","plant","ndvi"))):
-        return "vegetation","ndvi",0.30,"Vegetation coverage"
-    if index=="ndwi" or (index is None and any(word in text for word in ("water","river","lake","flood","pond","ndwi"))):
-        return "water","ndwi",0.20,"Surface-water coverage"
-    if index=="ndbi" or (index is None and any(word in text for word in ("building","built-up","built up","urban","construction","infrastructure","ndbi"))):
-        return "built_up","ndbi",0.10,"Built-up-surface indication"
-    raise HTTPException(422,"This question is not supported by a verified analysis tool yet. Ask about vegetation, water, or built-up surfaces.")
-
-def summarize_index(values:np.ndarray,mask:np.ndarray,index:str,target_threshold:float)->IndexStatistics:
-    valid=values[mask]
-    if valid.size==0: raise HTTPException(422,"No valid pixels were available for analysis")
-    return IndexStatistics(
-        index=index,
-        mean=round(float(np.mean(valid)),4),median=round(float(np.median(valid)),4),
-        p10=round(float(np.percentile(valid,10)),4),p90=round(float(np.percentile(valid,90)),4),
-        target_fraction=round(float(np.mean(valid>target_threshold)),4),valid_fraction=round(float(mask.mean()),4),
-        target_threshold=target_threshold,valid_pixels=int(mask.sum()),total_pixels=int(mask.size),
+        scenes = await client.search(request)
+        scene = (
+            next((s for s in scenes if s.id == request.scene_id), None)
+            if request.scene_id
+            else (scenes[0] if scenes else None)
+        )
+    if scene is None:
+        raise HTTPException(404, "No matching low-cloud Sentinel-2 L2A scene was found")
+    data, provenance = await client.image(request, scene)
+    return Response(
+        data,
+        media_type="image/png",
+        headers={
+            "X-SatQuery-Scene-Id": scene.id,
+            "X-SatQuery-Cloud-Cover": str(scene.cloud_cover),
+            "X-SatQuery-Provenance": provenance.model_dump_json(),
+        },
     )
 
-def data_quality(valid_fraction:float,*cloud_values:float)->float:
-    cloud_quality=1-(sum(cloud_values)/len(cloud_values))/100 if cloud_values else 1
-    return round(max(0.0,min(1.0,valid_fraction*cloud_quality)),3)
 
-def bbox_area_km2(bbox:list[float])->float:
-    west,south,east,north=bbox; radius=6371.0088
-    return radius*radius*abs(math.sin(math.radians(north))-math.sin(math.radians(south)))*abs(math.radians(east-west))
+def route_question(question: str, index=None) -> tuple[str, str, float, str]:
+    text = question.casefold()
+    if index == "ndvi" or (
+        index is None
+        and any(word in text for word in ("vegetation", "green", "crop", "forest", "plant", "ndvi"))
+    ):
+        return "vegetation", "ndvi", 0.30, "Vegetation coverage"
+    if index == "ndwi" or (
+        index is None and any(word in text for word in ("water", "river", "lake", "flood", "pond", "ndwi"))
+    ):
+        return "water", "ndwi", 0.20, "Surface-water coverage"
+    if index == "ndbi" or (
+        index is None
+        and any(
+            word in text
+            for word in (
+                "building",
+                "built-up",
+                "built up",
+                "urban",
+                "construction",
+                "infrastructure",
+                "ndbi",
+            )
+        )
+    ):
+        return "built_up", "ndbi", 0.10, "Built-up-surface indication"
+    raise HTTPException(
+        422,
+        "This question is not supported by a verified analysis tool yet. Ask about vegetation, water, or built-up surfaces.",
+    )
 
-@app.post("/api/analysis/question",response_model=SpectralAnalysisResponse)
-async def analyze_question(request:SpectralAnalysisRequest,client:CDSEClient=Depends(service)):
-    intent,index,target_threshold,label=route_question(request.question,request.analysis_index)
-    scene=client.cached_scene(request.scene_id,request)
+
+def summarize_index(
+    values: np.ndarray, mask: np.ndarray, index: str, target_threshold: float
+) -> IndexStatistics:
+    valid = values[mask]
+    if valid.size == 0:
+        raise HTTPException(422, "No valid pixels were available for analysis")
+    return IndexStatistics(
+        index=index,
+        mean=round(float(np.mean(valid)), 4),
+        median=round(float(np.median(valid)), 4),
+        p10=round(float(np.percentile(valid, 10)), 4),
+        p90=round(float(np.percentile(valid, 90)), 4),
+        target_fraction=round(float(np.mean(valid > target_threshold)), 4),
+        valid_fraction=round(float(mask.mean()), 4),
+        target_threshold=target_threshold,
+        valid_pixels=int(mask.sum()),
+        total_pixels=int(mask.size),
+    )
+
+
+def data_quality(valid_fraction: float, *cloud_values: float) -> float:
+    cloud_quality = 1 - (sum(cloud_values) / len(cloud_values)) / 100 if cloud_values else 1
+    return round(max(0.0, min(1.0, valid_fraction * cloud_quality)), 3)
+
+
+def bbox_area_km2(bbox: list[float]) -> float:
+    west, south, east, north = bbox
+    radius = 6371.0088
+    return (
+        radius
+        * radius
+        * abs(math.sin(math.radians(north)) - math.sin(math.radians(south)))
+        * abs(math.radians(east - west))
+    )
+
+
+@app.post("/api/analysis/question", response_model=SpectralAnalysisResponse)
+async def analyze_question(request: SpectralAnalysisRequest, client: CDSEClient = Depends(service)):
+    intent, index, target_threshold, label = route_question(request.question, request.analysis_index)
+    scene = client.cached_scene(request.scene_id, request)
     if scene is None:
-        scenes=await client.search(request); scene=next((item for item in scenes if item.id==request.scene_id),None) if request.scene_id else (scenes[0] if scenes else None)
-    if scene is None: raise HTTPException(404,"No matching low-cloud Sentinel-2 L2A scene was found")
-    values,mask,provenance=await client.index_data(request,scene,index); statistics=summarize_index(values,mask,index,target_threshold)
-    percent=statistics.target_fraction*100
-    answer=f"{label} is {percent:.1f}% of valid pixels in the selected area. The {index.upper()} mean is {statistics.mean:.3f}."
-    limitations=["This is a deterministic spectral-index result, not a visual-language model opinion.","Bare soil and construction material can resemble built-up surfaces in NDBI; use higher-resolution building data for individual structures."] if index=="ndbi" else ["This is a deterministic spectral-index result, not a visual-language model opinion.","Cloud, shadow, season, mixed pixels, and the 10 m Sentinel-2 resolution can affect the measurement."]
-    return SpectralAnalysisResponse(intent=intent,answer=answer,confidence=data_quality(statistics.valid_fraction,*[source.cloud_cover for source in provenance.sources if source.cloud_cover is not None]),scene=scene,provenance=provenance,statistics=statistics,limitations=limitations)
+        scenes = await client.search(request)
+        scene = (
+            next((item for item in scenes if item.id == request.scene_id), None)
+            if request.scene_id
+            else (scenes[0] if scenes else None)
+        )
+    if scene is None:
+        raise HTTPException(404, "No matching low-cloud Sentinel-2 L2A scene was found")
+    values, mask, provenance = await client.index_data(request, scene, index)
+    statistics = summarize_index(values, mask, index, target_threshold)
+    percent = statistics.target_fraction * 100
+    answer = f"{label} is {percent:.1f}% of valid pixels in the selected area. The {index.upper()} mean is {statistics.mean:.3f}."
+    limitations = (
+        [
+            "This is a deterministic spectral-index result, not a visual-language model opinion.",
+            "Bare soil and construction material can resemble built-up surfaces in NDBI; use higher-resolution building data for individual structures.",
+        ]
+        if index == "ndbi"
+        else [
+            "This is a deterministic spectral-index result, not a visual-language model opinion.",
+            "Cloud, shadow, season, mixed pixels, and the 10 m Sentinel-2 resolution can affect the measurement.",
+        ]
+    )
+    return SpectralAnalysisResponse(
+        intent=intent,
+        answer=answer,
+        confidence=data_quality(
+            statistics.valid_fraction,
+            *[source.cloud_cover for source in provenance.sources if source.cloud_cover is not None],
+        ),
+        scene=scene,
+        provenance=provenance,
+        statistics=statistics,
+        limitations=limitations,
+    )
 
-@app.post("/api/analysis/change",response_model=ChangeAnalysisResponse)
-async def analyze_change(request:ChangeRequest,client:CDSEClient=Depends(service)):
-    before_scenes,after_scenes=await asyncio.gather(client.search(request.search_params("before")),client.search(request.search_params("after")))
-    if not before_scenes or not after_scenes: raise HTTPException(404,"A matching scene was not found in one or both comparison periods")
-    before_scene,after_scene=before_scenes[0],after_scenes[0]
-    before_request=ImageRequest(**request.search_params("before").model_dump(),width=request.width,height=request.height,scene_id=before_scene.id)
-    after_request=ImageRequest(**request.search_params("after").model_dump(),width=request.width,height=request.height,scene_id=after_scene.id)
-    (before,before_mask,before_provenance),(after,after_mask,after_provenance)=await asyncio.gather(client.index_data(before_request,before_scene,request.index),client.index_data(after_request,after_scene,request.index))
-    valid=before_mask&after_mask
-    if not valid.any(): raise HTTPException(422,"The before and after scenes have no overlapping valid pixels")
-    delta=after[valid]-before[valid]; gain=float(np.mean(delta>request.threshold)); loss=float(np.mean(delta<(-request.threshold))); stable=max(0.0,1-gain-loss)
-    valid_fraction=float(valid.mean()); mean_before=float(np.mean(before[valid])); mean_after=float(np.mean(after[valid])); mean_delta=mean_after-mean_before
+
+@app.post("/api/analysis/change", response_model=ChangeAnalysisResponse)
+async def analyze_change(request: ChangeRequest, client: CDSEClient = Depends(service)):
+    before_scenes, after_scenes = await asyncio.gather(
+        client.search(request.search_params("before")), client.search(request.search_params("after"))
+    )
+    if not before_scenes or not after_scenes:
+        raise HTTPException(404, "A matching scene was not found in one or both comparison periods")
+    before_scene, after_scene = before_scenes[0], after_scenes[0]
+    before_request = ImageRequest(
+        **request.search_params("before").model_dump(),
+        width=request.width,
+        height=request.height,
+        scene_id=before_scene.id,
+    )
+    after_request = ImageRequest(
+        **request.search_params("after").model_dump(),
+        width=request.width,
+        height=request.height,
+        scene_id=after_scene.id,
+    )
+    (before, before_mask, before_provenance), (after, after_mask, after_provenance) = await asyncio.gather(
+        client.index_data(before_request, before_scene, request.index),
+        client.index_data(after_request, after_scene, request.index),
+    )
+    valid = before_mask & after_mask
+    if not valid.any():
+        raise HTTPException(422, "The before and after scenes have no overlapping valid pixels")
+    delta = after[valid] - before[valid]
+    gain = float(np.mean(delta > request.threshold))
+    loss = float(np.mean(delta < (-request.threshold)))
+    stable = max(0.0, 1 - gain - loss)
+    valid_fraction = float(valid.mean())
+    mean_before = float(np.mean(before[valid]))
+    mean_after = float(np.mean(after[valid]))
+    mean_delta = mean_after - mean_before
     # WGS84 output pixels have different ground areas by latitude. Weight the
     # actual gain/loss pixels, rather than multiplying a pixel fraction by AOI area.
-    lat_edges=np.deg2rad(np.linspace(request.north,request.south,valid.shape[0]+1))
-    row_area=6371.0088**2*(np.sin(lat_edges[:-1])-np.sin(lat_edges[1:]))*math.radians(request.east-request.west)/valid.shape[1]
-    difference=after-before
-    gain_km2=float(np.sum(row_area[:,None]*(valid&(difference>request.threshold))))
-    loss_km2=float(np.sum(row_area[:,None]*(valid&(difference<(-request.threshold)))))
-    direction="increase" if mean_delta>0 else "decrease" if mean_delta<0 else "no net change"
-    label={"ndbi":"built-up indication","ndvi":"vegetation","ndwi":"surface-water indication"}[request.index]
-    answer=f"The {label} shows {direction}: mean {request.index.upper()} changed from {mean_before:.3f} to {mean_after:.3f}. {gain*100:.1f}% of valid pixels increased and {loss*100:.1f}% decreased beyond the {request.threshold:.2f} threshold."
-    return ChangeAnalysisResponse(index=request.index,answer=answer,confidence=data_quality(valid_fraction,*[source.cloud_cover for source in before_provenance.sources+after_provenance.sources if source.cloud_cover is not None]),before_scene=before_scene,after_scene=after_scene,before_provenance=before_provenance,after_provenance=after_provenance,mean_before=round(mean_before,4),mean_after=round(mean_after,4),mean_delta=round(mean_delta,4),gain_fraction=round(gain,4),loss_fraction=round(loss,4),stable_fraction=round(stable,4),valid_fraction=round(valid_fraction,4),estimated_gain_km2=round(gain_km2,3),estimated_loss_km2=round(loss_km2,3),limitations=["Change is derived from spectral-index pixels, not cadastral building counts. Areas use spherical WGS84 row weights and exclude invalid pixels.","Different seasons, shadows, atmospheric conditions, and bare soil can create apparent change; inspect both source scenes."])
+    lat_edges = np.deg2rad(np.linspace(request.north, request.south, valid.shape[0] + 1))
+    row_area = (
+        6371.0088**2
+        * (np.sin(lat_edges[:-1]) - np.sin(lat_edges[1:]))
+        * math.radians(request.east - request.west)
+        / valid.shape[1]
+    )
+    difference = after - before
+    gain_km2 = float(np.sum(row_area[:, None] * (valid & (difference > request.threshold))))
+    loss_km2 = float(np.sum(row_area[:, None] * (valid & (difference < (-request.threshold)))))
+    direction = "increase" if mean_delta > 0 else "decrease" if mean_delta < 0 else "no net change"
+    label = {"ndbi": "built-up indication", "ndvi": "vegetation", "ndwi": "surface-water indication"}[
+        request.index
+    ]
+    answer = f"The {label} shows {direction}: mean {request.index.upper()} changed from {mean_before:.3f} to {mean_after:.3f}. {gain*100:.1f}% of valid pixels increased and {loss*100:.1f}% decreased beyond the {request.threshold:.2f} threshold."
+    return ChangeAnalysisResponse(
+        index=request.index,
+        answer=answer,
+        confidence=data_quality(
+            valid_fraction,
+            *[
+                source.cloud_cover
+                for source in before_provenance.sources + after_provenance.sources
+                if source.cloud_cover is not None
+            ],
+        ),
+        before_scene=before_scene,
+        after_scene=after_scene,
+        before_provenance=before_provenance,
+        after_provenance=after_provenance,
+        mean_before=round(mean_before, 4),
+        mean_after=round(mean_after, 4),
+        mean_delta=round(mean_delta, 4),
+        gain_fraction=round(gain, 4),
+        loss_fraction=round(loss, 4),
+        stable_fraction=round(stable, 4),
+        valid_fraction=round(valid_fraction, 4),
+        estimated_gain_km2=round(gain_km2, 3),
+        estimated_loss_km2=round(loss_km2, 3),
+        limitations=[
+            "Change is derived from spectral-index pixels, not cadastral building counts. Areas use spherical WGS84 row weights and exclude invalid pixels.",
+            "Different seasons, shadows, atmospheric conditions, and bare soil can create apparent change; inspect both source scenes.",
+        ],
+    )
 
-@app.post("/api/infrastructure/history",response_model=InfrastructureHistoryResponse)
-async def infrastructure_history(request:InfrastructureHistoryRequest,client:InfrastructureClient=Depends(infrastructure_service)):
+
+@app.post("/api/infrastructure/history", response_model=InfrastructureHistoryResponse)
+async def infrastructure_history(
+    request: InfrastructureHistoryRequest, client: InfrastructureClient = Depends(infrastructure_service)
+):
     return await client.history(request)
 
-@app.post("/api/infrastructure/features",response_model=InfrastructureFeaturesResponse)
-async def infrastructure_features(request:InfrastructureFeaturesRequest,http_request:Request,client:InfrastructureClient=Depends(infrastructure_service)):
-    job=asyncio.create_task(client.features(request))
+
+@app.post("/api/infrastructure/features", response_model=InfrastructureFeaturesResponse)
+async def infrastructure_features(
+    request: InfrastructureFeaturesRequest,
+    http_request: Request,
+    client: InfrastructureClient = Depends(infrastructure_service),
+):
+    job = asyncio.create_task(client.features(request))
+
     async def disconnected():
         # FastAPI has consumed the JSON body. Waiting directly for the next
         # ASGI event avoids polling/cancellation races in is_disconnected().
-        while (await http_request.receive())["type"]!="http.disconnect":pass
-    watcher=asyncio.create_task(disconnected())
+        while (await http_request.receive())["type"] != "http.disconnect":
+            pass
+
+    watcher = asyncio.create_task(disconnected())
     try:
-        done,_=await asyncio.wait((job,watcher),return_when=asyncio.FIRST_COMPLETED)
-        if job in done:return await job
+        done, _ = await asyncio.wait((job, watcher), return_when=asyncio.FIRST_COMPLETED)
+        if job in done:
+            return await job
         return Response(status_code=499)
     finally:
-        for task in (job,watcher):
-            if not task.done():task.cancel()
-        await asyncio.gather(job,watcher,return_exceptions=True)
+        for task in (job, watcher):
+            if not task.done():
+                task.cancel()
+        await asyncio.gather(job, watcher, return_exceptions=True)
 
-@app.post("/api/analysis/sar",response_model=SarAnalysisResponse)
-async def analyze_sar(request:SarAnalysisRequest,client:CDSEClient=Depends(service)):
-    scenes=await client.search_sar(request); scene=next((item for item in scenes if item.id==request.scene_id),None) if request.scene_id else (scenes[0] if scenes else None)
-    if scene is None: raise HTTPException(404,"No matching dual-polarization Sentinel-1 GRD scene was found")
-    vv,vh,mask,provenance=await client.sar_data(request,scene); valid_vv=vv[mask]; valid_vh=vh[mask]
-    if valid_vv.size==0: raise HTTPException(422,"No valid Sentinel-1 pixels were available")
-    low=float(np.mean(valid_vv<-17)); strong=float(np.mean(valid_vv>-8)); text=request.question.casefold()
-    if request.analysis_index=="ndwi" or (request.analysis_index is None and any(word in text for word in ("water","flood","river","lake"))):
-        intent="surface_water"; answer=f"Low radar backscatter, a possible smooth-water signal, covers {low*100:.1f}% of valid pixels."
-    elif request.analysis_index=="ndbi" or (request.analysis_index is None and any(word in text for word in ("building","urban","infrastructure","construction"))):
-        intent="infrastructure"; answer=f"Strong VV radar backscatter, which can include buildings and other rough structures, covers {strong*100:.1f}% of valid pixels."
+
+@app.post("/api/analysis/sar", response_model=SarAnalysisResponse)
+async def analyze_sar(request: SarAnalysisRequest, client: CDSEClient = Depends(service)):
+    scenes = await client.search_sar(request)
+    scene = (
+        next((item for item in scenes if item.id == request.scene_id), None)
+        if request.scene_id
+        else (scenes[0] if scenes else None)
+    )
+    if scene is None:
+        raise HTTPException(404, "No matching dual-polarization Sentinel-1 GRD scene was found")
+    vv, vh, mask, provenance = await client.sar_data(request, scene)
+    valid_vv = vv[mask]
+    valid_vh = vh[mask]
+    if valid_vv.size == 0:
+        raise HTTPException(422, "No valid Sentinel-1 pixels were available")
+    low = float(np.mean(valid_vv < -17))
+    strong = float(np.mean(valid_vv > -8))
+    text = request.question.casefold()
+    if request.analysis_index == "ndwi" or (
+        request.analysis_index is None and any(word in text for word in ("water", "flood", "river", "lake"))
+    ):
+        intent = "surface_water"
+        answer = (
+            f"Low radar backscatter, a possible smooth-water signal, covers {low*100:.1f}% of valid pixels."
+        )
+    elif request.analysis_index == "ndbi" or (
+        request.analysis_index is None
+        and any(word in text for word in ("building", "urban", "infrastructure", "construction"))
+    ):
+        intent = "infrastructure"
+        answer = f"Strong VV radar backscatter, which can include buildings and other rough structures, covers {strong*100:.1f}% of valid pixels."
     else:
-        intent="general_backscatter"; answer=f"Mean terrain-corrected radar backscatter is {float(np.mean(valid_vv)):.2f} dB VV and {float(np.mean(valid_vh)):.2f} dB VH."
-    statistics=SarStatistics(mean_vv_db=round(float(np.mean(valid_vv)),3),mean_vh_db=round(float(np.mean(valid_vh)),3),mean_vv_vh_difference_db=round(float(np.mean(valid_vv-valid_vh)),3),low_backscatter_fraction=round(low,4),strong_backscatter_fraction=round(strong,4),valid_fraction=round(float(mask.mean()),4))
-    return SarAnalysisResponse(intent=intent,answer=answer,confidence=round(float(mask.mean()),3),scene=scene,provenance=provenance,statistics=statistics,limitations=["Radar backscatter is not a direct object label: smooth surfaces, soil moisture, geometry, and speckle can affect it.","Flood or infrastructure conclusions should be cross-checked with optical imagery and multi-date SAR when available."])
+        intent = "general_backscatter"
+        answer = f"Mean terrain-corrected radar backscatter is {float(np.mean(valid_vv)):.2f} dB VV and {float(np.mean(valid_vh)):.2f} dB VH."
+    statistics = SarStatistics(
+        mean_vv_db=round(float(np.mean(valid_vv)), 3),
+        mean_vh_db=round(float(np.mean(valid_vh)), 3),
+        mean_vv_vh_difference_db=round(float(np.mean(valid_vv - valid_vh)), 3),
+        low_backscatter_fraction=round(low, 4),
+        strong_backscatter_fraction=round(strong, 4),
+        valid_fraction=round(float(mask.mean()), 4),
+    )
+    return SarAnalysisResponse(
+        intent=intent,
+        answer=answer,
+        confidence=round(float(mask.mean()), 3),
+        scene=scene,
+        provenance=provenance,
+        statistics=statistics,
+        limitations=[
+            "Radar backscatter is not a direct object label: smooth surfaces, soil moisture, geometry, and speckle can affect it.",
+            "Flood or infrastructure conclusions should be cross-checked with optical imagery and multi-date SAR when available.",
+        ],
+    )
+
 
 @app.post("/api/analysis/optical-sar")
 async def analyze_optical_sar(request: ImageRequest, client: CDSEClient = Depends(service)):
     optical, radar = await asyncio.gather(client.search(request), client.search_sar(request))
-    pairs = [(abs((o.datetime-r.datetime).total_seconds()), o, r) for o in optical for r in radar]
+    pairs = [(abs((o.datetime - r.datetime).total_seconds()), o, r) for o in optical for r in radar]
     if not pairs:
         raise HTTPException(404, "Both optical and dual-polarization SAR observations are required.")
     gap, optical_scene, radar_scene = min(pairs, key=lambda pair: pair[0])
-    if gap > 3*86400:
+    if gap > 3 * 86400:
         raise HTTPException(422, "No optical/SAR pair within three days. Choose another observation window.")
-    optical_data, radar_data = await asyncio.gather(client.index_data(request, optical_scene, "ndwi"), client.sar_data(request, radar_scene))
+    optical_data, radar_data = await asyncio.gather(
+        client.index_data(request, optical_scene, "ndwi"), client.sar_data(request, radar_scene)
+    )
     ndwi, optical_mask, optical_source = optical_data
     vv, vh, radar_mask, radar_source = radar_data
     statistics = joint_statistics(ndwi, optical_mask, vv, vh, radar_mask)
-    return {"answer": f"Joint optical-water and low-VV signals cover {statistics['joint_water_signal_fraction']:.1%} of jointly valid pixels.",
-            "statistics": statistics, "optical_scene": optical_scene, "radar_scene": radar_scene,
-            "optical_provenance": optical_source, "radar_provenance": radar_source,
-            "grid": {"crs": "EPSG:4326", "bbox": request.bbox, "width": request.width, "height": request.height},
-            "acquisition_gap_hours": gap/3600,
-            "thresholds": {"ndwi_above": .2, "vv_db_below": -17},
-            "limitations": ["Both provider grids are validated against the same requested CRS and transform; no subpixel registration accuracy is claimed.",
-                            "Joint threshold evidence is experimental, not a validated flood classification. Acquisition differences, speckle and surface geometry can affect agreement."]}
+    return {
+        "answer": f"Joint optical-water and low-VV signals cover {statistics['joint_water_signal_fraction']:.1%} of jointly valid pixels.",
+        "statistics": statistics,
+        "optical_scene": optical_scene,
+        "radar_scene": radar_scene,
+        "optical_provenance": optical_source,
+        "radar_provenance": radar_source,
+        "grid": {"crs": "EPSG:4326", "bbox": request.bbox, "width": request.width, "height": request.height},
+        "acquisition_gap_hours": gap / 3600,
+        "thresholds": {"ndwi_above": 0.2, "vv_db_below": -17},
+        "limitations": [
+            "Both provider grids are validated against the same requested CRS and transform; no subpixel registration accuracy is claimed.",
+            "Joint threshold evidence is experimental, not a validated flood classification. Acquisition differences, speckle and surface geometry can affect agreement.",
+        ],
+    }
 
 
-@app.post("/api/satellite/sar-image",responses={200:{"content":{"image/png":{}}}})
-async def sar_image(request:ImageRequest,client:CDSEClient=Depends(service)):
-    scene=client.cached_scene(request.scene_id,request,"sentinel-1-grd")
+@app.post("/api/satellite/sar-image", responses={200: {"content": {"image/png": {}}}})
+async def sar_image(request: ImageRequest, client: CDSEClient = Depends(service)):
+    scene = client.cached_scene(request.scene_id, request, "sentinel-1-grd")
     if scene is None:
-        scenes=await client.search_sar(request); scene=next((item for item in scenes if item.id==request.scene_id),None) if request.scene_id else (scenes[0] if scenes else None)
-    if scene is None: raise HTTPException(404,"No matching dual-polarization Sentinel-1 GRD scene was found")
-    data,provenance=await client.sar_image(request,scene)
-    return Response(data,media_type="image/png",headers={"X-SatQuery-Scene-Id":scene.id,"X-SatQuery-Provenance":provenance.model_dump_json()})
+        scenes = await client.search_sar(request)
+        scene = (
+            next((item for item in scenes if item.id == request.scene_id), None)
+            if request.scene_id
+            else (scenes[0] if scenes else None)
+        )
+    if scene is None:
+        raise HTTPException(404, "No matching dual-polarization Sentinel-1 GRD scene was found")
+    data, provenance = await client.sar_image(request, scene)
+    return Response(
+        data,
+        media_type="image/png",
+        headers={"X-SatQuery-Scene-Id": scene.id, "X-SatQuery-Provenance": provenance.model_dump_json()},
+    )
 
-def inspect_geotiff(data:bytes,filename:str):
+
+def inspect_geotiff(data: bytes, filename: str):
     """Native raster parsing runs in the worker pool, outside the API event loop."""
     try:
         with MemoryFile(data) as memory_file, memory_file.open() as dataset:
-            bounds=dataset.bounds; transform=dataset.transform
-            if dataset.width*dataset.height>100_000_000 or dataset.width>20_000 or dataset.height>20_000 or dataset.count>32:
-                raise HTTPException(422,"Raster dimensions or band count exceed safe limits")
-            if not all(math.isfinite(v) for v in (*bounds,*transform)) or transform.determinant==0:
-                raise HTTPException(422,"Raster georeferencing is invalid")
-            return RasterMetadata(filename=filename,driver=dataset.driver,width=dataset.width,height=dataset.height,
-                band_count=dataset.count,data_types=list(dataset.dtypes),crs=str(dataset.crs) if dataset.crs else None,
-                bounds=list(bounds),has_georeferencing=bool(dataset.crs and not transform.is_identity),size_bytes=len(data))
+            bounds = dataset.bounds
+            transform = dataset.transform
+            if (
+                dataset.width * dataset.height > 100_000_000
+                or dataset.width > 20_000
+                or dataset.height > 20_000
+                or dataset.count > 32
+            ):
+                raise HTTPException(422, "Raster dimensions or band count exceed safe limits")
+            if not all(math.isfinite(v) for v in (*bounds, *transform)) or transform.determinant == 0:
+                raise HTTPException(422, "Raster georeferencing is invalid")
+            return RasterMetadata(
+                filename=filename,
+                driver=dataset.driver,
+                width=dataset.width,
+                height=dataset.height,
+                band_count=dataset.count,
+                data_types=list(dataset.dtypes),
+                crs=str(dataset.crs) if dataset.crs else None,
+                bounds=list(bounds),
+                has_georeferencing=bool(dataset.crs and not transform.is_identity),
+                size_bytes=len(data),
+            )
     except RasterioIOError as exc:
-        raise HTTPException(422,"TIFF is corrupt or unsupported") from exc
+        raise HTTPException(422, "TIFF is corrupt or unsupported") from exc
+
 
 async def read_geotiff(file: UploadFile):
     filename = Path(file.filename or "upload.tif").name
@@ -302,7 +627,7 @@ async def read_geotiff(file: UploadFile):
         raise HTTPException(413, "GeoTIFF must be non-empty and no larger than 50 MiB")
     if not data.startswith(TIFF_SIGNATURES):
         raise HTTPException(415, "File content is not a TIFF")
-    return data, await run_in_threadpool(inspect_geotiff,data,filename)
+    return data, await run_in_threadpool(inspect_geotiff, data, filename)
 
 
 @app.post("/api/uploads/geotiff/validate", response_model=RasterMetadata)
@@ -326,22 +651,28 @@ async def classify_upload(data, metadata, require_georeferencing=True):
 
 
 @app.post("/api/uploads/geotiff/question")
-async def uploaded_scene_question(file: UploadFile = File(...), question: str = Form(..., min_length=3, max_length=500), vqa_profile: Literal["rsvqa_lr", "vrsbench"] = Form("rsvqa_lr")):
+async def uploaded_scene_question(
+    file: UploadFile = File(...),
+    question: str = Form(..., min_length=3, max_length=500),
+    vqa_profile: Literal["rsvqa_lr", "vrsbench"] = Form("rsvqa_lr"),
+):
     target = target_class(question)
     if target:
         pass
     elif class_question(question):
         answer_scene(question, [])
     else:
-        validate_vqa_question(question,vqa_profile)
+        validate_vqa_question(question, vqa_profile)
     data, metadata = await read_geotiff(file)
     result = await classify_upload(data, metadata, require_georeferencing=False)
     payload = result.model_dump(mode="json")
     payload["question"] = question
     if not metadata.has_georeferencing:
-        payload["limitations"].append("This RGB TIFF has no verified geographic grid. Its bounds are pixel coordinates; no geographic location, area or acquisition date is inferred.")
+        payload["limitations"].append(
+            "This RGB TIFF has no verified geographic grid. Its bounds are pixel coordinates; no geographic location, area or acquisition date is inferred."
+        )
     if target:
-        payload.update(ground_mask(result.mask_png,payload["classes"],target,None))
+        payload.update(ground_mask(result.mask_png, payload["classes"], target, None))
     elif class_question(question):
         payload["answer"] = answer_scene(question, payload["classes"])
     else:
@@ -349,19 +680,31 @@ async def uploaded_scene_question(file: UploadFile = File(...), question: str = 
             try:
                 payload.update(await run_in_threadpool(answer_image, data, question, vqa_profile))
             except Exception as exc:
-                payload["vqa_error"] = exc.detail if isinstance(exc, HTTPException) else "VQA inference failed; class estimates are still available."
-    payload["caption"] = f"Experimental RGB model description: {result.answer} Source: {result.raster.filename}. Acquisition date was not supplied or verified."
+                payload["vqa_error"] = (
+                    exc.detail
+                    if isinstance(exc, HTTPException)
+                    else "VQA inference failed; class estimates are still available."
+                )
+    payload["caption"] = (
+        f"Experimental RGB model description: {result.answer} Source: {result.raster.filename}. Acquisition date was not supplied or verified."
+    )
     if not target and caption_question(question):
         async with landcover_jobs:
             try:
                 payload.update(await run_in_threadpool(caption_image, data))
             except Exception as exc:
-                payload["caption_error"] = exc.detail if isinstance(exc, HTTPException) else "Caption inference failed; class estimates are still available."
+                payload["caption_error"] = (
+                    exc.detail
+                    if isinstance(exc, HTTPException)
+                    else "Caption inference failed; class estimates are still available."
+                )
     return payload
 
 
 @app.post("/api/uploads/geotiff/change")
-async def analyze_uploaded_pair(before: UploadFile = File(...), after: UploadFile = File(...), question: str = Form("", max_length=500)):
+async def analyze_uploaded_pair(
+    before: UploadFile = File(...), after: UploadFile = File(...), question: str = Form("", max_length=500)
+):
     if question.strip():
         validate_change_question(question)
     before_data, before_meta = await read_geotiff(before)
@@ -369,32 +712,48 @@ async def analyze_uploaded_pair(before: UploadFile = File(...), after: UploadFil
     if not before_meta.has_georeferencing or not after_meta.has_georeferencing:
         raise HTTPException(422, "Both GeoTIFFs require a CRS and georeferencing.")
     async with landcover_jobs:
-        result=await run_in_threadpool(analyze_pair, before_data, after_data)
+        result = await run_in_threadpool(analyze_pair, before_data, after_data)
         if question.strip():
-            if result["mean_absolute_rgb_difference"]==0:
-                result["change_answer"]="No RGB difference was observed in the common sampled pixels. Change Q&A was not used to invent semantic changes; supply distinct dated observations if needed."
-                result["change_answer_kind"]="no_sampled_rgb_difference"
+            if result["mean_absolute_rgb_difference"] == 0:
+                result["change_answer"] = (
+                    "No RGB difference was observed in the common sampled pixels. Change Q&A was not used to invent semantic changes; supply distinct dated observations if needed."
+                )
+                result["change_answer_kind"] = "no_sampled_rgb_difference"
             else:
                 try:
-                    result.update(await run_in_threadpool(answer_change_pair,before_data,after_data,question))
+                    result.update(
+                        await run_in_threadpool(answer_change_pair, before_data, after_data, question)
+                    )
                 except Exception as exc:
-                    result["change_vqa_error"]=exc.detail if isinstance(exc, HTTPException) else "Change Q&A inference failed; measured differences are still available."
+                    result["change_vqa_error"] = (
+                        exc.detail
+                        if isinstance(exc, HTTPException)
+                        else "Change Q&A inference failed; measured differences are still available."
+                    )
     return result
 
 
 @app.post("/api/uploads/geotiff/optical-sar")
-async def uploaded_optical_sar(optical: UploadFile = File(...), sar: UploadFile = File(...), metadata: str = Form(..., max_length=10000)):
+async def uploaded_optical_sar(
+    optical: UploadFile = File(...), sar: UploadFile = File(...), metadata: str = Form(..., max_length=10000)
+):
     try:
-        spec=FusionUploadSpec.model_validate(json.loads(metadata))
+        spec = FusionUploadSpec.model_validate(json.loads(metadata))
     except (ValueError, TypeError, ValidationError) as exc:
-        raise HTTPException(422,"Invalid calibration metadata. Supply explicit band identities, units, source sensors, timezone-qualified dates and calibration reference.") from exc
-    optical_data,optical_meta=await read_geotiff(optical)
-    sar_data,sar_meta=await read_geotiff(sar)
+        raise HTTPException(
+            422,
+            "Invalid calibration metadata. Supply explicit band identities, units, source sensors, timezone-qualified dates and calibration reference.",
+        ) from exc
+    optical_data, optical_meta = await read_geotiff(optical)
+    sar_data, sar_meta = await read_geotiff(sar)
     if not optical_meta.has_georeferencing or not sar_meta.has_georeferencing:
-        raise HTTPException(422,"Both sources require a CRS and georeferencing.")
+        raise HTTPException(422, "Both sources require a CRS and georeferencing.")
     async with landcover_jobs:
-        result=await run_in_threadpool(analyze_uploaded_fusion,optical_data,sar_data,spec)
-    result["rasters"]={"optical":optical_meta.model_dump(mode="json"),"sar":sar_meta.model_dump(mode="json")}
+        result = await run_in_threadpool(analyze_uploaded_fusion, optical_data, sar_data, spec)
+    result["rasters"] = {
+        "optical": optical_meta.model_dump(mode="json"),
+        "sar": sar_meta.model_dump(mode="json"),
+    }
     return result
 
 
@@ -411,42 +770,62 @@ async def analyze_scene_question(request: SpectralAnalysisRequest, client: CDSEC
     result = await analyze_landcover(request, client)
     payload = result.model_dump(mode="json")
     if target:
-        payload.update(ground_mask(result.mask_png,payload["classes"],target,request.bbox))
+        payload.update(ground_mask(result.mask_png, payload["classes"], target, request.bbox))
     elif class_question(request.question):
         payload["answer"] = answer_scene(request.question, payload["classes"])
     else:
-        data = base64.b64decode(result.preview_png.split(",",1)[1])
+        data = base64.b64decode(result.preview_png.split(",", 1)[1])
         async with landcover_jobs:
             try:
                 payload.update(await run_in_threadpool(answer_image, data, request.question))
             except Exception as exc:
-                payload["vqa_error"] = exc.detail if isinstance(exc, HTTPException) else "VQA inference failed; class estimates are still available."
+                payload["vqa_error"] = (
+                    exc.detail
+                    if isinstance(exc, HTTPException)
+                    else "VQA inference failed; class estimates are still available."
+                )
     payload["question"] = request.question
     payload["query"] = request.model_dump(mode="json")
-    payload["caption"] = f"Sentinel-2 model scene description. {result.answer} Reference observation: {result.scene.datetime.isoformat()}. Contributing acquisitions are listed in provenance."
+    payload["caption"] = (
+        f"Sentinel-2 model scene description. {result.answer} Reference observation: {result.scene.datetime.isoformat()}. Contributing acquisitions are listed in provenance."
+    )
     if not target and caption_question(request.question):
         data = base64.b64decode(result.preview_png.split(",", 1)[1])
         async with landcover_jobs:
             try:
                 payload.update(await run_in_threadpool(caption_image, data))
             except Exception as exc:
-                payload["caption_error"] = exc.detail if isinstance(exc, HTTPException) else "Caption inference failed; class estimates are still available."
+                payload["caption_error"] = (
+                    exc.detail
+                    if isinstance(exc, HTTPException)
+                    else "Caption inference failed; class estimates are still available."
+                )
     return payload
 
 
 @app.post("/api/analysis/landcover", response_model=LandcoverAnalysisResponse)
 async def analyze_landcover(request: ImageRequest, client: CDSEClient = Depends(service)):
-    scene = client.cached_scene(request.scene_id,request)
+    scene = client.cached_scene(request.scene_id, request)
     if scene is None:
         scenes = await client.search(request)
-        scene = next((item for item in scenes if item.id == request.scene_id), None) if request.scene_id else (scenes[0] if scenes else None)
+        scene = (
+            next((item for item in scenes if item.id == request.scene_id), None)
+            if request.scene_id
+            else (scenes[0] if scenes else None)
+        )
     if scene is None:
         raise HTTPException(404, "No matching low-cloud Sentinel-2 L2A scene was found")
     if scene.collection != "sentinel-2-l2a":
         raise HTTPException(422, "Land-cover analysis requires an optical Sentinel-2 scene.")
-    rgb_request = ImageRequest(**{**request.model_dump(), "width": 512, "height": 512, "render": "true_color"})
+    rgb_request = ImageRequest(
+        **{**request.model_dump(), "width": 512, "height": 512, "render": "true_color"}
+    )
     data, provenance = await client.multispectral_data(rgb_request, scene)
     async with landcover_jobs:
         result = await run_in_threadpool(analyze_multispectral, data)
-    provenance=provenance.model_copy(update={"description":"Contributing sources of six-band reflectance and clear-pixel mask. Input source_sha256 matches this provenance; preview and predicted mask have separate hashes."})
+    provenance = provenance.model_copy(
+        update={
+            "description": "Contributing sources of six-band reflectance and clear-pixel mask. Input source_sha256 matches this provenance; preview and predicted mask have separate hashes."
+        }
+    )
     return LandcoverAnalysisResponse(**result, scene=scene, provenance=provenance)

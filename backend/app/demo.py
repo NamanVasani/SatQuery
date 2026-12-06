@@ -5,6 +5,7 @@ X-SatQuery-Demo: 1, /health reports demo=true, and the frontend shows a banner.
 Results are always the recorded Ahmedabad sample, whatever area is selected.
 Recordings are made by scripts/record_demo.py from real Sentinel data.
 """
+
 import json
 from functools import lru_cache
 from pathlib import Path
@@ -16,10 +17,22 @@ from .assistant import requested_index, supported_request
 
 DEMO_DIR = Path(__file__).resolve().parents[1] / "demo"
 DEMO_HEADER = {"X-SatQuery-Demo": "1"}
-NOT_IN_DEMO = "Demo mode replays a cached Ahmedabad sample. This feature needs a live backend with keys (see README)."
+NOT_IN_DEMO = (
+    "Demo mode replays a cached Ahmedabad sample. This feature needs a live backend with keys (see README)."
+)
 INDEXES = ("ndvi", "ndwi", "ndbi")
-REPLAYED = frozenset({"/api/analysis/plan", "/api/satellite/search", "/api/analysis/question", "/api/analysis/change",
-                      "/api/analysis/sar", "/api/satellite/sar-image", "/api/analysis/landcover", "/api/satellite/image"})
+REPLAYED = frozenset(
+    {
+        "/api/analysis/plan",
+        "/api/satellite/search",
+        "/api/analysis/question",
+        "/api/analysis/change",
+        "/api/analysis/sar",
+        "/api/satellite/sar-image",
+        "/api/analysis/landcover",
+        "/api/satellite/image",
+    }
+)
 
 # Other live-data endpoints answer "not in demo" instead of calling Copernicus
 # for numbers that would not match the sample. GeoTIFF uploads and the map's
@@ -43,11 +56,14 @@ def demo_plan(question: str, context_index: str | None = None) -> dict:
     if mode == "change":
         # Only one comparison was recorded; say so through the returned years.
         years = [meta["before_year"], meta["after_year"]]
-    return {"mode": mode, "index": index or ("ndbi" if mode == "sar" else "ndvi"),
-            "before_year": years[0] if mode == "change" else None,
-            "after_year": years[1] if mode == "change" else None,
-            "model": "demo rules (no LLM, cached sample)",
-            "privacy": {"processed_locally": True, "redacted_categories": []}}
+    return {
+        "mode": mode,
+        "index": index or ("ndbi" if mode == "sar" else "ndvi"),
+        "before_year": years[0] if mode == "change" else None,
+        "after_year": years[1] if mode == "change" else None,
+        "model": "demo rules (no LLM, cached sample)",
+        "privacy": {"processed_locally": True, "redacted_categories": []},
+    }
 
 
 def _entry(name: str) -> Response:
@@ -86,7 +102,10 @@ def replay(path: str, body: dict) -> Response:
             data = manifest()
             period = "current"
             for candidate in ("before", "after"):
-                if any(data[f"change-{i}"]["json"][f"{candidate}_scene"]["id"] == body.get("scene_id") for i in INDEXES):
+                if any(
+                    data[f"change-{i}"]["json"][f"{candidate}_scene"]["id"] == body.get("scene_id")
+                    for i in INDEXES
+                ):
                     period = candidate
             render = body.get("render")
             return _entry(f"image-{period}-{render if render in INDEXES else 'rgb'}")
