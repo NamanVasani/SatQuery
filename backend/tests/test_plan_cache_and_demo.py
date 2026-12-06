@@ -119,3 +119,32 @@ def test_offline_planner_benchmark_stays_above_floor():
     import eval_planner
     summary = asyncio.run(eval_planner.main(live=False, write=False))
     assert summary["accuracy"] >= 0.95
+
+
+def test_year_upper_bound_follows_the_clock_not_import_time(monkeypatch):
+    """A server started in December must accept the new year after New Year."""
+    import datetime as real_datetime
+    from app import assistant
+
+    class NextYear(real_datetime.date):
+        @classmethod
+        def today(cls):
+            return real_datetime.date(real_datetime.date.today().year + 1, 1, 2)
+
+    next_year = NextYear.today().year
+    with pytest.raises(ValueError):
+        assistant.ToolPlan(mode="change", index="ndvi", before_year=2019, after_year=next_year)
+    monkeypatch.setattr(assistant, "date", NextYear)
+    plan = assistant.ToolPlan(mode="change", index="ndvi", before_year=2019, after_year=next_year)
+    assert plan.after_year == next_year
+
+
+def test_schema_sent_to_ollama_caps_years_at_this_year():
+    from datetime import date
+    from app.assistant import plan_schema
+
+    schema = plan_schema()
+    for name in ("before_year", "after_year"):
+        maxima = [o.get("maximum") for o in schema["properties"][name]["anyOf"] if o.get("type") == "integer"]
+        assert maxima == [date.today().year]
+

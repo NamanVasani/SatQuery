@@ -11,7 +11,7 @@ SatQuery AI fetches live **Sentinel-2** (optical) and **Sentinel-1** (radar) dat
 | Module | What it does |
 |---|---|
 | **Home** | Spin the globe, then pick a country → state (India) or city. Or draw your own area on the map. |
-| **AI Query** | Ask in plain English, for example "Has vegetation decreased in Ahmedabad since 2019?". A local AI picks and runs the right tool. |
+| **AI Query** | Ask in plain English, for example "Has vegetation decreased in Ahmedabad since 2019?". Strict rules plus a local AI model pick the right tool, then the app runs it. |
 | **Optical Analysis** | Measure vegetation (NDVI), water (NDWI) or built-up surfaces (NDBI) from Sentinel-2. |
 | **Historical Change** | Compare two years side by side. Shows gain and loss in km². |
 | **SAR Radar** | Sentinel-1 radar, which sees through clouds and at night. Useful for water and built-up signals. Can be paired with optical data. |
@@ -52,15 +52,19 @@ flowchart LR
 
 ## Model results
 
-Scores are on held-out test sets that were never used for training or model selection.
+Scores are on held-out test sets that were never used for training or model selection. The **baseline** column is what you get without looking at the image at all (always answering the most common training answer for that question type, or the majority class), so the gap shows what the model actually learned.
 
-| Task | Model | Test data | Result |
-|---|---|---|---|
-| Land cover (4 classes) | Multispectral U-Net | 48-scene frozen holdout | 74.4% pixel accuracy · 58.0% mean IoU |
-| Visual question answering | ResNet18 features + language fusion | RSVQA-LR, 10,004 questions | **75.5%** accuracy |
-| Aerial visual QA | VRSBench specialist | 37,409 questions | 54.0% exact match |
-| Change question answering | CDVQA specialist | Test 39,686 / Test2 31,036 questions | 68.9% / 64.1% |
-| Image captioning | Image-conditioned decoder | VRSBench, 9,350 images | BLEU-4 0.103 · CIDEr 0.208 · METEOR 0.178 |
+| Task | Model | Test data | Result | Baseline (no image) | Evidence |
+|---|---|---|---|---|---|
+| Land cover (4 classes) | Multispectral U-Net | 48-scene frozen holdout | 74.4% pixel accuracy · 58.0% mean IoU | 49.0% · 24.2% | [report](backend/validation/dynamicworld-final-amended-20261114/REPORT.md) |
+| Visual question answering | ResNet18 features + language fusion | RSVQA-LR, 10,004 questions | **75.5%** accuracy | 57.5% | [results](backend/validation/rsvqa-lr-final-v2/results.json) |
+| Aerial visual QA | VRSBench specialist | 37,409 questions | 54.0% exact match | 31.0% | [results](backend/validation/vrs-vqa-final-v1/results.json) |
+| Change question answering | CDVQA specialist | Test 39,686 / Test2 31,036 questions | 68.9% / 64.1% | 50.8% / 45.6% | [results](backend/validation/cdvqa-final-v1/results.json) |
+| Image captioning | Image-conditioned decoder | VRSBench, 9,350 images | BLEU-4 0.103 · CIDEr 0.208 · METEOR 0.178 | not measured | [results](backend/validation/vrs-caption-final-v2-deduplicated/results.json) |
+
+Question-answering baselines come from [`scripts/answer_prior_baselines.py`](scripts/answer_prior_baselines.py) (answer priors fitted on the training split only, scored with the same exact-match rule; output in [`answer-prior-baselines.json`](backend/validation/answer-prior-baselines.json)). The RSVQA-LR score can be re-checked from the tracked per-question predictions. Captioning scores are modest: the captions are short and generic, so treat them as rough descriptions.
+
+The separate RGB model used for **uploaded** GeoTIFFs is weaker: on an external building test its building IoU was only 3.1% (it mostly predicts "not building"), so upload land-cover results are rough estimates. Details in [docs/TECHNICAL_NOTES.md](docs/TECHNICAL_NOTES.md).
 
 **Known weaknesses:** counting and position questions score lowest, and building detection is the weakest land-cover class. The app warns about these in its answers. Full evidence: [docs/TECHNICAL_NOTES.md](docs/TECHNICAL_NOTES.md).
 
@@ -68,10 +72,12 @@ Scores are on held-out test sets that were never used for training or model sele
 
 The AI Query page turns a plain-English question into a tool, an index and comparison years. [`backend/eval/eval_planner.py`](backend/eval/eval_planner.py) scores this on 40 hand-labelled questions ([`planner_questions.json`](backend/eval/planner_questions.json)): 27 supported questions and 13 that must be refused (counting, weather, depth, prediction, prompt injection and so on). An answer counts as correct only if the tool, the index and both years are all right.
 
+How the work is split: deterministic rules decide whether a question is supported, which tool to use, and the years. They also pick the index whenever the question names one (vegetation, water, buildings). The local LLM is a second check that can refuse a question, and it chooses the index only when the wording does not say (for example "Is the city expanding?"). The rules are there on purpose, so a small local model cannot invent tools or years.
+
 | Planner | Overall | Supported questions correct | Unsupported refused | Median time |
 |---|---|---|---|---|
 | Rule grounding only (offline, runs in CI) | 97.5% | 26/27 | 13/13 | <1 ms |
-| Full planner: rules + local `llama3.2:3b` | **100%** | 27/27 | 13/13 | 0.88 s |
+| Full planner: rules + local `llama3.2:3b` | **100%** | 27/27 | 13/13 | 0.79 s |
 
 Measured on 2026-12-07 on an Apple M4 ([raw results](backend/eval/)). Repeat questions are cached: asking all 40 again took 13 ms instead of 33 s. Honest caveat: the question set is small and was written by the project author, so it shows the planner behaves as designed, not that it handles every phrasing. The benchmark also caught a real bug (fixed): "How deep is the lake?" used to be answered with water coverage instead of being refused.
 

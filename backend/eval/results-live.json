@@ -6,9 +6,9 @@
   "accuracy": 1.0,
   "supported_correct": "27/27",
   "unsupported_rejected": "13/13",
-  "median_ms": 884.8,
-  "cached_repeat_total_ms": 12.6,
-  "first_pass_total_ms": 33449.9
+  "median_ms": 789.3,
+  "cached_repeat_total_ms": 6.7,
+  "first_pass_total_ms": 27584.2
  },
  "rows": [
   {

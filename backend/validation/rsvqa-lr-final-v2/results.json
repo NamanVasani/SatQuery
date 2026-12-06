@@ -1,0 +1,34 @@
+{
+  "accuracy": 0.7545981607357057,
+  "total": 10004,
+  "images": 100,
+  "per_type": {
+    "rural_urban": {
+      "total": 100,
+      "correct": 83,
+      "accuracy": 0.83
+    },
+    "presence": {
+      "total": 2955,
+      "correct": 2674,
+      "accuracy": 0.904906937394247
+    },
+    "count": {
+      "total": 2947,
+      "correct": 2049,
+      "accuracy": 0.6952833389888021
+    },
+    "comp": {
+      "total": 4002,
+      "correct": 2743,
+      "accuracy": 0.6854072963518241
+    }
+  },
+  "qualified": true,
+  "checkpoint_sha256": "8105b87e343b37b540c6f19235ffdd699ec3ea6791a075806c5d81fa53262c0a",
+  "predictions_sha256": "1f3ce4409e4a07d2d97cab579b0d0925b576ceacd2ea535b8e1f048a73c4ed28",
+  "limitations": [
+    "RSVQA-LR test only; no VRSBench, CDVQA, private ISRO or cross-sensor qualification.",
+    "Model categories are not directly observed object counts. Probabilities are uncalibrated."
+  ]
+}

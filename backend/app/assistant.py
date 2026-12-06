@@ -23,11 +23,16 @@ class ToolPlan(BaseModel):
     model_config = ConfigDict(extra="forbid")
     mode: Literal["current", "change", "sar", "landcover", "unsupported"]
     index: SpectralIndex
-    before_year: Optional[int] = Field(default=None, ge=2017, le=date.today().year)
-    after_year: Optional[int] = Field(default=None, ge=2017, le=date.today().year)
+    # The upper bound is checked at validation time (not import time), so a
+    # server left running across New Year still accepts the new year.
+    before_year: Optional[int] = Field(default=None, ge=2017)
+    after_year: Optional[int] = Field(default=None, ge=2017)
 
     @model_validator(mode="after")
     def validate_years(self):
+        current_year = date.today().year
+        if any(year is not None and year > current_year for year in (self.before_year, self.after_year)):
+            raise ValueError(f"Comparison years cannot be later than {current_year}")
         if self.mode != "change" and (self.before_year is not None or self.after_year is not None):
             raise ValueError("Comparison years are only valid for change analysis")
         if self.before_year is not None and self.after_year is not None and self.before_year >= self.after_year:
@@ -133,6 +138,20 @@ def clear_plan_cache() -> None:
     _model_checked.clear()
 
 
+def plan_schema() -> dict:
+    """JSON schema sent to Ollama, with today's year as the upper bound.
+
+    Ollama uses the schema to constrain decoding, so without "maximum" a small
+    model may emit years such as 2100. Built per call so it follows the clock.
+    """
+    schema = ToolPlan.model_json_schema()
+    for name in ("before_year", "after_year"):
+        for option in schema["properties"][name].get("anyOf", []):
+            if option.get("type") == "integer":
+                option["maximum"] = date.today().year
+    return schema
+
+
 class QuestionInterpreter:
     def __init__(self, settings: Settings):
         self.settings = settings
@@ -142,7 +161,7 @@ class QuestionInterpreter:
         if context_index and requested_index(clean) is None and re.search(r"^(?:and\b|what about\b|how about\b|same\b|compare\b|show.*since\b)", clean, re.I):
             clean = f"{context_index}: {clean}"
         mode, years = supported_request(clean)
-        schema = ToolPlan.model_json_schema()
+        schema = plan_schema()
         prompt = f"""Classify a satellite analysis question. Return only the provided JSON schema.
 Use current for spectral coverage, change for before/after comparison, sar for radar.
 Use landcover when the question explicitly requests deep learning, segmentation, or land-cover classes.
