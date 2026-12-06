@@ -88,6 +88,16 @@ SECURITY_HEADERS = {
 }
 
 
+def _demo_cors(request: Request, response):
+    """Demo replies return before CORSMiddleware runs, so add its CORS headers here."""
+    origin = request.headers.get("origin")
+    if origin and origin in settings.origins:
+        response.headers["Access-Control-Allow-Origin"] = origin
+        response.headers["Access-Control-Expose-Headers"] = "X-SatQuery-Provenance, X-SatQuery-Demo"
+        response.headers["Vary"] = "Origin"
+    return response
+
+
 @app.middleware("http")
 async def local_security(request: Request, call_next):
     """Allow only local clients and trusted hosts."""
@@ -137,14 +147,17 @@ async def local_security(request: Request, call_next):
             body = json.loads(await request.body() or b"{}")
         except ValueError:
             body = {}
-        return demo.replay(request.url.path, body if isinstance(body, dict) else {})
+        return _demo_cors(request, demo.replay(request.url.path, body if isinstance(body, dict) else {}))
     if (
         settings.satquery_demo
         and request.method == "POST"
         and request.url.path.startswith(demo.LIVE_ONLY_PREFIXES)
     ):
         # Never mix live provider results into the recorded sample.
-        return JSONResponse({"detail": demo.NOT_IN_DEMO}, status_code=503, headers=demo.DEMO_HEADER)
+        return _demo_cors(
+            request,
+            JSONResponse({"detail": demo.NOT_IN_DEMO}, status_code=503, headers=demo.DEMO_HEADER),
+        )
     return await call_next(request)
 
 

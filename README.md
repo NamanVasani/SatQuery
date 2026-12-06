@@ -4,6 +4,8 @@ Ask questions about real satellite imagery of any place on Earth and get answers
 
 SatQuery AI fetches live **Sentinel-2** (optical) and **Sentinel-1** (radar) data from the European Copernicus programme. It measures vegetation, water and built-up surfaces, compares years, and runs local AI models. Every answer shows the images, the numbers and the exact satellite sources it came from.
 
+![Demo: asking "Has vegetation decreased in Ahmedabad since 2019?" opens Historical Change with before/after Sentinel-2 images and the measured NDVI result](docs/media/satquery-demo.gif)
+
 ![Optical analysis of Ahmedabad: true-colour Sentinel-2 image beside an NDVI vegetation highlight](docs/screenshots/optical-analysis.png)
 
 ## What you can do

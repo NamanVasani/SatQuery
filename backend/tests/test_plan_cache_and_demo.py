@@ -89,6 +89,20 @@ def test_demo_change_images_follow_recorded_scenes(demo_client):
     assert before.status_code == after.status_code == 200 and before.content != after.content
 
 
+def test_demo_replies_carry_cors_header_for_the_browser_frontend(demo_client):
+    from app import main
+
+    origin = main.settings.origins[0]
+    plan = demo_client.post(
+        "/api/analysis/plan", json={"question": "How green is this area right now?"}, headers={"Origin": origin}
+    )
+    assert plan.status_code == 200 and plan.headers["Access-Control-Allow-Origin"] == origin
+    image = demo_client.post("/api/satellite/image", json={}, headers={"Origin": origin})
+    assert "X-SatQuery-Provenance" in image.headers["Access-Control-Expose-Headers"]
+    other = demo_client.post("/api/analysis/plan", json={"question": "How green?"}, headers={"Origin": "https://evil.example"})
+    assert "Access-Control-Allow-Origin" not in other.headers
+
+
 def test_demo_rejects_unsupported_questions_like_live_mode(demo_client):
     response = demo_client.post("/api/analysis/plan", json={"question": "How many people live here?"})
     assert response.status_code == 422
