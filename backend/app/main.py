@@ -1,6 +1,7 @@
 import asyncio
 import base64
 from pathlib import Path
+from collections import defaultdict, deque
 from ipaddress import ip_address
 import math
 import time
@@ -28,7 +29,6 @@ from .change_vqa import answer_pair as answer_change_pair, normalize_question as
 from .performance import processing_calls, peak_rss_mib
 from .api_docs import api_docs
 from .request_limits import UploadBodyLimit
-from .rate_limit import SlidingWindowLimiter
 from .assistant import QuestionInterpreter, QuestionPlan, QuestionRequest
 from .cdse import CDSEClient
 from .config import Settings, get_settings
@@ -38,26 +38,12 @@ from .models import ChangeAnalysisResponse, ChangeRequest, ImageRequest, IndexSt
 MAX_UPLOAD_BYTES = 50 * 1024 * 1024
 TIFF_SIGNATURES = (b"II*\x00", b"MM\x00*", b"II+\x00", b"MM\x00+")
 
-app = FastAPI(
-    title="SatQuery API",
-    version="0.1.0",
-    description="Local evidence-first Sentinel-2, Sentinel-1 and raster analysis",
-    docs_url=None,
-    redoc_url=None,
-)
-settings = get_settings()
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=settings.origins,
-    allow_methods=["GET", "POST"],
-    allow_headers=["Content-Type"],
-    allow_credentials=False,
-    expose_headers=["X-SatQuery-Provenance"],
-)
-app.add_middleware(TrustedHostMiddleware, allowed_hosts=settings.hosts)
-app.add_middleware(UploadBodyLimit, max_bytes=MAX_UPLOAD_BYTES + 1024 * 1024)
-# Bounded: idle clients expire after the window and at most 10k keys are kept.
-request_times = SlidingWindowLimiter(window_seconds=60, max_keys=10_000)
+app=FastAPI(title="SatQuery API",version="0.1.0",description="Local evidence-first Sentinel-2, Sentinel-1 and raster analysis",docs_url=None,redoc_url=None)
+settings=get_settings()
+app.add_middleware(CORSMiddleware,allow_origins=settings.origins,allow_methods=["GET","POST"],allow_headers=["Content-Type"],allow_credentials=False,expose_headers=["X-SatQuery-Provenance"])
+app.add_middleware(TrustedHostMiddleware,allowed_hosts=["localhost","127.0.0.1","testserver"])
+app.add_middleware(UploadBodyLimit,max_bytes=MAX_UPLOAD_BYTES+1024*1024)
+request_times:dict[tuple[str,str],deque[float]]=defaultdict(deque)
 landcover_jobs = asyncio.Semaphore(1)
 SECURITY_HEADERS = {
     "X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY",
@@ -66,54 +52,26 @@ SECURITY_HEADERS = {
     "Permissions-Policy": "camera=(), microphone=(), geolocation=()", "Cache-Control": "no-store",
 }
 
-RATE_LIMITS_PER_MINUTE = {"upload": 60, "image": 300, "planner": 120, "analysis": 120, "search": 120}
-
-
-def rate_limit_group(path: str) -> str:
-    """Map an API path to the rate-limit bucket it shares with similar routes."""
-    if "/uploads/" in path:
-        return "upload"
-    if path.endswith(("/image", "/sar-image")):
-        return "image"
-    if path.endswith("/plan"):
-        return "planner"
-    if "/analysis/" in path:
-        return "analysis"
-    return "search"
-
-
-def is_loopback_client(client: str) -> bool:
-    try:
-        return ip_address(client).is_loopback
-    except ValueError:
-        return client == "testclient"
-
-
-def upload_too_large(content_length: str | None) -> bool:
-    if not content_length:
-        return False
-    return not content_length.isdecimal() or int(content_length) > MAX_UPLOAD_BYTES + 1024 * 1024
-
-
 @app.middleware("http")
-async def local_security(request: Request, call_next):
-    client = request.client.host if request.client else ""
-    if settings.local_only and not is_loopback_client(client):
-        return JSONResponse({"detail": "Local access only"}, status_code=403)
-
-    origin = request.headers.get("origin")
-    same_origin = origin == str(request.base_url).rstrip("/")
-    if request.method in {"POST", "PUT", "PATCH", "DELETE"} and origin and origin not in settings.origins and not same_origin:
-        return JSONResponse({"detail": "Browser origin is not allowed"}, status_code=403)
-
-    path = request.url.path
-    if path.startswith("/api/uploads/") and upload_too_large(request.headers.get("content-length")):
-        return JSONResponse({"detail": "Upload request exceeds the 50 MiB file limit"}, status_code=413)
-
-    if request.method != "OPTIONS" and path.startswith("/api/"):
-        group = rate_limit_group(path)
-        if not request_times.allow((client, group), RATE_LIMITS_PER_MINUTE[group]):
-            return JSONResponse({"detail": "Rate limit exceeded"}, status_code=429, headers={"Retry-After": "60"})
+async def local_security(request:Request,call_next):
+    client=request.client.host if request.client else ""
+    try: is_local=ip_address(client).is_loopback
+    except ValueError: is_local=client=="testclient"
+    if settings.local_only and not is_local:
+        return JSONResponse({"detail":"Local access only"},status_code=403)
+    origin=request.headers.get("origin")
+    if request.method in {"POST","PUT","PATCH","DELETE"} and origin and origin not in settings.origins and origin!=str(request.base_url).rstrip("/"):
+        return JSONResponse({"detail":"Browser origin is not allowed"},status_code=403)
+    if request.url.path.startswith("/api/uploads/"):
+        length=request.headers.get("content-length")
+        if length and (not length.isdecimal() or int(length)>MAX_UPLOAD_BYTES+1024*1024):
+            return JSONResponse({"detail":"Upload request exceeds the 50 MiB file limit"},status_code=413)
+    if request.method!="OPTIONS" and request.url.path.startswith("/api/"):
+        group="upload" if "/uploads/" in request.url.path else "image" if request.url.path.endswith(("/image","/sar-image")) else "planner" if request.url.path.endswith("/plan") else "analysis" if "/analysis/" in request.url.path else "search"
+        limit = {"upload": 60, "image": 300, "planner": 120, "analysis": 120, "search": 120}[group]; now=time.monotonic(); bucket=request_times[(client,group)]
+        while bucket and bucket[0]<now-60: bucket.popleft()
+        if len(bucket)>=limit: return JSONResponse({"detail":"Rate limit exceeded"},status_code=429,headers={"Retry-After":"60"})
+        bucket.append(now)
     return await call_next(request)
 
 @app.middleware("http")
@@ -169,17 +127,10 @@ async def search(params:SearchParams,client:CDSEClient=Depends(service)): return
 async def image(request:ImageRequest,client:CDSEClient=Depends(service)):
     scene=client.cached_scene(request.scene_id,request)
     if scene is None:
-        scene = pick_scene(await client.search(request), request.scene_id)
+        scenes=await client.search(request); scene=next((s for s in scenes if s.id==request.scene_id),None) if request.scene_id else (scenes[0] if scenes else None)
     if scene is None: raise HTTPException(404,"No matching low-cloud Sentinel-2 L2A scene was found")
     data,provenance=await client.image(request,scene)
     return Response(data,media_type="image/png",headers={"X-SatQuery-Scene-Id":scene.id,"X-SatQuery-Cloud-Cover":str(scene.cloud_cover),"X-SatQuery-Provenance":provenance.model_dump_json()})
-
-def pick_scene(scenes: list[Scene], scene_id: str | None) -> Scene | None:
-    """Return the requested scene, or the best-ranked one when no id is given."""
-    if scene_id:
-        return next((scene for scene in scenes if scene.id == scene_id), None)
-    return scenes[0] if scenes else None
-
 
 def route_question(question:str,index=None)->tuple[str,str,float,str]:
     text=question.casefold()
@@ -207,8 +158,7 @@ def data_quality(valid_fraction:float,*cloud_values:float)->float:
     return round(max(0.0,min(1.0,valid_fraction*cloud_quality)),3)
 
 def bbox_area_km2(bbox:list[float])->float:
-    west, south, east, north = bbox
-    radius = 6371.0088
+    west,south,east,north=bbox; radius=6371.0088
     return radius*radius*abs(math.sin(math.radians(north))-math.sin(math.radians(south)))*abs(math.radians(east-west))
 
 @app.post("/api/analysis/question",response_model=SpectralAnalysisResponse)
@@ -216,27 +166,13 @@ async def analyze_question(request:SpectralAnalysisRequest,client:CDSEClient=Dep
     intent,index,target_threshold,label=route_question(request.question,request.analysis_index)
     scene=client.cached_scene(request.scene_id,request)
     if scene is None:
-        scene = pick_scene(await client.search(request), request.scene_id)
+        scenes=await client.search(request); scene=next((item for item in scenes if item.id==request.scene_id),None) if request.scene_id else (scenes[0] if scenes else None)
     if scene is None: raise HTTPException(404,"No matching low-cloud Sentinel-2 L2A scene was found")
-    values, mask, provenance = await client.index_data(request, scene, index)
-    statistics = summarize_index(values, mask, index, target_threshold)
+    values,mask,provenance=await client.index_data(request,scene,index); statistics=summarize_index(values,mask,index,target_threshold)
     percent=statistics.target_fraction*100
     answer=f"{label} is {percent:.1f}% of valid pixels in the selected area. The {index.upper()} mean is {statistics.mean:.3f}."
-    limitations = ["This is a deterministic spectral-index result, not a visual-language model opinion."]
-    if index == "ndbi":
-        limitations.append("Bare soil and construction material can resemble built-up surfaces in NDBI; use higher-resolution building data for individual structures.")
-    else:
-        limitations.append("Cloud, shadow, season, mixed pixels, and the 10 m Sentinel-2 resolution can affect the measurement.")
-    cloud_covers = [source.cloud_cover for source in provenance.sources if source.cloud_cover is not None]
-    return SpectralAnalysisResponse(
-        intent=intent,
-        answer=answer,
-        confidence=data_quality(statistics.valid_fraction, *cloud_covers),
-        scene=scene,
-        provenance=provenance,
-        statistics=statistics,
-        limitations=limitations,
-    )
+    limitations=["This is a deterministic spectral-index result, not a visual-language model opinion.","Bare soil and construction material can resemble built-up surfaces in NDBI; use higher-resolution building data for individual structures."] if index=="ndbi" else ["This is a deterministic spectral-index result, not a visual-language model opinion.","Cloud, shadow, season, mixed pixels, and the 10 m Sentinel-2 resolution can affect the measurement."]
+    return SpectralAnalysisResponse(intent=intent,answer=answer,confidence=data_quality(statistics.valid_fraction,*[source.cloud_cover for source in provenance.sources if source.cloud_cover is not None]),scene=scene,provenance=provenance,statistics=statistics,limitations=limitations)
 
 @app.post("/api/analysis/change",response_model=ChangeAnalysisResponse)
 async def analyze_change(request:ChangeRequest,client:CDSEClient=Depends(service)):
@@ -248,14 +184,8 @@ async def analyze_change(request:ChangeRequest,client:CDSEClient=Depends(service
     (before,before_mask,before_provenance),(after,after_mask,after_provenance)=await asyncio.gather(client.index_data(before_request,before_scene,request.index),client.index_data(after_request,after_scene,request.index))
     valid=before_mask&after_mask
     if not valid.any(): raise HTTPException(422,"The before and after scenes have no overlapping valid pixels")
-    delta = after[valid] - before[valid]
-    gain = float(np.mean(delta > request.threshold))
-    loss = float(np.mean(delta < -request.threshold))
-    stable = max(0.0, 1 - gain - loss)
-    valid_fraction = float(valid.mean())
-    mean_before = float(np.mean(before[valid]))
-    mean_after = float(np.mean(after[valid]))
-    mean_delta = mean_after - mean_before
+    delta=after[valid]-before[valid]; gain=float(np.mean(delta>request.threshold)); loss=float(np.mean(delta<(-request.threshold))); stable=max(0.0,1-gain-loss)
+    valid_fraction=float(valid.mean()); mean_before=float(np.mean(before[valid])); mean_after=float(np.mean(after[valid])); mean_delta=mean_after-mean_before
     # WGS84 output pixels have different ground areas by latitude. Weight the
     # actual gain/loss pixels, rather than multiplying a pixel fraction by AOI area.
     lat_edges=np.deg2rad(np.linspace(request.north,request.south,valid.shape[0]+1))
@@ -266,30 +196,7 @@ async def analyze_change(request:ChangeRequest,client:CDSEClient=Depends(service
     direction="increase" if mean_delta>0 else "decrease" if mean_delta<0 else "no net change"
     label={"ndbi":"built-up indication","ndvi":"vegetation","ndwi":"surface-water indication"}[request.index]
     answer=f"The {label} shows {direction}: mean {request.index.upper()} changed from {mean_before:.3f} to {mean_after:.3f}. {gain*100:.1f}% of valid pixels increased and {loss*100:.1f}% decreased beyond the {request.threshold:.2f} threshold."
-    cloud_covers = [source.cloud_cover for source in before_provenance.sources + after_provenance.sources
-                    if source.cloud_cover is not None]
-    return ChangeAnalysisResponse(
-        index=request.index,
-        answer=answer,
-        confidence=data_quality(valid_fraction, *cloud_covers),
-        before_scene=before_scene,
-        after_scene=after_scene,
-        before_provenance=before_provenance,
-        after_provenance=after_provenance,
-        mean_before=round(mean_before, 4),
-        mean_after=round(mean_after, 4),
-        mean_delta=round(mean_delta, 4),
-        gain_fraction=round(gain, 4),
-        loss_fraction=round(loss, 4),
-        stable_fraction=round(stable, 4),
-        valid_fraction=round(valid_fraction, 4),
-        estimated_gain_km2=round(gain_km2, 3),
-        estimated_loss_km2=round(loss_km2, 3),
-        limitations=[
-            "Change is derived from spectral-index pixels, not cadastral building counts. Areas use spherical WGS84 row weights and exclude invalid pixels.",
-            "Different seasons, shadows, atmospheric conditions, and bare soil can create apparent change; inspect both source scenes.",
-        ],
-    )
+    return ChangeAnalysisResponse(index=request.index,answer=answer,confidence=data_quality(valid_fraction,*[source.cloud_cover for source in before_provenance.sources+after_provenance.sources if source.cloud_cover is not None]),before_scene=before_scene,after_scene=after_scene,before_provenance=before_provenance,after_provenance=after_provenance,mean_before=round(mean_before,4),mean_after=round(mean_after,4),mean_delta=round(mean_delta,4),gain_fraction=round(gain,4),loss_fraction=round(loss,4),stable_fraction=round(stable,4),valid_fraction=round(valid_fraction,4),estimated_gain_km2=round(gain_km2,3),estimated_loss_km2=round(loss_km2,3),limitations=["Change is derived from spectral-index pixels, not cadastral building counts. Areas use spherical WGS84 row weights and exclude invalid pixels.","Different seasons, shadows, atmospheric conditions, and bare soil can create apparent change; inspect both source scenes."])
 
 @app.post("/api/infrastructure/history",response_model=InfrastructureHistoryResponse)
 async def infrastructure_history(request:InfrastructureHistoryRequest,client:InfrastructureClient=Depends(infrastructure_service)):
@@ -314,24 +221,17 @@ async def infrastructure_features(request:InfrastructureFeaturesRequest,http_req
 
 @app.post("/api/analysis/sar",response_model=SarAnalysisResponse)
 async def analyze_sar(request:SarAnalysisRequest,client:CDSEClient=Depends(service)):
-    scene = pick_scene(await client.search_sar(request), request.scene_id)
+    scenes=await client.search_sar(request); scene=next((item for item in scenes if item.id==request.scene_id),None) if request.scene_id else (scenes[0] if scenes else None)
     if scene is None: raise HTTPException(404,"No matching dual-polarization Sentinel-1 GRD scene was found")
-    vv, vh, mask, provenance = await client.sar_data(request, scene)
-    valid_vv = vv[mask]
-    valid_vh = vh[mask]
+    vv,vh,mask,provenance=await client.sar_data(request,scene); valid_vv=vv[mask]; valid_vh=vh[mask]
     if valid_vv.size==0: raise HTTPException(422,"No valid Sentinel-1 pixels were available")
-    low = float(np.mean(valid_vv < -17))
-    strong = float(np.mean(valid_vv > -8))
-    text = request.question.casefold()
+    low=float(np.mean(valid_vv<-17)); strong=float(np.mean(valid_vv>-8)); text=request.question.casefold()
     if request.analysis_index=="ndwi" or (request.analysis_index is None and any(word in text for word in ("water","flood","river","lake"))):
-        intent = "surface_water"
-        answer = f"Low radar backscatter, a possible smooth-water signal, covers {low*100:.1f}% of valid pixels."
+        intent="surface_water"; answer=f"Low radar backscatter, a possible smooth-water signal, covers {low*100:.1f}% of valid pixels."
     elif request.analysis_index=="ndbi" or (request.analysis_index is None and any(word in text for word in ("building","urban","infrastructure","construction"))):
-        intent = "infrastructure"
-        answer = f"Strong VV radar backscatter, which can include buildings and other rough structures, covers {strong*100:.1f}% of valid pixels."
+        intent="infrastructure"; answer=f"Strong VV radar backscatter, which can include buildings and other rough structures, covers {strong*100:.1f}% of valid pixels."
     else:
-        intent = "general_backscatter"
-        answer = f"Mean terrain-corrected radar backscatter is {float(np.mean(valid_vv)):.2f} dB VV and {float(np.mean(valid_vh)):.2f} dB VH."
+        intent="general_backscatter"; answer=f"Mean terrain-corrected radar backscatter is {float(np.mean(valid_vv)):.2f} dB VV and {float(np.mean(valid_vh)):.2f} dB VH."
     statistics=SarStatistics(mean_vv_db=round(float(np.mean(valid_vv)),3),mean_vh_db=round(float(np.mean(valid_vh)),3),mean_vv_vh_difference_db=round(float(np.mean(valid_vv-valid_vh)),3),low_backscatter_fraction=round(low,4),strong_backscatter_fraction=round(strong,4),valid_fraction=round(float(mask.mean()),4))
     return SarAnalysisResponse(intent=intent,answer=answer,confidence=round(float(mask.mean()),3),scene=scene,provenance=provenance,statistics=statistics,limitations=["Radar backscatter is not a direct object label: smooth surfaces, soil moisture, geometry, and speckle can affect it.","Flood or infrastructure conclusions should be cross-checked with optical imagery and multi-date SAR when available."])
 
@@ -362,7 +262,7 @@ async def analyze_optical_sar(request: ImageRequest, client: CDSEClient = Depend
 async def sar_image(request:ImageRequest,client:CDSEClient=Depends(service)):
     scene=client.cached_scene(request.scene_id,request,"sentinel-1-grd")
     if scene is None:
-        scene = pick_scene(await client.search_sar(request), request.scene_id)
+        scenes=await client.search_sar(request); scene=next((item for item in scenes if item.id==request.scene_id),None) if request.scene_id else (scenes[0] if scenes else None)
     if scene is None: raise HTTPException(404,"No matching dual-polarization Sentinel-1 GRD scene was found")
     data,provenance=await client.sar_image(request,scene)
     return Response(data,media_type="image/png",headers={"X-SatQuery-Scene-Id":scene.id,"X-SatQuery-Provenance":provenance.model_dump_json()})
@@ -371,8 +271,7 @@ def inspect_geotiff(data:bytes,filename:str):
     """Native raster parsing runs in the worker pool, outside the API event loop."""
     try:
         with MemoryFile(data) as memory_file, memory_file.open() as dataset:
-            bounds = dataset.bounds
-            transform = dataset.transform
+            bounds=dataset.bounds; transform=dataset.transform
             if dataset.width*dataset.height>100_000_000 or dataset.width>20_000 or dataset.height>20_000 or dataset.count>32:
                 raise HTTPException(422,"Raster dimensions or band count exceed safe limits")
             if not all(math.isfinite(v) for v in (*bounds,*transform)) or transform.determinant==0:

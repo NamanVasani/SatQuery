@@ -1,0 +1,19 @@
+{
+  "at": "2026-11-05T20:05:07.987799+00:00",
+  "checks": [
+    {
+      "name": "spacenet7",
+      "url": "https://spacenet-dataset.s3.amazonaws.com/",
+      "status": 200,
+      "bytes": 926,
+      "prefixes": [
+        "spacenet/SN7_buildings/train/L15-0331E-1257N_1327_3160_13/images/",
+        "spacenet/SN7_buildings/train/L15-0331E-1257N_1327_3160_13/images_masked/",
+        "spacenet/SN7_buildings/train/L15-0331E-1257N_1327_3160_13/labels/",
+        "spacenet/SN7_buildings/train/L15-0331E-1257N_1327_3160_13/labels_match/",
+        "spacenet/SN7_buildings/train/L15-0331E-1257N_1327_3160_13/labels_match_pix/"
+      ],
+      "files": []
+    }
+  ]
+}

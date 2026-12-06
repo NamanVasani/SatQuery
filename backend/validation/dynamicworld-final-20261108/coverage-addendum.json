@@ -1,0 +1,10 @@
+{
+  "at": "2026-11-08T05:06:31.911370+00:00",
+  "reason": "Frozen crop north1100550 exceeds exact public MGRS asset north1100040 by510m. Product and CRS match; no label/location/date or selection error was repaired. Public strict coverage guard remains unchanged.",
+  "sample": "dw_76.2713827046_9.9420312087-20190102",
+  "resolution": "One exact CDSE Process request on the unchanged256x256label grid; same spacecraft/datatake/orbit/MGRS only. Provider dataMask excludes any unavailable pixels; no fabricated imagery, alternative tile, crop shift, substitution or relaxed support/gate.",
+  "request_cap": "One CDSE catalogue plus one processing request within original final budget;60s each, no processing retry, stop on authentication/quota/transport failure.",
+  "recovery_script_sha256": "b77c51dc8b4a72eb019204b92bb00e2156cd8ebccd1d25438584552fe00d1ce3",
+  "protocol_sha256": "25fc5e11315f6abf6cb88a36709ce74dacc17a243a80a1464ddde3b3050c96b4",
+  "candidate_final_evaluation_started": false
+}

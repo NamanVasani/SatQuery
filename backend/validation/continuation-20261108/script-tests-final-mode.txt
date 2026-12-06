@@ -1,0 +1,13 @@
+..........                                                               [100%]
+=============================== warnings summary ===============================
+scripts/test_recover_dynamicworld_cog.py::test_frozen_label_grid_can_cross_utm_zone[32631]
+scripts/test_recover_dynamicworld_cog.py::test_frozen_label_grid_can_cross_utm_zone[32631]
+scripts/test_recover_dynamicworld_cog.py::test_frozen_label_grid_can_cross_utm_zone[32631]
+scripts/test_recover_dynamicworld_cog.py::test_frozen_label_grid_can_cross_utm_zone[32632]
+scripts/test_recover_dynamicworld_cog.py::test_frozen_label_grid_can_cross_utm_zone[32632]
+scripts/test_recover_dynamicworld_cog.py::test_frozen_label_grid_can_cross_utm_zone[32632]
+  /Users/namanvasani/Desktop/PROJECT/SatQuery-AI/backend/.venv/lib/python3.11/site-packages/rasterio/transform.py:189: PendingDeprecationWarning: Use `@` matmul instead of `*` mul operator for matrix multiplication
+    return Affine.translation(west, north) * Affine.scale(
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+10 passed, 6 warnings in 0.75s

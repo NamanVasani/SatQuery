@@ -1,0 +1,454 @@
+{
+  "frozen_at": "2026-11-05T20:22:58.170704+00:00",
+  "dataset": "SpaceNet7 public train release (held out for this local model)",
+  "license": "CC-BY-SA-4.0",
+  "attribution": "SpaceNet Partners; Planet imagery",
+  "license_url": "https://www.spacenet.ai/sn7-challenge/",
+  "model_sha256": "3c82806dfe6a582ba26642427ef5533595981ec2bb6d4d3a3c4a3f06ac4753c4",
+  "selection": "SHA256 rank SatQuery-SpaceNet-external-v1 + AOI prefix; first available lexical month; >=150km from 66 previously seen regions and other selected regions",
+  "samples": [
+    {
+      "aoi": "L15-1025E-1366N_4102_2726_13",
+      "image": "spacenet/SN7_buildings/train/L15-1025E-1366N_4102_2726_13/images_masked/global_monthly_2018_01_mosaic_L15-1025E-1366N_4102_2726_13.tif",
+      "label": "spacenet/SN7_buildings/train/L15-1025E-1366N_4102_2726_13/labels_match/global_monthly_2018_01_mosaic_L15-1025E-1366N_4102_2726_13_Buildings.geojson",
+      "centre": [
+        0.2856445312469482,
+        51.44031070356921
+      ],
+      "bounds_wgs84": [
+        0.263671875,
+        51.42661449707861,
+        0.30761718749389644,
+        51.45400691005981
+      ],
+      "width": 1024,
+      "height": 1024,
+      "crs": "EPSG:3857",
+      "transform": [
+        4.77731426716,
+        0.0,
+        29351.81886150768,
+        0.0,
+        -4.77731426716,
+        6701998.640044252,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "month": [
+        "2018",
+        "01"
+      ],
+      "image_sha256": "43c8b4613eea7cc3486ef3cb3efe216f7f5e85f7d3e552f57b9100c0247391ec"
+    },
+    {
+      "aoi": "L15-0387E-1276N_1549_3087_13",
+      "image": "spacenet/SN7_buildings/train/L15-0387E-1276N_1549_3087_13/images_masked/global_monthly_2018_01_mosaic_L15-0387E-1276N_1549_3087_13.tif",
+      "label": "spacenet/SN7_buildings/train/L15-0387E-1276N_1549_3087_13/labels_match/global_monthly_2018_01_mosaic_L15-0387E-1276N_1549_3087_13_Buildings.geojson",
+      "centre": [
+        -111.90673828125304,
+        40.46366424434342
+      ],
+      "bounds_wgs84": [
+        -111.92871093749999,
+        40.44694705960513,
+        -111.8847656250061,
+        40.4803814290817
+      ],
+      "width": 1024,
+      "height": 1024,
+      "crs": "EPSG:3857",
+      "transform": [
+        4.77731426716,
+        0.0,
+        -12459847.10671001,
+        0.0,
+        -4.77731426716,
+        4935997.538543541,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "month": [
+        "2018",
+        "01"
+      ],
+      "image_sha256": "06f0a6c8585301b57664362f3f1a3742dcbbbbbb63c5fb5dba1d7ba1a8563b4b"
+    },
+    {
+      "aoi": "L15-0358E-1220N_1433_3310_13",
+      "image": "spacenet/SN7_buildings/train/L15-0358E-1220N_1433_3310_13/images_masked/global_monthly_2018_02_mosaic_L15-0358E-1220N_1433_3310_13.tif",
+      "label": "spacenet/SN7_buildings/train/L15-0358E-1220N_1433_3310_13/labels_match/global_monthly_2018_02_mosaic_L15-0358E-1220N_1433_3310_13_Buildings.geojson",
+      "centre": [
+        -117.00439453125304,
+        32.602359754421414
+      ],
+      "bounds_wgs84": [
+        -117.02636718749999,
+        32.583849325661724,
+        -116.9824218750061,
+        32.6208701831811
+      ],
+      "width": 1024,
+      "height": 1024,
+      "crs": "EPSG:3857",
+      "transform": [
+        4.77731426716,
+        0.0,
+        -13027315.604699157,
+        0.0,
+        -4.77731426716,
+        3845088.270857503,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "month": [
+        "2018",
+        "02"
+      ],
+      "image_sha256": "bdba76b36c3fdc6593f3d8cfb65f8e742463dc69349bf664fad1d551b18486ea"
+    },
+    {
+      "aoi": "L15-1210E-1025N_4840_4088_13",
+      "image": "spacenet/SN7_buildings/train/L15-1210E-1025N_4840_4088_13/images_masked/global_monthly_2018_01_mosaic_L15-1210E-1025N_4840_4088_13.tif",
+      "label": "spacenet/SN7_buildings/train/L15-1210E-1025N_4840_4088_13/labels_match/global_monthly_2018_01_mosaic_L15-1210E-1025N_4840_4088_13_Buildings.geojson",
+      "centre": [
+        32.717285156246945,
+        0.32958800182112635
+      ],
+      "bounds_wgs84": [
+        32.6953125,
+        0.30761570964999446,
+        32.739257812493896,
+        0.3515602939922582
+      ],
+      "width": 1024,
+      "height": 1024,
+      "crs": "EPSG:3857",
+      "transform": [
+        4.77731426716,
+        0.0,
+        3639625.5388269527,
+        0.0,
+        -4.77731426716,
+        39135.7584820089,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "month": [
+        "2018",
+        "01"
+      ],
+      "image_sha256": "1fee2aaef2ac80357cc2b345d885e6ac5c80f71ec20a65602dd3582cda6cfaa6"
+    },
+    {
+      "aoi": "L15-1439E-1134N_5759_3655_13",
+      "image": "spacenet/SN7_buildings/train/L15-1439E-1134N_5759_3655_13/images_masked/global_monthly_2018_02_mosaic_L15-1439E-1134N_5759_3655_13.tif",
+      "label": "spacenet/SN7_buildings/train/L15-1439E-1134N_5759_3655_13/labels_match/global_monthly_2018_02_mosaic_L15-1439E-1134N_5759_3655_13_Buildings.geojson",
+      "centre": [
+        73.10300588607481,
+        18.999801532113914
+      ],
+      "bounds_wgs84": [
+        73.08105468749999,
+        18.97902595326103,
+        73.12495708464965,
+        19.020577110966798
+      ],
+      "width": 1023,
+      "height": 1024,
+      "crs": "EPSG:3857",
+      "transform": [
+        4.77731426716,
+        0.0,
+        8135345.794447877,
+        0.0,
+        -4.77731426716,
+        2157358.686320814,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "month": [
+        "2018",
+        "02"
+      ],
+      "image_sha256": "7e97c9ee04869fc62aacf2ec24cf0180bff98e3185f6d5143c48303e77379a7e"
+    },
+    {
+      "aoi": "L15-1748E-1247N_6993_3202_13",
+      "image": "spacenet/SN7_buildings/train/L15-1748E-1247N_6993_3202_13/images_masked/global_monthly_2018_01_mosaic_L15-1748E-1247N_6993_3202_13.tif",
+      "label": "spacenet/SN7_buildings/train/L15-1748E-1247N_6993_3202_13/labels_match/global_monthly_2018_01_mosaic_L15-1748E-1247N_6993_3202_13_Buildings.geojson",
+      "centre": [
+        127.33154296874696,
+        36.50963414257241
+      ],
+      "bounds_wgs84": [
+        127.30957031250003,
+        36.49197347059859,
+        127.3535156249939,
+        36.52729481454623
+      ],
+      "width": 1024,
+      "height": 1024,
+      "crs": "EPSG:3857",
+      "transform": [
+        4.77731426716,
+        0.0,
+        14172036.54029796,
+        0.0,
+        -4.77731426716,
+        4373421.010364644,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "month": [
+        "2018",
+        "01"
+      ],
+      "image_sha256": "519ec3cfe5c2801c7460e9ba9fc62399f72a3a3437165916f9574dd349ac0118"
+    },
+    {
+      "aoi": "L15-1015E-1062N_4061_3941_13",
+      "image": "spacenet/SN7_buildings/train/L15-1015E-1062N_4061_3941_13/images_masked/global_monthly_2018_01_mosaic_L15-1015E-1062N_4061_3941_13.tif",
+      "label": "spacenet/SN7_buildings/train/L15-1015E-1062N_4061_3941_13/labels_match/global_monthly_2018_01_mosaic_L15-1015E-1062N_4061_3941_13_Buildings.geojson",
+      "centre": [
+        -1.5161132812530516,
+        6.773715745284461
+      ],
+      "bounds_wgs84": [
+        -1.5380859374999998,
+        6.751896464849418,
+        -1.4941406250061033,
+        6.795535025719505
+      ],
+      "width": 1024,
+      "height": 1024,
+      "crs": "EPSG:3857",
+      "transform": [
+        4.77731426716,
+        0.0,
+        -171218.9433587948,
+        0.0,
+        -4.77731426716,
+        758255.3205889475,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "month": [
+        "2018",
+        "01"
+      ],
+      "image_sha256": "c0dc81721b7d18f28548e8f01a44e8188980bae3aca078000ef151ee4222ec7e"
+    },
+    {
+      "aoi": "L15-0760E-0887N_3041_4643_13",
+      "image": "spacenet/SN7_buildings/train/L15-0760E-0887N_3041_4643_13/images_masked/global_monthly_2018_01_mosaic_L15-0760E-0887N_3041_4643_13.tif",
+      "label": "spacenet/SN7_buildings/train/L15-0760E-0887N_3041_4643_13/labels_match/global_monthly_2018_01_mosaic_L15-0760E-0887N_3041_4643_13_Buildings.geojson",
+      "centre": [
+        -46.34033203125305,
+        -23.38257705693608
+      ],
+      "bounds_wgs84": [
+        -46.3623046875,
+        -23.402725520463328,
+        -46.3183593750061,
+        -23.362428593408826
+      ],
+      "width": 1024,
+      "height": 1023,
+      "crs": "EPSG:3857",
+      "transform": [
+        4.77731426716,
+        0.0,
+        -5161028.1498151,
+        0.0,
+        -4.77731426716,
+        -2675907.4862074503,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "month": [
+        "2018",
+        "01"
+      ],
+      "image_sha256": "f7644f1e6d8f0a0d8dc941012ea72d94191e41d2ca83126e8b6e89166cf43dbf"
+    }
+  ],
+  "rejected": [
+    {
+      "aoi": "L15-0577E-1243N_2309_3217_13",
+      "reason": "Fixed 150km geographic exclusion"
+    }
+  ],
+  "assets": {
+    "spacenet/SN7_buildings/train/": {
+      "sha256": "abead5684f18edf50695f609d6f7fb6a4c8fb03605db4953dd852722e2c850e8",
+      "bytes": 6781,
+      "path": "qa-output/continuation-20261106T010739/spacenet-data/bdb31b67275c4e40f0db6473f7d54d831df7071082b32a352eda29211ea2b9d0.xml"
+    },
+    "spacenet/SN7_buildings/train/L15-1025E-1366N_4102_2726_13/images_masked/": {
+      "sha256": "b7e7a1eadeba37e9071accd59e1a9d22b6b327cab24e3e9ad8f274bd56f6f8fa",
+      "bytes": 8336,
+      "path": "qa-output/continuation-20261106T010739/spacenet-data/a1a97b6fba3d2a0b770089fd3ec6762a5a7ddadbf5c5a9a36ec089d7e1262943.xml"
+    },
+    "spacenet/SN7_buildings/train/L15-1025E-1366N_4102_2726_13/labels_match/": {
+      "sha256": "8e89418c85a0b00bfaa9c6cedaaa167695c61c6ae12bb32962bf1369aa89f9a7",
+      "bytes": 8647,
+      "path": "qa-output/continuation-20261106T010739/spacenet-data/ebf9fdf6aa103d09dcb5699416bf04db37ad963fbf601df2a8dd403fd20aea5b.xml"
+    },
+    "spacenet/SN7_buildings/train/L15-1025E-1366N_4102_2726_13/images_masked/global_monthly_2018_01_mosaic_L15-1025E-1366N_4102_2726_13.tif": {
+      "sha256": "43c8b4613eea7cc3486ef3cb3efe216f7f5e85f7d3e552f57b9100c0247391ec",
+      "bytes": 4197767,
+      "path": "qa-output/continuation-20261106T010739/spacenet-data/eacb0a5653a3b665846712fa5d3cea198376d6d50b94f89ab52bf810a4817781.tif"
+    },
+    "spacenet/SN7_buildings/train/L15-0387E-1276N_1549_3087_13/images_masked/": {
+      "sha256": "ac3f9061fd5b2eb7c14b698aaa87b6eb22cf0e9ae0f04f18c0bb6a0e7a97cd21",
+      "bytes": 7670,
+      "path": "qa-output/continuation-20261106T010739/spacenet-data/c25674c500054719185d17e05b45a519288fee82ef6d7a8e704f701fd978b8ca.xml"
+    },
+    "spacenet/SN7_buildings/train/L15-0387E-1276N_1549_3087_13/labels_match/": {
+      "sha256": "1e276eeb05576eb393861763a62b3c8412f4a72620afc52eec13995cce4914d2",
+      "bytes": 7933,
+      "path": "qa-output/continuation-20261106T010739/spacenet-data/ff36054d2a4288b52750c8682e60f3e66293f0530b32a58fc34261da02df3c44.xml"
+    },
+    "spacenet/SN7_buildings/train/L15-0387E-1276N_1549_3087_13/images_masked/global_monthly_2018_01_mosaic_L15-0387E-1276N_1549_3087_13.tif": {
+      "sha256": "06f0a6c8585301b57664362f3f1a3742dcbbbbbb63c5fb5dba1d7ba1a8563b4b",
+      "bytes": 4198313,
+      "path": "qa-output/continuation-20261106T010739/spacenet-data/b97e9a2d77bfe0fa04d6a51ca81a2aa28cd7fa046d425935ea193f901e6ae223.tif"
+    },
+    "spacenet/SN7_buildings/train/L15-0358E-1220N_1433_3310_13/images_masked/": {
+      "sha256": "d26bff14ed4e445790f91be41697b01639697aa0b19670b5d190df14a981a291",
+      "bytes": 8336,
+      "path": "qa-output/continuation-20261106T010739/spacenet-data/b793a3535c397d15eb401b59aea365779bf7058b1c0c3414b0337f63d4066847.xml"
+    },
+    "spacenet/SN7_buildings/train/L15-0358E-1220N_1433_3310_13/labels_match/": {
+      "sha256": "330f9e2648d1d66cfb3f0d49ea2559d05978d291ccf56df080d9fc62513e330a",
+      "bytes": 8647,
+      "path": "qa-output/continuation-20261106T010739/spacenet-data/be8dc94320e410b587bb48a1450628fa96809abbb87f100c7b9acb71a338265e.xml"
+    },
+    "spacenet/SN7_buildings/train/L15-0358E-1220N_1433_3310_13/images_masked/global_monthly_2018_02_mosaic_L15-0358E-1220N_1433_3310_13.tif": {
+      "sha256": "bdba76b36c3fdc6593f3d8cfb65f8e742463dc69349bf664fad1d551b18486ea",
+      "bytes": 4197767,
+      "path": "qa-output/continuation-20261106T010739/spacenet-data/4cddad09e2f8ded8a4f262c6fd83334e12cb83fdc370d66ede24bda67baec420.tif"
+    },
+    "spacenet/SN7_buildings/train/L15-1210E-1025N_4840_4088_13/images_masked/": {
+      "sha256": "a21f044eb6c0a249a6ec853d1c22ac0d948cc7b9da2f5e67069ba0c4d869e9b4",
+      "bytes": 8003,
+      "path": "qa-output/continuation-20261106T010739/spacenet-data/bb8d06a97dc7e3970811b00927fd7ecfda31e9fc75e4963127f942f3c373d846.xml"
+    },
+    "spacenet/SN7_buildings/train/L15-1210E-1025N_4840_4088_13/labels_match/": {
+      "sha256": "c9ef084eab958b1f8cde22b548b43db64ab369bf55101263ac37cec1f4873079",
+      "bytes": 8300,
+      "path": "qa-output/continuation-20261106T010739/spacenet-data/0a06484c5f4ecb633ac992b7e1d06271aa1111b4132397e4fe5795ba64e130fc.xml"
+    },
+    "spacenet/SN7_buildings/train/L15-1210E-1025N_4840_4088_13/images_masked/global_monthly_2018_01_mosaic_L15-1210E-1025N_4840_4088_13.tif": {
+      "sha256": "1fee2aaef2ac80357cc2b345d885e6ac5c80f71ec20a65602dd3582cda6cfaa6",
+      "bytes": 4197767,
+      "path": "qa-output/continuation-20261106T010739/spacenet-data/d836dd89edd07c88d8384a40f466f5d4fe3c8d0a93acd7bb4bf71e8c80dbad1e.tif"
+    },
+    "spacenet/SN7_buildings/train/L15-1439E-1134N_5759_3655_13/images_masked/": {
+      "sha256": "ae32702eb631e8af5c57ad525fbccc7e8f2c88b18113c40552a4f521c3345611",
+      "bytes": 6338,
+      "path": "qa-output/continuation-20261106T010739/spacenet-data/27921d2fb580f6958c783dfbdff80f1b01d635fe883afe9befe83e0c0e12753b.xml"
+    },
+    "spacenet/SN7_buildings/train/L15-1439E-1134N_5759_3655_13/labels_match/": {
+      "sha256": "79c659f76f7441ab078ccbdb21ba5bd7cd9cf074460caaaff266a8249e9ab228",
+      "bytes": 6571,
+      "path": "qa-output/continuation-20261106T010739/spacenet-data/7be354fc768a2f166839aa7e97dcc5c420c7ba80520eec9e0ca55592a354e06e.xml"
+    },
+    "spacenet/SN7_buildings/train/L15-1439E-1134N_5759_3655_13/images_masked/global_monthly_2018_02_mosaic_L15-1439E-1134N_5759_3655_13.tif": {
+      "sha256": "7e97c9ee04869fc62aacf2ec24cf0180bff98e3185f6d5143c48303e77379a7e",
+      "bytes": 4193671,
+      "path": "qa-output/continuation-20261106T010739/spacenet-data/e5164fe62be2396516d1fc1f24fb953cf23c3e6ee1e360350b0ca205cf154fb7.tif"
+    },
+    "spacenet/SN7_buildings/train/L15-1748E-1247N_6993_3202_13/images_masked/": {
+      "sha256": "04ed88745a280a09007484d8ef8e01288556c57cc0186def19bd33c0feac0e4a",
+      "bytes": 8669,
+      "path": "qa-output/continuation-20261106T010739/spacenet-data/16df302be49af26c0fed8852481d08a6da8483c33562d4222cc7af1a6d1b3cfa.xml"
+    },
+    "spacenet/SN7_buildings/train/L15-1748E-1247N_6993_3202_13/labels_match/": {
+      "sha256": "4e39efe2cf1383c17b3013941beb9192272cdc4ee5f2d220b9ea17d61355652a",
+      "bytes": 8968,
+      "path": "qa-output/continuation-20261106T010739/spacenet-data/41c44f361fe1bced96e5cee8113023b12049560b325b020bf99f547ca3e55e72.xml"
+    },
+    "spacenet/SN7_buildings/train/L15-1748E-1247N_6993_3202_13/images_masked/global_monthly_2018_01_mosaic_L15-1748E-1247N_6993_3202_13.tif": {
+      "sha256": "519ec3cfe5c2801c7460e9ba9fc62399f72a3a3437165916f9574dd349ac0118",
+      "bytes": 4197767,
+      "path": "qa-output/continuation-20261106T010739/spacenet-data/6b6441c755e4447eb3d6eee8fef903759d2050093aba80b0e6cc79e4c0d1a13d.tif"
+    },
+    "spacenet/SN7_buildings/train/L15-1015E-1062N_4061_3941_13/images_masked/": {
+      "sha256": "9b96bd415c377d8721105d22494a11b959f9b872ca8d6b8d62f1386a42df1bae",
+      "bytes": 6338,
+      "path": "qa-output/continuation-20261106T010739/spacenet-data/39f3cf4acb5989e3226951429013f3c1ef5f6d1549c669489ce8aa69cbaf4102.xml"
+    },
+    "spacenet/SN7_buildings/train/L15-1015E-1062N_4061_3941_13/labels_match/": {
+      "sha256": "3b6d97fcf0c7beb76a0e71fe39f887fb8c5e518deb4b361e77fb95f08652a388",
+      "bytes": 6571,
+      "path": "qa-output/continuation-20261106T010739/spacenet-data/573e0b8321a4d8c18716aadcdcd120b385c514e06ecab641d18ae8960e3b6ad3.xml"
+    },
+    "spacenet/SN7_buildings/train/L15-1015E-1062N_4061_3941_13/images_masked/global_monthly_2018_01_mosaic_L15-1015E-1062N_4061_3941_13.tif": {
+      "sha256": "c0dc81721b7d18f28548e8f01a44e8188980bae3aca078000ef151ee4222ec7e",
+      "bytes": 4197767,
+      "path": "qa-output/continuation-20261106T010739/spacenet-data/067444b8cdc6ebac8bbda8ffbea72791f5a81bfa4df18d30a82399dd4929d71c.tif"
+    },
+    "spacenet/SN7_buildings/train/L15-0760E-0887N_3041_4643_13/images_masked/": {
+      "sha256": "78b93eb56b0be2d83c80bb7240834934a459ee8c9d16d41789495f7ad0f82b4d",
+      "bytes": 8669,
+      "path": "qa-output/continuation-20261106T010739/spacenet-data/83708a75926f89d03c2ac7b163177803cd867bb434bd329bea8d59c9e95927a5.xml"
+    },
+    "spacenet/SN7_buildings/train/L15-0760E-0887N_3041_4643_13/labels_match/": {
+      "sha256": "1cbd086c5001612aa700a721690ccb8ee258c243fe0df1cc6cd099c788560b8d",
+      "bytes": 8993,
+      "path": "qa-output/continuation-20261106T010739/spacenet-data/885b66c190f04afc11f9342f26600b1e5cde6fa8b941b467ca870db87af1d96e.xml"
+    },
+    "spacenet/SN7_buildings/train/L15-0760E-0887N_3041_4643_13/images_masked/global_monthly_2018_01_mosaic_L15-0760E-0887N_3041_4643_13.tif": {
+      "sha256": "f7644f1e6d8f0a0d8dc941012ea72d94191e41d2ca83126e8b6e89166cf43dbf",
+      "bytes": 4193671,
+      "path": "qa-output/continuation-20261106T010739/spacenet-data/c20320abffe6c7593e01976dc35e5cb83e934cbb4e6a6fe8a3fa79fd7f44319f.tif"
+    }
+  },
+  "minimum_geographic_separation_km": 307.14819053111023,
+  "preprocessing": "Exact application RGB uint8 bilinear512x512 /255; alpha/nodata nearest512; model class1 building vs every other class; label polygons reprojected and rasterized pixel-centre on same512 grid; no mask tuning",
+  "minimum_support": {
+    "regions": 8,
+    "total_valid_pixels": 500000,
+    "building_pixels": 5000,
+    "nonbuilding_pixels": 500000,
+    "regions_with_100_building_pixels": 6
+  },
+  "acceptance": {
+    "building_iou": 0.35,
+    "building_f1": 0.5,
+    "balanced_accuracy": 0.65
+  },
+  "baselines": [
+    "constant nonbuilding fixed before labels",
+    "RGB brightness>160 and channel spread<35, fixed heuristic; no tuning",
+    "test majority is descriptive only, never a selected model"
+  ],
+  "metrics": [
+    "pixel_accuracy",
+    "mean_iou",
+    "balanced_accuracy",
+    "macro_f1",
+    "per_class_precision_recall_iou_f1",
+    "confusion_matrices",
+    "geographic_breakdown",
+    "scene_bootstrap95"
+  ],
+  "limitations": [
+    "Only building/nonbuilding ground truth, not all five original classes or Sentinel-2 accuracy.",
+    "Planet monthly mosaics ~4m; production training aerial25\u201350cm; no six-band candidate comparison because SWIR/NIR absent.",
+    "Human polygon labels can omit or misalign small/occluded structures; no object-count validation.",
+    "Original model upstream membership unknown; geographic exclusions do not establish upstream independence.",
+    "Public train nomenclature belongs to SpaceNet; no SpaceNet data trained/tuned this application model.",
+    "One fixed observation per eight geographically independent regions, not a temporal holdout."
+  ],
+  "final_labels_opened": false
+}

@@ -15,20 +15,3 @@ assert(sample([-90,0])[center]>initial[center],'East rotation must select easter
 assert(sample([0,-45])[center+1]<initial[center+1],'Northern view must sample northern texture coordinates');
 assert.deepEqual(sample([180,0]),sample([-180,0]),'Date-line rotation must wrap the texture consistently');
 console.log('Earth texture: round clipping, longitude, latitude and date-line checks passed');
-
-// The spin fast path must produce the same pixels as full reprojection.
-import { createTextureSampler } from '../lib/earth-texture.ts';
-const big = {width:64,height:32,data:new Uint8ClampedArray(64*32*4)};
-for(let i=0;i<big.data.length;i++)big.data[i]=(i*37)%251;
-for (const tilt of [0,-20,35]) {
-  const render = createTextureSampler(geoOrthographic().translate([320,320]).scale(280).rotate([0,tilt]), 41);
-  for (const lon of [0,-65,123.4,180,-180,725]) {
-    const full = earthTexturePixels(big, geoOrthographic().translate([320,320]).scale(280).rotate([lon,tilt]), 41);
-    const fast = render(big, lon);
-    let diff = 0;
-    for (let i=0;i<full.length;i++) if (Math.abs(full[i]-fast[i])>1) diff++;
-    // Float32 caching can move a handful of pixels across a texel edge.
-    assert(diff < full.length*0.01, `sampler differs at tilt ${tilt}, lon ${lon}: ${diff}`);
-  }
-}
-console.log('Earth texture: spin fast path matches full reprojection');

@@ -1,5 +1,5 @@
 from functools import lru_cache
-from typing import Literal, Optional
+from typing import Optional
 from urllib.parse import urlparse
 from pydantic import SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -15,11 +15,6 @@ class Settings(BaseSettings):
     llm_model: str = "llama3.2:3b"
     # Docker reaches the host's Ollama via host.docker.internal.
     ollama_url: str = "http://127.0.0.1:11434"
-    # ollama: local LLM required (default). rules: deterministic planner only,
-    # no LLM (used for public demos). auto: try Ollama, fall back to rules.
-    planner: Literal["ollama", "rules", "auto"] = "ollama"
-    # Extra Host headers accepted when deployed behind a public hostname.
-    allowed_hosts: str = "localhost,127.0.0.1,testserver"
     ohsome_api_key: Optional[SecretStr] = None
     overpass_api_key: Optional[SecretStr] = None
     model_config = SettingsConfigDict(env_file=(".env", "API_KEY.env"), extra="ignore")
@@ -32,10 +27,6 @@ class Settings(BaseSettings):
         if host not in {"127.0.0.1", "localhost", "::1", "host.docker.internal"}:
             raise ValueError("OLLAMA_URL must point to this computer")
         return value
-
-    @property
-    def hosts(self) -> list[str]:
-        return [host.strip() for host in self.allowed_hosts.split(",") if host.strip()]
 
     @property
     def origins(self) -> list[str]:

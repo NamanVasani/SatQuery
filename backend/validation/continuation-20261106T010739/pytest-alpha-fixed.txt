@@ -1,0 +1,38 @@
+........................................................................ [ 38%]
+........................................................................ [ 77%]
+..........................................                               [100%]
+=============================== warnings summary ===============================
+.venv/lib/python3.11/site-packages/fastapi/testclient.py:1
+  /Users/namanvasani/Desktop/PROJECT/SatQuery-AI/backend/.venv/lib/python3.11/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+tests/test_alpha_nodata.py: 1 warning
+tests/test_api.py: 1 warning
+tests/test_audit_regressions.py: 4 warnings
+tests/test_completion_regressions.py: 6 warnings
+tests/test_landcover.py: 5 warnings
+  /Users/namanvasani/Desktop/PROJECT/SatQuery-AI/backend/.venv/lib/python3.11/site-packages/rasterio/transform.py:189: PendingDeprecationWarning: Use `@` matmul instead of `*` mul operator for matrix multiplication
+    return Affine.translation(west, north) * Affine.scale(
+
+tests/test_alpha_nodata.py::test_explicit_nodata_does_not_disable_alpha_exclusion
+  /Users/namanvasani/Desktop/PROJECT/SatQuery-AI/backend/app/landcover.py:55: NodataShadowWarning: The dataset's nodata attribute is shadowing the alpha band. All masks will be determined by the nodata attribute
+    valid = dataset.read_masks((1, 2, 3), out_shape=(3, 512, 512), resampling=Resampling.nearest).all(axis=0)
+
+tests/test_audit_regressions.py::test_analysis_raster_must_match_requested_grid[False]
+tests/test_audit_regressions.py::test_analysis_raster_must_match_requested_grid[True]
+tests/test_completion_regressions.py::test_non_rgb_band_identity_is_not_silently_used_as_rgb
+tests/test_landcover.py::test_upload_analysis_preserves_hash_and_excludes_nodata
+tests/test_landcover.py::test_rejects_incompatible_upload_before_inference[options2]
+tests/test_landcover.py::test_satellite_analysis_uses_rgb_and_preserves_scene
+  /Users/namanvasani/Desktop/PROJECT/SatQuery-AI/backend/.venv/lib/python3.11/site-packages/rasterio/io.py:143: NotGeoreferencedWarning: Dataset has no geotransform, gcps, or rpcs. The identity matrix will be returned.
+    rd = writer(
+
+tests/test_audit_regressions.py::test_analysis_raster_must_match_requested_grid[False]
+tests/test_audit_regressions.py::test_analysis_raster_must_match_requested_grid[True]
+tests/test_completion_regressions.py::test_non_rgb_band_identity_is_not_silently_used_as_rgb
+tests/test_landcover.py::test_rejects_incompatible_upload_before_inference[options2]
+  /Users/namanvasani/Desktop/PROJECT/SatQuery-AI/backend/.venv/lib/python3.11/site-packages/rasterio/io.py:140: NotGeoreferencedWarning: Dataset has no geotransform, gcps, or rpcs. The identity matrix will be returned.
+    rd = DatasetReader(mempath, driver=driver, sharing=sharing, **kwargs)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+186 passed, 29 warnings in 2.41s

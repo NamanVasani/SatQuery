@@ -1,0 +1,1545 @@
+{
+  "completed_at": "2026-11-05T20:31:49.057745+00:00",
+  "protocol_sha256": "b530636403647467bee63177b06d8e8542eba03e929d97781bc626913d6635f9",
+  "model_sha256": "3c82806dfe6a582ba26642427ef5533595981ec2bb6d4d3a3c4a3f06ac4753c4",
+  "qualification": false,
+  "gates": {
+    "regions": true,
+    "total_valid_pixels": true,
+    "building_pixels": true,
+    "nonbuilding_pixels": true,
+    "regions_with_buildings": true,
+    "building_iou": false,
+    "building_f1": false,
+    "balanced_accuracy": false
+  },
+  "metrics": {
+    "existing": {
+      "pixels": 2045974,
+      "pixel_accuracy": 0.9419107965203859,
+      "balanced_accuracy": 0.5144211284187441,
+      "macro_f1": 0.5148731224728241,
+      "mean_iou": 0.4862903538231038,
+      "class_iou": {
+        "nonbuilding": 0.9418034472627559,
+        "building": 0.03077726038345172
+      },
+      "class_recall": {
+        "nonbuilding": 0.9959908714909121,
+        "building": 0.03285138534657602
+      },
+      "class_precision": {
+        "nonbuilding": 0.9453874201384349,
+        "building": 0.32771795762417505
+      },
+      "class_f1": {
+        "nonbuilding": 0.9700296377476926,
+        "building": 0.05971660719795565
+      },
+      "class_support": {
+        "nonbuilding": 1931093,
+        "building": 114881
+      },
+      "majority_class": "nonbuilding",
+      "majority_baseline_accuracy": 0.9438502151053728,
+      "confusion_matrix": [
+        [
+          1923351,
+          7742
+        ],
+        [
+          111107,
+          3774
+        ]
+      ]
+    },
+    "constant_nonbuilding": {
+      "pixels": 2045974,
+      "pixel_accuracy": 0.9438502151053728,
+      "balanced_accuracy": 0.5,
+      "macro_f1": 0.4855570700719902,
+      "mean_iou": 0.4719251075526864,
+      "class_iou": {
+        "nonbuilding": 0.9438502151053728,
+        "building": 0.0
+      },
+      "class_recall": {
+        "nonbuilding": 1.0,
+        "building": 0.0
+      },
+      "class_precision": {
+        "nonbuilding": 0.9438502151053728,
+        "building": null
+      },
+      "class_f1": {
+        "nonbuilding": 0.9711141401439805,
+        "building": 0.0
+      },
+      "class_support": {
+        "nonbuilding": 1931093,
+        "building": 114881
+      },
+      "majority_class": "nonbuilding",
+      "majority_baseline_accuracy": 0.9438502151053728,
+      "confusion_matrix": [
+        [
+          1931093,
+          0
+        ],
+        [
+          114881,
+          0
+        ]
+      ]
+    },
+    "rgb_heuristic": {
+      "pixels": 2045974,
+      "pixel_accuracy": 0.9449616661795311,
+      "balanced_accuracy": 0.5219645679288842,
+      "macro_f1": 0.528251505224,
+      "mean_iou": 0.4945696461259383,
+      "class_iou": {
+        "nonbuilding": 0.9448208307525853,
+        "building": 0.04431846149929135
+      },
+      "class_recall": {
+        "nonbuilding": 0.9984734034041861,
+        "building": 0.0454557324535824
+      },
+      "class_precision": {
+        "nonbuilding": 0.9461876608348987,
+        "building": 0.6391676866585068
+      },
+      "class_f1": {
+        "nonbuilding": 0.9716276335717455,
+        "building": 0.08487537687625456
+      },
+      "class_support": {
+        "nonbuilding": 1931093,
+        "building": 114881
+      },
+      "majority_class": "nonbuilding",
+      "majority_baseline_accuracy": 0.9438502151053728,
+      "confusion_matrix": [
+        [
+          1928145,
+          2948
+        ],
+        [
+          109659,
+          5222
+        ]
+      ]
+    }
+  },
+  "bootstrap95_region_intervals": {
+    "existing": {
+      "pixel_accuracy": [
+        0.9207706958721857,
+        0.9583221219335734
+      ],
+      "mean_iou": [
+        0.46371655670316897,
+        0.5111211583165739
+      ],
+      "balanced_accuracy": [
+        0.4992532754440709,
+        0.5414093989708411
+      ],
+      "macro_f1": [
+        0.48283493153504403,
+        0.5601940827738121
+      ]
+    },
+    "constant_nonbuilding": {
+      "pixel_accuracy": [
+        0.9218455192513899,
+        0.9609524611759204
+      ],
+      "mean_iou": [
+        0.46092275962569496,
+        0.4804762305879602
+      ],
+      "balanced_accuracy": [
+        0.5,
+        0.5
+      ],
+      "macro_f1": [
+        0.4796668150572342,
+        0.4900437313837903
+      ]
+    },
+    "rgb_heuristic": {
+      "pixel_accuracy": [
+        0.9235443201441054,
+        0.9621769886998996
+      ],
+      "mean_iou": [
+        0.4775653074685763,
+        0.5149090562227466
+      ],
+      "balanced_accuracy": [
+        0.5087481079137264,
+        0.5396855586129401
+      ],
+      "macro_f1": [
+        0.5030502236323128,
+        0.5601047275245855
+      ]
+    }
+  },
+  "samples": [
+    {
+      "aoi": "L15-1172E-1306N_4688_2967_13",
+      "image": "spacenet/SN7_buildings/train/L15-1172E-1306N_4688_2967_13/images_masked/global_monthly_2018_01_mosaic_L15-1172E-1306N_4688_2967_13.tif",
+      "label": "spacenet/SN7_buildings/train/L15-1172E-1306N_4688_2967_13/labels_match/global_monthly_2018_01_mosaic_L15-1172E-1306N_4688_2967_13_Buildings.geojson",
+      "centre": [
+        26.037597656246948,
+        44.35527610553661
+      ],
+      "bounds_wgs84": [
+        26.015625,
+        44.3395652481015,
+        26.059570312493896,
+        44.37098696297172
+      ],
+      "width": 1024,
+      "height": 1024,
+      "crs": "EPSG:3857",
+      "transform": [
+        4.77731426716,
+        0.0,
+        2896046.127668758,
+        0.0,
+        -4.77731426716,
+        5523033.915773696,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "month": [
+        "2018",
+        "01"
+      ],
+      "image_sha256": "3c2a9bb5585667abafbcfb20720cd9bbdd1290be1ee15970b1baa621404707b4",
+      "valid_pixels": 262144,
+      "excluded_pixels": 0,
+      "building_polygons": 2743,
+      "models": {
+        "existing": {
+          "pixels": 262144,
+          "pixel_accuracy": 0.9611434936523438,
+          "balanced_accuracy": 0.5042075671754191,
+          "macro_f1": 0.49952904165695067,
+          "mean_iou": 0.48532916404803533,
+          "class_iou": {
+            "nonbuilding": 0.9611289620906253,
+            "building": 0.009529366005445352
+          },
+          "class_recall": {
+            "nonbuilding": 0.9985291260788721,
+            "building": 0.009886008271966106
+          },
+          "class_precision": {
+            "nonbuilding": 0.962491640393618,
+            "building": 0.208955223880597
+          },
+          "class_f1": {
+            "nonbuilding": 0.9801792545718477,
+            "building": 0.018878828742053554
+          },
+          "class_support": {
+            "nonbuilding": 252231,
+            "building": 9913
+          },
+          "majority_class": "nonbuilding",
+          "majority_baseline_accuracy": 0.9621849060058594,
+          "confusion_matrix": [
+            [
+              251860,
+              371
+            ],
+            [
+              9815,
+              98
+            ]
+          ]
+        },
+        "constant_nonbuilding": {
+          "pixels": 262144,
+          "pixel_accuracy": 0.9621849060058594,
+          "balanced_accuracy": 0.5,
+          "macro_f1": 0.4903640340218712,
+          "mean_iou": 0.4810924530029297,
+          "class_iou": {
+            "nonbuilding": 0.9621849060058594,
+            "building": 0.0
+          },
+          "class_recall": {
+            "nonbuilding": 1.0,
+            "building": 0.0
+          },
+          "class_precision": {
+            "nonbuilding": 0.9621849060058594,
+            "building": null
+          },
+          "class_f1": {
+            "nonbuilding": 0.9807280680437424,
+            "building": 0.0
+          },
+          "class_support": {
+            "nonbuilding": 252231,
+            "building": 9913
+          },
+          "majority_class": "nonbuilding",
+          "majority_baseline_accuracy": 0.9621849060058594,
+          "confusion_matrix": [
+            [
+              252231,
+              0
+            ],
+            [
+              9913,
+              0
+            ]
+          ]
+        },
+        "rgb_heuristic": {
+          "pixels": 262144,
+          "pixel_accuracy": 0.9651222229003906,
+          "balanced_accuracy": 0.5810435079749205,
+          "macro_f1": 0.6231413339029651,
+          "mean_iou": 0.5585361984118468,
+          "class_iou": {
+            "nonbuilding": 0.9649025155180555,
+            "building": 0.152169881305638
+          },
+          "class_recall": {
+            "nonbuilding": 0.996546816212123,
+            "building": 0.16554019973771814
+          },
+          "class_precision": {
+            "nonbuilding": 0.9681395205521661,
+            "building": 0.6532643312101911
+          },
+          "class_f1": {
+            "nonbuilding": 0.9821377985906385,
+            "building": 0.26414486921529173
+          },
+          "class_support": {
+            "nonbuilding": 252231,
+            "building": 9913
+          },
+          "majority_class": "nonbuilding",
+          "majority_baseline_accuracy": 0.9621849060058594,
+          "confusion_matrix": [
+            [
+              251360,
+              871
+            ],
+            [
+              8272,
+              1641
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "aoi": "L15-1669E-1160N_6679_3549_13",
+      "image": "spacenet/SN7_buildings/train/L15-1669E-1160N_6679_3549_13/images_masked/global_monthly_2017_07_mosaic_L15-1669E-1160N_6679_3549_13.tif",
+      "label": "spacenet/SN7_buildings/train/L15-1669E-1160N_6679_3549_13/labels_match/global_monthly_2017_07_mosaic_L15-1669E-1160N_6679_3549_13_Buildings.geojson",
+      "centre": [
+        113.5327148280378,
+        23.34225429938268
+      ],
+      "bounds_wgs84": [
+        113.51074217179084,
+        23.322080008369827,
+        113.55468748428474,
+        23.36242859039553
+      ],
+      "width": 1024,
+      "height": 1024,
+      "crs": "EPSG:3857",
+      "transform": [
+        4.77731426716,
+        0.0,
+        12635958.018130321,
+        0.0,
+        -4.77731426716,
+        2675907.4858420542,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "month": [
+        "2017",
+        "07"
+      ],
+      "image_sha256": "86fadb9c62c9d5ee23f55f1f8512d64502b1704a0c7e302c7baad6128f117d57",
+      "valid_pixels": 211989,
+      "excluded_pixels": 50155,
+      "building_polygons": 4667,
+      "models": {
+        "existing": {
+          "pixels": 211989,
+          "pixel_accuracy": 0.9245338201510456,
+          "balanced_accuracy": 0.49964721929224076,
+          "macro_f1": 0.4808924406854212,
+          "mean_iou": 0.4625153923428558,
+          "class_iou": {
+            "nonbuilding": 0.9245309721154255,
+            "building": 0.0004998125702861427
+          },
+          "class_recall": {
+            "nonbuilding": 0.9987870819127412,
+            "building": 0.0005073566717402334
+          },
+          "class_precision": {
+            "nonbuilding": 0.9255701487180213,
+            "building": 0.032520325203252036
+          },
+          "class_f1": {
+            "nonbuilding": 0.9607857556058867,
+            "building": 0.0009991257649556637
+          },
+          "class_support": {
+            "nonbuilding": 196221,
+            "building": 15768
+          },
+          "majority_class": "nonbuilding",
+          "majority_baseline_accuracy": 0.9256187821066187,
+          "confusion_matrix": [
+            [
+              195983,
+              238
+            ],
+            [
+              15760,
+              8
+            ]
+          ]
+        },
+        "constant_nonbuilding": {
+          "pixels": 211989,
+          "pixel_accuracy": 0.9256187821066187,
+          "balanced_accuracy": 0.5,
+          "macro_f1": 0.480686411405894,
+          "mean_iou": 0.46280939105330937,
+          "class_iou": {
+            "nonbuilding": 0.9256187821066187,
+            "building": 0.0
+          },
+          "class_recall": {
+            "nonbuilding": 1.0,
+            "building": 0.0
+          },
+          "class_precision": {
+            "nonbuilding": 0.9256187821066187,
+            "building": null
+          },
+          "class_f1": {
+            "nonbuilding": 0.961372822811788,
+            "building": 0.0
+          },
+          "class_support": {
+            "nonbuilding": 196221,
+            "building": 15768
+          },
+          "majority_class": "nonbuilding",
+          "majority_baseline_accuracy": 0.9256187821066187,
+          "confusion_matrix": [
+            [
+              196221,
+              0
+            ],
+            [
+              15768,
+              0
+            ]
+          ]
+        },
+        "rgb_heuristic": {
+          "pixels": 211989,
+          "pixel_accuracy": 0.9256895404950257,
+          "balanced_accuracy": 0.5005922934587229,
+          "macro_f1": 0.4819069141023693,
+          "mean_iou": 0.46344377307518586,
+          "class_iou": {
+            "nonbuilding": 0.9256828796527811,
+            "building": 0.001204666497590667
+          },
+          "class_recall": {
+            "nonbuilding": 0.9999796148220629,
+            "building": 0.0012049720953830542
+          },
+          "class_precision": {
+            "nonbuilding": 0.925700348169046,
+            "building": 0.8260869565217391
+          },
+          "class_f1": {
+            "nonbuilding": 0.9614073941600296,
+            "building": 0.0024064340447090115
+          },
+          "class_support": {
+            "nonbuilding": 196221,
+            "building": 15768
+          },
+          "majority_class": "nonbuilding",
+          "majority_baseline_accuracy": 0.9256187821066187,
+          "confusion_matrix": [
+            [
+              196217,
+              4
+            ],
+            [
+              15749,
+              19
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "aoi": "L15-1615E-1206N_6460_3366_13",
+      "image": "spacenet/SN7_buildings/train/L15-1615E-1206N_6460_3366_13/images_masked/global_monthly_2017_07_mosaic_L15-1615E-1206N_6460_3366_13.tif",
+      "label": "spacenet/SN7_buildings/train/L15-1615E-1206N_6460_3366_13/labels_match/global_monthly_2017_07_mosaic_L15-1615E-1206N_6460_3366_13_Buildings.geojson",
+      "centre": [
+        103.90869139187447,
+        30.50548205246848
+      ],
+      "bounds_wgs84": [
+        103.88671873562751,
+        30.486550838802618,
+        103.93066404812141,
+        30.524413266134342
+      ],
+      "width": 1024,
+      "height": 1024,
+      "crs": "EPSG:3857",
+      "transform": [
+        4.77731426716,
+        0.0,
+        11564616.62983409,
+        0.0,
+        -4.77731426716,
+        3571137.9609937025,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "month": [
+        "2017",
+        "07"
+      ],
+      "image_sha256": "30f2059cf2e90d38143ee823e67c496207de861f62c13297b269bd7c23ae7161",
+      "valid_pixels": 261121,
+      "excluded_pixels": 1023,
+      "building_polygons": 3528,
+      "models": {
+        "existing": {
+          "pixels": 261121,
+          "pixel_accuracy": 0.9459867264601468,
+          "balanced_accuracy": 0.5008614515248869,
+          "macro_f1": 0.4880274543055376,
+          "mean_iou": 0.4739459168474216,
+          "class_iou": {
+            "nonbuilding": 0.9459811408917861,
+            "building": 0.0019106928030571085
+          },
+          "class_recall": {
+            "nonbuilding": 0.9998056979088238,
+            "building": 0.0019172051409500816
+          },
+          "class_precision": {
+            "nonbuilding": 0.9461550837783379,
+            "building": 0.36
+          },
+          "class_f1": {
+            "nonbuilding": 0.9722408105746294,
+            "building": 0.0038140980364458257
+          },
+          "class_support": {
+            "nonbuilding": 247038,
+            "building": 14083
+          },
+          "majority_class": "nonbuilding",
+          "majority_baseline_accuracy": 0.946067148946274,
+          "confusion_matrix": [
+            [
+              246990,
+              48
+            ],
+            [
+              14056,
+              27
+            ]
+          ]
+        },
+        "constant_nonbuilding": {
+          "pixels": 261121,
+          "pixel_accuracy": 0.946067148946274,
+          "balanced_accuracy": 0.5,
+          "macro_f1": 0.48614311662294674,
+          "mean_iou": 0.473033574473137,
+          "class_iou": {
+            "nonbuilding": 0.946067148946274,
+            "building": 0.0
+          },
+          "class_recall": {
+            "nonbuilding": 1.0,
+            "building": 0.0
+          },
+          "class_precision": {
+            "nonbuilding": 0.946067148946274,
+            "building": null
+          },
+          "class_f1": {
+            "nonbuilding": 0.9722862332458935,
+            "building": 0.0
+          },
+          "class_support": {
+            "nonbuilding": 247038,
+            "building": 14083
+          },
+          "majority_class": "nonbuilding",
+          "majority_baseline_accuracy": 0.946067148946274,
+          "confusion_matrix": [
+            [
+              247038,
+              0
+            ],
+            [
+              14083,
+              0
+            ]
+          ]
+        },
+        "rgb_heuristic": {
+          "pixels": 261121,
+          "pixel_accuracy": 0.946986263073441,
+          "balanced_accuracy": 0.5096927053952082,
+          "macro_f1": 0.5054774589541114,
+          "mean_iou": 0.48320452620500454,
+          "class_iou": {
+            "nonbuilding": 0.9469303727103349,
+            "building": 0.019478679699674175
+          },
+          "class_recall": {
+            "nonbuilding": 0.9998583213918506,
+            "building": 0.019527089398565647
+          },
+          "class_precision": {
+            "nonbuilding": 0.9470574477303488,
+            "building": 0.8870967741935484
+          },
+          "class_f1": {
+            "nonbuilding": 0.9727418976900614,
+            "building": 0.03821302021816161
+          },
+          "class_support": {
+            "nonbuilding": 247038,
+            "building": 14083
+          },
+          "majority_class": "nonbuilding",
+          "majority_baseline_accuracy": 0.946067148946274,
+          "confusion_matrix": [
+            [
+              247003,
+              35
+            ],
+            [
+              13808,
+              275
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "aoi": "L15-0977E-1187N_3911_3441_13",
+      "image": "spacenet/SN7_buildings/train/L15-0977E-1187N_3911_3441_13/images_masked/global_monthly_2018_01_mosaic_L15-0977E-1187N_3911_3441_13.tif",
+      "label": "spacenet/SN7_buildings/train/L15-0977E-1187N_3911_3441_13/labels_match/global_monthly_2018_01_mosaic_L15-0977E-1187N_3911_3441_13_Buildings.geojson",
+      "centre": [
+        -8.10791015625305,
+        27.625138604207073
+      ],
+      "bounds_wgs84": [
+        -8.129882812499998,
+        27.60567082647084,
+        -8.085937500006102,
+        27.644606381943312
+      ],
+      "width": 1024,
+      "height": 1024,
+      "crs": "EPSG:3857",
+      "transform": [
+        4.77731426716,
+        0.0,
+        -905014.4148964867,
+        0.0,
+        -4.77731426716,
+        3204240.2257145876,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "month": [
+        "2018",
+        "01"
+      ],
+      "image_sha256": "6e5199a901072efe5604286e4f551f4d644f3a1c8db09c61d725e0c050906f1b",
+      "valid_pixels": 262144,
+      "excluded_pixels": 0,
+      "building_polygons": 3391,
+      "models": {
+        "existing": {
+          "pixels": 262144,
+          "pixel_accuracy": 0.9739227294921875,
+          "balanced_accuracy": 0.5031239225952878,
+          "macro_f1": 0.500602045483216,
+          "mean_iou": 0.49058943209811356,
+          "class_iou": {
+            "nonbuilding": 0.9739177546986959,
+            "building": 0.007261109497531223
+          },
+          "class_recall": {
+            "nonbuilding": 0.9985838353806431,
+            "building": 0.007664009809932557
+          },
+          "class_precision": {
+            "nonbuilding": 0.9752647746549906,
+            "building": 0.12135922330097088
+          },
+          "class_f1": {
+            "nonbuilding": 0.9867865592478622,
+            "building": 0.01441753171856978
+          },
+          "class_support": {
+            "nonbuilding": 255620,
+            "building": 6524
+          },
+          "majority_class": "nonbuilding",
+          "majority_baseline_accuracy": 0.9751129150390625,
+          "confusion_matrix": [
+            [
+              255258,
+              362
+            ],
+            [
+              6474,
+              50
+            ]
+          ]
+        },
+        "constant_nonbuilding": {
+          "pixels": 262144,
+          "pixel_accuracy": 0.9751129150390625,
+          "balanced_accuracy": 0.5,
+          "macro_f1": 0.49369983235605414,
+          "mean_iou": 0.48755645751953125,
+          "class_iou": {
+            "nonbuilding": 0.9751129150390625,
+            "building": 0.0
+          },
+          "class_recall": {
+            "nonbuilding": 1.0,
+            "building": 0.0
+          },
+          "class_precision": {
+            "nonbuilding": 0.9751129150390625,
+            "building": null
+          },
+          "class_f1": {
+            "nonbuilding": 0.9873996647121083,
+            "building": 0.0
+          },
+          "class_support": {
+            "nonbuilding": 255620,
+            "building": 6524
+          },
+          "majority_class": "nonbuilding",
+          "majority_baseline_accuracy": 0.9751129150390625,
+          "confusion_matrix": [
+            [
+              255620,
+              0
+            ],
+            [
+              6524,
+              0
+            ]
+          ]
+        },
+        "rgb_heuristic": {
+          "pixels": 262144,
+          "pixel_accuracy": 0.9751052856445312,
+          "balanced_accuracy": 0.5001454560822796,
+          "macro_f1": 0.49400410665641353,
+          "mean_iou": 0.48770573413025214,
+          "class_iou": {
+            "nonbuilding": 0.9751050957114846,
+            "building": 0.00030637254901960784
+          },
+          "class_recall": {
+            "nonbuilding": 0.9999843517721618,
+            "building": 0.00030656039239730225
+          },
+          "class_precision": {
+            "nonbuilding": 0.9751199749750131,
+            "building": 0.3333333333333333
+          },
+          "class_f1": {
+            "nonbuilding": 0.9873956558855682,
+            "building": 0.0006125574272588055
+          },
+          "class_support": {
+            "nonbuilding": 255620,
+            "building": 6524
+          },
+          "majority_class": "nonbuilding",
+          "majority_baseline_accuracy": 0.9751129150390625,
+          "confusion_matrix": [
+            [
+              255616,
+              4
+            ],
+            [
+              6522,
+              2
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "aoi": "L15-0586E-1127N_2345_3680_13",
+      "image": "spacenet/SN7_buildings/train/L15-0586E-1127N_2345_3680_13/images_masked/global_monthly_2018_01_mosaic_L15-0586E-1127N_2345_3680_13.tif",
+      "label": "spacenet/SN7_buildings/train/L15-0586E-1127N_2345_3680_13/labels_match/global_monthly_2018_01_mosaic_L15-0586E-1127N_2345_3680_13_Buildings.geojson",
+      "centre": [
+        -76.92626953125304,
+        17.957851281299053
+      ],
+      "bounds_wgs84": [
+        -76.94824218749999,
+        17.93696946704195,
+        -76.9042968750061,
+        17.978733095556155
+      ],
+      "width": 1024,
+      "height": 1023,
+      "crs": "EPSG:3857",
+      "transform": [
+        4.77731426716,
+        0.0,
+        -8565839.13774999,
+        0.0,
+        -4.77731426716,
+        2035059.4410645321,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "month": [
+        "2018",
+        "01"
+      ],
+      "image_sha256": "440c8dacca926874a6cf330c6c65f21ff89752999edbc967079b8d712060386b",
+      "valid_pixels": 262144,
+      "excluded_pixels": 0,
+      "building_polygons": 6609,
+      "models": {
+        "existing": {
+          "pixels": 262144,
+          "pixel_accuracy": 0.9513359069824219,
+          "balanced_accuracy": 0.4962094770369418,
+          "macro_f1": 0.48870290504689984,
+          "mean_iou": 0.4762537831689001,
+          "class_iou": {
+            "nonbuilding": 0.9513331222413391,
+            "building": 0.0011744440964610084
+          },
+          "class_recall": {
+            "nonbuilding": 0.9909910625936361,
+            "building": 0.0014278914802475012
+          },
+          "class_precision": {
+            "nonbuilding": 0.9596324202846126,
+            "building": 0.006573181419807186
+          },
+          "class_f1": {
+            "nonbuilding": 0.9750596773026837,
+            "building": 0.0023461327911159773
+          },
+          "class_support": {
+            "nonbuilding": 251639,
+            "building": 10505
+          },
+          "majority_class": "nonbuilding",
+          "majority_baseline_accuracy": 0.9599266052246094,
+          "confusion_matrix": [
+            [
+              249372,
+              2267
+            ],
+            [
+              10490,
+              15
+            ]
+          ]
+        },
+        "constant_nonbuilding": {
+          "pixels": 262144,
+          "pixel_accuracy": 0.9599266052246094,
+          "balanced_accuracy": 0.5,
+          "macro_f1": 0.48977681238966647,
+          "mean_iou": 0.4799633026123047,
+          "class_iou": {
+            "nonbuilding": 0.9599266052246094,
+            "building": 0.0
+          },
+          "class_recall": {
+            "nonbuilding": 1.0,
+            "building": 0.0
+          },
+          "class_precision": {
+            "nonbuilding": 0.9599266052246094,
+            "building": null
+          },
+          "class_f1": {
+            "nonbuilding": 0.9795536247793329,
+            "building": 0.0
+          },
+          "class_support": {
+            "nonbuilding": 251639,
+            "building": 10505
+          },
+          "majority_class": "nonbuilding",
+          "majority_baseline_accuracy": 0.9599266052246094,
+          "confusion_matrix": [
+            [
+              251639,
+              0
+            ],
+            [
+              10505,
+              0
+            ]
+          ]
+        },
+        "rgb_heuristic": {
+          "pixels": 262144,
+          "pixel_accuracy": 0.960174560546875,
+          "balanced_accuracy": 0.504051562468593,
+          "macro_f1": 0.4979419854979228,
+          "mean_iou": 0.4841658680375008,
+          "class_iou": {
+            "nonbuilding": 0.9601614909676484,
+            "building": 0.008170245107353221
+          },
+          "class_recall": {
+            "nonbuilding": 0.9999165471171003,
+            "building": 0.008186577820085673
+          },
+          "class_precision": {
+            "nonbuilding": 0.9602384396096735,
+            "building": 0.8037383177570093
+          },
+          "class_f1": {
+            "nonbuilding": 0.9796759046558531,
+            "building": 0.01620806633999246
+          },
+          "class_support": {
+            "nonbuilding": 251639,
+            "building": 10505
+          },
+          "majority_class": "nonbuilding",
+          "majority_baseline_accuracy": 0.9599266052246094,
+          "confusion_matrix": [
+            [
+              251618,
+              21
+            ],
+            [
+              10419,
+              86
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "aoi": "L15-0506E-1204N_2027_3374_13",
+      "image": "spacenet/SN7_buildings/train/L15-0506E-1204N_2027_3374_13/images_masked/global_monthly_2018_01_mosaic_L15-0506E-1204N_2027_3374_13.tif",
+      "label": "spacenet/SN7_buildings/train/L15-0506E-1204N_2027_3374_13/labels_match/global_monthly_2018_01_mosaic_L15-0506E-1204N_2027_3374_13_Buildings.geojson",
+      "centre": [
+        -90.90087890625307,
+        30.202111847343367
+      ],
+      "bounds_wgs84": [
+        -90.92285156250001,
+        30.18312184220076,
+        -90.87890625000614,
+        30.221101852485972
+      ],
+      "width": 1024,
+      "height": 1024,
+      "crs": "EPSG:3857",
+      "transform": [
+        4.77731426716,
+        0.0,
+        -10121485.537409902,
+        0.0,
+        -4.77731426716,
+        3532002.2030014223,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "month": [
+        "2018",
+        "01"
+      ],
+      "image_sha256": "1138a94e2bba53b58e83fc753a38f501097e6c924137e996420d845892e821ff",
+      "valid_pixels": 262144,
+      "excluded_pixels": 0,
+      "building_polygons": 2273,
+      "models": {
+        "existing": {
+          "pixels": 262144,
+          "pixel_accuracy": 0.957489013671875,
+          "balanced_accuracy": 0.5205457756714271,
+          "macro_f1": 0.5265621429453876,
+          "mean_iou": 0.4981559132058046,
+          "class_iou": {
+            "nonbuilding": 0.9574157505168269,
+            "building": 0.03889607589478224
+          },
+          "class_recall": {
+            "nonbuilding": 0.9874202434766159,
+            "building": 0.05367130786623825
+          },
+          "class_precision": {
+            "nonbuilding": 0.9692380300269632,
+            "building": 0.12379906670326654
+          },
+          "class_f1": {
+            "nonbuilding": 0.9782446577984625,
+            "building": 0.0748796280923128
+          },
+          "class_support": {
+            "nonbuilding": 253741,
+            "building": 8403
+          },
+          "majority_class": "nonbuilding",
+          "majority_baseline_accuracy": 0.9679450988769531,
+          "confusion_matrix": [
+            [
+              250549,
+              3192
+            ],
+            [
+              7952,
+              451
+            ]
+          ]
+        },
+        "constant_nonbuilding": {
+          "pixels": 262144,
+          "pixel_accuracy": 0.9679450988769531,
+          "balanced_accuracy": 0.5,
+          "macro_f1": 0.49185574304350776,
+          "mean_iou": 0.48397254943847656,
+          "class_iou": {
+            "nonbuilding": 0.9679450988769531,
+            "building": 0.0
+          },
+          "class_recall": {
+            "nonbuilding": 1.0,
+            "building": 0.0
+          },
+          "class_precision": {
+            "nonbuilding": 0.9679450988769531,
+            "building": null
+          },
+          "class_f1": {
+            "nonbuilding": 0.9837114860870155,
+            "building": 0.0
+          },
+          "class_support": {
+            "nonbuilding": 253741,
+            "building": 8403
+          },
+          "majority_class": "nonbuilding",
+          "majority_baseline_accuracy": 0.9679450988769531,
+          "confusion_matrix": [
+            [
+              253741,
+              0
+            ],
+            [
+              8403,
+              0
+            ]
+          ]
+        },
+        "rgb_heuristic": {
+          "pixels": 262144,
+          "pixel_accuracy": 0.9688758850097656,
+          "balanced_accuracy": 0.5161295215712088,
+          "macro_f1": 0.5233412193318833,
+          "mean_iou": 0.5005527238996874,
+          "class_iou": {
+            "nonbuilding": 0.9688435571576953,
+            "building": 0.032261890641679516
+          },
+          "class_recall": {
+            "nonbuilding": 0.9998896512585668,
+            "building": 0.032369391883851004
+          },
+          "class_precision": {
+            "nonbuilding": 0.9689471593773392,
+            "building": 0.9066666666666666
+          },
+          "class_f1": {
+            "nonbuilding": 0.9841752572320762,
+            "building": 0.06250718143169022
+          },
+          "class_support": {
+            "nonbuilding": 253741,
+            "building": 8403
+          },
+          "majority_class": "nonbuilding",
+          "majority_baseline_accuracy": 0.9679450988769531,
+          "confusion_matrix": [
+            [
+              253713,
+              28
+            ],
+            [
+              8131,
+              272
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "aoi": "L15-0924E-1108N_3699_3757_13",
+      "image": "spacenet/SN7_buildings/train/L15-0924E-1108N_3699_3757_13/images_masked/global_monthly_2018_01_mosaic_L15-0924E-1108N_3699_3757_13.tif",
+      "label": "spacenet/SN7_buildings/train/L15-0924E-1108N_3699_3757_13/labels_match/global_monthly_2018_01_mosaic_L15-0924E-1108N_3699_3757_13_Buildings.geojson",
+      "centre": [
+        -17.42431640625305,
+        14.71113372402156
+      ],
+      "bounds_wgs84": [
+        -17.4462890625,
+        14.689881366624665,
+        -17.4023437500061,
+        14.732386081418454
+      ],
+      "width": 1024,
+      "height": 1024,
+      "crs": "EPSG:3857",
+      "transform": [
+        4.77731426716,
+        0.0,
+        -1942112.014669758,
+        0.0,
+        -4.77731426716,
+        1658377.7656751834,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "month": [
+        "2018",
+        "01"
+      ],
+      "image_sha256": "2d5c6cae8d9bd77b3f3ca653543c823bcb1366ceb3ecb15a16eeb7236af0899b",
+      "valid_pixels": 262144,
+      "excluded_pixels": 0,
+      "building_polygons": 10268,
+      "models": {
+        "existing": {
+          "pixels": 262144,
+          "pixel_accuracy": 0.8849143981933594,
+          "balanced_accuracy": 0.4995434714260488,
+          "macro_f1": 0.46947192882686156,
+          "mean_iou": 0.4424571990966797,
+          "class_iou": {
+            "nonbuilding": 0.8849143981933594,
+            "building": 0.0
+          },
+          "class_recall": {
+            "nonbuilding": 0.9990869428520976,
+            "building": 0.0
+          },
+          "class_precision": {
+            "nonbuilding": 0.8856306216880717,
+            "building": 0.0
+          },
+          "class_f1": {
+            "nonbuilding": 0.9389438576537231,
+            "building": 0.0
+          },
+          "class_support": {
+            "nonbuilding": 232187,
+            "building": 29957
+          },
+          "majority_class": "nonbuilding",
+          "majority_baseline_accuracy": 0.8857231140136719,
+          "confusion_matrix": [
+            [
+              231975,
+              212
+            ],
+            [
+              29957,
+              0
+            ]
+          ]
+        },
+        "constant_nonbuilding": {
+          "pixels": 262144,
+          "pixel_accuracy": 0.8857231140136719,
+          "balanced_accuracy": 0.5,
+          "macro_f1": 0.4696994523912116,
+          "mean_iou": 0.44286155700683594,
+          "class_iou": {
+            "nonbuilding": 0.8857231140136719,
+            "building": 0.0
+          },
+          "class_recall": {
+            "nonbuilding": 1.0,
+            "building": 0.0
+          },
+          "class_precision": {
+            "nonbuilding": 0.8857231140136719,
+            "building": null
+          },
+          "class_f1": {
+            "nonbuilding": 0.9393989047824232,
+            "building": 0.0
+          },
+          "class_support": {
+            "nonbuilding": 232187,
+            "building": 29957
+          },
+          "majority_class": "nonbuilding",
+          "majority_baseline_accuracy": 0.8857231140136719,
+          "confusion_matrix": [
+            [
+              232187,
+              0
+            ],
+            [
+              29957,
+              0
+            ]
+          ]
+        },
+        "rgb_heuristic": {
+          "pixels": 262144,
+          "pixel_accuracy": 0.8835830688476562,
+          "balanced_accuracy": 0.5159748370822365,
+          "macro_f1": 0.5048950016591767,
+          "mean_iou": 0.46017141840900877,
+          "class_iou": {
+            "nonbuilding": 0.8830557705719607,
+            "building": 0.03728706624605678
+          },
+          "class_recall": {
+            "nonbuilding": 0.9924931197698407,
+            "building": 0.039456554394632304
+          },
+          "class_precision": {
+            "nonbuilding": 0.8889934765584313,
+            "building": 0.4041025641025641
+          },
+          "class_f1": {
+            "nonbuilding": 0.9378965661794931,
+            "building": 0.07189343713886016
+          },
+          "class_support": {
+            "nonbuilding": 232187,
+            "building": 29957
+          },
+          "majority_class": "nonbuilding",
+          "majority_baseline_accuracy": 0.8857231140136719,
+          "confusion_matrix": [
+            [
+              230444,
+              1743
+            ],
+            [
+              28775,
+              1182
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "aoi": "L15-1049E-1370N_4196_2710_13",
+      "image": "spacenet/SN7_buildings/train/L15-1049E-1370N_4196_2710_13/images_masked/global_monthly_2018_01_mosaic_L15-1049E-1370N_4196_2710_13.tif",
+      "label": "spacenet/SN7_buildings/train/L15-1049E-1370N_4196_2710_13/labels_match/global_monthly_2018_01_mosaic_L15-1049E-1370N_4196_2710_13_Buildings.geojson",
+      "centre": [
+        4.416503906246947,
+        51.876488924411575
+      ],
+      "bounds_wgs84": [
+        4.394531249999999,
+        51.862923913606224,
+        4.4384765624938955,
+        51.890053935216926
+      ],
+      "width": 1024,
+      "height": 1024,
+      "crs": "EPSG:3857",
+      "transform": [
+        4.77731426716,
+        0.0,
+        489196.9810251279,
+        0.0,
+        -4.77731426716,
+        6780270.157008276,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "month": [
+        "2018",
+        "01"
+      ],
+      "image_sha256": "5be7c72e11f39fef65a8c93bccddf159a74e32bd49d64b062a0cf1cc22fdead8",
+      "valid_pixels": 262144,
+      "excluded_pixels": 0,
+      "building_polygons": 698,
+      "models": {
+        "existing": {
+          "pixels": 262144,
+          "pixel_accuracy": 0.9326515197753906,
+          "balanced_accuracy": 0.5770323254555132,
+          "macro_f1": 0.6130843029625209,
+          "mean_iou": 0.54111198131325,
+          "class_iou": {
+            "nonbuilding": 0.9318389770634586,
+            "building": 0.1503849855630414
+          },
+          "class_recall": {
+            "nonbuilding": 0.9956603524519834,
+            "building": 0.158404298459043
+          },
+          "class_precision": {
+            "nonbuilding": 0.9356390546077599,
+            "building": 0.7481446013885564
+          },
+          "class_f1": {
+            "nonbuilding": 0.9647170267575037,
+            "building": 0.2614515791675382
+          },
+          "class_support": {
+            "nonbuilding": 242416,
+            "building": 19728
+          },
+          "majority_class": "nonbuilding",
+          "majority_baseline_accuracy": 0.92474365234375,
+          "confusion_matrix": [
+            [
+              241364,
+              1052
+            ],
+            [
+              16603,
+              3125
+            ]
+          ]
+        },
+        "constant_nonbuilding": {
+          "pixels": 262144,
+          "pixel_accuracy": 0.92474365234375,
+          "balanced_accuracy": 0.5,
+          "macro_f1": 0.4804502933248771,
+          "mean_iou": 0.462371826171875,
+          "class_iou": {
+            "nonbuilding": 0.92474365234375,
+            "building": 0.0
+          },
+          "class_recall": {
+            "nonbuilding": 1.0,
+            "building": 0.0
+          },
+          "class_precision": {
+            "nonbuilding": 0.92474365234375,
+            "building": null
+          },
+          "class_f1": {
+            "nonbuilding": 0.9609005866497542,
+            "building": 0.0
+          },
+          "class_support": {
+            "nonbuilding": 242416,
+            "building": 19728
+          },
+          "majority_class": "nonbuilding",
+          "majority_baseline_accuracy": 0.92474365234375,
+          "confusion_matrix": [
+            [
+              242416,
+              0
+            ],
+            [
+              19728,
+              0
+            ]
+          ]
+        },
+        "rgb_heuristic": {
+          "pixels": 262144,
+          "pixel_accuracy": 0.9304771423339844,
+          "balanced_accuracy": 0.5437273381589378,
+          "macro_f1": 0.5622275044094424,
+          "mean_iou": 0.5086961617853721,
+          "class_iou": {
+            "nonbuilding": 0.9300112519633332,
+            "building": 0.08738107160741111
+          },
+          "class_recall": {
+            "nonbuilding": 0.999001716058346,
+            "building": 0.0884529602595296
+          },
+          "class_precision": {
+            "nonbuilding": 0.9308763554315279,
+            "building": 0.8782083543029693
+          },
+          "class_f1": {
+            "nonbuilding": 0.9637366113977472,
+            "building": 0.16071839742113747
+          },
+          "class_support": {
+            "nonbuilding": 242416,
+            "building": 19728
+          },
+          "majority_class": "nonbuilding",
+          "majority_baseline_accuracy": 0.92474365234375,
+          "confusion_matrix": [
+            [
+              242174,
+              242
+            ],
+            [
+              17983,
+              1745
+            ]
+          ]
+        }
+      }
+    }
+  ],
+  "assets": {
+    "spacenet/SN7_buildings/train/L15-1172E-1306N_4688_2967_13/images_masked/global_monthly_2018_01_mosaic_L15-1172E-1306N_4688_2967_13.tif": {
+      "sha256": "3c2a9bb5585667abafbcfb20720cd9bbdd1290be1ee15970b1baa621404707b4",
+      "bytes": 4197767,
+      "path": "qa-output/continuation-20261106T010739/spacenet-data/01d00f6f255360073fbfa9db6c8b4cf412989ff85aab64fffab7e55c9f52750f.tif"
+    },
+    "spacenet/SN7_buildings/train/L15-1172E-1306N_4688_2967_13/labels_match/global_monthly_2018_01_mosaic_L15-1172E-1306N_4688_2967_13_Buildings.geojson": {
+      "sha256": "bf2138ccbfec745f8103e0cd30875ce3b4f097cf552a75c631dbc3d9aec070d9",
+      "bytes": 1182162,
+      "path": "qa-output/continuation-20261106T010739/spacenet-data/9ce869ef41ec32331ad29fa2b7662b177915fec8ce10d5e9d34c149d1ab7cbc0.geojson"
+    },
+    "spacenet/SN7_buildings/train/L15-1669E-1160N_6679_3549_13/images_masked/global_monthly_2017_07_mosaic_L15-1669E-1160N_6679_3549_13.tif": {
+      "sha256": "86fadb9c62c9d5ee23f55f1f8512d64502b1704a0c7e302c7baad6128f117d57",
+      "bytes": 4198313,
+      "path": "qa-output/continuation-20261106T010739/spacenet-data/87a22ad484c958f2301c4364014350db07e716f618f59df09cd8d91048a50432.tif"
+    },
+    "spacenet/SN7_buildings/train/L15-1669E-1160N_6679_3549_13/labels_match/global_monthly_2017_07_mosaic_L15-1669E-1160N_6679_3549_13_Buildings.geojson": {
+      "sha256": "3376410ba4ab555e9301bf9bb690fd9c3db3a582b2a3e89f150392af25fda809",
+      "bytes": 2101946,
+      "path": "qa-output/continuation-20261106T010739/spacenet-data/b0ae88301087c2790c95f2b182810e3c3bb7749da1138f9f42f4373fda2646e2.geojson"
+    },
+    "spacenet/SN7_buildings/train/L15-1615E-1206N_6460_3366_13/images_masked/global_monthly_2017_07_mosaic_L15-1615E-1206N_6460_3366_13.tif": {
+      "sha256": "30f2059cf2e90d38143ee823e67c496207de861f62c13297b269bd7c23ae7161",
+      "bytes": 3527676,
+      "path": "qa-output/continuation-20261106T010739/spacenet-data/8deaedab140503299e5f232b4abaafabb9be65bc53f105499db6ab1058ffd0bb.tif"
+    },
+    "spacenet/SN7_buildings/train/L15-1615E-1206N_6460_3366_13/labels_match/global_monthly_2017_07_mosaic_L15-1615E-1206N_6460_3366_13_Buildings.geojson": {
+      "sha256": "70f92748a2336c9a4d14c36647422b220fdbfa70e1668a1a83e6e91f04179796",
+      "bytes": 1553540,
+      "path": "qa-output/continuation-20261106T010739/spacenet-data/239f31d544ae92e11f35074f7e31731dadc1429b1b3451f29cff4348b675116a.geojson"
+    },
+    "spacenet/SN7_buildings/train/L15-0977E-1187N_3911_3441_13/images_masked/global_monthly_2018_01_mosaic_L15-0977E-1187N_3911_3441_13.tif": {
+      "sha256": "6e5199a901072efe5604286e4f551f4d644f3a1c8db09c61d725e0c050906f1b",
+      "bytes": 4197767,
+      "path": "qa-output/continuation-20261106T010739/spacenet-data/16bba4047c46378d674ffd5b9b8c6b87a1c864c5e1a9c5676360d249c510fcab.tif"
+    },
+    "spacenet/SN7_buildings/train/L15-0977E-1187N_3911_3441_13/labels_match/global_monthly_2018_01_mosaic_L15-0977E-1187N_3911_3441_13_Buildings.geojson": {
+      "sha256": "34a36cd32f3da5296b2f523f734a169ccfd50d9e448a778cfa60c5a9d234295a",
+      "bytes": 1441710,
+      "path": "qa-output/continuation-20261106T010739/spacenet-data/6fe4eb364edbb7a7ac4492163d22cb7fe485d0580609d8d08837bdf01aebddb1.geojson"
+    },
+    "spacenet/SN7_buildings/train/L15-0586E-1127N_2345_3680_13/images_masked/global_monthly_2018_01_mosaic_L15-0586E-1127N_2345_3680_13.tif": {
+      "sha256": "440c8dacca926874a6cf330c6c65f21ff89752999edbc967079b8d712060386b",
+      "bytes": 4193671,
+      "path": "qa-output/continuation-20261106T010739/spacenet-data/effc464dc2cbaef4b4aa4a80958cdc1cdb71dc25544040b9d49df3a6e1a6825d.tif"
+    },
+    "spacenet/SN7_buildings/train/L15-0586E-1127N_2345_3680_13/labels_match/global_monthly_2018_01_mosaic_L15-0586E-1127N_2345_3680_13_Buildings.geojson": {
+      "sha256": "db1029c3a2c4f65724c255b1e077a4f9a0ed17208d83cffb43de5a8d54598079",
+      "bytes": 2840291,
+      "path": "qa-output/continuation-20261106T010739/spacenet-data/1048baeece4e612f4c2644d68d5eb9b56026c95b0b5b48d278067b530fac8515.geojson"
+    },
+    "spacenet/SN7_buildings/train/L15-0506E-1204N_2027_3374_13/images_masked/global_monthly_2018_01_mosaic_L15-0506E-1204N_2027_3374_13.tif": {
+      "sha256": "1138a94e2bba53b58e83fc753a38f501097e6c924137e996420d845892e821ff",
+      "bytes": 4197767,
+      "path": "qa-output/continuation-20261106T010739/spacenet-data/34bae79b7c4a2f8bdbbb6dd27587d27023994e1d136c1416862a8c2acb11309d.tif"
+    },
+    "spacenet/SN7_buildings/train/L15-0506E-1204N_2027_3374_13/labels_match/global_monthly_2018_01_mosaic_L15-0506E-1204N_2027_3374_13_Buildings.geojson": {
+      "sha256": "b000f5f92173b1494d956f82b425c8ef38dafe2b8c906355b2b0c98a5e806396",
+      "bytes": 1027292,
+      "path": "qa-output/continuation-20261106T010739/spacenet-data/6f1532f6ba5b810c2869ec3fc0987dbc60ef9645fc1ace7637c3b30c476fb0a7.geojson"
+    },
+    "spacenet/SN7_buildings/train/L15-0924E-1108N_3699_3757_13/images_masked/global_monthly_2018_01_mosaic_L15-0924E-1108N_3699_3757_13.tif": {
+      "sha256": "2d5c6cae8d9bd77b3f3ca653543c823bcb1366ceb3ecb15a16eeb7236af0899b",
+      "bytes": 4197767,
+      "path": "qa-output/continuation-20261106T010739/spacenet-data/bbea600b3e62b615a92be60acc377bb3735180e9a6e8a3e01ed6a340af5ec39c.tif"
+    },
+    "spacenet/SN7_buildings/train/L15-0924E-1108N_3699_3757_13/labels_match/global_monthly_2018_01_mosaic_L15-0924E-1108N_3699_3757_13_Buildings.geojson": {
+      "sha256": "7db5c77131459717f827f1757226c1d8e2838fd0d65e83f88452b6ee83c23c3e",
+      "bytes": 4501248,
+      "path": "qa-output/continuation-20261106T010739/spacenet-data/df07bdb5809dce7413a6218e98db621759f3b18def8fbbd8cec5d27430da4a8c.geojson"
+    },
+    "spacenet/SN7_buildings/train/L15-1049E-1370N_4196_2710_13/images_masked/global_monthly_2018_01_mosaic_L15-1049E-1370N_4196_2710_13.tif": {
+      "sha256": "5be7c72e11f39fef65a8c93bccddf159a74e32bd49d64b062a0cf1cc22fdead8",
+      "bytes": 4197767,
+      "path": "qa-output/continuation-20261106T010739/spacenet-data/642c5dc1798d5510dbb9777016588b724419f9a51cad66fcaca73bdbac3c1fe4.tif"
+    },
+    "spacenet/SN7_buildings/train/L15-1049E-1370N_4196_2710_13/labels_match/global_monthly_2018_01_mosaic_L15-1049E-1370N_4196_2710_13_Buildings.geojson": {
+      "sha256": "fd6bdc8652c8712287bea9d0ce231150f23fc0fbe068ab7b03ea1dd9c24bc6b1",
+      "bytes": 305361,
+      "path": "qa-output/continuation-20261106T010739/spacenet-data/1f8bd708f79cb2272b8c88bf685924d5678c7c739c022e734c66906bb1367693.geojson"
+    }
+  },
+  "asset_duplicate_hashes": false,
+  "inference_seconds": [
+    0.13450762501452118,
+    0.08084770798450336,
+    0.08016041599330492,
+    0.08012225001584738,
+    0.07959720797953196,
+    0.08937241602689028,
+    0.08005283298552968,
+    0.08215324999764562
+  ],
+  "median_inference_ms": 80.50406198890414,
+  "peak_process_rss_mib": 328.34375,
+  "limitations": [
+    "Only building/nonbuilding ground truth, not all five original classes or Sentinel-2 accuracy.",
+    "Planet monthly mosaics ~4m; production training aerial25\u201350cm; no six-band candidate comparison because SWIR/NIR absent.",
+    "Human polygon labels can omit or misalign small/occluded structures; no object-count validation.",
+    "Original model upstream membership unknown; geographic exclusions do not establish upstream independence.",
+    "Public train nomenclature belongs to SpaceNet; no SpaceNet data trained/tuned this application model.",
+    "One fixed observation per eight geographically independent regions, not a temporal holdout."
+  ],
+  "production_model_replaced": false
+}

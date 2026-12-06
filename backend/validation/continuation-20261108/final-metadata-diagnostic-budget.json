@@ -1,0 +1,5 @@
+{
+  "at": "2026-11-08T05:15:26.562210+00:00",
+  "cap": "One additional anonymous PlanetaryComputer metadata query for exact53UNPtile/date without a location filter,30s no retry; no pixel reads or model scores.",
+  "purpose": "Distinguish absence at frozen crop from global product absence; keep manifest and exact identity fixed."
+}

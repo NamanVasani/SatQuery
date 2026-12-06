@@ -1,0 +1,65 @@
+ M .gitignore
+ M README.md
+ M app/globals.css
+ M app/layout.tsx
+ M app/page.tsx
+ M backend/app/cdse.py
+ M backend/app/config.py
+ M backend/app/main.py
+ M backend/app/models.py
+ M backend/requirements.txt
+ M backend/tests/test_api.py
+ M components/aoi-map.tsx
+ M components/ui/breadcrumb.tsx
+ M components/ui/button-group.tsx
+ M components/ui/carousel.tsx
+ M components/ui/chart.tsx
+ M components/ui/field.tsx
+ M components/ui/input-group.tsx
+ M components/ui/input-otp.tsx
+ M components/ui/item.tsx
+ M components/ui/label.tsx
+ M components/ui/pagination.tsx
+ M components/ui/spinner.tsx
+ M hooks/use-mobile.ts
+ M package-lock.json
+ M package.json
+ M vite.config.ts
+?? app/analysis/
+?? app/change/
+?? app/explore/
+?? app/landcover/
+?? app/query/
+?? app/radar/
+?? app/reports/
+?? app/shadcn-theme.css
+?? app/uploads/
+?? backend/app/api_docs.py
+?? backend/app/assistant.py
+?? backend/app/infrastructure.py
+?? backend/app/landcover.py
+?? backend/app/landcover_metrics.py
+?? backend/app/request_limits.py
+?? backend/constraints.txt
+?? backend/run.py
+?? backend/test_local_port.py
+?? backend/tests/test_assistant.py
+?? backend/tests/test_audit_regressions.py
+?? backend/tests/test_cdse.py
+?? backend/tests/test_completion_regressions.py
+?? backend/tests/test_infrastructure.py
+?? backend/tests/test_landcover.py
+?? backend/validation/
+?? components/analysis-workspace.tsx
+?? components/earth-globe.tsx
+?? components/evidence-panel.tsx
+?? components/explore-map.tsx
+?? components/module-shell.tsx
+?? components/observation-settings.tsx
+?? components/place-picker.tsx
+?? components/satquery-provider.tsx
+?? lib/earth-texture.ts
+?? lib/geography.ts
+?? lib/modules.ts
+?? public/data/
+?? scripts/

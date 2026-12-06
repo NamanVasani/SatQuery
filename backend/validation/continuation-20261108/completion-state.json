@@ -1,0 +1,37 @@
+{
+  "at": "2026-11-08T05:18:34.078421+00:00",
+  "status": "blocked_final_input_geometry",
+  "overall": "incomplete",
+  "development_acquisitions": 176,
+  "development_full_audit": "passed",
+  "development_training": "completed_60_epochs_cpu",
+  "selected_epoch": 60,
+  "development_metrics": {
+    "pixel_accuracy": 0.8011543828774568,
+    "mean_iou": 0.6853128168358292,
+    "balanced_accuracy": 0.8006289259965301,
+    "macro_f1": 0.8024253531403689
+  },
+  "development_gates": {
+    "support": true,
+    "accuracy": true,
+    "mean_iou": true,
+    "balanced_accuracy": true,
+    "every_class_iou": true
+  },
+  "final_frozen_samples": 48,
+  "final_cached_audited": 47,
+  "missing_final": [
+    "dw_134.9802838866_48.6065214317-20191002"
+  ],
+  "final_blocker_proof": "final-input-blocker-proof.json",
+  "candidate_final_evaluated": false,
+  "final_labels_opened_for_acquisition": true,
+  "historical_final_tests_reused": false,
+  "dataset_or_final_results_assembled": false,
+  "background_acquisition_running": false,
+  "background_training_running": false,
+  "production_model_changed": false,
+  "application_verification": "passed_with_bounded_evidence",
+  "current_report": "REPORT.md"
+}

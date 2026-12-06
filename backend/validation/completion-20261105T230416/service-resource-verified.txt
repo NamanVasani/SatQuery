@@ -1,0 +1,8 @@
+Captured 2026-11-05T19:15:36.591928+00:00
+RSS in KiB, CPU snapshot only; includes API supervisor children, not a leak/throughput benchmark.
+  PID  PPID    RSS  %CPU     ELAPSED COMM
+  892   864  18976   0.0 02-15:07:44 /Applications/Ollama.app/Contents/Resources/ollama
+28081 28061 302160   0.0    01:00:18 node
+29813 20684  17920   0.0       33:29 /opt/homebrew/Cellar/python@3.11/3.11.15_3/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python
+29821 29813   7376   0.0       33:29 /opt/homebrew/Cellar/python@3.11/3.11.15_3/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python
+30833 29813 236128   0.1       09:18 /opt/homebrew/Cellar/python@3.11/3.11.15_3/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python

@@ -1,0 +1,6 @@
+
+> sites-project@0.1.0 lint
+> oxlint
+
+Found 0 warnings and 0 errors.
+Finished in 657ms on 88 files with 208 rules using 10 threads.

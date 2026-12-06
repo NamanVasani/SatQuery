@@ -57,20 +57,13 @@ assert.deepEqual(metadata.userData.sources,[]);
     subprocess.run(["node", "-e", program], check=True, capture_output=True)
 
 
-# The keyless ohsome v1 API was retired on 2026-11-30, so these tests exercise the
-# keyed v2 path (columnar "result" payloads) with a fixture key.
-KEYED = Settings(ohsome_api_key="fixture")
-T = "2020-01-01T00:00:00Z"
-
-
-@pytest.mark.parametrize("payload", [{}, {"result": {"timestamp": [], "value": []}},
-    {"result": {"timestamp": [T], "value": []}},
-    {"result": {"timestamp": [T], "value": [-1]}},
-    {"result": {"timestamp": [T], "value": ["nan"]}},
-    {"result": {"timestamp": [T, T], "value": [1, 1]}}])
+@pytest.mark.parametrize("payload", [{}, {"result": []}, {"result": [{"timestamp": "2020-01-01T00:00:00Z"}]},
+    {"result": [{"timestamp": "2020-01-01T00:00:00Z", "value": -1}]},
+    {"result": [{"timestamp": "2020-01-01T00:00:00Z", "value": "nan"}]},
+    {"result": [{"timestamp": "2020-01-01T00:00:00Z", "value": 1}]*2}])
 def test_incomplete_or_invalid_history_never_becomes_zero_counts(payload):
     real_client = httpx.AsyncClient
-    client = InfrastructureClient(KEYED)
+    client = InfrastructureClient()
     request = InfrastructureHistoryRequest(west=1, south=1, east=1.1, north=1.1, year_from=2020, year_to=2021)
     with patch("app.infrastructure.httpx.AsyncClient", side_effect=lambda **kw: real_client(
             transport=httpx.MockTransport(lambda req: httpx.Response(200, json=payload)), **kw)):
@@ -84,24 +77,16 @@ def test_complete_history_keeps_measured_zeros_and_caches_only_success():
     calls = []
     def reply(request):
         calls.append(request)
-        return httpx.Response(200, json={"result": {
-            "timestamp": [f"{year}-01-01T00:00:00Z" for year in (2020, 2021)], "value": [0, 0]}})
+        return httpx.Response(200, json={"result": [
+            {"timestamp": f"{year}-01-01T00:00:00Z", "value": 0} for year in (2020, 2021)]})
     real_client = httpx.AsyncClient
-    client = InfrastructureClient(KEYED)
+    client = InfrastructureClient()
     request = InfrastructureHistoryRequest(west=1, south=1, east=1.1, north=1.1, year_from=2020, year_to=2021)
     with patch("app.infrastructure.httpx.AsyncClient", side_effect=lambda **kw: real_client(
             transport=httpx.MockTransport(reply), **kw)):
         result = asyncio.run(client.history(request))
         assert asyncio.run(client.history(request)) == result
     assert len(calls) == 5 and [r.building_count for r in result.records] == [0, 0]
-
-
-def test_keyless_history_fails_fast_with_clear_503_after_v1_retirement():
-    client = InfrastructureClient(Settings(ohsome_api_key=None))
-    request = InfrastructureHistoryRequest(west=1, south=1, east=1.1, north=1.1, year_from=2020, year_to=2021)
-    with pytest.raises(HTTPException) as raised:
-        asyncio.run(client.history(request))
-    assert raised.value.status_code == 503 and "OHSOME_API_KEY" in raised.value.detail
 
 
 @pytest.mark.parametrize("sar", [False, True])

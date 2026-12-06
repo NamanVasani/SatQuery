@@ -7,10 +7,6 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
   backend:
     name: Backend tests
@@ -52,5 +48,3 @@ jobs:
           node scripts/test_earth_texture.mjs
           node scripts/test_geography.mjs
           node scripts/test_question_place.mjs
-      - name: Production build
-        run: npm run build

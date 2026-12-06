@@ -1,0 +1,148 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "stac_version": "1.0.0",
+      "stac_extensions": [
+        "https://stac-extensions.github.io/eo/v1.0.0/schema.json",
+        "https://stac-extensions.github.io/projection/v1.0.0/schema.json"
+      ],
+      "id": "S2A_MSIL2A_20190506T172901_N0500_R055_T13RFP_20221212T061013.SAFE",
+      "type": "Feature",
+      "geometry": {
+        "type": "MultiPolygon",
+        "crs": {
+          "type": "name",
+          "properties": {
+            "name": "urn:ogc:def:crs:OGC::CRS84"
+          }
+        },
+        "coordinates": [
+          [
+            [
+              [
+                -103.95546852379886,
+                30.728857772644744
+              ],
+              [
+                -102.8091273085574,
+                30.71456836429838
+              ],
+              [
+                -102.83097135832864,
+                29.72443713252784
+              ],
+              [
+                -103.96589073448669,
+                29.738172542015683
+              ],
+              [
+                -103.95546852379886,
+                30.728857772644744
+              ]
+            ]
+          ]
+        ]
+      },
+      "bbox": [
+        -103.96589073448669,
+        29.72443713252784,
+        -102.8091273085574,
+        30.728857772644744
+      ],
+      "properties": {
+        "datetime": "2019-05-06T17:45:39.534Z",
+        "platform": "sentinel-2a",
+        "instruments": [
+          "msi"
+        ],
+        "constellation": "sentinel-2",
+        "gsd": 10,
+        "eo:cloud_cover": 0.21,
+        "proj:epsg": 32613,
+        "proj:bbox": [
+          600000.0,
+          3290220.0,
+          709800.0,
+          3400020.0
+        ],
+        "proj:geometry": {
+          "type": "MultiPolygon",
+          "crs": {
+            "type": "name",
+            "properties": {
+              "name": "urn:ogc:def:crs:EPSG::32613"
+            }
+          },
+          "coordinates": [
+            [
+              [
+                [
+                  600001.0000001811,
+                  3400018.9999582646
+                ],
+                [
+                  709799.0000310296,
+                  3400018.9999578195
+                ],
+                [
+                  709799.0000278756,
+                  3290220.9999546213
+                ],
+                [
+                  600001.0000001638,
+                  3290220.9999550306
+                ],
+                [
+                  600001.0000001811,
+                  3400018.9999582646
+                ]
+              ]
+            ]
+          ]
+        }
+      },
+      "assets": {
+        "data": {
+          "href": "s3://eodata/Sentinel-2/MSI/L2A_N0500/2019/05/06/S2A_MSIL2A_20190506T172901_N0500_R055_T13RFP_20221212T061013.SAFE",
+          "title": "s3",
+          "type": "inode/directory"
+        }
+      },
+      "collection": "sentinel-2-l2a",
+      "links": [
+        {
+          "href": "https://sh.dataspace.copernicus.eu/catalog/v1/",
+          "rel": "root",
+          "type": "application/json"
+        },
+        {
+          "href": "https://sh.dataspace.copernicus.eu/catalog/v1/collections/sentinel-2-l2a/items/S2A_MSIL2A_20190506T172901_N0500_R055_T13RFP_20221212T061013.SAFE",
+          "rel": "self",
+          "type": "application/geo+json"
+        },
+        {
+          "href": "https://sh.dataspace.copernicus.eu/catalog/v1/collections/sentinel-2-l2a",
+          "rel": "parent",
+          "type": "application/json"
+        },
+        {
+          "href": "https://sh.dataspace.copernicus.eu/catalog/v1/collections/sentinel-2-l2a",
+          "rel": "collection",
+          "type": "application/json"
+        }
+      ]
+    }
+  ],
+  "links": [
+    {
+      "href": "https://sh.dataspace.copernicus.eu/catalog/v1/search",
+      "rel": "self",
+      "type": "application/geo+json"
+    }
+  ],
+  "context": {
+    "limit": 20,
+    "returned": 1
+  }
+}

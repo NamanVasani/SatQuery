@@ -1,0 +1,160 @@
+{
+  "at": "2026-11-05T20:00:54.261452+00:00",
+  "checks": [
+    {
+      "name": "spacenet7",
+      "url": "https://spacenet-dataset.s3.amazonaws.com/",
+      "status": 200,
+      "bytes": 617,
+      "prefixes": [
+        "spacenet/SN7_buildings/csvs/",
+        "spacenet/SN7_buildings/tarballs/",
+        "spacenet/SN7_buildings/test_public/",
+        "spacenet/SN7_buildings/train/"
+      ],
+      "files": []
+    },
+    {
+      "name": "geofabrik",
+      "url": "https://download.geofabrik.de/index-v1-nogeom.json",
+      "status": 200,
+      "bytes": 512426,
+      "features": [
+        {
+          "type": "Feature",
+          "properties": {
+            "id": "central-zone",
+            "parent": "india",
+            "name": "Central Zone",
+            "urls": {
+              "pbf": "https://download.geofabrik.de/asia/india/central-zone-latest.osm.pbf",
+              "shp": "https://download.geofabrik.de/asia/india/central-zone-latest-free.shp.zip",
+              "pbf-internal": "https://osm-internal.download.geofabrik.de/asia/india/central-zone-latest-internal.osm.pbf",
+              "history": "https://osm-internal.download.geofabrik.de/asia/india/central-zone-internal.osh.pbf",
+              "taginfo": "https://taginfo.geofabrik.de/asia:india:central-zone",
+              "updates": "https://download.geofabrik.de/asia/india/central-zone-updates"
+            }
+          }
+        },
+        {
+          "type": "Feature",
+          "properties": {
+            "id": "eastern-zone",
+            "parent": "india",
+            "name": "Eastern Zone",
+            "urls": {
+              "pbf": "https://download.geofabrik.de/asia/india/eastern-zone-latest.osm.pbf",
+              "shp": "https://download.geofabrik.de/asia/india/eastern-zone-latest-free.shp.zip",
+              "pbf-internal": "https://osm-internal.download.geofabrik.de/asia/india/eastern-zone-latest-internal.osm.pbf",
+              "history": "https://osm-internal.download.geofabrik.de/asia/india/eastern-zone-internal.osh.pbf",
+              "taginfo": "https://taginfo.geofabrik.de/asia:india:eastern-zone",
+              "updates": "https://download.geofabrik.de/asia/india/eastern-zone-updates"
+            }
+          }
+        },
+        {
+          "type": "Feature",
+          "properties": {
+            "id": "india",
+            "parent": "asia",
+            "iso3166-1:alpha2": [
+              "IN"
+            ],
+            "name": "India",
+            "urls": {
+              "pbf": "https://download.geofabrik.de/asia/india-latest.osm.pbf",
+              "shp": "https://download.geofabrik.de/asia/india-latest-free.shp.zip",
+              "pbf-internal": "https://osm-internal.download.geofabrik.de/asia/india-latest-internal.osm.pbf",
+              "history": "https://osm-internal.download.geofabrik.de/asia/india-internal.osh.pbf",
+              "taginfo": "https://taginfo.geofabrik.de/asia:india",
+              "updates": "https://download.geofabrik.de/asia/india-updates"
+            }
+          }
+        },
+        {
+          "type": "Feature",
+          "properties": {
+            "id": "north-eastern-zone",
+            "parent": "india",
+            "name": "North-Eastern Zone",
+            "urls": {
+              "pbf": "https://download.geofabrik.de/asia/india/north-eastern-zone-latest.osm.pbf",
+              "shp": "https://download.geofabrik.de/asia/india/north-eastern-zone-latest-free.shp.zip",
+              "pbf-internal": "https://osm-internal.download.geofabrik.de/asia/india/north-eastern-zone-latest-internal.osm.pbf",
+              "history": "https://osm-internal.download.geofabrik.de/asia/india/north-eastern-zone-internal.osh.pbf",
+              "taginfo": "https://taginfo.geofabrik.de/asia:india:north-eastern-zone",
+              "updates": "https://download.geofabrik.de/asia/india/north-eastern-zone-updates"
+            }
+          }
+        },
+        {
+          "type": "Feature",
+          "properties": {
+            "id": "northern-zone",
+            "parent": "india",
+            "name": "Northern Zone",
+            "urls": {
+              "pbf": "https://download.geofabrik.de/asia/india/northern-zone-latest.osm.pbf",
+              "shp": "https://download.geofabrik.de/asia/india/northern-zone-latest-free.shp.zip",
+              "pbf-internal": "https://osm-internal.download.geofabrik.de/asia/india/northern-zone-latest-internal.osm.pbf",
+              "history": "https://osm-internal.download.geofabrik.de/asia/india/northern-zone-internal.osh.pbf",
+              "taginfo": "https://taginfo.geofabrik.de/asia:india:northern-zone",
+              "updates": "https://download.geofabrik.de/asia/india/northern-zone-updates"
+            }
+          }
+        },
+        {
+          "type": "Feature",
+          "properties": {
+            "id": "southern-zone",
+            "parent": "india",
+            "name": "Southern Zone",
+            "urls": {
+              "pbf": "https://download.geofabrik.de/asia/india/southern-zone-latest.osm.pbf",
+              "shp": "https://download.geofabrik.de/asia/india/southern-zone-latest-free.shp.zip",
+              "pbf-internal": "https://osm-internal.download.geofabrik.de/asia/india/southern-zone-latest-internal.osm.pbf",
+              "history": "https://osm-internal.download.geofabrik.de/asia/india/southern-zone-internal.osh.pbf",
+              "taginfo": "https://taginfo.geofabrik.de/asia:india:southern-zone",
+              "updates": "https://download.geofabrik.de/asia/india/southern-zone-updates"
+            }
+          }
+        },
+        {
+          "type": "Feature",
+          "properties": {
+            "id": "us/indiana",
+            "parent": "north-america",
+            "iso3166-2": [
+              "US-IN"
+            ],
+            "name": "us/indiana",
+            "urls": {
+              "pbf": "https://download.geofabrik.de/north-america/us/indiana-latest.osm.pbf",
+              "shp": "https://download.geofabrik.de/north-america/us/indiana-latest-free.shp.zip",
+              "pbf-internal": "https://osm-internal.download.geofabrik.de/north-america/us/indiana-latest-internal.osm.pbf",
+              "history": "https://osm-internal.download.geofabrik.de/north-america/us/indiana-internal.osh.pbf",
+              "taginfo": "https://taginfo.geofabrik.de/north-america:us:indiana",
+              "updates": "https://download.geofabrik.de/north-america/us/indiana-updates"
+            }
+          }
+        },
+        {
+          "type": "Feature",
+          "properties": {
+            "id": "western-zone",
+            "parent": "india",
+            "name": "Western Zone",
+            "urls": {
+              "pbf": "https://download.geofabrik.de/asia/india/western-zone-latest.osm.pbf",
+              "shp": "https://download.geofabrik.de/asia/india/western-zone-latest-free.shp.zip",
+              "pbf-internal": "https://osm-internal.download.geofabrik.de/asia/india/western-zone-latest-internal.osm.pbf",
+              "history": "https://osm-internal.download.geofabrik.de/asia/india/western-zone-internal.osh.pbf",
+              "taginfo": "https://taginfo.geofabrik.de/asia:india:western-zone",
+              "updates": "https://download.geofabrik.de/asia/india/western-zone-updates"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

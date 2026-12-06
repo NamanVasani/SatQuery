@@ -2527,14 +2527,3 @@ button {
   border-color: #f59e0b;
   color: #ffffff;
 }
-
-/* Pages with extra panels below the main workspace (GeoTIFF Uploads) scroll as
-   a whole; otherwise the flex column squeezed the workspace to zero height. */
-.module-page:has(> .specialist-panel) {
-  height: auto;
-  min-height: 100%;
-}
-.module-page:has(> .specialist-panel) > .analysis-workspace {
-  flex: none;
-  min-height: 560px;
-}

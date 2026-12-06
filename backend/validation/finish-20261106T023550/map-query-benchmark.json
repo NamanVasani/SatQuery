@@ -1,0 +1,58 @@
+{
+  "query_plan": [
+    [
+      5,
+      0,
+      186,
+      "SCAN feature_bounds VIRTUAL TABLE INDEX 2:D1B0D3B2"
+    ],
+    [
+      13,
+      0,
+      45,
+      "SEARCH elements USING INTEGER PRIMARY KEY (rowid=?)"
+    ],
+    [
+      26,
+      0,
+      0,
+      "USE TEMP B-TREE FOR ORDER BY"
+    ]
+  ],
+  "queries": [
+    {
+      "bbox": [
+        72.575,
+        23.03,
+        72.58,
+        23.035
+      ],
+      "seconds": 0.016946625022683293,
+      "elements": 275,
+      "truncated": false
+    },
+    {
+      "bbox": [
+        72.6,
+        23.04,
+        72.605,
+        23.045
+      ],
+      "seconds": 0.007438999979058281,
+      "elements": 44,
+      "truncated": false
+    },
+    {
+      "bbox": [
+        72.57,
+        23.02,
+        72.61,
+        23.06
+      ],
+      "seconds": 0.15221112500876188,
+      "elements": 5001,
+      "truncated": true
+    }
+  ],
+  "peak_rss_mib": 65.21875
+}

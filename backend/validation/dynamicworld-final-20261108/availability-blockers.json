@@ -1,0 +1,14 @@
+{
+  "blocked": [
+    {
+      "id": "dw_134.9802838866_48.6065214317-20191002",
+      "reason": "No exact matching acquisition in complete location/date catalogues; no substitution",
+      "label_product": "S2B_MSIL2A_20191002T020659_N0213_R103_T53UNP_20191002T042909",
+      "metadata_grid": "53UMP",
+      "resolved_reason": "Exact product exists globally, but frozen crop and its blue-band raster do not overlap;150m horizontal gap. Metadata names53UMP while required product names53UNP."
+    }
+  ],
+  "no_substitutions": true,
+  "candidate_evaluated": false,
+  "proof": "../continuation-20261108/final-input-blocker-proof.json"
+}

@@ -1,0 +1,906 @@
+{
+  "verified_samples": 176,
+  "providers": {
+    "CDSE": 104,
+    "Earth Search / public Sentinel COGs": 71,
+    "Microsoft Planetary Computer public archive": 1
+  },
+  "reprocessed_samples": 105,
+  "minimum_previous_km": 106.77729245378083,
+  "minimum_pilot_km": 116.8395479312667,
+  "split_tiles": {
+    "train": 128,
+    "validation": 48
+  },
+  "label_license": "CC-BY-4.0",
+  "label_attribution": "Dynamic World Project, National Geographic Society, Google and World Resources Institute; funded in part by Gordon and Betty Moore Foundation.",
+  "imagery_terms": "Copernicus Sentinel data; retain source attribution. Public archive access is not a new data license.",
+  "limitations": [
+    "Public window hashes verify downloaded aligned windows, not complete remote assets.",
+    "CDSE calibration is the provider reflectance contract; raw provider digital numbers were not downloaded.",
+    "Spatial grid and exact acquisition identity do not establish expert annotation accuracy."
+  ],
+  "samples": [
+    {
+      "id": "dw_-71.4266366340_-35.5878724155-20181215",
+      "record_sha256": "711431696812a815328dd9585738f77328e36e5291a5d8c91328bb707ec18c4b",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_138.7205997095_-35.0518773425-20190224",
+      "record_sha256": "47c050cf0c7bba89a2772942d89bd745db5d9b8ca989f68dba640b1b968e2370",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_-65.4531275830_-42.0270078561-20190621",
+      "record_sha256": "39632e52ddb2d47cbe5ec7c6150a42f36c9414dcd72e6a3a2dbb6f8b541a243f",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_106.5138938725_20.3076003551-20190923",
+      "record_sha256": "318a3cd58dba45665969267591d665a4500ba5690b17ef69eae3d486f2858f98",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_-92.6792117667_30.0715240252-20181210",
+      "record_sha256": "d27ce17795a65e8b3f36852c4e38390c7e00352c2ce6fe050b17d6668309f5f1",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_-68.4019247203_-34.5851299551-20190126",
+      "record_sha256": "1a9e4000d8cdfdf46229da40564dcb42b8902a0c53d5c9685f6ec1bb1c85eac1",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_-99.5011297835_27.3375894248-20190105",
+      "record_sha256": "98faf0c7a361169cbc1313cc72aa35fb9b6c2508c2858bcd43e4f8989c908af1",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_4.6504416123_52.3117222718-20190215",
+      "record_sha256": "87cf17c7e1a093011216f4970edb64b39cd2f0f4ddf4597e53ecfadaf1b5285d",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_24.9833826307_44.1099184704-20190822",
+      "record_sha256": "6fe44736a395ba2ed2a132064c7a238233c812de0dcbdbe1e9c81e57ab454b0a",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_124.6228916513_-9.2296851770-20190921",
+      "record_sha256": "927c2ca8b4391c74745be6ac257756fc8ff5182bb2f910d7c5a5fc94a243ed50",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_106.8963870818_10.7217421622-20190113",
+      "record_sha256": "00e57d3c2d8691b9e96c0848df9702e7837f29b6aa1d1c468cabd49a46d64238",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_105.2907899951_37.5529720322-20190729",
+      "record_sha256": "382b1c3695c986dbb95c1710469f9c7a679c0f85d87939306ea9c9fe0380df9d",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_-15.3986383914_11.3341794855-20190306",
+      "record_sha256": "8c7834aa29444a4f7903fe84daa7acbd911d797d77837cea85c62463c91929f9",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_-94.0464014969_16.0601091978-20190131",
+      "record_sha256": "3967ce014631cf31116395c33d9aebf2abb706fa9b4e1b475845a17f3112066b",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_89.1596780337_31.8656686068-20191005",
+      "record_sha256": "9f38f5280a565eae341ad101f3180053121237dd7a88fcc7bfb8bd51899d4541",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_-24.7720923295_14.9449516634-20190303",
+      "record_sha256": "1fa979b38b552c2c23923d23aa7282f4227931c3520c66d2b350b20d97e0911a",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_14.2201524978_12.8450380805-20181215",
+      "record_sha256": "97e62e29fe51150c1beebbc7a19ceb8913f037de07fb06a6ad091f53c7cf1e5b",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_147.0909010221_-20.6501573781-20190817",
+      "record_sha256": "ae5a96d1528de4d0d117b6d6871a2eb19a44b13c58b2cfa825b001a411c9dfea",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_86.5394968123_30.9024962525-20191005",
+      "record_sha256": "7572f42d071ddd45c3b2c35d032d3b365f8b4ea8631c440c249660b9796d436c",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_26.4274019627_61.6781462402-20181015",
+      "record_sha256": "9b2519b84ef91532d03cfc308cf5d9c5b324c0352a4d3a1561639f87bf37933b",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_32.7446595133_-25.8527270043-20190812",
+      "record_sha256": "121ae3dc7df5ca8d5667d746694ffd8fb1c0ccedb9210e965161292f3933c47c",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_-16.7104279945_12.5302758732-20190103",
+      "record_sha256": "8d113a865d40b24de4d52264dfb3423635bb42dcd49d12ef514918c6a678cee3",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_-70.6453376084_41.4614193262-20190609",
+      "record_sha256": "5eb206fd9f346bc4d356fc9f430b107062ccc1b40c90af1024ec0fd1d6f47db4",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_43.4826411950_-21.3696138519-20190810",
+      "record_sha256": "a60e8aea27a873c6ca6513a2c7b1672417fe427cd34f85df678a821c84ebd27e",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_-109.8957683098_32.7155265665-20190619",
+      "record_sha256": "59b7fb9659dbcd56a9f5dd71ca0921472ac3a46cab7f0f24883a418fd1f9747e",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_4.1945617924_6.7926104946-20181222",
+      "record_sha256": "6decbaf98159e8c1ec7fa65b87d5875dd2303720fcef25ac0715b37104cc1f6c",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_-71.6335119526_-44.8059084861-20190309",
+      "record_sha256": "d130b734e033bc4ae094ebb1b41fe67269250412f37dd941aa33933be9f07d11",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_43.3332545866_12.0518373181-20191023",
+      "record_sha256": "4a0bfe5d9c15d4b8f7e3f70bbc5576632c6b3c551c99b0aefad195ebadb1428c",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_31.3819027270_39.8921048927-20170907",
+      "record_sha256": "cf5f925ffadee2b6b1db00eb74310c0c7d203e40a7158fe745aa73e6d374543e",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_-74.2081697616_-11.1128624972-20190607",
+      "record_sha256": "5e16c6c064ca76f3aa2bbb9f6e397b3b709d7e8f2061af4244d2b2192f930493",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_-103.0460386693_30.4987013065-20190506",
+      "record_sha256": "4494a934c1682e31bfdc36b2a26de6a29c4425ec23de5b156a3d5bd7682a4b49",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_-100.7868986691_25.3680773277-20181221",
+      "record_sha256": "8b96a6793c2adb8bf024feb6bd2519ab7883a009fe1a67647cc1154756201fa0",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_-62.4931115326_5.7583918135-20181215",
+      "record_sha256": "f9fe841fd21fc9ab97eb9c1c79f912b7d380bd8b123560fa29408e5b21942895",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_109.9653026332_53.1471911020-20191005",
+      "record_sha256": "560f8e2b056eb5f823d40c4ad096efdf620203945f8982bfc3737604dc5ae28f",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_-91.9936462846_44.5730685754-20190606",
+      "record_sha256": "18363345412dc7e7f10bfaaaf2c9c5a0b87a70eaeb3eb8dcff9d8b17d040d99a",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_-64.7061568124_-29.2296758282-20190403",
+      "record_sha256": "405843794a07dac516cd69c9955211d9d6d90a4259a6adad7a50a84f74f4db67",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_-58.8341981469_-32.5841416373-20190409",
+      "record_sha256": "61db82da361f64cf7dbb6719e94cad5201122f8605a4429a946533d72d8233ef",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_-81.4147463505_32.5446556539-20190524",
+      "record_sha256": "94200ee1399c440e87e53e36f9bce11548128a6cdc49754559dc88aae8bcdc67",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_76.0227625521_13.6112592251-20190422",
+      "record_sha256": "a7714c0045acc41bdc3db7a88e58e39127c58a1b7777ab64e0a38313707ea2b8",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_-64.9246330303_-15.9646970924-20190710",
+      "record_sha256": "b7d6e4b53ad3f306285377886ef3c611a1ec77f241dd3903d43e5a3b37523834",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_3.6077280123_44.8023953264-20181005",
+      "record_sha256": "1022f10b50355c50e33b79d8832be8e6376e1084f997b0900828e167b8ee08ed",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_25.6947723297_-27.2017078927-20181226",
+      "record_sha256": "b40ad0ff4e4ff0423c11e47fc74d40c96ad7b231f097194d7abf47e42db0525b",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_-82.6484164441_22.8185034487-20190129",
+      "record_sha256": "f2c55e5c11deb3c0a7427ae776049108334eee52218566a7c40cbe72ad9619f8",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_-56.5790553828_-24.5217325277-20190330",
+      "record_sha256": "c1d961a4f4a0f46a97de7f11b0d3ddf791ae74981a2bf950abf0c7ecb67eacf6",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_-98.6533131910_19.1717584470-20190303",
+      "record_sha256": "bb3918c7701dd61e14fcea30dd59ebfe0b98e933618dedbfe39ca9f13f36025c",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_84.5044088497_43.8823903605-20190830",
+      "record_sha256": "d1f7a4e85bb567af85401658e4efd24291bb5108c95dc5b59a974d926aa09cef",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_-40.6537533225_-2.8615960632-20190810",
+      "record_sha256": "f7bbf326d061b8779298fa990e85cc79650d69f4277e0ac1a248a68f75e08b78",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_-94.2090131097_41.1511537218-20190420",
+      "record_sha256": "2b644b41701bd7a612f44ec0e416fd0762d85d98005712201f1b1c690afe6cd7",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_104.8422200390_11.5014531157-20190312",
+      "record_sha256": "ef7e2a54104201b985a61d2b9b0434673edd7148a14bbfddc9fff9f05afbc7da",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_6.1996422186_36.7804556435-20190810",
+      "record_sha256": "23fa8966b0d55621b2149be81ad8634b3601e3e20c73a25488d287c49105bfe3",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_113.9352195722_22.9219253168-20190125",
+      "record_sha256": "08e204a18ada35f226bef79be2263819d1093a192eaeb3ba34d364d12a75baf0",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_-70.7795836938_-8.1496011457-20190614",
+      "record_sha256": "d19d2500c79fb1e08bb0bea12b5e0b387384ea67621e959cfa552cb7f29de10a",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_-90.5083128018_14.6166996473-20181231",
+      "record_sha256": "02449669210384e30cad0f9a10b7705ed7f0eb047804c4acd2a8cf2adbc0432e",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_-43.2543915267_-22.7230913432-20181215",
+      "record_sha256": "f68b6fdeef755e8424161bbedad3df37e2b65dc541ada2a5f1896d49739aca98",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_-69.4081733493_10.0526476415-20181229",
+      "record_sha256": "15c73e100871179b3bc099f87fb07ae9d2194e9e6e2624ad2a987bd5a5f30469",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_-69.1599873858_-35.3765320763-20190220",
+      "record_sha256": "853ebd3f0a25146efe496626362535834857cb122fe07254773db052ec5e7b61",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_-81.8650675467_26.4607518473-20190129",
+      "record_sha256": "ed4ac54c8ad956ab75535497ec93aa03c0165399c9e548460db776c3b040c186",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_34.4230297753_47.4958605002-20190830",
+      "record_sha256": "dfd18bfd7bf7efd91779cc6f1195c77193bfe18ad82665687e93512a5b4c802d",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_-70.3541097682_44.2583063681-20190612",
+      "record_sha256": "23000c9e2b270a3068e8ac301fd9e01ad864451fc463b0f8b32707c1b489941a",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_37.4178477401_6.2889909629-20190117",
+      "record_sha256": "f618836b86724e9a674b674dd2379cdac1b3a7fedd4b178d00474e26444b5714",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_-89.4530438194_20.9793928375-20190410",
+      "record_sha256": "ce8c2427e2a7828ef3053fe27872b1518ef01d8a43a099f432f250f9fa313a64",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_-73.2693894899_44.3707214421-20190707",
+      "record_sha256": "f3262149a8bed0bf6e5495c9d40484b345f0339503b8bb96bddf2be434f19bc2",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_102.8004674300_36.3604729269-20190811",
+      "record_sha256": "7e2652cf0447050ce6a78601117d9557d3eb88a29264dd87c2a2ae7326c472cc",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_-91.7060610265_14.9224686486-20190118",
+      "record_sha256": "8e9f8321de5cf468adc9404f4e4e078849f13495ec10aaeffdef420901c7ec6d",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_-48.4961187991_-27.4625108644-20190415",
+      "record_sha256": "dd8cda8ab261908a8f2ff24d3192e04e4c014bfa5d0ececa69c53e3db828c78c",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_101.6393545466_6.6855913441-20190713",
+      "record_sha256": "31994440a3c37424fd3dd20de60873c41f1fabd00e4679cfe4e525d2515b1168",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_-67.5444934478_-20.7086132166-20190218",
+      "record_sha256": "cccd386aa22bc2bba0bc1bdfbf382abcbe71e16877a2a623632e4adb7bc15ef3",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_101.0142928738_13.5653938749-20190323",
+      "record_sha256": "2047c2462d216ef4944c5f6136a14d449753851cf36ee3dbf3d66f9b78f86d05",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_-111.8984609728_40.5710919398-20190131",
+      "record_sha256": "a579e3a356bfdef7d460a3c509f086164fad9af37268fc81ae46d3ba9c37b80d",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_-78.7573026100_33.9341059690-20190404",
+      "record_sha256": "b38b3afaafc4e2143b1982723acf4b2b43388895e685582c1e0d031386682e40",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_28.2833233417_48.1163917089-20181018",
+      "record_sha256": "20614cde02e67f317cf172c55723b1786e36c305a1e1d0dad1d22dfad7872ebb",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_11.8603342577_45.7871513749-20190628",
+      "record_sha256": "b705eaabe61267ebd43cdfe1e9472197d3be612c2a157531955b6f68b8a60fe3",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_36.0192882073_31.8656686068-20170421",
+      "record_sha256": "22732e827a0605d90685a6430796e84a4e4e72212dedc0391b3ea5454a714887",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_36.2331700195_34.8927817203-20170421",
+      "record_sha256": "4bc4e920f73fc030153f6f6dabdc6f3bf575d1daaaac24105559203ba2e9cc8c",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_18.1624839894_46.7943904383-20190331",
+      "record_sha256": "75d61c8b92f53a06ddecf1f3e3ff3ce38d55dcbadc8847784403c924c02a115f",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_-81.1842184915_33.7677316594-20190427",
+      "record_sha256": "dd8e8a30a9bccd9490c3fe156afb3cf57c7b666be3d7baf4e4fae05639faf209",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_-46.3755197442_-23.9191877309-20190626",
+      "record_sha256": "943421432a71ecaf4cd5ab3d1cfaa30690c9f6d616ecc05122e88b37b7c8f020",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_-95.7593618909_29.5454214787-20190606",
+      "record_sha256": "aeacee463e3b0adf667ca48b70fdf93587f8b48c5ba163f7137e12d432506018",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_9.1490461507_10.0751306563-20190110",
+      "record_sha256": "056359ad1f6dcff9435c4f6374d001984637635f61656e6238c1378137cbbb56",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_125.5797715468_38.9289325384-20190923",
+      "record_sha256": "1ce13ff7ca1df3589266f345c0642c8621a613f71ee0841546c9623ea883742c",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_47.6201583813_31.6363418558-20190220",
+      "record_sha256": "7c1f26cfeedb3e3ed65cebd28e33a3748494286409671439760d45b3df49f286",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_-0.8172943697_8.5912516791-20190122",
+      "record_sha256": "db4ba07a24093fc65d66be20628f025ea5c0a8fcf0af217491fdda4355440e43",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_-41.1021404049_-19.4001017548-20190713",
+      "record_sha256": "5ca852a58d425bfa527bb0a0cc6e16dd19ec35e663ec5651153f5544f4ef3622",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_32.2149339469_-8.0731588953-20190616",
+      "record_sha256": "dc19152fd96b7b9be42bfeeba5ce4387920b4f5ff2c32ad7c9722dc74c12a713",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_-93.4558977227_17.4450629099-20181227",
+      "record_sha256": "77695a02691bfb39947c5dc9243d8a410567ac1326dbe303b832fe3b482de613",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_125.0699994519_60.7608392361-20190724",
+      "record_sha256": "04a8d26a369ccd02ab4b6a72b33348bb17d79607ed5bed32f46859b8a32cdb4b",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_-57.5404723059_-17.4620658785-20190606",
+      "record_sha256": "7a74a8546d8dfac507bc3759ecc300ff4f8cd8e290693cdc4b3af25fa8a65b9e",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_-58.7961113008_-27.3815720111-20190323",
+      "record_sha256": "3816d62a0cfbe869a910430f96a532eb33499f311e00d2349274fcd6119d90bb",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_137.0622993364_-15.8342956065-20190913",
+      "record_sha256": "4493b5be6dda1aaaf2cc0c833b31a0b8b3c96cfb9d878aebd7c045ecdf14cb8f",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_-67.3433420609_-18.7615841343-20190223",
+      "record_sha256": "0dfb6ba7496a2a4427f675ac4fb4b25efdf35a1f1d155838b35776571757d358",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_45.4918764321_-19.8092926243-20190817",
+      "record_sha256": "4ca68456e395e6084184c9617e8aa396fb4067c530502419f2a24721c4b9b3bc",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_-42.1155888279_-22.8714792410-20190620",
+      "record_sha256": "05008b340b194468f05c2f7f067916dd798b8e1ac69e1bd740eb91030adf376d",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_-73.7835309484_-48.5560753559-20190421",
+      "record_sha256": "72fb6963d35cd5effc720deb4c4596f3ef1b46a1523676c1e9b0cf54868520c0",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_29.8600828048_-11.3691688660-20190808",
+      "record_sha256": "b2f6c42113e39f18970b2b565ec3a5c1b68fd2e3ad7290b8dbb37b8937d607f4",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_47.4883212575_30.6740688220-20190131",
+      "record_sha256": "90a6373283e9e476bb688b96e0cb68cee0e78a48988d2425bfda473b90830ef0",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_19.4484107885_52.5950082583-20190227",
+      "record_sha256": "bcc0263169763179e1770027bfa08bb42882c6c6f4231338f2f747be478fbfba",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_68.1372282318_41.1304693482-20190719",
+      "record_sha256": "fd5297d0a470ee7af512578c6e3a8d47636facd6ecaa52087e4b7f6927f8067d",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_-81.2186843897_25.6468667113-20190116",
+      "record_sha256": "ad469c339b9d000572d5c0aecf186647c08cda119d0294d580674453be4a835b",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_74.9499087732_27.0039414850-20190607",
+      "record_sha256": "ecadcef2cdcf169af08b28e2f636d46bf8cad5916b5eccee36d878846ba6f72d",
+      "provider": "Earth Search / public Sentinel COGs"
+    },
+    {
+      "id": "dw_6.0764969914_34.1544395141-20190328",
+      "record_sha256": "02e31d8db3d6e3f0a3bccb993365aaf0fa10213cc925a2f6e854211e427be730",
+      "provider": "Earth Search / public Sentinel COGs"
+    },
+    {
+      "id": "dw_0.7966935036_5.7628884165-20181215",
+      "record_sha256": "f1403c0d33b440c3b76eba2a75203ad79ee600777da93d8baeaf58b66e030b3c",
+      "provider": "Earth Search / public Sentinel COGs"
+    },
+    {
+      "id": "dw_-60.5340883621_-32.8089717854-20190810",
+      "record_sha256": "03c9c5a0b70b1b7980845ff70f092b6d90957a3231a80dae1a77f7c0983200fa",
+      "provider": "Earth Search / public Sentinel COGs"
+    },
+    {
+      "id": "dw_23.8058022562_60.2347366896-20181015",
+      "record_sha256": "b60998042e3df7bc9d67ddc83fb42b2ef9e649b381cd234c9ae15059d9feaa6e",
+      "provider": "Earth Search / public Sentinel COGs"
+    },
+    {
+      "id": "dw_17.2770418198_59.4793073921-20181014",
+      "record_sha256": "21adeb842832da760aeee689812e6861a04ae730749cbe0d226ac6aa85186550",
+      "provider": "Earth Search / public Sentinel COGs"
+    },
+    {
+      "id": "dw_31.3242109980_6.6532158028-20190207",
+      "record_sha256": "1d59e9c0c5c39b98e3b5134c7136e0d32b6df604516d22349935447d0552c90f",
+      "provider": "Earth Search / public Sentinel COGs"
+    },
+    {
+      "id": "dw_48.0761883265_32.5077835097-20190819",
+      "record_sha256": "4d1f5ec77e7d1916f43845a6fffb3556ebbdfc94f2070aecf7be4c97a21eade8",
+      "provider": "Earth Search / public Sentinel COGs"
+    },
+    {
+      "id": "dw_-68.7810684782_-38.6095896055-20190322",
+      "record_sha256": "7f4dc2ddb3bcf3addfcc64feaf6404601c777572fdfccaeb6972c085bcc8c2c0",
+      "provider": "Earth Search / public Sentinel COGs"
+    },
+    {
+      "id": "dw_24.3303381327_61.1565402966-20181015",
+      "record_sha256": "98f18d2713c853a96e3113a4f44b72307bccfa1620299d724150aaace49eedbd",
+      "provider": "Earth Search / public Sentinel COGs"
+    },
+    {
+      "id": "dw_-57.3389615998_-36.6715537292-20190215",
+      "record_sha256": "55b548ecb6f0a8ae25d766ad37f9bfd665e0e153e7a516d800b27d3b36ead9a9",
+      "provider": "Earth Search / public Sentinel COGs"
+    },
+    {
+      "id": "dw_138.6962533342_-7.0740137173-20191018",
+      "record_sha256": "c4a205bc83badecd6f15009c1ca4e97ce55ea659f0adae09aadf408faa86a693",
+      "provider": "Earth Search / public Sentinel COGs"
+    },
+    {
+      "id": "dw_-63.0131136081_7.9527340586-20190517",
+      "record_sha256": "0d96bf377637d46d5e5ad6b875792f5d4596759e8ffd33eb03d23b8de1c00b56",
+      "provider": "Earth Search / public Sentinel COGs"
+    },
+    {
+      "id": "dw_29.3514226878_61.8625069616-20190517",
+      "record_sha256": "657200aacd25ac96b67825b4047b5f19afdc5d084255dce22c1ff25e7b83a789",
+      "provider": "Earth Search / public Sentinel COGs"
+    },
+    {
+      "id": "dw_-115.8518410122_30.7729940872-20190322",
+      "record_sha256": "470d8b47d4364b9f86e64fbe403dc85776ef6a324f33156bfc5bd26bba0fb89d",
+      "provider": "Earth Search / public Sentinel COGs"
+    },
+    {
+      "id": "dw_116.0049365054_-33.2172633343-20190422",
+      "record_sha256": "05bf12b9ace5a95f6b4ed44b52f2cf382a5327ca878c75dc46f6b8b1fd98cec2",
+      "provider": "Earth Search / public Sentinel COGs"
+    },
+    {
+      "id": "dw_28.6257902133_37.8281641335-20170629",
+      "record_sha256": "62ebe02b8f69a9c9c8aac87af19054560ba96124d43b43b7afde0a45ae7b96c5",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_90.0068275506_52.2298840979-20190827",
+      "record_sha256": "ab706f2c790fcf8080ad3ad81130c05a6b6740b7b924a170ee70d8d05b7dd67a",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_-109.8343213312_35.9935501252-20190609",
+      "record_sha256": "1fac12921ecb67266920041bdc3b28ac9a38f3c1560bc4c90ae0eaf833109a12",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_134.5941306673_50.2118086889-20190917",
+      "record_sha256": "7a9e584ac61d4dabebefcb6d91a8855f37a6512a38627fd8d66e9b95fb57b628",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_-116.1781646857_31.8162059742-20190317",
+      "record_sha256": "edff8e795ad578eeb4e6e86ed919dadb845be1b678e8fcd71e83bd1fd7a02c41",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_-91.9320009391_17.6743896609-20190222",
+      "record_sha256": "e6a02a9d82c3545250dbf6d87c36510d8f3913138dc281af4e8378a8cd36f026",
+      "provider": "CDSE"
+    },
+    {
+      "id": "dw_-57.5213789110_-19.1033259594-20190621",
+      "record_sha256": "4e776fc923b1346f6600d7e07f4282cd1612acdc346e83be2dd83a9891d4b798",
+      "provider": "Earth Search / public Sentinel COGs"
+    },
+    {
+      "id": "dw_152.3006890316_-28.2179401619-20190331",
+      "record_sha256": "fc610b1f40c5a225374384673b859e17acb31aa3f955ef6891c029a1018f49ff",
+      "provider": "Earth Search / public Sentinel COGs"
+    },
+    {
+      "id": "dw_-117.3957818306_33.4844456728-20190718",
+      "record_sha256": "23269287b1d0f4c28b2b2161238d88b08d2d25d0fcead0b9cfc88771df05009b",
+      "provider": "Earth Search / public Sentinel COGs"
+    },
+    {
+      "id": "dw_9.0803881720_39.8966014956-20190613",
+      "record_sha256": "dd960ea8c47c9905a9aad7dbf372361d91e9fb88b2319a9ea76f6174e94ab862",
+      "provider": "Earth Search / public Sentinel COGs"
+    },
+    {
+      "id": "dw_128.0426340107_-15.2839114041-20190920",
+      "record_sha256": "53345620d1357fd0d8bdcc5aa288feb5ea253dda34120e838f27f7734cc44596",
+      "provider": "Earth Search / public Sentinel COGs"
+    },
+    {
+      "id": "dw_36.2738296829_-13.7343820236-20190710",
+      "record_sha256": "694aae4cb6fd2fe03c7773c88598989ac1b5eecd4bdb4740f0bf888cb0837d60",
+      "provider": "Earth Search / public Sentinel COGs"
+    },
+    {
+      "id": "dw_32.7325004460_36.8649917791-20170514",
+      "record_sha256": "fb88d351f646a14555cdaebecd754ddd4d5a0528dc63c1625e5dc75eb1ac6d46",
+      "provider": "Microsoft Planetary Computer public archive"
+    },
+    {
+      "id": "dw_-69.9458625622_3.8743151727-20181219",
+      "record_sha256": "6f332ff9842a0fa3ca5f0e4913e88c81f61c2c78a55d1fb3b98a4d22c72e7391",
+      "provider": "Earth Search / public Sentinel COGs"
+    },
+    {
+      "id": "dw_122.6165830420_-24.6404428459-20190210",
+      "record_sha256": "e35e910d0b3e0ccea1bfc7c50a6fc8de5e30f491de8f4d129332cb4e5659416c",
+      "provider": "Earth Search / public Sentinel COGs"
+    },
+    {
+      "id": "dw_-82.0392787967_36.5286458776-20190422",
+      "record_sha256": "1dd0d3a9be3b3eae1a61229417770eb3ebab076954756a634a0c2f723bb9ff29",
+      "provider": "Earth Search / public Sentinel COGs"
+    },
+    {
+      "id": "dw_101.1329814106_27.8295177887-20190420",
+      "record_sha256": "56b191abd5d0493cf9364e34f47ec5f1b667693a8fd690acd527e49ed94b37a9",
+      "provider": "Earth Search / public Sentinel COGs"
+    },
+    {
+      "id": "dw_-118.4232720784_43.3634823788-20190604",
+      "record_sha256": "e698866bbe071e761fac553f709ac8fcf0b93a0c34eebed02ad72695a8c45c18",
+      "provider": "Earth Search / public Sentinel COGs"
+    },
+    {
+      "id": "dw_80.9219855953_21.7294262114-20190414",
+      "record_sha256": "42e96a5860da68323dfc80646ed23eabc527e12f6a2e63df8dba262fa479d062",
+      "provider": "Earth Search / public Sentinel COGs"
+    },
+    {
+      "id": "dw_73.9919154056_33.1957637627-20191008",
+      "record_sha256": "19654eba82b51c30addc55929f8e354f79104c2a42622e9a49398f5e6018b980",
+      "provider": "Earth Search / public Sentinel COGs"
+    },
+    {
+      "id": "dw_36.2457903332_26.9194053494-20181214",
+      "record_sha256": "3d213edf8e2e624f6292cc3c52e0f8342aa10aad1800de902413c223ac053a2d",
+      "provider": "Earth Search / public Sentinel COGs"
+    },
+    {
+      "id": "dw_-38.0656702130_-8.0641656894-20190605",
+      "record_sha256": "c72b5509203aea9491f817655d315f358392ade5959fcf8886a7e1060defdd5d",
+      "provider": "Earth Search / public Sentinel COGs"
+    },
+    {
+      "id": "dw_-10.5395054603_8.5687686643-20190129",
+      "record_sha256": "8190fa9b28f7c748997097df0b30ffdad3e4e35f94cb4d78695620aa6cc06da8",
+      "provider": "Earth Search / public Sentinel COGs"
+    },
+    {
+      "id": "dw_-13.6005974388_11.2307576174-20190201",
+      "record_sha256": "15ebb63fdd72c1549351fd8e8b7a80351d578f01e97799d97d48d8b017f787c6",
+      "provider": "Earth Search / public Sentinel COGs"
+    },
+    {
+      "id": "dw_-154.3437499666_58.7283746975-20190627",
+      "record_sha256": "ed06e82258be76ae043700e7a0d6c0618cb326a840ec351ea7befe263ebdf7ce",
+      "provider": "Earth Search / public Sentinel COGs"
+    },
+    {
+      "id": "dw_-80.2040691511_-3.7833996703-20190810",
+      "record_sha256": "6ea691fd3ca15d1be03802b0a5c66b124edfc21d78bc5a682481230942c2a46d",
+      "provider": "Earth Search / public Sentinel COGs"
+    },
+    {
+      "id": "dw_-95.5229284655_17.3326478359-20190411",
+      "record_sha256": "252d5397dab45da392cb47cf1ef953cbd34f9654fff8665f6f6df2e165abb36b",
+      "provider": "Earth Search / public Sentinel COGs"
+    },
+    {
+      "id": "dw_36.7078436251_-16.5987181099-20190829",
+      "record_sha256": "7b08f397bf9d34a07ad330494bacbbbdcf7c8b53adf29fc11c07b380a9053249",
+      "provider": "Earth Search / public Sentinel COGs"
+    },
+    {
+      "id": "dw_-112.1316760438_26.5012212740-20190405",
+      "record_sha256": "936e06d00c8180b98ae14353c88e1eedfd43e74acbc958c5a46aa9157e7b671c",
+      "provider": "Earth Search / public Sentinel COGs"
+    },
+    {
+      "id": "dw_-74.6233427842_10.9249886160-20190124",
+      "record_sha256": "4c9fc9acd5cbdb7cbf89c125acd6760feb75c21c5405311c4ba8b049f86def4d",
+      "provider": "Earth Search / public Sentinel COGs"
+    },
+    {
+      "id": "dw_-70.9450531254_76.9971732087-20190702",
+      "record_sha256": "889ea0c53c31cb80828986d282e1fadd14061e1b5b767a0a8f664a0992c78264",
+      "provider": "Earth Search / public Sentinel COGs"
+    },
+    {
+      "id": "dw_46.7109517657_-16.4997928448-20190817",
+      "record_sha256": "7a995a1e3780b3bfeeff6bdfc440bb5fb80e960a2ba18288db9804c91d9a658a",
+      "provider": "Earth Search / public Sentinel COGs"
+    },
+    {
+      "id": "dw_-78.5948563320_40.5665953369-20190424",
+      "record_sha256": "1fdda19ddeb9ebdf4aa99c8771270606975a542e580ee84514f669b20573d8d3",
+      "provider": "Earth Search / public Sentinel COGs"
+    },
+    {
+      "id": "dw_-114.0721721549_43.8041494690-20190419",
+      "record_sha256": "b58067139feda42f64c249b00506ba894367f3260c26c69683182b3f0501c64a",
+      "provider": "Earth Search / public Sentinel COGs"
+    },
+    {
+      "id": "dw_95.2992927330_46.3591192716-20191017",
+      "record_sha256": "59f42a2e75662799f8edcc2e845a1147503790541e3bc1048409fd6f28d37827",
+      "provider": "Earth Search / public Sentinel COGs"
+    },
+    {
+      "id": "dw_-90.4072241258_55.0501534752-20190803",
+      "record_sha256": "7ac3fe5664ac8a7e72c5821af8bd4e80e260ff7642a1423ddd9b774bb0ebea9a",
+      "provider": "Earth Search / public Sentinel COGs"
+    },
+    {
+      "id": "dw_87.9052874197_38.9289325384-20190928",
+      "record_sha256": "c40bb14e6d17bfe3c53ef86b9c1b54edfbc740aa797e2769f37077a6bd29ccc0",
+      "provider": "Earth Search / public Sentinel COGs"
+    },
+    {
+      "id": "dw_106.6959871387_36.0852808257-20190318",
+      "record_sha256": "559e59f650fa879e436bcb1eb93b1aa0d4525f049f5fe68e1103e8bd7ad0b79c",
+      "provider": "Earth Search / public Sentinel COGs"
+    },
+    {
+      "id": "dw_56.3702675849_37.5071066820-20191009",
+      "record_sha256": "84fcdc0325ceb6d0732b5ea1407886f270ea38983a651c1768cef0ba1628a205",
+      "provider": "Earth Search / public Sentinel COGs"
+    },
+    {
+      "id": "dw_20.0680113233_29.5274350669-20181016",
+      "record_sha256": "61e2986b6b6731a8c9620e80efc53ea7f11d74897ead490669645a386c204097",
+      "provider": "Earth Search / public Sentinel COGs"
+    },
+    {
+      "id": "dw_-70.3279528800_-34.8144567062-20190325",
+      "record_sha256": "57f6727f5887208d89558095186a470703b3040a851f70a8bf822da409737c3e",
+      "provider": "Earth Search / public Sentinel COGs"
+    },
+    {
+      "id": "dw_157.9967526631_55.1194011608-20190511",
+      "record_sha256": "2f6289e816d853a9cd8d7c213c0d0fc7a6549cdc90f5541e72e68a1a323028a2",
+      "provider": "Earth Search / public Sentinel COGs"
+    },
+    {
+      "id": "dw_23.1319614142_69.4797523780-20190418",
+      "record_sha256": "7ceb76a04da3d88925263a8bde1cea6d63cacb91e1c781e5d8d7d74b6157bedb",
+      "provider": "Earth Search / public Sentinel COGs"
+    },
+    {
+      "id": "dw_72.6541273735_23.6557709200-20190309",
+      "record_sha256": "e66bb79090cf820d9aa4501c257dea70137ab882ffd3dd898c1f45ca508e7003",
+      "provider": "Earth Search / public Sentinel COGs"
+    },
+    {
+      "id": "dw_90.4739451404_24.7106739748-20190303",
+      "record_sha256": "ff33e7420be11500d452cc5a2d7cc10afa6e2f25c8e588a4d6dce97b8759aa01",
+      "provider": "Earth Search / public Sentinel COGs"
+    },
+    {
+      "id": "dw_37.3196580279_50.0139581586-20190519",
+      "record_sha256": "4e14b632943542ae1e325d2a416b7991733c3c0db952c123f82889eca7584492",
+      "provider": "Earth Search / public Sentinel COGs"
+    },
+    {
+      "id": "dw_-50.0750885928_-18.3209170441-20190202",
+      "record_sha256": "d09a5f1ffca41abe94ce9e6170e7a1a508d53ab847be9ab90966015315e58e77",
+      "provider": "Earth Search / public Sentinel COGs"
+    },
+    {
+      "id": "dw_3.0442335979_35.7732165801-20181206",
+      "record_sha256": "8ea5e13b6c0587fdd7b50cac12a3894bb16fc6a410dcbf6fc9301a1a4aa24a06",
+      "provider": "Earth Search / public Sentinel COGs"
+    },
+    {
+      "id": "dw_18.2063217905_68.8592211693-20190518",
+      "record_sha256": "376ea093a7b0b7d2175a8d411268bef54ecf6b91f761fa2162103fe43af6e497",
+      "provider": "Earth Search / public Sentinel COGs"
+    },
+    {
+      "id": "dw_17.8154807824_77.7849780475-20190510",
+      "record_sha256": "70d5a99f161b914d9f3d8762009ea2f85778edaecb4be12d5cb524cd40ff5be5",
+      "provider": "Earth Search / public Sentinel COGs"
+    },
+    {
+      "id": "dw_-6.5585563972_18.9244452842-20190506",
+      "record_sha256": "74ef72eb2f8fa2b4e24d9b72c545e2b648c71cf447db626119e2d37821cf66e9",
+      "provider": "Earth Search / public Sentinel COGs"
+    },
+    {
+      "id": "dw_92.8437951024_46.6343113729-20190826",
+      "record_sha256": "04891f24dbe873292e6f1b5c6b13410f917d57f83f78eea2c8e7d0f21eaa6ea9",
+      "provider": "Earth Search / public Sentinel COGs"
+    },
+    {
+      "id": "dw_-63.5072151317_-34.5266741166-20190405",
+      "record_sha256": "0ac0936c535e92ec9ebd03ffa01ecf1d16edb012ac41eb8123a8a572a442fce8",
+      "provider": "Earth Search / public Sentinel COGs"
+    },
+    {
+      "id": "dw_-68.1101886612_-19.8092926243-20190218",
+      "record_sha256": "c217d8a019216e818817ab0a0fdf15d2b1adf5b14ccd4e467388a7e180fda13b",
+      "provider": "Earth Search / public Sentinel COGs"
+    },
+    {
+      "id": "dw_149.2906130975_-28.8141897146-20191015",
+      "record_sha256": "100e2499b80fd36a8a363e7334381a18f0719502fcd401ca0a51024ddb77822c",
+      "provider": "Earth Search / public Sentinel COGs"
+    },
+    {
+      "id": "dw_129.6457323556_52.8261336506-20191018",
+      "record_sha256": "1515a7be724d27af48c4e06128fd0286ba943740036e6fae47792fe992604081",
+      "provider": "Earth Search / public Sentinel COGs"
+    },
+    {
+      "id": "dw_28.7015414015_-4.9345300284-20190702",
+      "record_sha256": "d918aa483dc83f70858233e56677f0b7672b7460f0a1f04b0185c64c1a75213a",
+      "provider": "Earth Search / public Sentinel COGs"
+    },
+    {
+      "id": "dw_102.8390814004_0.8148265179-20190506",
+      "record_sha256": "d5099b9e0d3e7bb1c3407e8d64eb6e67fc9e60887a7880047285d4a181e74a77",
+      "provider": "Earth Search / public Sentinel COGs"
+    },
+    {
+      "id": "dw_71.0017236284_23.6557709200-20190215",
+      "record_sha256": "38ae58ddb15e4480302077e908ba0ec097f07bbb1dc448cca6819406c21c9323",
+      "provider": "Earth Search / public Sentinel COGs"
+    },
+    {
+      "id": "dw_-69.4088987190_-27.5164701000-20190218",
+      "record_sha256": "3afaae23ea6e78313b9a158506421be78c5027172d36b91833b22a8b1ee60599",
+      "provider": "Earth Search / public Sentinel COGs"
+    },
+    {
+      "id": "dw_33.4906357612_45.1980963870-20190427",
+      "record_sha256": "0ae93f9db0436cda87ee9a14985b496104c683807be404964547dd09aaaff4fc",
+      "provider": "Earth Search / public Sentinel COGs"
+    },
+    {
+      "id": "dw_-68.4101680989_-26.6396325225-20190218",
+      "record_sha256": "bff1b0cf92cf93bc98dd3726194aa088193b3a5618befac5ea340acf0a46c0f8",
+      "provider": "Earth Search / public Sentinel COGs"
+    }
+  ],
+  "final_test_opened": false
+}
