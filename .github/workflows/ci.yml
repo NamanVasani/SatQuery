@@ -25,10 +25,10 @@ jobs:
         run: |
           pip install --index-url https://download.pytorch.org/whl/cpu torch==2.8.0
           pip install -r requirements.txt
-      # Pyflakes rules only: undefined names, unused imports and similar real
-      # mistakes. The compact code style is kept, so style rules are not enforced.
-      - name: Lint (ruff, pyflakes rules)
-        run: pip install ruff==0.8.6 && ruff check --select F app tests eval
+      # Pyflakes rules (undefined names, unused imports) plus the ruff formatter
+      # for app/ and eval/ (settings in backend/ruff.toml).
+      - name: Lint and format check (ruff)
+        run: pip install ruff==0.8.6 && ruff check --select F app tests eval && ruff format --check app eval
       # Tests that need trained weights (kept out of Git) are skipped with a reason.
       - name: Run tests
         run: python -m pytest -q

@@ -156,3 +156,35 @@ def test_demo_never_calls_live_providers_for_unrecorded_features(demo_client):
         assert response.status_code == 503
         assert response.headers["X-SatQuery-Demo"] == "1"
         assert "Demo mode" in response.json()["detail"]
+
+
+def test_counting_in_other_words_and_bare_ground_are_refused():
+    import pytest
+    from fastapi import HTTPException
+    from app.assistant import supported_request
+    for question in (
+        "How many buildings were added since 2019?",
+        "Is the number of buildings equal to the number of roads?",
+        "Are there more orchards than commercial buildings?",
+        "Did the areas of non-vegetated ground surface increase since 2020?",
+    ):
+        with pytest.raises(HTTPException):
+            supported_request(question)
+
+
+def test_common_vegetation_words_are_grounded_to_ndvi():
+    from app.assistant import requested_index, supported_request
+    for question in ("Is there a farmland?", "How much cropland is visible?", "Is the grass healthy here?"):
+        assert supported_request(question)[0] == "current"
+        assert requested_index(question) == "ndvi"
+    assert supported_request("Is the crop greener than in 2019 and 2024?")[0] == "change"
+
+
+def test_large_benchmark_stays_above_floor():
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "eval"))
+    import eval_planner
+    summary = asyncio.run(eval_planner.main(live=False, write=False, dataset="benchmark"))
+    assert summary["questions"] >= 200
+    assert summary["by_split"]["holdout"]["accuracy"] >= 0.85

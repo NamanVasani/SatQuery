@@ -123,8 +123,18 @@ def supported_request(question: str) -> tuple[str, list[int]]:
             422,
             "These tools do not measure water safety, chemical quality, depth, height or volume. Ask for observed spectral coverage or radar backscatter instead.",
         )
+    # Counting and class-versus-class comparisons in other words than "count",
+    # and negated classes (bare ground) that no index measures directly.
+    if re.search(
+        r"\b(how\s+many|number\s+of|(?:more|less|fewer)\s+(?:\w+\s+){0,3}?than(?!\s+(?:in\s+)?(?:19|20)\d{2}|\s+before|\s+earlier)|non-?vegetat\w*|unvegetated|bare\s+(?:ground|soil|land))\b",
+        text,
+    ):
+        raise HTTPException(
+            422,
+            "Object counts, class-versus-class comparisons and bare-ground measurements are unsupported. Ask about the coverage of one class: vegetation, surface water or built-up land.",
+        )
     forbidden = r"\b(weather|forecast|temperature|people|person|identit\w*|population|cars?|vehicles?|yield|tonnes?|pollution|count\w*|individual|exact\s+construction|demolition\s+date|ignore|schema|system\s+prompt|upload|https?://)\b"
-    topic = r"\b(vegetat\w*|green\w*|plant\w*|crops?|forest\w*|trees?|canopy|wood\w*|water\w*|river\w*|lake\w*|flood\w*|reservoi\w*|wetland\w*|urban\w*|built[ -]?up|infrastructure|cit\w*|town\w*|build\w*|ndvi|ndwi|ndbi|sar|radar|backscatter|vv|vh|sentinel[ -]?1|land[ -]?cover|segment\w*|deep\s+learning)\b"
+    topic = r"\b(vegetat\w*|green\w*|plant\w*|crops?|cropland\w*|farmland\w*|grass\w*|meadow\w*|scrub\w*|orchard\w*|heath\w*|forest\w*|trees?|canopy|wood\w*|water\w*|river\w*|lake\w*|flood\w*|reservoi\w*|wetland\w*|urban\w*|built[ -]?up|infrastructure|cit\w*|town\w*|build\w*|ndvi|ndwi|ndbi|sar|radar|backscatter|vv|vh|sentinel[ -]?1|land[ -]?cover|segment\w*|deep\s+learning)\b"
     if re.search(forbidden, text) or not re.search(topic, text):
         raise HTTPException(
             422,
@@ -175,7 +185,7 @@ def requested_index(question: str) -> SpectralIndex | None:
     """Ground optical measurements in the user's words rather than an LLM guess."""
     text = question.casefold()
     cues = {
-        "ndvi": r"\b(ndvi|vegetat\w*|green\w*|plant\w*|crops?|forest\w*|trees?|canopy)\b",
+        "ndvi": r"\b(ndvi|vegetat\w*|green\w*|plant\w*|crops?|cropland\w*|farmland\w*|grass\w*|meadow\w*|scrub\w*|orchard\w*|heath\w*|forest\w*|trees?|canopy)\b",
         "ndwi": r"\b(ndwi|water\w*|river\w*|lake\w*|flood\w*|reservoi\w*|wetland\w*)\b",
         "ndbi": r"\b(ndbi|urban\w*|built[ -]?up|infrastructure|buildings?)\b",
     }
