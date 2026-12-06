@@ -1,0 +1,47 @@
+{
+  "at": "2026-11-05T17:36:26.871470+00:00",
+  "checks": [
+    {
+      "provider": "https://overpass-api.de",
+      "method": "GET",
+      "path": "/api/status",
+      "error": "ConnectError",
+      "seconds": 0.029
+    },
+    {
+      "provider": "https://overpass-api.de",
+      "method": "POST",
+      "path": "/api/interpreter",
+      "error": "ConnectError",
+      "seconds": 0.001
+    },
+    {
+      "provider": "https://overpass-api.de",
+      "method": "GET",
+      "path": "/api/interpreter",
+      "error": "ConnectError",
+      "seconds": 0.002
+    },
+    {
+      "provider": "https://overpass.private.coffee",
+      "method": "GET",
+      "path": "/api/status",
+      "error": "ConnectError",
+      "seconds": 0.002
+    },
+    {
+      "provider": "https://overpass.private.coffee",
+      "method": "POST",
+      "path": "/api/interpreter",
+      "error": "ConnectError",
+      "seconds": 0.001
+    },
+    {
+      "provider": "https://overpass.private.coffee",
+      "method": "GET",
+      "path": "/api/interpreter",
+      "error": "ConnectError",
+      "seconds": 0.001
+    }
+  ]
+}

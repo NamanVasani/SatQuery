@@ -1,0 +1,7 @@
+{
+  "id": "dw_74.9499087732_27.0039414850-20190607",
+  "split": "train",
+  "error": "ValueError",
+  "detail": "Exact labelled acquisition is absent from processing catalogue",
+  "seconds": 0.18381679101730697
+}

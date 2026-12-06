@@ -1,0 +1,24 @@
+{
+  "script_sha256": "80ef5eb2dc234bbfda17ed0c24ccbdffed7c1b3dd648cf98bf91d5fdd1bb5635",
+  "shared_model_script_sha256": "fca9541332c976d515e8c507e377bf0ee24b460ba7fff76205fafdfd4879bce4",
+  "dataset_sha256": "f79d1fed069c29d452e07386260e1718b683324d493a5b5ec12de99c40f6ba17",
+  "geography_protocol_sha256": "fd81bc861e8a39031afe8d7dbb10f87c5813089ed3e588bef7d7954100352131",
+  "prior_lcn_checkpoint_sha256": "2682b86e79f4175cdcb5747e55b77197f1cbcb3541d02b958faa35d142b25e54",
+  "torch_version": "2.15.0",
+  "device": "cpu",
+  "threads": 2,
+  "seed": 20261107,
+  "epochs": 60,
+  "checkpoints": [
+    20,
+    40,
+    60
+  ],
+  "patches_per_chip_per_epoch": 4,
+  "patch_size": 64,
+  "optimizer": "AdamW lr.001 weight_decay.0001; cosine60 eta_min.00001; clip5; crossentropy sqrt inverse class prevalence; ignore255",
+  "selection": "Maximum validation mIoU then balanced accuracy, fixed checkpoints only.",
+  "preprocessing": "Existing six reflectance bands plus3 ratios, train-only clear-pixel mean/std, masked10th channel; no labels as features. Random uniform valid-centred64 crops; rotations/flips.",
+  "baselines": "Training-majority, fixed prior LCN epoch40 and original production model (RGB gain2.5, app bilinear512, nearest256) on exactly same validation pixels.",
+  "final_test_opened": false
+}

@@ -1,0 +1,52 @@
+{
+  "id": "dw_125.0699994519_60.7608392361-20190724",
+  "split": "train",
+  "tile": "51VXH",
+  "stratum": "water",
+  "centre": [
+    125.07,
+    60.76084
+  ],
+  "npz_sha256": "4693b5c9a3767e60a25515683e676c63c52985fda19a5be6e319617472062f68",
+  "label_sha256": "132aac81fbcbc5ed0e67b73fa96ace641576521a4f4be2d733e7ef788b381b29",
+  "raw_raster_sha256": "ce4cf147fe03cf0c7e40c52e6288c4387a62800b85cc7a609a4a26d1a29538f4",
+  "source": {
+    "collection": "sentinel-2-l2a",
+    "time_from": "2019-07-24T02:45:56.606000Z",
+    "time_to": "2019-07-24T03:15:56.606000Z",
+    "mosaicking_order": "leastCC",
+    "sources": [
+      {
+        "id": 40201446,
+        "datetime": "2019-07-24T03:00:56.606000Z",
+        "data_path": "creo://eodata/Sentinel-2/MSI/L2A_N0500/2019/07/24/S2A_MSIL2A_20190724T025551_N0500_R032_T51VXH_20221218T085951.SAFE/GRANULE/L2A_T51VXH_A021336_20190724T025549/IMG_DATA/RRESOLUTION/T51VXH_20190724T025551_TILEBAND_RESOLUTION",
+        "cloud_cover": 0.0
+      }
+    ],
+    "raster_sha256": "ce4cf147fe03cf0c7e40c52e6288c4387a62800b85cc7a609a4a26d1a29538f4",
+    "description": "Contributing tiles selected per valid pixel; catalogue scene is a search reference."
+  },
+  "label_product": "S2A_MSIL2A_20190724T025551_N0213_R032_T51VXH_20190724T051340",
+  "valid_pixels": 26371,
+  "resolved_processing_product": "S2A_MSIL2A_20190724T025551_N0500_R032_T51VXH_20221218T085951.SAFE",
+  "resolved_tile_time": "2019-07-24T03:00:56.606000+00:00",
+  "class_support": [
+    2369,
+    0,
+    5524,
+    18478
+  ],
+  "seconds": 2.6962786660005804,
+  "transform": [
+    10.0,
+    0.0,
+    611510.0,
+    0.0,
+    -10.0,
+    6739200.0,
+    0.0,
+    0.0,
+    1.0
+  ],
+  "crs": "EPSG:32651"
+}

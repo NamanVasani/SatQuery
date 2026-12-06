@@ -1,0 +1,140 @@
+{
+  "id": "dw_-82.0392787967_36.5286458776-20190422",
+  "split": "train",
+  "tile": "17SMA",
+  "stratum": "woody",
+  "centre": [
+    -82.03928,
+    36.52865
+  ],
+  "npz_sha256": "f228062016036bc11516dbf4faac17612818bc2b72c63ec48a3ea75d45a4ff2e",
+  "label_sha256": "5ee5af9fecd21971d1354c24eb19dc9cb7bf617a2a24739d8f7e212761664e0d",
+  "raw_raster_sha256": "8d872d2f8ad68b11a56cddcca2b54e5a77eea5c9e990eadaf0d90c8be5633121",
+  "source": {
+    "collection": "sentinel-2-l2a",
+    "provider": "Earth Search / public Sentinel COGs",
+    "catalogue_sha256": "0d36eae11b4d44911d3dadde9c037c4ec6536a5d5b07fa281b0c1a62ac709510",
+    "item_id": "S2A_17SMA_20190422_0_L2A",
+    "assets": [
+      {
+        "band": "blue",
+        "url": "https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/17/S/MA/2019/4/S2A_17SMA_20190422_0_L2A/B02.tif",
+        "aligned_window_sha256": "97200a940209906358d6b790d4bfa50b062aab5f58342082eb205cfce304544c",
+        "source_crs": "EPSG:32617",
+        "raster_metadata": {
+          "nodata": 0,
+          "data_type": "uint16",
+          "bits_per_sample": 15,
+          "spatial_resolution": 10,
+          "scale": 0.0001,
+          "offset": 0
+        }
+      },
+      {
+        "band": "green",
+        "url": "https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/17/S/MA/2019/4/S2A_17SMA_20190422_0_L2A/B03.tif",
+        "aligned_window_sha256": "50dbdaaaae1ae3a075f0e7d390eb5d3461ad969675db51850db10794be7489f9",
+        "source_crs": "EPSG:32617",
+        "raster_metadata": {
+          "nodata": 0,
+          "data_type": "uint16",
+          "bits_per_sample": 15,
+          "spatial_resolution": 10,
+          "scale": 0.0001,
+          "offset": 0
+        }
+      },
+      {
+        "band": "red",
+        "url": "https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/17/S/MA/2019/4/S2A_17SMA_20190422_0_L2A/B04.tif",
+        "aligned_window_sha256": "c537a6ab7a4aaf08c3b95b3291df0029460e2bdb6d1cfaecb5018f1690861b1b",
+        "source_crs": "EPSG:32617",
+        "raster_metadata": {
+          "nodata": 0,
+          "data_type": "uint16",
+          "bits_per_sample": 15,
+          "spatial_resolution": 10,
+          "scale": 0.0001,
+          "offset": 0
+        }
+      },
+      {
+        "band": "nir",
+        "url": "https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/17/S/MA/2019/4/S2A_17SMA_20190422_0_L2A/B08.tif",
+        "aligned_window_sha256": "6d03f786fecf36bbffb36b7d45f4a5a026333b9823b85e6c4874a50848f84dd3",
+        "source_crs": "EPSG:32617",
+        "raster_metadata": {
+          "nodata": 0,
+          "data_type": "uint16",
+          "bits_per_sample": 15,
+          "spatial_resolution": 10,
+          "scale": 0.0001,
+          "offset": 0
+        }
+      },
+      {
+        "band": "swir16",
+        "url": "https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/17/S/MA/2019/4/S2A_17SMA_20190422_0_L2A/B11.tif",
+        "aligned_window_sha256": "77f52c8412eca8384d0a7197d324465d05660403b2919134eedde14257e4c2d9",
+        "source_crs": "EPSG:32617",
+        "raster_metadata": {
+          "nodata": 0,
+          "data_type": "uint16",
+          "bits_per_sample": 15,
+          "spatial_resolution": 20,
+          "scale": 0.0001,
+          "offset": 0
+        }
+      },
+      {
+        "band": "swir22",
+        "url": "https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/17/S/MA/2019/4/S2A_17SMA_20190422_0_L2A/B12.tif",
+        "aligned_window_sha256": "9e221079a5c80c4bff9ded064ef41811b60afbc237e7f36576cf263080fefa29",
+        "source_crs": "EPSG:32617",
+        "raster_metadata": {
+          "nodata": 0,
+          "data_type": "uint16",
+          "bits_per_sample": 15,
+          "spatial_resolution": 20,
+          "scale": 0.0001,
+          "offset": 0
+        }
+      },
+      {
+        "band": "scl",
+        "url": "https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/17/S/MA/2019/4/S2A_17SMA_20190422_0_L2A/SCL.tif",
+        "aligned_window_sha256": "bf753702e88fa0976465622d6104647806f1f1502a10eb21c411ab16d5e6c4c1",
+        "source_crs": "EPSG:32617",
+        "raster_metadata": {
+          "nodata": 0,
+          "data_type": "uint8",
+          "spatial_resolution": 20
+        }
+      }
+    ],
+    "description": "Derived native-grid raster windows; window hashes are not hashes of the full remote assets."
+  },
+  "label_product": "S2A_MSIL2A_20190422T160911_N0211_R140_T17SMA_20190422T223711",
+  "resolved_processing_product": "S2A_MSIL2A_20190422T160911_N0211_R140_T17SMA_20190422T223711.SAFE",
+  "resolved_tile_time": "2019-04-22T16:39:38.384000Z",
+  "valid_pixels": 40862,
+  "class_support": [
+    0,
+    0,
+    23744,
+    17118
+  ],
+  "seconds": 14.147511459013913,
+  "transform": [
+    10.0,
+    0.0,
+    405680.0,
+    0.0,
+    -10.0,
+    4044360.0,
+    0.0,
+    0.0,
+    1.0
+  ],
+  "crs": "EPSG:32617"
+}

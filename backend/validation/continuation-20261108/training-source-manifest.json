@@ -1,0 +1,11 @@
+{
+  "scripts/develop_dynamicworld.py": "80ef5eb2dc234bbfda17ed0c24ccbdffed7c1b3dd648cf98bf91d5fdd1bb5635",
+  "scripts/develop_expanded_satellite_unet.py": "fca9541332c976d515e8c507e377bf0ee24b460ba7fff76205fafdfd4879bce4",
+  "scripts/develop_spatial_landcover.py": "cc618c18a6e955d6b916e01f0df7c9d9ce0617a754cea065888b43e5a3671e26",
+  "scripts/independent_landcover.py": "eff0c700d6e474828f6d985afe80455b73409c8bf8498b1247125818ef0e61eb",
+  "scripts/acquire_dynamicworld.py": "04310c17ef5fec883404ea22a049a80511600c11b3ca5fe3ea365d47daeca72a",
+  "backend/app/landcover.py": "c64576a7dfd80eeaf71dc7427b1e7adc0f4ad50393cce7bd781c8fa529195094",
+  "backend/app/landcover_metrics.py": "2bc8df87026dad749517fde72acec489b01a08925b28dd7138b7067f7d2dc865",
+  "backend/app/config.py": "6c2fd9e0844f87daa2ec32be67ea7243f080c1bd62adeda6175b82bdee5430c7",
+  "backend/requirements.txt": "b830bc5aac73d40ac025d1dfaef5496b0331199eae4d16ebeaced806b26bb020"
+}

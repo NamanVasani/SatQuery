@@ -185,7 +185,7 @@ def test_optional_history_has_one_deadline_and_cancels_unfinished_metrics(monkey
     real=httpx.AsyncClient
     with patch('app.infrastructure.httpx.AsyncClient',side_effect=lambda **kw:real(transport=httpx.MockTransport(reply),**kw)):
         with pytest.raises(HTTPException) as raised:
-            asyncio.run(InfrastructureClient(Settings(ohsome_api_key='fixture')).history(InfrastructureHistoryRequest(west=72.55,south=23.02,east=72.57,north=23.04,year_from=2023,year_to=2025)))
+            asyncio.run(InfrastructureClient().history(InfrastructureHistoryRequest(west=72.55,south=23.02,east=72.57,north=23.04,year_from=2023,year_to=2025)))
     assert raised.value.status_code==504 and len(cancelled)==5
 
 @pytest.mark.parametrize('failure',['transport','503','400'])

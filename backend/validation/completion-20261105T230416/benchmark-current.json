@@ -1,0 +1,27 @@
+{
+  "change_api_simulated_provider": {
+    "median_ms": 85.341,
+    "p95_ms": 91.942,
+    "runs": 7
+  },
+  "provider_fixture": "Four independent I/O operations, each 40 ms; ASGI endpoint including response validation",
+  "change_response_sha256": "f85707e3bb10758371ff03f8b1ec5f39a93507d83326ba3d34bca003dcf8f233",
+  "model_cold_ms": 253.082,
+  "real_onnx_warm_inference": {
+    "median_ms": 85.998,
+    "p95_ms": 145.968,
+    "runs": 7
+  },
+  "inference_cpu_ms_total": 1381.575,
+  "real_full_raster_analysis_ms": 172.775,
+  "real_upload_api_ms": 170.478,
+  "standalone_api_parity": true,
+  "model_sha256": "3c82806dfe6a582ba26642427ef5533595981ec2bb6d4d3a3c4a3f06ac4753c4",
+  "peak_process_rss_mib": 259.62,
+  "environment": {
+    "python": "3.11.15",
+    "machine": "arm64",
+    "platform": "darwin"
+  },
+  "scope": "Synthetic input for speed/parity only; real local ONNX weights; no accuracy or live-provider claim"
+}

@@ -1,0 +1,156 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "stac_version": "1.0.0",
+      "stac_extensions": [
+        "https://stac-extensions.github.io/eo/v1.0.0/schema.json",
+        "https://stac-extensions.github.io/projection/v1.0.0/schema.json"
+      ],
+      "id": "S2A_MSIL2A_20190415T132241_N0500_R038_T22JGQ_20221101T005750.SAFE",
+      "type": "Feature",
+      "geometry": {
+        "type": "MultiPolygon",
+        "crs": {
+          "type": "name",
+          "properties": {
+            "name": "urn:ogc:def:crs:OGC::CRS84"
+          }
+        },
+        "coordinates": [
+          [
+            [
+              [
+                -48.98288739948937,
+                -27.107994193804014
+              ],
+              [
+                -47.87639096975227,
+                -27.08774323806648
+              ],
+              [
+                -47.869072985801694,
+                -27.349542238174855
+              ],
+              [
+                -48.05011882572717,
+                -28.080540530221015
+              ],
+              [
+                -48.96467564190029,
+                -28.097705760898616
+              ],
+              [
+                -48.98288739948937,
+                -27.107994193804014
+              ]
+            ]
+          ]
+        ]
+      },
+      "bbox": [
+        -48.98288739948937,
+        -28.097705760898616,
+        -47.869072985801694,
+        -27.08774323806648
+      ],
+      "properties": {
+        "datetime": "2019-04-15T13:29:58.994Z",
+        "platform": "sentinel-2a",
+        "instruments": [
+          "msi"
+        ],
+        "constellation": "sentinel-2",
+        "gsd": 10,
+        "eo:cloud_cover": 0.72,
+        "proj:epsg": 32722,
+        "proj:bbox": [
+          699960.0,
+          6890200.0,
+          809760.0,
+          7000000.0
+        ],
+        "proj:geometry": {
+          "type": "MultiPolygon",
+          "crs": {
+            "type": "name",
+            "properties": {
+              "name": "urn:ogc:def:crs:EPSG::32722"
+            }
+          },
+          "coordinates": [
+            [
+              [
+                [
+                  699961.0000149582,
+                  6999999.000050042
+                ],
+                [
+                  809759.0003185091,
+                  6999999.0000536945
+                ],
+                [
+                  809759.0003277961,
+                  6970958.020247744
+                ],
+                [
+                  789895.6476117442,
+                  6890360.9172269665
+                ],
+                [
+                  699961.0000166921,
+                  6890301.000737453
+                ],
+                [
+                  699961.0000149582,
+                  6999999.000050042
+                ]
+              ]
+            ]
+          ]
+        }
+      },
+      "assets": {
+        "data": {
+          "href": "s3://eodata/Sentinel-2/MSI/L2A_N0500/2019/04/15/S2A_MSIL2A_20190415T132241_N0500_R038_T22JGQ_20221101T005750.SAFE",
+          "title": "s3",
+          "type": "inode/directory"
+        }
+      },
+      "collection": "sentinel-2-l2a",
+      "links": [
+        {
+          "href": "https://sh.dataspace.copernicus.eu/catalog/v1/",
+          "rel": "root",
+          "type": "application/json"
+        },
+        {
+          "href": "https://sh.dataspace.copernicus.eu/catalog/v1/collections/sentinel-2-l2a/items/S2A_MSIL2A_20190415T132241_N0500_R038_T22JGQ_20221101T005750.SAFE",
+          "rel": "self",
+          "type": "application/geo+json"
+        },
+        {
+          "href": "https://sh.dataspace.copernicus.eu/catalog/v1/collections/sentinel-2-l2a",
+          "rel": "parent",
+          "type": "application/json"
+        },
+        {
+          "href": "https://sh.dataspace.copernicus.eu/catalog/v1/collections/sentinel-2-l2a",
+          "rel": "collection",
+          "type": "application/json"
+        }
+      ]
+    }
+  ],
+  "links": [
+    {
+      "href": "https://sh.dataspace.copernicus.eu/catalog/v1/search",
+      "rel": "self",
+      "type": "application/geo+json"
+    }
+  ],
+  "context": {
+    "limit": 20,
+    "returned": 1
+  }
+}

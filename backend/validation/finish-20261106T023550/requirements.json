@@ -1,0 +1,134 @@
+{
+  "home": {
+    "acceptance": "Bundled texture/boundaries align; no external calls before consent; consent accept/reject; drag/touch/keyboard/zoom; country/state/city invalid/ambiguous/load error; date line/poles; separate AOI/viewport; eight responsive sizes; attribution/tile failures.",
+    "status": "verified",
+    "evidence": [
+      "backend/validation/finish-20261106T023550/pytest-applied-final.txt",
+      "qa-output/finish-20261106T023550/browser-readable-popup/browser-qa.json",
+      "backend/validation/finish-20261106T023550/geography-final.txt",
+      "backend/validation/finish-20261106T023550/texture.txt",
+      "qa-output/finish-20261106T023550/discovery/discovery.json",
+      "qa-output/finish-20261106T023550/map-readable-popup-cold-load/journeys.json"
+    ]
+  },
+  "map_details": {
+    "acceptance": "Street17+, <=.04deg, date-line split/dedup; real nonempty provider; geometry/categories/escaped popups/source/time/cap5000; cache/retry/cancel; changed location cannot silently reuse old features.",
+    "status": "verified_with_external_limit",
+    "evidence": [
+      "backend/validation/finish-20261106T023550/pytest-applied-final.txt",
+      "qa-output/finish-20261106T023550/browser-readable-popup/browser-qa.json",
+      "qa-output/finish-20261106T023550/map-provider-recovery-finished-body/journeys.json",
+      "qa-output/finish-20261106T023550/map-readable-popup-cold-load/journeys.json",
+      "backend/validation/finish-20261106T023550/map-runtime.json",
+      "backend/validation/finish-20261106T023550/map-query-benchmark.json"
+    ],
+    "limits": "Real dated regional source and real public tiles passed. Online Overpass outside installed coverage remains externally unavailable; bounded failure, explicit retry, no stale cross-location features and covered-area recovery passed. No fabricated empty response is counted as success."
+  },
+  "planner": {
+    "acceptance": "Fixed local GGUF and no proxy/cloud; DLP secrets/ids/contacts/coords; validated structured output/tools; measured representative routing/year evaluation; ambiguous/adversarial/malformed/unavailable/timeouts; no imagery/uploads/AOI fields; direct tools work independently.",
+    "status": "verified",
+    "evidence": [
+      "backend/validation/finish-20261106T023550/pytest-applied-final.txt",
+      "qa-output/finish-20261106T023550/browser-readable-popup/browser-qa.json",
+      "backend/validation/finish-20261106T023550/planner-final.json",
+      "qa-output/finish-20261106T023550/planner-recovery/journeys.json",
+      "backend/validation/finish-20261106T023550/live-smoke.json"
+    ],
+    "limits": "36/36 live representative routing/index/year cases and fresh unsupported-to-supported browser recovery passed; finite evaluation is not an unrestricted language-understanding guarantee."
+  },
+  "optical": {
+    "acceptance": "Real search and selected scene; dates/cloud/size; truecolour NDVI/NDWI/NDBI threshold units; grid, nodata/nonfinite/undefined ratios; valid denominator; SCL4/5/6/7 preserved; no-clear failure; actual contributing mosaic sources separate from catalogue.",
+    "status": "verified",
+    "evidence": [
+      "backend/validation/finish-20261106T023550/pytest-applied-final.txt",
+      "qa-output/finish-20261106T023550/browser-readable-popup/browser-qa.json",
+      "backend/validation/finish-20261106T023550/live-smoke.json",
+      "qa-output/finish-20261106T023550/live-browser/current-report.json",
+      "qa-output/finish-20261106T023550/report-inspection/inspection.json"
+    ]
+  },
+  "change": {
+    "acceptance": "Ordered windows, both search/raster pairs; aligned common-valid masks; thresholds/gain/loss/stable/km2; before/after sources; seasons; no overlap/partial failure; complete annual optional ohsome, true zero distinct from missing, mapping date caveat.",
+    "status": "verified_with_external_limit",
+    "evidence": [
+      "backend/validation/finish-20261106T023550/pytest-applied-final.txt",
+      "qa-output/finish-20261106T023550/browser-readable-popup/browser-qa.json",
+      "backend/validation/finish-20261106T023550/live-smoke.json",
+      "qa-output/finish-20261106T023550/live-browser/change-report.json",
+      "qa-output/finish-20261106T023550/report-inspection/inspection.json"
+    ],
+    "limits": "Satellite change passed. Latest optional ohsome attempt failed honestly without discarding satellite output. Complete annual live series exists in prior completion evidence; fixtures/regressions exercise missing versus zero and partial failures."
+  },
+  "radar": {
+    "acceptance": "S1GRD IW dualVV/VH in search and process; terrain gamma0; positive linear inputs to10log10; valid masks/render match; source metadata; no scenes/provider failure; direct/planned; threshold proxies only.",
+    "status": "verified",
+    "evidence": [
+      "backend/validation/finish-20261106T023550/pytest-applied-final.txt",
+      "qa-output/finish-20261106T023550/browser-readable-popup/browser-qa.json",
+      "backend/validation/finish-20261106T023550/live-smoke.json",
+      "qa-output/finish-20261106T023550/live-browser/sar-report.json",
+      "qa-output/finish-20261106T023550/report-inspection/inspection.json"
+    ]
+  },
+  "landcover": {
+    "acceptance": "Real SHA256-pinned ONNX; RGB8 /255 bilinear512; alpha/nodata; classes/valid fractions/alignment; corrupt/missing artifact; off-loop bounded concurrency; licenses; new geographic frozen train/val/test and baselines/candidates; independent-scene uncertainty; preserve weights unless qualified.",
+    "status": "functional_verified_scientific_failed",
+    "evidence": [
+      "backend/validation/finish-20261106T023550/pytest-applied-final.txt",
+      "qa-output/finish-20261106T023550/browser-readable-popup/browser-qa.json",
+      "backend/validation/finish-20261106T023550/artifact-verification.json",
+      "qa-output/finish-20261106T023550/live-browser/landcover-report.json",
+      "backend/validation/completion-20261105T230416/independent-final.json",
+      "backend/validation/continuation-20261106T010739/external-corrected/external-final.json"
+    ],
+    "limits": "Functional inference passed; independent experiments completed. Scientific qualification FAILED. Old model preserved. No reliable satellite-mapping claim or production replacement."
+  },
+  "uploads": {
+    "acceptance": "Local TIFF extension/signature/50MiB; CRS/nonsingular finite transform; bounded dimensions/bands/dtypes/decompression; nodata/alpha/all-invalid; validation+analysis; concurrent/retry/reupload; shared preprocessing; hash/metadata export without plan/satellite contamination.",
+    "status": "verified",
+    "evidence": [
+      "backend/validation/finish-20261106T023550/pytest-applied-final.txt",
+      "qa-output/finish-20261106T023550/browser-readable-popup/browser-qa.json",
+      "qa-output/finish-20261106T023550/live-browser/uploads-report.json",
+      "qa-output/finish-20261106T023550/report-inspection/inspection.json",
+      "backend/validation/finish-20261106T023550/benchmark.json"
+    ]
+  },
+  "reports": {
+    "acceptance": "Empty/success/failure/partial/crossmode; original AOI/question/settings/start/end; own plan; model/source hash, masks, limitations, trace; analysis vs rendered sources; five actual JSON downloads; immutable result; image failure/objectURL cleanup; singlelatestmemory resets on refresh.",
+    "status": "verified",
+    "evidence": [
+      "backend/validation/finish-20261106T023550/pytest-applied-final.txt",
+      "qa-output/finish-20261106T023550/browser-readable-popup/browser-qa.json",
+      "qa-output/finish-20261106T023550/report-inspection/inspection.json",
+      "qa-output/finish-20261106T023550/live-browser/journeys.json"
+    ]
+  },
+  "shared": {
+    "acceptance": "All8URLs and legacyredirect; history/back/forward/refresh; retained area/settings; busy/duplicate/ref guard; cancel/timeout/late-response; failure->success; repeated tools; fresh session; result module match; a11y/focus/labels/errors/reducedmotion; responsive layouts.",
+    "status": "verified",
+    "evidence": [
+      "backend/validation/finish-20261106T023550/pytest-applied-final.txt",
+      "qa-output/finish-20261106T023550/browser-readable-popup/browser-qa.json",
+      "qa-output/finish-20261106T023550/discovery/discovery.json",
+      "qa-output/finish-20261106T023550/live-browser/journeys.json"
+    ],
+    "limits": "Unused generic UI components are inventory/compile/lint covered; meaningful exposed consumers and application flows are browser tested. Not a claim that every unused library widget has a dedicated interaction test."
+  },
+  "operations_security": {
+    "acceptance": "Loopback/hosts/CORS/origin/multipart; securityheaders on errors; malformed provider payloads; exact cache keys/TTL; token expiry+401; size/rate/inference bounds; startup/occupiedport/shutdown/restart; readiness distinct health; fresh npm/Python advisories with exposure; live latency/RSS; no deploy or DB claim.",
+    "status": "verified",
+    "evidence": [
+      "backend/validation/finish-20261106T023550/pytest-applied-final.txt",
+      "qa-output/finish-20261106T023550/browser-readable-popup/browser-qa.json",
+      "backend/validation/finish-20261106T023550/port.txt",
+      "backend/validation/finish-20261106T023550/pip.txt",
+      "backend/validation/finish-20261106T023550/npm-audit.json",
+      "backend/validation/finish-20261106T023550/python-osv.json",
+      "backend/validation/finish-20261106T023550/readiness.json",
+      "backend/validation/finish-20261106T023550/benchmark.json",
+      "backend/validation/completion-20261105T230416/REPORT.md"
+    ],
+    "limits": "Startup/shutdown/restart and occupied-port checks documented in preceding completion report; launchers unchanged. Current installed dependencies checked. Resource snapshots and controlled speed measurements are not long-running leak or production-load guarantees."
+  }
+}

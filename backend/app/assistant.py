@@ -118,28 +118,6 @@ def requested_index(question: str) -> SpectralIndex | None:
     return matches[0] if matches else None
 
 
-class CloudModelBlocked(HTTPException):
-    """The configured Ollama model is remote; never fall back around this."""
-
-
-CITY_CUES = re.compile(r"\b(cit\w*|towns?|build\w*)\b")
-
-
-def rule_based_plan(question: str, mode: str, years: list[int]) -> ToolPlan:
-    """Deterministic plan from the already validated mode and years.
-
-    Used when no LLM is configured, or when the LLM returns a tool or field
-    outside the allowlist. ``supported_request`` has already rejected anything
-    the tools cannot measure, so this never widens what is answerable.
-    """
-    index = requested_index(question)
-    if index is None:
-        index = "ndbi" if CITY_CUES.search(question.casefold()) else "ndvi"
-    return ToolPlan(mode=mode, index=index,
-                    before_year=years[0] if mode == "change" and years else None,
-                    after_year=years[1] if mode == "change" and years else None)
-
-
 class QuestionInterpreter:
     def __init__(self, settings: Settings):
         self.settings = settings
@@ -149,34 +127,6 @@ class QuestionInterpreter:
         if context_index and requested_index(clean) is None and re.search(r"^(?:and\b|what about\b|how about\b|same\b|compare\b|show.*since\b)", clean, re.I):
             clean = f"{context_index}: {clean}"
         mode, years = supported_request(clean)
-        privacy = PrivacyResult(redacted_categories=categories)
-        if self.settings.planner == "rules":
-            return QuestionPlan(**rule_based_plan(clean, mode, years).model_dump(), model="rules", privacy=privacy)
-        try:
-            plan = await self._llm_plan(clean, mode, years)
-        except HTTPException as exc:
-            # Only an unreachable LLM may fall back in auto mode; a blocked
-            # cloud model stays an error so prompts never leave the machine.
-            if self.settings.planner == "auto" and exc.status_code == 503 and not isinstance(exc, CloudModelBlocked):
-                return QuestionPlan(**rule_based_plan(clean, mode, years).model_dump(), model="rules", privacy=privacy)
-            raise
-        if plan is None:
-            # The LLM answered with an unknown tool or invalid fields. The
-            # request was already validated, so use the deterministic plan.
-            return QuestionPlan(**rule_based_plan(clean, mode, years).model_dump(),
-                                model=f"rules (fallback: {self.settings.llm_model} returned an invalid plan)",
-                                privacy=privacy)
-        if plan.mode == "unsupported":
-            raise HTTPException(422, "No verified tool supports this question. Ask about vegetation, surface water, built-up coverage, change over time, radar backscatter, or deep-learning land-cover segmentation.")
-        # LLMs can choose valid-looking tools or fabricate years. Ground these
-        # fields in the independently checked request; keep its allowlisted index.
-        index = requested_index(clean) if mode in ("current", "change") else None
-        plan = ToolPlan(mode=mode, index=index or plan.index,
-                        before_year=years[0] if years else None, after_year=years[1] if years else None)
-        return QuestionPlan(**plan.model_dump(), model=self.settings.llm_model, privacy=privacy)
-
-    async def _llm_plan(self, clean: str, mode: str, years: list[int]) -> ToolPlan | None:
-        """Ask the local LLM for a plan; return None if its output is invalid."""
         schema = ToolPlan.model_json_schema()
         prompt = f"""Classify a satellite analysis question. Return only the provided JSON schema.
 Use current for spectral coverage, change for before/after comparison, sar for radar.
@@ -199,7 +149,7 @@ Schema: {schema}"""
                 metadata.raise_for_status()
                 info = metadata.json()
                 if info.get("remote_host") or info.get("remote_model") or info.get("details", {}).get("format") != "gguf":
-                    raise CloudModelBlocked(503, "SatQuery requires a downloaded local GGUF model. Cloud models are disabled.")
+                    raise HTTPException(503, "SatQuery requires a downloaded local GGUF model. Cloud models are disabled.")
                 response = await client.post(f"{self.settings.ollama_url.rstrip('/')}/api/chat", json={
                     "model": self.settings.llm_model,
                     "messages": [{"role": "system", "content": prompt}, {"role": "user", "content": clean}],
@@ -208,13 +158,18 @@ Schema: {schema}"""
                 })
                 response.raise_for_status()
             payload = response.json()
-        except httpx.HTTPError as exc:
-            raise HTTPException(503, "The local LLM is unavailable. Start Ollama and check that the configured model is installed.") from exc
-        except (ValueError, TypeError, AttributeError) as exc:
-            raise HTTPException(502, "The local LLM returned an unreadable response. Please retry.") from exc
-        try:
             if payload.get("done") is not True:
                 raise ValueError("Incomplete model response")
-            return ToolPlan.model_validate_json(payload["message"]["content"])
-        except (ValueError, KeyError, TypeError, AttributeError):
-            return None
+            plan = ToolPlan.model_validate_json(payload["message"]["content"])
+        except httpx.HTTPError as exc:
+            raise HTTPException(503, "The local LLM is unavailable. Start Ollama and check that the configured model is installed.") from exc
+        except (ValueError, KeyError, TypeError, AttributeError) as exc:
+            raise HTTPException(502, "The local LLM returned an invalid analysis plan. Please rephrase the question.") from exc
+        if plan.mode == "unsupported":
+            raise HTTPException(422, "No verified tool supports this question. Ask about vegetation, surface water, built-up coverage, change over time, radar backscatter, or deep-learning land-cover segmentation.")
+        # LLMs can choose valid-looking tools or fabricate years. Ground these
+        # fields in the independently checked request; keep its allowlisted index.
+        index = requested_index(clean) if mode in ("current", "change") else None
+        plan=ToolPlan(mode=mode,index=index or plan.index,before_year=years[0] if years else None,after_year=years[1] if years else None)
+        return QuestionPlan(**plan.model_dump(), model=self.settings.llm_model,
+                            privacy=PrivacyResult(redacted_categories=categories))

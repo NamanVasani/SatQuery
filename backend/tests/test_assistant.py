@@ -36,79 +36,22 @@ def test_filters_identifiers_but_preserves_comparison_years():
     assert set(categories) == {"credential", "email", "phone"}
 
 
-def _fake_ollama(content):
+@pytest.mark.parametrize("content,status", [
+    ({"mode":"unsupported","index":"ndbi"}, 422),
+    ({"mode":"current","index":"made_up"}, 502),
+    ({"mode":"change","index":"ndwi","before_year":2023,"after_year":2019}, 502),
+    ({"mode":"current","index":"ndvi","url":"https://other.example"}, 502),
+])
+def test_rejects_unsupported_or_invalid_plans(content, status):
     def reply(request):
         if request.url.path == "/api/show":
             return httpx.Response(200, json={"details":{"format":"gguf"}})
-        body = content if isinstance(content, str) else json.dumps(content)
-        return httpx.Response(200, json={"done":True,"message":{"content":body}})
-    real_client = httpx.AsyncClient
-    return patch("app.assistant.httpx.AsyncClient", side_effect=lambda **kwargs: real_client(transport=httpx.MockTransport(reply), **kwargs))
-
-
-def test_llm_unsupported_verdict_is_respected():
-    with _fake_ollama({"mode":"unsupported","index":"ndbi"}):
-        with pytest.raises(HTTPException) as raised:
-            asyncio.run(QuestionInterpreter(Settings()).plan("Measure vegetation in this region"))
-    assert raised.value.status_code == 422
-
-
-@pytest.mark.parametrize("content", [
-    {"mode":"current","index":"made_up"},
-    {"mode":"delete_all_files","index":"ndvi"},
-    {"tool":"web_search","query":"vegetation"},
-    {"mode":"change","index":"ndwi","before_year":2023,"after_year":2019},
-    {"mode":"current","index":"ndvi","url":"https://other.example"},
-    "not json at all",
-    "",
-])
-def test_invalid_or_unknown_llm_tool_falls_back_to_rule_plan(content):
-    with _fake_ollama(content):
-        plan = asyncio.run(QuestionInterpreter(Settings()).plan("Measure vegetation in this region"))
-    assert (plan.mode, plan.index, plan.before_year, plan.after_year) == ("current", "ndvi", None, None)
-    assert plan.model.startswith("rules (fallback")
-
-
-def test_invalid_llm_plan_cannot_widen_capabilities():
-    # The request itself is still validated: an unsupported question stays 422
-    # even if the LLM would have produced garbage.
-    with _fake_ollama({"mode":"made_up"}):
-        with pytest.raises(HTTPException) as raised:
-            asyncio.run(QuestionInterpreter(Settings()).plan("Count the cars in this city"))
-    assert raised.value.status_code == 422
-
-
-@pytest.mark.parametrize("question,expected", [
-    ("Compare water from 2019 to 2023", ("change", "ndwi", 2019, 2023)),
-    ("How green is this area?", ("current", "ndvi", None, None)),
-    ("How much of this city is built up?", ("current", "ndbi", None, None)),
-    ("Show radar backscatter for the lake", ("sar", "ndwi", None, None)),
-    ("Run land cover segmentation", ("landcover", "ndvi", None, None)),
-])
-def test_rules_planner_needs_no_llm(question, expected):
-    def reply(request):
-        raise AssertionError("rules planner must not call the LLM")
+        return httpx.Response(200, json={"done":True,"message":{"content":json.dumps(content)}})
     real_client = httpx.AsyncClient
     with patch("app.assistant.httpx.AsyncClient", side_effect=lambda **kwargs: real_client(transport=httpx.MockTransport(reply), **kwargs)):
-        plan = asyncio.run(QuestionInterpreter(Settings(planner="rules")).plan(question))
-    assert (plan.mode, plan.index, plan.before_year, plan.after_year) == expected
-    assert plan.model == "rules"
-
-
-def test_auto_planner_falls_back_when_ollama_is_down_but_not_for_cloud_models():
-    def down(request):
-        raise httpx.ConnectError("refused")
-    real_client = httpx.AsyncClient
-    with patch("app.assistant.httpx.AsyncClient", side_effect=lambda **kwargs: real_client(transport=httpx.MockTransport(down), **kwargs)):
-        plan = asyncio.run(QuestionInterpreter(Settings(planner="auto")).plan("Measure tree canopy"))
-    assert (plan.mode, plan.index, plan.model) == ("current", "ndvi", "rules")
-
-    def cloud(request):
-        return httpx.Response(200, json={"remote_host":"https://cloud.example", "details":{"format":"gguf"}})
-    with patch("app.assistant.httpx.AsyncClient", side_effect=lambda **kwargs: real_client(transport=httpx.MockTransport(cloud), **kwargs)):
         with pytest.raises(HTTPException) as raised:
-            asyncio.run(QuestionInterpreter(Settings(planner="auto")).plan("Measure tree canopy"))
-    assert raised.value.status_code == 503
+            asyncio.run(QuestionInterpreter(Settings()).plan("Measure vegetation in this region"))
+    assert raised.value.status_code == status
 
 
 def test_local_plan_redacts_before_sending_and_keeps_requested_years():

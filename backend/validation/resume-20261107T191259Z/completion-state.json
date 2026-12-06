@@ -1,0 +1,38 @@
+{
+  "at": "2026-11-07T19:52:43.703146+00:00",
+  "status": "paused_by_user",
+  "overall": "incomplete",
+  "functional_verification": "209 backend tests, 8 script regressions, three browser engines/eight routes/eight sizes, 13 live API checks, five real browser/report modes, maps/history passed",
+  "cached": {
+    "train": 113,
+    "validation": 48
+  },
+  "total_cached": 161,
+  "staged_verified_samples": [
+    "dw_32.7325004460_36.8649917791-20170514"
+  ],
+  "frozen_samples": 176,
+  "missing_from_main_cache": [
+    "dw_32.7325004460_36.8649917791-20170514",
+    "dw_18.2063217905_68.8592211693-20190518",
+    "dw_17.8154807824_77.7849780475-20190510",
+    "dw_-6.5585563972_18.9244452842-20190506",
+    "dw_92.8437951024_46.6343113729-20190826",
+    "dw_-63.5072151317_-34.5266741166-20190405",
+    "dw_-68.1101886612_-19.8092926243-20190218",
+    "dw_149.2906130975_-28.8141897146-20191015",
+    "dw_129.6457323556_52.8261336506-20191018",
+    "dw_28.7015414015_-4.9345300284-20190702",
+    "dw_102.8390814004_0.8148265179-20190506",
+    "dw_71.0017236284_23.6557709200-20190215",
+    "dw_-69.4088987190_-27.5164701000-20190218",
+    "dw_33.4906357612_45.1980963870-20190427",
+    "dw_-68.4101680989_-26.6396325225-20190218"
+  ],
+  "background_acquisition_running": false,
+  "interruption": "User-requested SIGINT; exit130/KeyboardInterrupt is intentional, not a provider or test failure.",
+  "training_started": false,
+  "final_test_opened": false,
+  "production_model_changed": false,
+  "resume_file": "PAUSED.md"
+}

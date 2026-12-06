@@ -1,0 +1,6 @@
+{
+  "at": "2026-11-07T19:36:53.282296+00:00",
+  "purpose": "Complete independent remaining acquisition work while recording unavailable exact acquisitions. No replacement/exclusion from the frozen training protocol; no training on an incomplete manifest.",
+  "request_cap": "50 public catalogue requests and350 asset windows max; cached responses reused; serial/no retries; stop on transport, quota, malformed payload or alignment errors. Only a complete catalogue lacking an exact acquisition is recorded as unavailable and permits moving to the next frozen sample.",
+  "script_sha256": "a582f6e4aba3ca180c28d8b39beaa0643e211d97a8bf014871a9ea847853d32d"
+}

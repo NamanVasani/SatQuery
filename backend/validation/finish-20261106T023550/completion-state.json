@@ -1,0 +1,26 @@
+{
+  "functional": "Recorded local application flows and final regressions passed; no known actionable application defect remains from discovery passes. Public provider availability remains limited.",
+  "scientific": "Independent training/comparison/external validation completed; no candidate qualified; original experimental model preserved.",
+  "external_blockers": [
+    "Overpass capacity/timeouts outside installed Western Zone India coverage; bounded error/retry/covered-location recovery verified.",
+    "Latest optional ohsome history failed; satellite result retained. Earlier complete annual series remains historical evidence."
+  ],
+  "unconditional_whole_project_complete": false,
+  "remaining_verification_gap": "Successful current online global Overpass details outside installed region were not available. No scientifically qualified satellite-native replacement.",
+  "tests": {
+    "backend": 196,
+    "browser_engines": [
+      "chromium",
+      "firefox",
+      "webkit"
+    ],
+    "pages": 8,
+    "sizes": 8,
+    "planner_cases": 36,
+    "live_api_checks": 13,
+    "live_analysis_report_modes": 5
+  },
+  "source_scope_count": 33,
+  "model_sha256": "3c82806dfe6a582ba26642427ef5533595981ec2bb6d4d3a3c4a3f06ac4753c4",
+  "resume": "Read REPORT.md and requirements.json. Recheck runtime ownership; do not repeat frozen final tests. Address changed requirements, reproducible new defects, provider recovery or a separately frozen new scientific experiment."
+}

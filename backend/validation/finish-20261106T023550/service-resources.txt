@@ -1,0 +1,5 @@
+  PID  PPID    RSS  %CPU     ELAPSED COMMAND
+  892   864  16752   0.0 02-22:53:54 /Applications/Ollama.app/Contents/Resources/ollama serve
+28081 28061 205824   0.0    08:46:28 node /Users/namanvasani/Desktop/PROJECT/SatQuery-AI/node_modules/.bin/vinext dev --port 3000
+29813 20684   7360   0.0    08:19:39 /opt/homebrew/Cellar/python@3.11/3.11.15_3/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python run.py
+33983 29813  49600   0.0       22:20 /opt/homebrew/Cellar/python@3.11/3.11.15_3/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python -c from multiprocessing.spawn import spawn_main; spawn_main(tracker_fd=5, pipe_handle=7) --multiprocessing-fork

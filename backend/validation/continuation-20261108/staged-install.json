@@ -1,0 +1,11 @@
+{
+  "id": "dw_32.7325004460_36.8649917791-20170514",
+  "installed_files": {
+    "backend/validation/dynamicworld-20261107T0353Z/data/e9445349cf1e2f767d54f7834b367ed7a0529cc08939f097ad019a1dff25b4fd.npz": "c059e25f038d4f4db4e147834ffc5d94244be1b89cc57f1ad4d71afac926d700",
+    "backend/validation/dynamicworld-20261107T0353Z/data/e9445349cf1e2f767d54f7834b367ed7a0529cc08939f097ad019a1dff25b4fd.tif": "e80770a3c94f698f3c04977d9316c54b5388cb637e72d4f643ad45a4a9f0d22c",
+    "backend/validation/dynamicworld-20261107T0353Z/data/e9445349cf1e2f767d54f7834b367ed7a0529cc08939f097ad019a1dff25b4fd.json": "fb88d351f646a14555cdaebecd754ddd4d5a0528dc63c1625e5dc75eb1ac6d46"
+  },
+  "calibration_metadata_sha256": "0dac5c2985df9ab3bcaf894bf5eaeba3d16a566f72a63c59984ad0be8ac64593",
+  "valid_pixels": 59919,
+  "final_test_opened": false
+}

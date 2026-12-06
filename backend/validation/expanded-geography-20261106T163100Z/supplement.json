@@ -1,0 +1,1636 @@
+{
+  "protocol_sha256": "38002a105472b884e0e801255d07b13ba431935086e5e1b9e74ceffec4fe2cd0",
+  "selected_checkpoint_sha256": "2682b86e79f4175cdcb5747e55b77197f1cbcb3541d02b958faa35d142b25e54",
+  "asset_sha256_count": 2288,
+  "selected_train_metrics": {
+    "pixels": 8755569,
+    "pixel_accuracy": 0.8873432440541557,
+    "balanced_accuracy": 0.8845657098379672,
+    "macro_f1": 0.8671313157495182,
+    "mean_iou": 0.7736921451797021,
+    "class_iou": {
+      "other_land": 0.8272261589576588,
+      "artificial_surface": 0.5952753983356244,
+      "woody_vegetation": 0.7506993317229939,
+      "water": 0.9215676917025314
+    },
+    "class_recall": {
+      "other_land": 0.9058413371545124,
+      "artificial_surface": 0.8444575016463428,
+      "woody_vegetation": 0.8464324991016012,
+      "water": 0.9415315014494124
+    },
+    "class_precision": {
+      "other_land": 0.9050484937953134,
+      "artificial_surface": 0.6685821516057262,
+      "woody_vegetation": 0.8690648490437789,
+      "water": 0.9775093378738026
+    },
+    "class_f1": {
+      "other_land": 0.9054447419136665,
+      "artificial_surface": 0.7462979733238342,
+      "woody_vegetation": 0.8575993811389356,
+      "water": 0.9591831666216366
+    },
+    "class_support": {
+      "other_land": 4957632,
+      "artificial_surface": 352296,
+      "woody_vegetation": 2768815,
+      "water": 676826
+    },
+    "majority_class": "other_land",
+    "majority_baseline_accuracy": 0.5662261356172283,
+    "confusion_matrix": [
+      [
+        4490828,
+        128252,
+        328101,
+        10451
+      ],
+      [
+        51013,
+        297499,
+        1840,
+        1944
+      ],
+      [
+        406933,
+        16000,
+        2343615,
+        2267
+      ],
+      [
+        13201,
+        3219,
+        23153,
+        637253
+      ]
+    ]
+  },
+  "selected_validation_metrics": {
+    "pixels": 2203620,
+    "pixel_accuracy": 0.8798436209509807,
+    "balanced_accuracy": 0.6948524925098436,
+    "macro_f1": 0.6861155348465336,
+    "mean_iou": 0.6270413781324666,
+    "class_iou": {
+      "other_land": 0.8256553781259818,
+      "artificial_surface": 0.015131286159323543,
+      "woody_vegetation": 0.7197304658691327,
+      "water": 0.9476483823754287
+    },
+    "class_recall": {
+      "other_land": 0.9200063322467436,
+      "artificial_surface": 0.06707317073170732,
+      "woody_vegetation": 0.802518250847174,
+      "water": 0.9898122162137495
+    },
+    "class_precision": {
+      "other_land": 0.8895135015499943,
+      "artificial_surface": 0.01916474506789649,
+      "woody_vegetation": 0.8746370182922832,
+      "water": 0.9569826055304927
+    },
+    "class_f1": {
+      "other_land": 0.9045029943970141,
+      "artificial_surface": 0.029811486190267425,
+      "woody_vegetation": 0.8370270576155536,
+      "water": 0.9731206011832992
+    },
+    "class_support": {
+      "other_land": 1345494,
+      "artificial_surface": 5576,
+      "woody_vegetation": 764896,
+      "water": 87654
+    },
+    "majority_class": "other_land",
+    "majority_baseline_accuracy": 0.6105834944318893,
+    "confusion_matrix": [
+      [
+        1237863,
+        17050,
+        87195,
+        3386
+      ],
+      [
+        5074,
+        374,
+        128,
+        0
+      ],
+      [
+        148489,
+        2050,
+        613843,
+        514
+      ],
+      [
+        192,
+        41,
+        660,
+        86761
+      ]
+    ]
+  },
+  "raw7class_to4prediction_confusions": {
+    "train": [
+      [
+        13201,
+        3219,
+        23153,
+        637253
+      ],
+      [
+        51013,
+        297499,
+        1840,
+        1944
+      ],
+      [
+        706297,
+        1114,
+        8,
+        50
+      ],
+      [
+        11033,
+        35843,
+        1056,
+        1998
+      ],
+      [
+        406933,
+        16000,
+        2343615,
+        2267
+      ],
+      [
+        1527490,
+        14945,
+        82821,
+        5562
+      ],
+      [
+        2246008,
+        76350,
+        244216,
+        2841
+      ]
+    ],
+    "validation": [
+      [
+        192,
+        41,
+        660,
+        86761
+      ],
+      [
+        5074,
+        374,
+        128,
+        0
+      ],
+      [
+        179544,
+        14008,
+        1468,
+        2773
+      ],
+      [
+        662,
+        0,
+        4,
+        0
+      ],
+      [
+        148489,
+        2050,
+        613843,
+        514
+      ],
+      [
+        648698,
+        468,
+        10565,
+        143
+      ],
+      [
+        408959,
+        2574,
+        75158,
+        470
+      ]
+    ]
+  },
+  "raw_class_order": [
+    "water",
+    "artificial",
+    "natural_bare",
+    "snow",
+    "woody",
+    "cultivated",
+    "herbaceous"
+  ],
+  "regional_validation_metrics": {
+    "af": {
+      "pixels": 341438,
+      "pixel_accuracy": 0.8459749647080875,
+      "balanced_accuracy": 0.5720142987810719,
+      "macro_f1": 0.4147856387418622,
+      "mean_iou": 0.35618826495996747,
+      "class_iou": {
+        "other_land": 0.7909017498776796,
+        "artificial_surface": 0.0,
+        "woody_vegetation": 0.6338513099621903,
+        "water": 0.0
+      },
+      "class_recall": {
+        "other_land": 0.8294563294730167,
+        "artificial_surface": 0.0,
+        "woody_vegetation": 0.886586566870199,
+        "water": null
+      },
+      "class_precision": {
+        "other_land": 0.9444916844410453,
+        "artificial_surface": 0.0,
+        "woody_vegetation": 0.6897809380052257,
+        "water": 0.0
+      },
+      "class_f1": {
+        "other_land": 0.8832441533229827,
+        "artificial_surface": 0.0,
+        "woody_vegetation": 0.7758984016444661,
+        "water": 0.0
+      },
+      "class_support": {
+        "other_land": 239704,
+        "artificial_surface": 194,
+        "woody_vegetation": 101540,
+        "water": 0
+      },
+      "majority_class": "other_land",
+      "majority_baseline_accuracy": 0.7020425377374516,
+      "confusion_matrix": [
+        [
+          198824,
+          390,
+          40487,
+          3
+        ],
+        [
+          194,
+          0,
+          0,
+          0
+        ],
+        [
+          11491,
+          25,
+          90024,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ]
+    },
+    "as": {
+      "pixels": 198996,
+      "pixel_accuracy": 0.9078674948240165,
+      "balanced_accuracy": 0.6361888463861486,
+      "macro_f1": 0.279490906346664,
+      "mean_iou": 0.24962129907482788,
+      "class_iou": {
+        "other_land": 0.9077989217895076,
+        "artificial_surface": 0.0,
+        "woody_vegetation": 0.09068627450980392,
+        "water": 0.0
+      },
+      "class_recall": {
+        "other_land": 0.9085665391584458,
+        "artificial_surface": 0.0,
+        "woody_vegetation": 1.0,
+        "water": null
+      },
+      "class_precision": {
+        "other_land": 0.9990701896149036,
+        "artificial_surface": 0.0,
+        "woody_vegetation": 0.09068627450980392,
+        "water": 0.0
+      },
+      "class_f1": {
+        "other_land": 0.9516714905551953,
+        "artificial_surface": 0.0,
+        "woody_vegetation": 0.1662921348314607,
+        "water": 0.0
+      },
+      "class_support": {
+        "other_land": 198680,
+        "artificial_surface": 168,
+        "woody_vegetation": 148,
+        "water": 0
+      },
+      "majority_class": "other_land",
+      "majority_baseline_accuracy": 0.99841202838248,
+      "confusion_matrix": [
+        [
+          180514,
+          13909,
+          1484,
+          2773
+        ],
+        [
+          168,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          148,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ]
+    },
+    "au": {
+      "pixels": 409323,
+      "pixel_accuracy": 0.9422021239949868,
+      "balanced_accuracy": 0.6159117702624965,
+      "macro_f1": 0.4630278307980169,
+      "mean_iou": 0.43219890327372174,
+      "class_iou": {
+        "other_land": 0.9270276875807409,
+        "artificial_surface": 0.0,
+        "woody_vegetation": 0.801767925514146,
+        "water": 0.0
+      },
+      "class_recall": {
+        "other_land": 0.9617868374689214,
+        "artificial_surface": 0.0,
+        "woody_vegetation": 0.8859484733185682,
+        "water": null
+      },
+      "class_precision": {
+        "other_land": 0.9624777967816456,
+        "artificial_surface": 0.0,
+        "woody_vegetation": 0.8940466297983706,
+        "water": 0.0
+      },
+      "class_f1": {
+        "other_land": 0.9621321930714596,
+        "artificial_surface": 0.0,
+        "woody_vegetation": 0.8899791301206079,
+        "water": 0.0
+      },
+      "class_support": {
+        "other_land": 303665,
+        "artificial_surface": 4,
+        "woody_vegetation": 105654,
+        "water": 0
+      },
+      "majority_class": "other_land",
+      "majority_baseline_accuracy": 0.7418713338854646,
+      "confusion_matrix": [
+        [
+          292061,
+          368,
+          11091,
+          145
+        ],
+        [
+          2,
+          0,
+          2,
+          0
+        ],
+        [
+          11384,
+          666,
+          93604,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ]
+    },
+    "eu": {
+      "pixels": 472621,
+      "pixel_accuracy": 0.8873706415923118,
+      "balanced_accuracy": 0.5206141656303286,
+      "macro_f1": 0.5979589748722405,
+      "mean_iou": 0.4859908369314964,
+      "class_iou": {
+        "other_land": 0.8771486735356439,
+        "artificial_surface": 0.06896551724137931,
+        "woody_vegetation": 0.44728735919615353,
+        "water": 0.550561797752809
+      },
+      "class_recall": {
+        "other_land": 0.987043142720446,
+        "artificial_surface": 0.07123402472239682,
+        "woody_vegetation": 0.47361769732566256,
+        "water": 0.550561797752809
+      },
+      "class_precision": {
+        "other_land": 0.8873660538963589,
+        "artificial_surface": 0.6841046277665996,
+        "woody_vegetation": 0.8894489399213417,
+        "water": 1.0
+      },
+      "class_f1": {
+        "other_land": 0.934554290666299,
+        "artificial_surface": 0.12903225806451613,
+        "woody_vegetation": 0.6181044232219151,
+        "water": 0.7101449275362319
+      },
+      "class_support": {
+        "other_land": 384584,
+        "artificial_surface": 4773,
+        "woody_vegetation": 83086,
+        "water": 178
+      },
+      "majority_class": "other_land",
+      "majority_baseline_accuracy": 0.8137260087892836,
+      "confusion_matrix": [
+        [
+          379601,
+          120,
+          4863,
+          0
+        ],
+        [
+          4425,
+          340,
+          8,
+          0
+        ],
+        [
+          43728,
+          7,
+          39351,
+          0
+        ],
+        [
+          30,
+          30,
+          20,
+          98
+        ]
+      ]
+    },
+    "na": {
+      "pixels": 304908,
+      "pixel_accuracy": 0.7463169218255998,
+      "balanced_accuracy": 0.6521008960189776,
+      "macro_f1": 0.5790376184951157,
+      "mean_iou": 0.4940608660449467,
+      "class_iou": {
+        "other_land": 0.3488892924157133,
+        "artificial_surface": 0.008949723611476704,
+        "woody_vegetation": 0.7007752249357326,
+        "water": 0.917629223216864
+      },
+      "class_recall": {
+        "other_land": 0.7437282262078119,
+        "artificial_surface": 0.15384615384615385,
+        "woody_vegetation": 0.7348617593045002,
+        "water": 0.9759674447174447
+      },
+      "class_precision": {
+        "other_land": 0.3965639251454631,
+        "artificial_surface": 0.009413067552602437,
+        "woody_vegetation": 0.9379183175369463,
+        "water": 0.9388433414580102
+      },
+      "class_f1": {
+        "other_land": 0.51729863136639,
+        "artificial_surface": 0.017740673102008872,
+        "woody_vegetation": 0.8240656550746885,
+        "water": 0.9570455144373753
+      },
+      "class_support": {
+        "other_land": 54251,
+        "artificial_surface": 221,
+        "woody_vegetation": 237412,
+        "water": 13024
+      },
+      "majority_class": "woody_vegetation",
+      "majority_baseline_accuracy": 0.7786348669106747,
+      "confusion_matrix": [
+        [
+          40348,
+          2227,
+          11293,
+          383
+        ],
+        [
+          133,
+          34,
+          54,
+          0
+        ],
+        [
+          61151,
+          1351,
+          174465,
+          445
+        ],
+        [
+          112,
+          0,
+          201,
+          12711
+        ]
+      ]
+    },
+    "sa": {
+      "pixels": 476334,
+      "pixel_accuracy": 0.9168314669958475,
+      "balanced_accuracy": 0.6988984245349537,
+      "macro_f1": 0.6987012404407615,
+      "mean_iou": 0.656794084268672,
+      "class_iou": {
+        "other_land": 0.7896382048753147,
+        "artificial_surface": 0.0,
+        "woody_vegetation": 0.8462643228351386,
+        "water": 0.9912738093642347
+      },
+      "class_recall": {
+        "other_land": 0.8900735070773343,
+        "artificial_surface": 0.0,
+        "woody_vegetation": 0.9122359273758099,
+        "water": 0.9932842636866706
+      },
+      "class_precision": {
+        "other_land": 0.8749671547667391,
+        "artificial_surface": 0.0,
+        "woody_vegetation": 0.921271583216533,
+        "water": 0.99796229572352
+      },
+      "class_f1": {
+        "other_land": 0.8824556859863519,
+        "artificial_surface": 0.0,
+        "woody_vegetation": 0.9167314911178137,
+        "water": 0.9956177846588805
+      },
+      "class_support": {
+        "other_land": 164610,
+        "artificial_surface": 216,
+        "woody_vegetation": 237056,
+        "water": 74452
+      },
+      "majority_class": "woody_vegetation",
+      "majority_baseline_accuracy": 0.4976676029844605,
+      "confusion_matrix": [
+        [
+          146515,
+          36,
+          17977,
+          82
+        ],
+        [
+          152,
+          0,
+          64,
+          0
+        ],
+        [
+          20735,
+          1,
+          216251,
+          69
+        ],
+        [
+          50,
+          11,
+          439,
+          73952
+        ]
+      ]
+    }
+  },
+  "tile_validation_metrics": {
+    "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/35NRD/": {
+      "pixels": 59761,
+      "pixel_accuracy": 0.8521276417730627,
+      "balanced_accuracy": 0.5205896256130051,
+      "macro_f1": 0.33300790806853287,
+      "mean_iou": 0.29750965582684974,
+      "class_iou": {
+        "other_land": 0.8511788480970024,
+        "artificial_surface": 0.0,
+        "woody_vegetation": 0.041350119383546775,
+        "water": null
+      },
+      "class_recall": {
+        "other_land": 0.9998021878029,
+        "artificial_surface": null,
+        "woody_vegetation": 0.04137706342311034,
+        "water": null
+      },
+      "class_precision": {
+        "other_land": 0.8513222166077143,
+        "artificial_surface": 0.0,
+        "woody_vegetation": 0.9844961240310077,
+        "water": null
+      },
+      "class_f1": {
+        "other_land": 0.9196073615166981,
+        "artificial_surface": 0.0,
+        "woody_vegetation": 0.07941636268890047,
+        "water": null
+      },
+      "class_support": {
+        "other_land": 50553,
+        "artificial_surface": 0,
+        "woody_vegetation": 9208,
+        "water": 0
+      },
+      "majority_class": "other_land",
+      "majority_baseline_accuracy": 0.8459195796589749,
+      "confusion_matrix": [
+        [
+          50543,
+          4,
+          6,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          8827,
+          0,
+          381,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ]
+    },
+    "repositories/radiantearth/landcovernet/landcovernet_af/data/v1.0/2018/36MWU/": {
+      "pixels": 281677,
+      "pixel_accuracy": 0.844669603837019,
+      "balanced_accuracy": 0.5849353591611722,
+      "macro_f1": 0.4193592480224161,
+      "mean_iou": 0.36180429827290067,
+      "class_iou": {
+        "other_land": 0.7722606752808462,
+        "artificial_surface": 0.0,
+        "woody_vegetation": 0.6749565178107565,
+        "water": 0.0
+      },
+      "class_recall": {
+        "other_land": 0.7839292417169351,
+        "artificial_surface": 0.0,
+        "woody_vegetation": 0.9708768357665815,
+        "water": null
+      },
+      "class_precision": {
+        "other_land": 0.9810902546662343,
+        "artificial_surface": 0.0,
+        "woody_vegetation": 0.6889044296209769,
+        "water": 0.0
+      },
+      "class_f1": {
+        "other_land": 0.8714978400775809,
+        "artificial_surface": 0.0,
+        "woody_vegetation": 0.8059391520120833,
+        "water": 0.0
+      },
+      "class_support": {
+        "other_land": 189151,
+        "artificial_surface": 194,
+        "woody_vegetation": 92332,
+        "water": 0
+      },
+      "majority_class": "other_land",
+      "majority_baseline_accuracy": 0.6715173762856037,
+      "confusion_matrix": [
+        [
+          148281,
+          386,
+          40481,
+          3
+        ],
+        [
+          194,
+          0,
+          0,
+          0
+        ],
+        [
+          2664,
+          25,
+          89643,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ]
+    },
+    "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/57UWA/": {
+      "pixels": 2853,
+      "pixel_accuracy": 0.9943918682089029,
+      "balanced_accuracy": 0.9970425138632162,
+      "macro_f1": 0.9728758449559339,
+      "mean_iou": 0.9482620260583382,
+      "class_iou": {
+        "other_land": 0.9940850277264325,
+        "artificial_surface": null,
+        "woody_vegetation": 0.9024390243902439,
+        "water": null
+      },
+      "class_recall": {
+        "other_land": 0.9940850277264325,
+        "artificial_surface": null,
+        "woody_vegetation": 1.0,
+        "water": null
+      },
+      "class_precision": {
+        "other_land": 1.0,
+        "artificial_surface": null,
+        "woody_vegetation": 0.9024390243902439,
+        "water": null
+      },
+      "class_f1": {
+        "other_land": 0.9970337411939192,
+        "artificial_surface": null,
+        "woody_vegetation": 0.9487179487179487,
+        "water": null
+      },
+      "class_support": {
+        "other_land": 2705,
+        "artificial_surface": 0,
+        "woody_vegetation": 148,
+        "water": 0
+      },
+      "majority_class": "other_land",
+      "majority_baseline_accuracy": 0.9481247809323519,
+      "confusion_matrix": [
+        [
+          2689,
+          0,
+          16,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          148,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ]
+    },
+    "repositories/radiantearth/landcovernet/landcovernet_as/data/v1.0/2018/45TYH/": {
+      "pixels": 196143,
+      "pixel_accuracy": 0.9066089536715559,
+      "balanced_accuracy": 0.45369307309605816,
+      "macro_f1": 0.2377542998331408,
+      "mean_iou": 0.22665223841788898,
+      "class_iou": {
+        "other_land": 0.9066089536715559,
+        "artificial_surface": 0.0,
+        "woody_vegetation": 0.0,
+        "water": 0.0
+      },
+      "class_recall": {
+        "other_land": 0.9073861461921163,
+        "artificial_surface": 0.0,
+        "woody_vegetation": null,
+        "water": null
+      },
+      "class_precision": {
+        "other_land": 0.9990561426572955,
+        "artificial_surface": 0.0,
+        "woody_vegetation": 0.0,
+        "water": 0.0
+      },
+      "class_f1": {
+        "other_land": 0.9510171993325632,
+        "artificial_surface": 0.0,
+        "woody_vegetation": 0.0,
+        "water": 0.0
+      },
+      "class_support": {
+        "other_land": 195975,
+        "artificial_surface": 168,
+        "woody_vegetation": 0,
+        "water": 0
+      },
+      "majority_class": "other_land",
+      "majority_baseline_accuracy": 0.9991434820513605,
+      "confusion_matrix": [
+        [
+          177825,
+          13909,
+          1468,
+          2773
+        ],
+        [
+          168,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ]
+    },
+    "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/55JFN/": {
+      "pixels": 149470,
+      "pixel_accuracy": 0.9126045360272964,
+      "balanced_accuracy": 0.6198845315152554,
+      "macro_f1": 0.452390424689544,
+      "mean_iou": 0.4138036696634141,
+      "class_iou": {
+        "other_land": 0.7754447624913946,
+        "artificial_surface": 0.0,
+        "woody_vegetation": 0.8797699161622617,
+        "water": 0.0
+      },
+      "class_recall": {
+        "other_land": 0.9717133192580989,
+        "artificial_surface": 0.0,
+        "woody_vegetation": 0.8879402752876671,
+        "water": null
+      },
+      "class_precision": {
+        "other_land": 0.7933533511269276,
+        "artificial_surface": 0.0,
+        "woody_vegetation": 0.9896493027288202,
+        "water": 0.0
+      },
+      "class_f1": {
+        "other_land": 0.873521698758176,
+        "artificial_surface": 0.0,
+        "woody_vegetation": 0.93604,
+        "water": 0.0
+      },
+      "class_support": {
+        "other_land": 44049,
+        "artificial_surface": 4,
+        "woody_vegetation": 105417,
+        "water": 0
+      },
+      "majority_class": "woody_vegetation",
+      "majority_baseline_accuracy": 0.7052719609286144,
+      "confusion_matrix": [
+        [
+          42803,
+          124,
+          977,
+          145
+        ],
+        [
+          2,
+          0,
+          2,
+          0
+        ],
+        [
+          11147,
+          666,
+          93604,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ]
+    },
+    "repositories/radiantearth/landcovernet/landcovernet_au/data/v1.0/2018/52KDU/": {
+      "pixels": 259853,
+      "pixel_accuracy": 0.9592269475434188,
+      "balanced_accuracy": 0.4800513065450511,
+      "macro_f1": 0.326396404713314,
+      "mean_iou": 0.31974231584780627,
+      "class_iou": {
+        "other_land": 0.9592269475434188,
+        "artificial_surface": 0.0,
+        "woody_vegetation": 0.0,
+        "water": null
+      },
+      "class_recall": {
+        "other_land": 0.9601026130901023,
+        "artificial_surface": null,
+        "woody_vegetation": 0.0,
+        "water": null
+      },
+      "class_precision": {
+        "other_land": 0.9990500811639512,
+        "artificial_surface": 0.0,
+        "woody_vegetation": 0.0,
+        "water": null
+      },
+      "class_f1": {
+        "other_land": 0.979189214139942,
+        "artificial_surface": 0.0,
+        "woody_vegetation": 0.0,
+        "water": null
+      },
+      "class_support": {
+        "other_land": 259616,
+        "artificial_surface": 0,
+        "woody_vegetation": 237,
+        "water": 0
+      },
+      "majority_class": "other_land",
+      "majority_baseline_accuracy": 0.999087945877092,
+      "confusion_matrix": [
+        [
+          249258,
+          244,
+          10114,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          237,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ]
+    },
+    "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/30UYU/": {
+      "pixels": 305206,
+      "pixel_accuracy": 0.8489249883685117,
+      "balanced_accuracy": 0.5362997788699201,
+      "macro_f1": 0.5936433480480522,
+      "mean_iou": 0.4922675449290922,
+      "class_iou": {
+        "other_land": 0.8273351900651106,
+        "artificial_surface": 0.02247191011235955,
+        "woody_vegetation": 0.46154495873352963,
+        "water": 0.6577181208053692
+      },
+      "class_recall": {
+        "other_land": 0.9897577556749388,
+        "artificial_surface": 0.02305084745762712,
+        "woody_vegetation": 0.4746723915417453,
+        "water": 0.6577181208053692
+      },
+      "class_precision": {
+        "other_land": 0.8344795514437056,
+        "artificial_surface": 0.4722222222222222,
+        "woody_vegetation": 0.9434674296426017,
+        "water": 1.0
+      },
+      "class_f1": {
+        "other_land": 0.9055100504419569,
+        "artificial_surface": 0.04395604395604396,
+        "woody_vegetation": 0.6315850305877302,
+        "water": 0.7935222672064778
+      },
+      "class_support": {
+        "other_land": 222998,
+        "artificial_surface": 1475,
+        "woody_vegetation": 80584,
+        "water": 149
+      },
+      "majority_class": "other_land",
+      "majority_baseline_accuracy": 0.7306474971003192,
+      "confusion_matrix": [
+        [
+          220714,
+          1,
+          2283,
+          0
+        ],
+        [
+          1433,
+          34,
+          8,
+          0
+        ],
+        [
+          42326,
+          7,
+          38251,
+          0
+        ],
+        [
+          20,
+          30,
+          1,
+          98
+        ]
+      ]
+    },
+    "repositories/radiantearth/landcovernet/landcovernet_eu/data/v1.0/2018/32UQD/": {
+      "pixels": 167415,
+      "pixel_accuracy": 0.9574590090493683,
+      "balanced_accuracy": 0.3789321516996555,
+      "macro_f1": 0.37432534733283096,
+      "mean_iou": 0.31560112393459416,
+      "class_iou": {
+        "other_land": 0.9572082655581662,
+        "artificial_surface": 0.08955223880597014,
+        "woody_vegetation": 0.21564399137424034,
+        "water": 0.0
+      },
+      "class_recall": {
+        "other_land": 0.9832968202690827,
+        "artificial_surface": 0.09278350515463918,
+        "woody_vegetation": 0.4396482813749001,
+        "water": 0.0
+      },
+      "class_precision": {
+        "other_land": 0.9730297444439682,
+        "artificial_surface": 0.72,
+        "woody_vegetation": 0.2973776696404434,
+        "water": null
+      },
+      "class_f1": {
+        "other_land": 0.9781363408305297,
+        "artificial_surface": 0.1643835616438356,
+        "woody_vegetation": 0.35478148685695854,
+        "water": 0.0
+      },
+      "class_support": {
+        "other_land": 161586,
+        "artificial_surface": 3298,
+        "woody_vegetation": 2502,
+        "water": 29
+      },
+      "majority_class": "other_land",
+      "majority_baseline_accuracy": 0.9651823313323179,
+      "confusion_matrix": [
+        [
+          158887,
+          119,
+          2580,
+          0
+        ],
+        [
+          2992,
+          306,
+          0,
+          0
+        ],
+        [
+          1402,
+          0,
+          1100,
+          0
+        ],
+        [
+          10,
+          0,
+          19,
+          0
+        ]
+      ]
+    },
+    "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/13QDF/": {
+      "pixels": 151224,
+      "pixel_accuracy": 0.7652422895836639,
+      "balanced_accuracy": 0.5871187736995339,
+      "macro_f1": 0.41363243342607686,
+      "mean_iou": 0.3226292107833769,
+      "class_iou": {
+        "other_land": 0.12728306270235534,
+        "artificial_surface": 0.0827250608272506,
+        "woody_vegetation": 0.7578795088205248,
+        "water": null
+      },
+      "class_recall": {
+        "other_land": 0.8446777103493521,
+        "artificial_surface": 0.15384615384615385,
+        "woody_vegetation": 0.7628324569030958,
+        "water": null
+      },
+      "class_precision": {
+        "other_land": 0.13033355266487828,
+        "artificial_surface": 0.15178571428571427,
+        "woody_vegetation": 0.9915056599034856,
+        "water": null
+      },
+      "class_f1": {
+        "other_land": 0.22582271820394204,
+        "artificial_surface": 0.15280898876404495,
+        "woody_vegetation": 0.8622655933102437,
+        "water": null
+      },
+      "class_support": {
+        "other_land": 6097,
+        "artificial_surface": 221,
+        "woody_vegetation": 144906,
+        "water": 0
+      },
+      "majority_class": "woody_vegetation",
+      "majority_baseline_accuracy": 0.9582209173147119,
+      "confusion_matrix": [
+        [
+          5150,
+          54,
+          893,
+          0
+        ],
+        [
+          133,
+          34,
+          54,
+          0
+        ],
+        [
+          34231,
+          136,
+          110539,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ]
+    },
+    "repositories/radiantearth/landcovernet/landcovernet_na/data/v1.0/2018/19VEC/": {
+      "pixels": 153684,
+      "pixel_accuracy": 0.727694489992452,
+      "balanced_accuracy": 0.7993203528104543,
+      "macro_f1": 0.590053113361863,
+      "mean_iou": 0.5014428977720073,
+      "class_iou": {
+        "other_land": 0.46814566541643393,
+        "artificial_surface": 0.0,
+        "woody_vegetation": 0.6199967024547315,
+        "water": 0.917629223216864
+      },
+      "class_recall": {
+        "other_land": 0.7309465464966566,
+        "artificial_surface": null,
+        "woody_vegetation": 0.6910470672172616,
+        "water": 0.9759674447174447
+      },
+      "class_precision": {
+        "other_land": 0.5656114414269645,
+        "artificial_surface": 0.0,
+        "woody_vegetation": 0.8577562494129645,
+        "water": 0.9388433414580102
+      },
+      "class_f1": {
+        "other_land": 0.6377373532395999,
+        "artificial_surface": 0.0,
+        "woody_vegetation": 0.7654295857704765,
+        "water": 0.9570455144373753
+      },
+      "class_support": {
+        "other_land": 48154,
+        "artificial_surface": 0,
+        "woody_vegetation": 92506,
+        "water": 13024
+      },
+      "majority_class": "woody_vegetation",
+      "majority_baseline_accuracy": 0.6019234272923661,
+      "confusion_matrix": [
+        [
+          35198,
+          2173,
+          10400,
+          383
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          26920,
+          1215,
+          63926,
+          445
+        ],
+        [
+          112,
+          0,
+          201,
+          12711
+        ]
+      ]
+    },
+    "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/20JQL/": {
+      "pixels": 230544,
+      "pixel_accuracy": 0.9122813866333541,
+      "balanced_accuracy": 0.8126306167100729,
+      "macro_f1": 0.8346062110130484,
+      "mean_iou": 0.7571972420673273,
+      "class_iou": {
+        "other_land": 0.8693570893304736,
+        "artificial_surface": null,
+        "woody_vegetation": 0.4022346368715084,
+        "water": 1.0
+      },
+      "class_recall": {
+        "other_land": 0.9629346060549684,
+        "artificial_surface": null,
+        "woody_vegetation": 0.4749572440752504,
+        "water": 1.0
+      },
+      "class_precision": {
+        "other_land": 0.8994559405411185,
+        "artificial_surface": null,
+        "woody_vegetation": 0.7242921013412816,
+        "water": 1.0
+      },
+      "class_f1": {
+        "other_land": 0.9301134537562766,
+        "artificial_surface": null,
+        "woody_vegetation": 0.5737051792828686,
+        "water": 1.0
+      },
+      "class_support": {
+        "other_land": 139753,
+        "artificial_surface": 0,
+        "woody_vegetation": 28651,
+        "water": 62140
+      },
+      "majority_class": "other_land",
+      "majority_baseline_accuracy": 0.6061879727947811,
+      "confusion_matrix": [
+        [
+          134573,
+          0,
+          5180,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          15043,
+          0,
+          13608,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          62140
+        ]
+      ]
+    },
+    "repositories/radiantearth/landcovernet/landcovernet_sa/data/v1.0/2018/19LCK/": {
+      "pixels": 245790,
+      "pixel_accuracy": 0.9210993124211726,
+      "balanced_accuracy": 0.6030422932887186,
+      "macro_f1": 0.6219243952754823,
+      "mean_iou": 0.5625328409040672,
+      "class_iou": {
+        "other_land": 0.3883450944684726,
+        "artificial_surface": 0.0,
+        "woody_vegetation": 0.9140208836065944,
+        "water": 0.9477653855412019
+      },
+      "class_recall": {
+        "other_land": 0.48042804843706,
+        "artificial_surface": 0.0,
+        "woody_vegetation": 0.9723519109426357,
+        "water": 0.9593892137751787
+      },
+      "class_precision": {
+        "other_land": 0.6695447409733124,
+        "artificial_surface": 0.0,
+        "woody_vegetation": 0.9384096729229473,
+        "water": 0.9873777480565076
+      },
+      "class_f1": {
+        "other_land": 0.559435973110346,
+        "artificial_surface": 0.0,
+        "woody_vegetation": 0.9550793216888026,
+        "water": 0.9731822863027806
+      },
+      "class_support": {
+        "other_land": 24857,
+        "artificial_surface": 216,
+        "woody_vegetation": 208405,
+        "water": 12312
+      },
+      "majority_class": "woody_vegetation",
+      "majority_baseline_accuracy": 0.8478986126368038,
+      "confusion_matrix": [
+        [
+          11942,
+          36,
+          12797,
+          82
+        ],
+        [
+          152,
+          0,
+          64,
+          0
+        ],
+        [
+          5692,
+          1,
+          202643,
+          69
+        ],
+        [
+          50,
+          11,
+          439,
+          11812
+        ]
+      ]
+    }
+  },
+  "region_bootstrap_95": {
+    "pixel_accuracy": [
+      0.8384149492140192,
+      0.9164617531104386
+    ],
+    "mean_iou": [
+      0.40834728621679006,
+      0.662037794927905
+    ],
+    "balanced_accuracy": [
+      0.5967015156590317,
+      0.717647811412925
+    ],
+    "macro_f1": [
+      0.47422404465829926,
+      0.7175411910535744
+    ]
+  },
+  "bootstrap_regions": 12,
+  "bootstrap_draws": 2000,
+  "median_forward_ms_per_validation_chip": 26.59854100784287,
+  "p90_forward_ms_per_validation_chip": 28.624433180084452,
+  "supplement_peak_rss_mib": 526.59375,
+  "train_metrics_not_independent": true,
+  "production_baseline_same_validation_pixels": {
+    "pixels": 2203620,
+    "pixel_accuracy": 0.5959208030422668,
+    "balanced_accuracy": 0.46556177993308434,
+    "macro_f1": 0.33543993003625944,
+    "mean_iou": 0.23604869179558213,
+    "class_iou": {
+      "other_land": 0.5905906572252653,
+      "artificial_surface": 0.026597432087222213,
+      "woody_vegetation": 0.08740554344814157,
+      "water": 0.23960113442169945
+    },
+    "class_recall": {
+      "other_land": 0.8835758464920691,
+      "artificial_surface": 0.28568866571018653,
+      "woody_vegetation": 0.09154970087436723,
+      "water": 0.6014329066557145
+    },
+    "class_precision": {
+      "other_land": 0.6404281566316334,
+      "artificial_surface": 0.02849221963870506,
+      "woody_vegetation": 0.6588078124411997,
+      "water": 0.28482667704011067
+    },
+    "class_f1": {
+      "other_land": 0.7426054648850156,
+      "artificial_surface": 0.051816673714341475,
+      "woody_vegetation": 0.16075979007975316,
+      "water": 0.3865777914659275
+    },
+    "class_support": {
+      "other_land": 1345494,
+      "artificial_surface": 5576,
+      "woody_vegetation": 764896,
+      "water": 87654
+    },
+    "majority_class": "other_land",
+    "majority_baseline_accuracy": 0.6105834944318893,
+    "confusion_matrix": [
+      [
+        1188846,
+        43249,
+        36171,
+        77228
+      ],
+      [
+        3778,
+        1593,
+        10,
+        195
+      ],
+      [
+        633654,
+        6269,
+        70026,
+        54947
+      ],
+      [
+        30052,
+        4799,
+        85,
+        52718
+      ]
+    ]
+  },
+  "majority_baseline_same_validation_pixels": {
+    "pixels": 2203620,
+    "pixel_accuracy": 0.6105834944318893,
+    "balanced_accuracy": 0.25,
+    "macro_f1": 0.18955350546643474,
+    "mean_iou": 0.15264587360797233,
+    "class_iou": {
+      "other_land": 0.6105834944318893,
+      "artificial_surface": 0.0,
+      "woody_vegetation": 0.0,
+      "water": 0.0
+    },
+    "class_recall": {
+      "other_land": 1.0,
+      "artificial_surface": 0.0,
+      "woody_vegetation": 0.0,
+      "water": 0.0
+    },
+    "class_precision": {
+      "other_land": 0.6105834944318893,
+      "artificial_surface": null,
+      "woody_vegetation": null,
+      "water": null
+    },
+    "class_f1": {
+      "other_land": 0.7582140218657389,
+      "artificial_surface": 0.0,
+      "woody_vegetation": 0.0,
+      "water": 0.0
+    },
+    "class_support": {
+      "other_land": 1345494,
+      "artificial_surface": 5576,
+      "woody_vegetation": 764896,
+      "water": 87654
+    },
+    "majority_class": "other_land",
+    "majority_baseline_accuracy": 0.6105834944318893,
+    "confusion_matrix": [
+      [
+        1345494,
+        0,
+        0,
+        0
+      ],
+      [
+        5576,
+        0,
+        0,
+        0
+      ],
+      [
+        764896,
+        0,
+        0,
+        0
+      ],
+      [
+        87654,
+        0,
+        0,
+        0
+      ]
+    ]
+  },
+  "prior_unet_selected_validation_metrics": {
+    "pixels": 2203620,
+    "pixel_accuracy": 0.7840358137972971,
+    "balanced_accuracy": 0.8085178648766713,
+    "macro_f1": 0.6600387738944395,
+    "mean_iou": 0.585970789508121,
+    "class_iou": {
+      "other_land": 0.6684148104481592,
+      "artificial_surface": 0.01571312746756909,
+      "woody_vegetation": 0.7333175562006808,
+      "water": 0.926437663916075
+    },
+    "class_recall": {
+      "other_land": 0.7078820121085638,
+      "artificial_surface": 0.6395265423242468,
+      "woody_vegetation": 0.8952877253901184,
+      "water": 0.9913751796837565
+    },
+    "class_precision": {
+      "other_land": 0.9230097577568304,
+      "artificial_surface": 0.015853539260405274,
+      "woody_vegetation": 0.8021135066946062,
+      "water": 0.9339653059908428
+    },
+    "class_f1": {
+      "other_land": 0.8012573447110719,
+      "artificial_surface": 0.03094008936705566,
+      "woody_vegetation": 0.8461433435291167,
+      "water": 0.961814317970514
+    },
+    "class_support": {
+      "other_land": 1345494,
+      "artificial_surface": 5576,
+      "woody_vegetation": 764896,
+      "water": 87654
+    },
+    "majority_class": "other_land",
+    "majority_baseline_accuracy": 0.6105834944318893,
+    "confusion_matrix": [
+      [
+        952451,
+        219400,
+        168229,
+        5414
+      ],
+      [
+        1836,
+        3566,
+        174,
+        0
+      ],
+      [
+        77534,
+        1830,
+        684802,
+        730
+      ],
+      [
+        76,
+        138,
+        542,
+        86898
+      ]
+    ]
+  },
+  "validation_reused": true,
+  "final_test_opened": false,
+  "source_hashes": {
+    "manifest": "020529d2beb5889c7e9bb07c995875e6c2bd5f84e54a5a9eaa3e5b31e244b0ef",
+    "dataset": "c9581dc2be0dd2ca8cf4d81b308ebad626de8280fd3aa6e7b9191a76f717c311",
+    "training_protocol": "38002a105472b884e0e801255d07b13ba431935086e5e1b9e74ceffec4fe2cd0",
+    "training_script": "fca9541332c976d515e8c507e377bf0ee24b460ba7fff76205fafdfd4879bce4",
+    "supplement_script": "09b18672b24f334c59d1e2071bdb7d6efd712029f4ad8d4f3bd709828c4ac334"
+  }
+}

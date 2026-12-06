@@ -1,0 +1,7 @@
+{
+  "id": "dw_134.9802838866_48.6065214317-20191002",
+  "split": "test",
+  "error": "ValueError",
+  "detail": "No exact matching acquisition in alternative catalogue",
+  "seconds": 1.0518306249996385
+}
