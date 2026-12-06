@@ -88,7 +88,7 @@ cd backend && .venv/bin/python eval/eval_planner.py --live   # needs Ollama
 
 ## Try it without keys (demo mode)
 
-Demo mode replays one **recorded real run** (central Ahmedabad, Sentinel-2/Sentinel-1, recorded 2026-12-07 with [`backend/scripts/record_demo.py`](backend/scripts/record_demo.py)). It needs no Copernicus account and no Ollama. A yellow **Demo mode** bar appears on every page, and every replayed API response carries `X-SatQuery-Demo: 1`. Whatever area you pick, the results shown are the Ahmedabad sample. GeoTIFF uploads still run the real local models if the weights are installed.
+Demo mode replays one **recorded real run** (central Ahmedabad, Sentinel-2/Sentinel-1, recorded 2026-12-07 with [`backend/scripts/record_demo.py`](backend/scripts/record_demo.py)). It needs no Copernicus account and no Ollama. A yellow **Demo mode** bar appears on every page, and every replayed API response carries `X-SatQuery-Demo: 1`. Features that were not recorded (optical + radar pairing, scene questions, mapping history) say "not available in demo mode" instead of calling live services. Whatever area you pick, the results shown are the Ahmedabad sample. GeoTIFF uploads still run the real local models if the weights are installed.
 
 ```sh
 npm ci && npm run dev &                                                     # 1. frontend on :3000
@@ -137,7 +137,7 @@ Ports are fixed: frontend **3000**, API **8004**, Ollama **11434**. The API list
 - **Clouds:** the *Maximum cloud cover* slider filters out cloudy photos. Remaining clouds are masked, and gaps are filled from nearby dates.
 - **AI models are estimates.** Measured indices (NDVI, NDWI, NDBI, radar dB) come straight from satellite pixels. Model outputs (land cover, image Q&A, captions) can be wrong, and counting answers are unreliable. Accuracy figures are in the technical notes.
 - **Demo mode is a replay**, not analysis: one fixed area and date, labelled on screen.
-- **No automated browser tests.** Backend logic has 300+ tests; the UI is checked by lint, type check, build and manual use.
+- **No automated browser tests.** Backend logic has 300+ tests; the UI is checked by lint, type check, a production build (all in CI) and manual use.
 - **Mapping history** (OpenStreetMap building counts in Historical Change) needs a free HeiGIT key (`OHSOME_API_KEY`) since the keyless service closed on 2026-11-30. Satellite results work without it.
 - **History stays in your browser.** It survives refreshes but is not synced anywhere. Download a report to share it.
 

@@ -77,6 +77,9 @@ async def local_security(request:Request,call_next):
         try: body=json.loads(await request.body() or b"{}")
         except ValueError: body={}
         return demo.replay(request.url.path, body if isinstance(body,dict) else {})
+    if settings.satquery_demo and request.method=="POST" and request.url.path.startswith(demo.LIVE_ONLY_PREFIXES):
+        # Never mix live provider results into the recorded sample.
+        return JSONResponse({"detail":demo.NOT_IN_DEMO},status_code=503,headers=demo.DEMO_HEADER)
     return await call_next(request)
 
 @app.middleware("http")

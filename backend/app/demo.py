@@ -21,6 +21,11 @@ INDEXES = ("ndvi", "ndwi", "ndbi")
 REPLAYED = frozenset({"/api/analysis/plan", "/api/satellite/search", "/api/analysis/question", "/api/analysis/change",
                       "/api/analysis/sar", "/api/satellite/sar-image", "/api/analysis/landcover", "/api/satellite/image"})
 
+# Other live-data endpoints answer "not in demo" instead of calling Copernicus
+# for numbers that would not match the sample. GeoTIFF uploads and the map's
+# OpenStreetMap overlay (/api/infrastructure/features) still work as usual.
+LIVE_ONLY_PREFIXES = ("/api/analysis/", "/api/satellite/", "/api/infrastructure/history")
+
 
 @lru_cache
 def manifest() -> dict:

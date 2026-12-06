@@ -11,7 +11,6 @@ import httpx
 import numpy as np
 import pytest
 from fastapi import HTTPException
-from rasterio.io import MemoryFile
 
 from app.cdse import CDSEClient, EVALSCRIPT, INDEX_EVALSCRIPTS, SAR_EVALSCRIPT, unpack_processing, with_provenance
 from app.config import Settings

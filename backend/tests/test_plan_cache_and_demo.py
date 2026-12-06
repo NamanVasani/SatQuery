@@ -148,3 +148,11 @@ def test_schema_sent_to_ollama_caps_years_at_this_year():
         maxima = [o.get("maximum") for o in schema["properties"][name]["anyOf"] if o.get("type") == "integer"]
         assert maxima == [date.today().year]
 
+
+
+def test_demo_never_calls_live_providers_for_unrecorded_features(demo_client):
+    for path in ("/api/analysis/optical-sar", "/api/analysis/scene-question", "/api/infrastructure/history"):
+        response = demo_client.post(path, json={})
+        assert response.status_code == 503
+        assert response.headers["X-SatQuery-Demo"] == "1"
+        assert "Demo mode" in response.json()["detail"]
