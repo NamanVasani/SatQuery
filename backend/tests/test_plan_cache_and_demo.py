@@ -1,0 +1,121 @@
+"""Planner caching and the key-free demo replay."""
+import asyncio
+import json
+from unittest.mock import patch
+
+import httpx
+import pytest
+from fastapi.testclient import TestClient
+
+from app import demo
+from app.assistant import QuestionInterpreter
+from app.config import Settings
+
+
+def _mock_ollama(calls):
+    def reply(request):
+        calls.append(request.url.path)
+        if request.url.path == "/api/show":
+            return httpx.Response(200, json={"details": {"format": "gguf"}})
+        return httpx.Response(200, json={"done": True, "message": {"content": json.dumps({"mode": "current", "index": "ndvi"})}})
+    real = httpx.AsyncClient
+    return patch("app.assistant.httpx.AsyncClient", side_effect=lambda **kw: real(transport=httpx.MockTransport(reply), **kw))
+
+
+def test_repeated_question_reuses_plan_without_calling_llm_again():
+    calls = []
+    with _mock_ollama(calls):
+        interpreter = QuestionInterpreter(Settings(_env_file=None))
+        first = asyncio.run(interpreter.plan("How green is this area right now?"))
+        second = asyncio.run(interpreter.plan("How green is this area right now?"))
+    assert first == second
+    assert calls == ["/api/show", "/api/chat"]
+
+
+def test_model_check_is_reused_for_different_questions():
+    calls = []
+    with _mock_ollama(calls):
+        interpreter = QuestionInterpreter(Settings(_env_file=None))
+        asyncio.run(interpreter.plan("How green is this area right now?"))
+        plan = asyncio.run(interpreter.plan("How much water is in this lake?"))
+    assert calls == ["/api/show", "/api/chat", "/api/chat"]
+    assert plan.index == "ndwi"  # grounding still applies to fresh plans
+
+
+def test_unsupported_questions_are_still_rejected_before_any_llm_call():
+    calls = []
+    with _mock_ollama(calls), pytest.raises(Exception) as raised:
+        asyncio.run(QuestionInterpreter(Settings(_env_file=None)).plan("How many cars are parked here?"))
+    assert getattr(raised.value, "status_code", None) == 422 and calls == []
+
+
+@pytest.mark.parametrize("question,expected", [
+    ("How green is this area right now?", ("current", "ndvi")),
+    ("Compare water between 2020 and 2024", ("change", "ndwi")),
+    ("Is this area heavily urbanized?", ("current", "ndbi")),
+    ("Analyze infrastructure with SAR radar", ("sar", "ndbi")),
+    ("Segment land cover with deep learning", ("landcover", "ndvi")),
+])
+def test_demo_plan_answers_every_suggested_question_without_llm(question, expected):
+    plan = demo.demo_plan(question)
+    assert (plan["mode"], plan["index"]) == expected
+    assert "demo" in plan["model"]
+
+
+@pytest.fixture
+def demo_client(monkeypatch):
+    from app import main
+    monkeypatch.setattr(main.settings, "satquery_demo", True)
+    return TestClient(main.app)
+
+
+def test_demo_mode_replays_labelled_recorded_results(demo_client):
+    health = demo_client.get("/health").json()
+    assert health["demo"] is True
+    plan = demo_client.post("/api/analysis/plan", json={"question": "How green is this area right now?"})
+    assert plan.status_code == 200 and plan.headers["X-SatQuery-Demo"] == "1"
+    scenes = demo_client.post("/api/satellite/search", json={}).json()
+    analysis = demo_client.post("/api/analysis/question", json={"analysis_index": "ndwi", "scene_id": scenes[0]["id"]})
+    assert analysis.status_code == 200 and analysis.json()["statistics"]["index"] == "ndwi"
+    image = demo_client.post("/api/satellite/image", json={"scene_id": scenes[0]["id"], "render": "ndvi"})
+    assert image.headers["content-type"] == "image/png" and image.content.startswith(b"\x89PNG")
+    assert image.headers["X-SatQuery-Demo"] == "1" and "nosniff" in image.headers["X-Content-Type-Options"]
+
+
+def test_demo_change_images_follow_recorded_scenes(demo_client):
+    change = demo_client.post("/api/analysis/change", json={"index": "ndbi"}).json()
+    before = demo_client.post("/api/satellite/image", json={"scene_id": change["before_scene"]["id"]})
+    after = demo_client.post("/api/satellite/image", json={"scene_id": change["after_scene"]["id"]})
+    assert before.status_code == after.status_code == 200 and before.content != after.content
+
+
+def test_demo_rejects_unsupported_questions_like_live_mode(demo_client):
+    response = demo_client.post("/api/analysis/plan", json={"question": "How many people live here?"})
+    assert response.status_code == 422
+
+
+def test_demo_off_by_default():
+    assert Settings(_env_file=None).satquery_demo is False
+
+
+@pytest.mark.parametrize("question", ["How deep is the lake?", "Is the river getting deeper?"])
+def test_depth_questions_are_rejected(question):
+    from fastapi import HTTPException
+    from app.assistant import supported_request
+    with pytest.raises(HTTPException) as raised:
+        supported_request(question)
+    assert raised.value.status_code == 422
+
+
+def test_deep_learning_is_not_mistaken_for_depth():
+    from app.assistant import supported_request
+    assert supported_request("Segment land cover with deep learning")[0] == "landcover"
+
+
+def test_offline_planner_benchmark_stays_above_floor():
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "eval"))
+    import eval_planner
+    summary = asyncio.run(eval_planner.main(live=False, write=False))
+    assert summary["accuracy"] >= 0.95

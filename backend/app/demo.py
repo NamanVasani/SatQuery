@@ -1,0 +1,90 @@
+"""Demo mode: replay one recorded real run so the app can be tried without keys.
+
+Turn on with SATQUERY_DEMO=1. Every replayed response carries the header
+X-SatQuery-Demo: 1, /health reports demo=true, and the frontend shows a banner.
+Results are always the recorded Ahmedabad sample, whatever area is selected.
+Recordings are made by scripts/record_demo.py from real Sentinel data.
+"""
+import json
+from functools import lru_cache
+from pathlib import Path
+
+from fastapi import HTTPException
+from fastapi.responses import JSONResponse, Response
+
+from .assistant import requested_index, supported_request
+
+DEMO_DIR = Path(__file__).resolve().parents[1] / "demo"
+DEMO_HEADER = {"X-SatQuery-Demo": "1"}
+NOT_IN_DEMO = "Demo mode replays a cached Ahmedabad sample. This feature needs a live backend with keys (see README)."
+INDEXES = ("ndvi", "ndwi", "ndbi")
+REPLAYED = frozenset({"/api/analysis/plan", "/api/satellite/search", "/api/analysis/question", "/api/analysis/change",
+                      "/api/analysis/sar", "/api/satellite/sar-image", "/api/analysis/landcover", "/api/satellite/image"})
+
+
+@lru_cache
+def manifest() -> dict:
+    return json.loads((DEMO_DIR / "manifest.json").read_text())
+
+
+def demo_plan(question: str, context_index: str | None = None) -> dict:
+    """Rule-based planning (the same grounding the LLM output is checked against)."""
+    text = question.strip()
+    if context_index and requested_index(text) is None:
+        text = f"{context_index}: {text}"
+    mode, years = supported_request(text)
+    index = requested_index(text) if mode in ("current", "change") else None
+    meta = manifest()["_meta"]
+    if mode == "change":
+        # Only one comparison was recorded; say so through the returned years.
+        years = [meta["before_year"], meta["after_year"]]
+    return {"mode": mode, "index": index or ("ndbi" if mode == "sar" else "ndvi"),
+            "before_year": years[0] if mode == "change" else None,
+            "after_year": years[1] if mode == "change" else None,
+            "model": "demo rules (no LLM, cached sample)",
+            "privacy": {"processed_locally": True, "redacted_categories": []}}
+
+
+def _entry(name: str) -> Response:
+    item = manifest()[name]
+    headers = {**item.get("headers", {}), **DEMO_HEADER}
+    if item.get("file"):
+        return Response((DEMO_DIR / item["file"]).read_bytes(), media_type="image/png", headers=headers)
+    return JSONResponse(item["json"], headers=headers)
+
+
+def _index(body: dict, key: str) -> str:
+    value = body.get(key)
+    return value if value in INDEXES else "ndvi"
+
+
+def replay(path: str, body: dict) -> Response:
+    try:
+        if path == "/api/analysis/plan":
+            question = body.get("question")
+            if not isinstance(question, str) or len(question.strip()) < 3:
+                raise HTTPException(422, "Ask a question of at least 3 characters.")
+            return JSONResponse(demo_plan(question, body.get("context_index")), headers=DEMO_HEADER)
+        if path == "/api/satellite/search":
+            return _entry("search")
+        if path == "/api/analysis/question":
+            return _entry(f"question-{_index(body, 'analysis_index')}")
+        if path == "/api/analysis/change":
+            return _entry(f"change-{_index(body, 'index')}")
+        if path == "/api/analysis/sar":
+            return _entry("sar")
+        if path == "/api/satellite/sar-image":
+            return _entry("sar-image")
+        if path == "/api/analysis/landcover":
+            return _entry("landcover")
+        if path == "/api/satellite/image":
+            data = manifest()
+            period = "current"
+            for candidate in ("before", "after"):
+                if any(data[f"change-{i}"]["json"][f"{candidate}_scene"]["id"] == body.get("scene_id") for i in INDEXES):
+                    period = candidate
+            render = body.get("render")
+            return _entry(f"image-{period}-{render if render in INDEXES else 'rgb'}")
+    except HTTPException as exc:
+        return JSONResponse({"detail": exc.detail}, status_code=exc.status_code, headers=DEMO_HEADER)
+    return JSONResponse({"detail": NOT_IN_DEMO}, status_code=503, headers=DEMO_HEADER)

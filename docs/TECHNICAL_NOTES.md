@@ -117,7 +117,7 @@ Compatible Cloudflare/Wrangler/types and transitive security updates were applie
 ```sh
 cd backend
 .venv/bin/python -m pytest -q
-.venv/bin/python test_local_port.py
+.venv/bin/python -m pytest tests/test_local_port.py
 .venv/bin/python -m pip check
 cd ..
 node scripts/test_geography.mjs
@@ -158,7 +158,7 @@ The candidate compact U-Net (epoch 60, SHA-256 `314b40ceb09085d89e1a0a8d36180963
 
 **Dual-Model Architecture**: The 5-class RGB DeepLabV3+ model `backend/models/landcover.onnx` (SHA-256 `3c82806dfe6a582ba26642427ef5533595981ec2bb6d4d3a3c4a3f06ac4753c4`) remains dedicated to user-uploaded RGB GeoTIFFs. `/api/analysis/landcover` now uses the hash-verified four-class multispectral U-Net with six reflectance bands, three indices and a clear-pixel mask. Frozen preprocessing and logits match the training implementation; real API/browser evidence is in `qa-output/live-multispectral/` and `qa-output/live-all-after-integration/`. All model outputs remain experimental.
 
-Additional specialist controls are available on `/landcover` (restricted class questions and grounded captions), `/uploads` (aligned RGB pair differences and experimental class transitions), and `/radar` (joint optical/SAR threshold evidence). Each workflow downloads its own evidence report. These controls do not establish VRSBench, RSVQA or CDVQA benchmark accuracy; see `ACCEPTANCE_CHECKLIST.md` for remaining scope.
+Additional specialist controls are available on `/landcover` (restricted class questions and grounded captions), `/uploads` (aligned RGB pair differences and experimental class transitions), and `/radar` (joint optical/SAR threshold evidence). Each workflow downloads its own evidence report. These controls do not establish VRSBench, RSVQA or CDVQA benchmark accuracy; see `docs/project-notes/ACCEPTANCE_CHECKLIST.md` for remaining scope.
 
 ### Qualified single-image VQA and class grounding
 
@@ -170,7 +170,7 @@ The scene-question controls now additionally use a locally trained RSVQA-LR spec
 
 Uploaded scene questions can explicitly select the VRSBench aerial RGB specialist; Sentinel-2 RSVQA-LR remains the default. Frozen VRSBench exact match is 54.02% on 37,409 questions, with weaker count/position performance (39.24%/36.27%). Scores are uncalibrated; predictions require independent checks. This is not equivalent to the authors’ semantic judge. RGB upload classification is preserved.
 
-VRSBench captioning and CDVQA paired questions are also benchmarked and experimental. See `backend/validation/BENCHMARK_STATUS.md` for raw metric units, failed candidates, split-duplicate corrections and limitations. The mentor-published SIH brief was reviewed; private labels remain organizer-held. Official/private scoring and sensor-specific compatibility are still unverified; see `REMAINING_TASKS.md`.
+VRSBench captioning and CDVQA paired questions are also benchmarked and experimental. See `backend/validation/BENCHMARK_STATUS.md` for raw metric units, failed candidates, split-duplicate corrections and limitations. The mentor-published SIH brief was reviewed; private labels remain organizer-held. Official/private scoring and sensor-specific compatibility are still unverified; see `docs/project-notes/REMAINING_TASKS.md`.
 
 ### Calibrated optical–SAR uploads
 

@@ -17,6 +17,8 @@ class Settings(BaseSettings):
     ollama_url: str = "http://127.0.0.1:11434"
     ohsome_api_key: Optional[SecretStr] = None
     overpass_api_key: Optional[SecretStr] = None
+    # SATQUERY_DEMO=1 replays a recorded real run (no keys needed); see app/demo.py.
+    satquery_demo: bool = False
     model_config = SettingsConfigDict(env_file=(".env", "API_KEY.env"), extra="ignore")
 
     @field_validator("ollama_url")

@@ -79,3 +79,6 @@ next-env.d.ts
 
 # Personal career notes (demo script, posts, interview prep)
 /career/
+
+# Placeholder settings file (no secrets) is tracked
+!backend/.env.example

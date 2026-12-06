@@ -28,6 +28,7 @@ from .grounding import target_class, ground_mask
 from .change_vqa import answer_pair as answer_change_pair, normalize_question as validate_change_question
 from .performance import processing_calls, peak_rss_mib
 from .api_docs import api_docs
+from . import demo
 from .request_limits import UploadBodyLimit
 from .assistant import QuestionInterpreter, QuestionPlan, QuestionRequest
 from .cdse import CDSEClient
@@ -40,7 +41,7 @@ TIFF_SIGNATURES = (b"II*\x00", b"MM\x00*", b"II+\x00", b"MM\x00+")
 
 app=FastAPI(title="SatQuery API",version="0.1.0",description="Local evidence-first Sentinel-2, Sentinel-1 and raster analysis",docs_url=None,redoc_url=None)
 settings=get_settings()
-app.add_middleware(CORSMiddleware,allow_origins=settings.origins,allow_methods=["GET","POST"],allow_headers=["Content-Type"],allow_credentials=False,expose_headers=["X-SatQuery-Provenance"])
+app.add_middleware(CORSMiddleware,allow_origins=settings.origins,allow_methods=["GET","POST"],allow_headers=["Content-Type"],allow_credentials=False,expose_headers=["X-SatQuery-Provenance","X-SatQuery-Demo"])
 app.add_middleware(TrustedHostMiddleware,allowed_hosts=["localhost","127.0.0.1","testserver"])
 app.add_middleware(UploadBodyLimit,max_bytes=MAX_UPLOAD_BYTES+1024*1024)
 request_times:dict[tuple[str,str],deque[float]]=defaultdict(deque)
@@ -72,6 +73,10 @@ async def local_security(request:Request,call_next):
         while bucket and bucket[0]<now-60: bucket.popleft()
         if len(bucket)>=limit: return JSONResponse({"detail":"Rate limit exceeded"},status_code=429,headers={"Retry-After":"60"})
         bucket.append(now)
+    if settings.satquery_demo and request.method=="POST" and request.url.path in demo.REPLAYED:
+        try: body=json.loads(await request.body() or b"{}")
+        except ValueError: body={}
+        return demo.replay(request.url.path, body if isinstance(body,dict) else {})
     return await call_next(request)
 
 @app.middleware("http")
@@ -112,7 +117,7 @@ async def infrastructure_service()->InfrastructureClient:
     return app.state.infrastructure
 
 @app.get("/health")
-async def health(): return {"status":"ok","collection":"sentinel-2-l2a","credentials_configured":bool(settings.cdse_client_id and settings.cdse_client_secret)}
+async def health(): return {"status":"ok","collection":"sentinel-2-l2a","credentials_configured":bool(settings.cdse_client_id and settings.cdse_client_secret),"demo":settings.satquery_demo}
 
 @app.get("/docs",include_in_schema=False)
 async def docs():return api_docs(app.openapi())

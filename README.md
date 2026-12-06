@@ -42,6 +42,7 @@ flowchart LR
     API -->|optional| OSM[OpenStreetMap / ohsome]
     API -->|images + measurements + provenance| FE
     FE -->|auto-save| DB[(Browser IndexedDB<br/>run history)]
+    API -.->|SATQUERY_DEMO=1| DEMO[(Recorded real run<br/>backend/demo)]
 ```
 
 1. You choose an area and dates (or ask a question, and the local planner chooses the tool).
@@ -62,6 +63,34 @@ Scores are on held-out test sets that were never used for training or model sele
 | Image captioning | Image-conditioned decoder | VRSBench, 9,350 images | BLEU-4 0.103 · CIDEr 0.208 · METEOR 0.178 |
 
 **Known weaknesses:** counting and position questions score lowest, and building detection is the weakest land-cover class. The app warns about these in its answers. Full evidence: [docs/TECHNICAL_NOTES.md](docs/TECHNICAL_NOTES.md).
+
+## Planner accuracy (question → tool)
+
+The AI Query page turns a plain-English question into a tool, an index and comparison years. [`backend/eval/eval_planner.py`](backend/eval/eval_planner.py) scores this on 40 hand-labelled questions ([`planner_questions.json`](backend/eval/planner_questions.json)): 27 supported questions and 13 that must be refused (counting, weather, depth, prediction, prompt injection and so on). An answer counts as correct only if the tool, the index and both years are all right.
+
+| Planner | Overall | Supported questions correct | Unsupported refused | Median time |
+|---|---|---|---|---|
+| Rule grounding only (offline, runs in CI) | 97.5% | 26/27 | 13/13 | <1 ms |
+| Full planner: rules + local `llama3.2:3b` | **100%** | 27/27 | 13/13 | 0.88 s |
+
+Measured on 2026-12-07 on an Apple M4 ([raw results](backend/eval/)). Repeat questions are cached: asking all 40 again took 13 ms instead of 33 s. Honest caveat: the question set is small and was written by the project author, so it shows the planner behaves as designed, not that it handles every phrasing. The benchmark also caught a real bug (fixed): "How deep is the lake?" used to be answered with water coverage instead of being refused.
+
+```sh
+cd backend && .venv/bin/python eval/eval_planner.py          # offline
+cd backend && .venv/bin/python eval/eval_planner.py --live   # needs Ollama
+```
+
+## Try it without keys (demo mode)
+
+Demo mode replays one **recorded real run** (central Ahmedabad, Sentinel-2/Sentinel-1, recorded 2026-12-07 with [`backend/scripts/record_demo.py`](backend/scripts/record_demo.py)). It needs no Copernicus account and no Ollama. A yellow **Demo mode** bar appears on every page, and every replayed API response carries `X-SatQuery-Demo: 1`. Whatever area you pick, the results shown are the Ahmedabad sample. GeoTIFF uploads still run the real local models if the weights are installed.
+
+```sh
+npm ci && npm run dev &                                                     # 1. frontend on :3000
+cd backend && python3.11 -m venv .venv && .venv/bin/pip install -r requirements.txt   # 2. backend deps
+SATQUERY_DEMO=1 .venv/bin/python run.py                                     # 3. API on :8004 in demo mode
+```
+
+Open http://localhost:3000, pick any place, go to **AI Query** and press one of the suggested questions.
 
 ## Quick start
 
@@ -101,6 +130,9 @@ Ports are fixed: frontend **3000**, API **8004**, Ollama **11434**. The API list
 - **Dates:** a search window can be at most 366 days. Longer ranges automatically use the most recent 366 days, and the app tells you.
 - **Clouds:** the *Maximum cloud cover* slider filters out cloudy photos. Remaining clouds are masked, and gaps are filled from nearby dates.
 - **AI models are estimates.** Measured indices (NDVI, NDWI, NDBI, radar dB) come straight from satellite pixels. Model outputs (land cover, image Q&A, captions) can be wrong, and counting answers are unreliable. Accuracy figures are in the technical notes.
+- **Demo mode is a replay**, not analysis: one fixed area and date, labelled on screen.
+- **No automated browser tests.** Backend logic has 300+ tests; the UI is checked by lint, type check, build and manual use.
+- **Mapping history** (OpenStreetMap building counts in Historical Change) needs a free HeiGIT key (`OHSOME_API_KEY`) since the keyless service closed on 2026-11-30. Satellite results work without it.
 - **History stays in your browser.** It survives refreshes but is not synced anywhere. Download a report to share it.
 
 ## Project layout
@@ -111,6 +143,8 @@ components/   UI components; satquery-provider.tsx holds app state
 lib/          geography, area descriptions, saved history
 backend/app/  FastAPI service: Copernicus access, analysis, models
 backend/tests/  300+ automated tests (cd backend && .venv/bin/python -m pytest -q)
+backend/eval/   planner accuracy benchmark (question → tool)
+backend/demo/   recorded real run replayed by demo mode
 .github/      CI: backend tests, lint, type check and geography checks on every push
 scripts/      dataset download, training, evaluation and QA tools
 docs/         technical notes, accuracy evidence and limitations

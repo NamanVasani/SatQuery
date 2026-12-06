@@ -83,6 +83,10 @@ def mapped_features(payload,provider_url):
     result=InfrastructureFeaturesResponse(features=features,feature_count=len(features),truncated=len(payload["elements"])>5000 or bool(payload.get('truncated')),source_updated_at=payload.get("osm3s",{}).get("timestamp_osm_base"),provider_url=provider_url,retrieved_at=datetime.now(timezone.utc).isoformat())
     return result
 
+# The keyless ohsome v1 API stopped serving anonymous requests on this date;
+# after it, mapping history needs OHSOME_API_KEY (ohsome v2).
+LEGACY_OHSOME_SUNSET = datetime(2026, 11, 30, tzinfo=timezone.utc)
+
 class InfrastructureClient:
     def __init__(self, settings: Settings | None = None):
         self.settings = settings or get_settings()
@@ -106,7 +110,7 @@ class InfrastructureClient:
         headers = {"User-Agent": "SatQuery-AI/0.1 (local research tool)"}
         if use_v2:
             headers["Authorization"] = key.get_secret_value()
-        elif datetime.now(timezone.utc) >= datetime(2026, 11, 30, tzinfo=timezone.utc):
+        elif datetime.now(timezone.utc) >= LEGACY_OHSOME_SUNSET:
             raise HTTPException(503, "Mapping history now requires a free HeiGIT key configured as OHSOME_API_KEY on the local backend. Satellite results remain usable.")
         async with httpx.AsyncClient(timeout=90, headers=headers, follow_redirects=False) as client:
             async def fetch(metric: str, measure: str, osm_filter: str, divisor: float):

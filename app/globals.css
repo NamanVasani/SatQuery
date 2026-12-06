@@ -2527,3 +2527,15 @@ button {
   border-color: #f59e0b;
   color: #ffffff;
 }
+
+/* Demo-mode notice (only rendered when the backend runs with SATQUERY_DEMO=1) */
+.demo-banner {
+  display: block;
+  margin: 0;
+  padding: 0.45rem 1rem;
+  background: #fff6db;
+  border-bottom: 1px solid #f0d78c;
+  color: #6b4e00;
+  font-size: 0.82rem;
+  text-align: center;
+}
