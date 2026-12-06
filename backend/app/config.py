@@ -4,7 +4,10 @@ from urllib.parse import urlparse
 from pydantic import SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+
 class Settings(BaseSettings):
+    """App settings read from environment variables and .env."""
+
     cdse_client_id: str = ""
     cdse_client_secret: Optional[SecretStr] = None
     stac_url: str = "https://stac.dataspace.copernicus.eu/v1"
@@ -17,12 +20,15 @@ class Settings(BaseSettings):
     ollama_url: str = "http://127.0.0.1:11434"
     ohsome_api_key: Optional[SecretStr] = None
     overpass_api_key: Optional[SecretStr] = None
+    # SATQUERY_DEMO=1 replays a recorded real run (no keys needed); see app/demo.py.
+    satquery_demo: bool = False
     model_config = SettingsConfigDict(env_file=(".env", "API_KEY.env"), extra="ignore")
 
     @field_validator("ollama_url")
     @classmethod
     def ollama_stays_local(cls, value: str) -> str:
         # Prompts must never leave this computer: loopback, or Docker's host alias.
+        """Only allow an Ollama URL on this machine."""
         host = urlparse(value).hostname
         if host not in {"127.0.0.1", "localhost", "::1", "host.docker.internal"}:
             raise ValueError("OLLAMA_URL must point to this computer")
@@ -30,8 +36,11 @@ class Settings(BaseSettings):
 
     @property
     def origins(self) -> list[str]:
+        """Allowed CORS origins as a list."""
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
+
 
 @lru_cache
 def get_settings() -> Settings:
+    """Return the cached app settings."""
     return Settings()

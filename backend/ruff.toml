@@ -1,0 +1,4 @@
+# Formatting for backend code (ruff format). CI lint still runs pyflakes rules.
+
+line-length = 110
+target-version = "py311"

@@ -21,6 +21,7 @@ RUN pip install --index-url https://download.pytorch.org/whl/cpu torch==2.8.0 \
 
 COPY app ./app
 COPY run.py ./
+COPY demo ./demo
 COPY models/*.json ./models/
 
 RUN useradd --create-home satquery && chown -R satquery /srv/backend

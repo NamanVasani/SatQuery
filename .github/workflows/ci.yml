@@ -25,6 +25,10 @@ jobs:
         run: |
           pip install --index-url https://download.pytorch.org/whl/cpu torch==2.8.0
           pip install -r requirements.txt
+      # Pyflakes rules (undefined names, unused imports) plus the ruff formatter
+      # for app/ and eval/ (settings in backend/ruff.toml).
+      - name: Lint and format check (ruff)
+        run: pip install ruff==0.8.6 && ruff check --select F app tests eval && ruff format --check app eval
       # Tests that need trained weights (kept out of Git) are skipped with a reason.
       - name: Run tests
         run: python -m pytest -q
@@ -43,6 +47,8 @@ jobs:
         run: npm run lint
       - name: Type check
         run: npx tsc --noEmit
+      - name: Production build
+        run: npm run build
       - name: Geography and globe checks
         run: |
           node scripts/test_earth_texture.mjs

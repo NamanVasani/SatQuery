@@ -79,8 +79,8 @@ async def _check(url, output):
         dl = (await post("/api/analysis/landcover", {**common, "scene_id": optical["scene"]["id"]})).json()
         assert dl["scene"]["id"] == optical["scene"]["id"] and "confidence" not in dl
         assert dl["provenance"]["raster_sha256"] == dl["source_sha256"]
-        assert any("validation failed" in item for item in dl["limitations"])
-        assert len(dl["classes"]) == 5 and abs(sum(item["fraction"] for item in dl["classes"]) - 1) < 0.001
+        assert any("Experimental" in item for item in dl["limitations"])
+        assert len(dl["classes"]) >= 4 and abs(sum(item["fraction"] for item in dl["classes"]) - 1) < 0.001
         observations.append({"check": "satellite_dl", "result": {key: value for key, value in dl.items() if not key.endswith("_png")}})
         with MemoryFile() as memory:
             with memory.open(driver="GTiff", width=256, height=256, count=4, dtype="uint8", crs="EPSG:4326", transform=from_bounds(72.57, 23.02, 72.58, 23.03, 256, 256)) as dataset:

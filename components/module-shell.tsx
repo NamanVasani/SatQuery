@@ -2,14 +2,22 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Home, Satellite } from "lucide-react";
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { MODULES } from "@/lib/modules";
-import { useSatQuery } from "@/components/satquery-provider";
+import { API_URL, useSatQuery } from "@/components/satquery-provider";
 
 export default function ModuleShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const { status, place, hasSelectedLocation, cancelRun, areaDescription } = useSatQuery();
   const busy = status === "searching";
+  const [demoMode, setDemoMode] = useState(false);
+  useEffect(() => {
+    // Only shown when the backend runs with SATQUERY_DEMO=1; otherwise nothing renders.
+    fetch(`${API_URL}/health`, { signal: AbortSignal.timeout(5_000) })
+      .then((response) => (response.ok ? (response.json() as Promise<{ demo?: boolean }>) : null))
+      .then((health) => setDemoMode(Boolean(health?.demo)))
+      .catch(() => setDemoMode(false));
+  }, []);
   return (
     <div className="modules-app">
       <header className="topbar">
@@ -35,6 +43,12 @@ export default function ModuleShell({ children }: { children: ReactNode }) {
           {busy && <button type="button" onClick={cancelRun}>Cancel analysis</button>}
         </output>
       </header>
+      {demoMode && (
+        <output className="demo-banner">
+          <b>Demo mode</b> · Results are a cached real Sentinel run for central Ahmedabad,
+          shown whatever area you pick. Add Copernicus keys for live analysis.
+        </output>
+      )}
       <div className="module-shell">
         <aside className="module-sidebar">
           <p className="nav-caption">ANALYSIS TOOLS</p>

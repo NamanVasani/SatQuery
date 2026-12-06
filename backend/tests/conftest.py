@@ -4,9 +4,14 @@ import pytest
 
 @pytest.fixture(autouse=True)
 def isolate_local_map_index(monkeypatch, tmp_path):
+    from app.assistant import clear_plan_cache
+    clear_plan_cache()
     monkeypatch.setattr('app.local_osm.MAP_INDEX_PATH', tmp_path / 'not-installed.sqlite')
     from app.config import Settings
     monkeypatch.setattr('app.infrastructure.get_settings', lambda: Settings(_env_file=None, ohsome_api_key=None))
+    # Keep keyless legacy-provider tests valid regardless of today's date.
+    from datetime import datetime, timezone
+    monkeypatch.setattr('app.infrastructure.LEGACY_OHSOME_SUNSET', datetime(9999, 1, 1, tzinfo=timezone.utc))
 
 
 # Trained weights (ONNX files and the frozen U-Net checkpoint) are kept out of

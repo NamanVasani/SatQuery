@@ -1,0 +1,47 @@
+{
+  "method": "Answer priors fitted on training split only; lowercase trimmed exact match; no images",
+  "vrsbench_vqa": {
+    "questions": 37409,
+    "training_answers": 85813,
+    "global_majority_answer": "yes",
+    "global_majority_accuracy": 0.24066401133417092,
+    "per_kind_majority_answers": {
+      "other": "yes",
+      "presence": "yes",
+      "count": "2",
+      "position": "yes",
+      "color": "grayscale"
+    },
+    "per_kind_majority_accuracy": 0.3102461974391189
+  },
+  "cdvqa": {
+    "per_type_majority_answers": {
+      "change_or_not": "yes",
+      "increase_or_not": "no",
+      "decrease_or_not": "no",
+      "smallest_change": "buildings",
+      "largest_change": "nvg_surface",
+      "change_to_what": "nvg_surface",
+      "change_ratio": "10_to_20",
+      "change_ratio_types": "0"
+    },
+    "Test": {
+      "questions": 39686,
+      "per_type_majority_accuracy": 0.5083908683162828
+    },
+    "Test2": {
+      "questions": 31036,
+      "per_type_majority_accuracy": 0.4560188168578425
+    }
+  },
+  "rsvqa_lr": {
+    "per_type_majority_answers": {
+      "rural_urban": "rural",
+      "presence": "yes",
+      "count": "between 0 and 10",
+      "comp": "no"
+    },
+    "questions": 10004,
+    "per_type_majority_accuracy": 0.5748700519792083
+  }
+}

@@ -11,7 +11,7 @@ export default function UploadPair() {
   const [busy, setBusy] = useState(false);
   const active = useRef<AbortController | null>(null);
   useEffect(() => () => active.current?.abort(), []);
-  return <section className="module-card specialist-panel">
+  return <section className="module-card specialist-panel upload-fusion">
     <h2>Compare aligned RGB GeoTIFFs</h2>
     <p>Upload before and after images on the same pixel grid. Combined upload limit: 50 MiB. This measures RGB differences.</p>
     <form onSubmit={async event => {
@@ -27,10 +27,10 @@ export default function UploadPair() {
       } catch (cause) { setError(cause instanceof Error ? cause.message : "Pair analysis failed"); }
       finally { active.current = null; setBusy(false); }
     }}>
-      <label>Before<input type="file" name="before" accept=".tif,.tiff" required disabled={busy} /></label>
-      <label>After<input type="file" name="after" accept=".tif,.tiff" required disabled={busy} /></label>
-      <label>Optional change question<input name="question" maxLength={500} placeholder="Have the regions of buildings changed?" disabled={busy} /></label>
-      <button type="submit" disabled={busy}>{busy ? "Comparing…" : "Compare pair"}</button>
+      <label className="module-field">Before<input className="file-picker" type="file" name="before" accept=".tif,.tiff" required disabled={busy} /></label>
+      <label className="module-field">After<input className="file-picker" type="file" name="after" accept=".tif,.tiff" required disabled={busy} /></label>
+      <label className="module-field">Optional change question<input name="question" maxLength={500} placeholder="Have the regions of buildings changed?" disabled={busy} /></label>
+      <button className="run-button" type="submit" disabled={busy}>{busy ? "Comparing…" : "Compare pair"}</button>
     </form>
     {busy && <button onClick={() => active.current?.abort(new Error("Pair analysis cancelled"))}>Cancel pair analysis</button>}
     {error && <p role="alert">{error}</p>}
