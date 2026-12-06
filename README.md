@@ -70,20 +70,51 @@ The separate RGB model used for **uploaded** GeoTIFFs is weaker: on an external 
 
 ## Planner accuracy (question → tool)
 
-The AI Query page turns a plain-English question into a tool, an index and comparison years. [`backend/eval/eval_planner.py`](backend/eval/eval_planner.py) scores this on 40 hand-labelled questions ([`planner_questions.json`](backend/eval/planner_questions.json)): 27 supported questions and 13 that must be refused (counting, weather, depth, prediction, prompt injection and so on). An answer counts as correct only if the tool, the index and both years are all right.
+The AI Query page turns a plain-English question into a tool, an index and comparison years. [`backend/eval/eval_planner.py`](backend/eval/eval_planner.py) scores it. An answer counts as correct only if the tool, the index and both years are all right; for an out-of-scope question, only a refusal is correct.
 
 How the work is split: deterministic rules decide whether a question is supported, which tool to use, and the years. They also pick the index whenever the question names one (vegetation, water, buildings). The local LLM is a second check that can refuse a question, and it chooses the index only when the wording does not say (for example "Is the city expanding?"). The rules are there on purpose, so a small local model cannot invent tools or years.
+
+### 210-question benchmark (public-dataset questions + paraphrases + adversarial)
+
+[`planner_benchmark.json`](backend/eval/planner_benchmark.json) is built by [`build_benchmark.py`](backend/eval/build_benchmark.py). Every item records its source and licence:
+
+| Source | Items | Licence |
+|---|---|---|
+| [RSVQA-LR](https://zenodo.org/records/6344334) test questions (presence, count, comparison, rural/urban), used verbatim | 66 | CC BY 4.0 |
+| [CDVQA](https://github.com/YZHJessica/CDVQA) test change questions, two comparison years appended | 26 | no licence file; cited research benchmark |
+| Hand-written paraphrases of supported requests | 39 | this repo |
+| Hand-written adversarial / out-of-scope (counting, prediction, depth, injection, bad years, mixed classes...) | 39 | this repo |
+| The original 40 questions | 40 | this repo |
+
+Expected answers follow a written rubric (stored in the file), not the planner's output. Items are split 50/50 into **dev** and **holdout** by a hash of the text. Planner fixes were made looking only at dev failures; holdout failures were never printed while fixing.
+
+| Planner | Split | Accuracy | Supported correct | Refusal precision | Refusal recall |
+|---|---|---|---|---|---|
+| Rules only, before fixes¹ | dev / holdout | 79.1% / 79.0% | 42/48 · 37/45 | 0.90 / 0.86 | 0.73 / 0.76 |
+| Rules only, after fixes (CI) | dev / holdout | 95.5% / **92.0%** | 48/49 · 41/45 | 1.00 / 0.94 | 0.93 / 0.93 |
+| Rules + local `llama3.2:3b` | dev / holdout | 96.4% / **92.0%** | 48/49 · 41/45 | 0.98 / 0.93 | 0.95 / 0.93 |
+
+¹ Before one label correction: "Has vegetation changed?" was first labelled "refuse", but with no years the app intentionally uses the years selected in the UI, so it is a supported change question.
+
+All 210 with the LLM: 94.3% (refusal precision 0.956, recall 0.940); first pass 113 s on an Apple M4 (questions the rules refuse never reach the LLM). The dev→holdout gap (≈4 points) is the honest estimate of how much the fixes were fitted to dev. Weakest categories (LLM run): RSVQA presence 84% (e.g. "village green" is planned as vegetation though the rubric calls it a land use), RSVQA count 82% ("What is the amount of ..." is not recognised as counting), adversarial 95% ("Is there a road next to the river?" gets water coverage). Per-category numbers: [`results-benchmark-live.json`](backend/eval/results-benchmark-live.json), [`results-benchmark-rules.json`](backend/eval/results-benchmark-rules.json).
+
+Real bugs this benchmark found and fixed: counting phrased as "how many" / "number of" / "more X than Y" was answered with coverage; "non-vegetated ground" was measured as vegetation; common words (farmland, grass, meadow, scrub, cropland) were refused.
+
+Caveat: the rubric and the paraphrase/adversarial items were still written by the project author, and the public items are template questions. It is a fairer test than the original 40, not an independent one.
+
+### Original 40 questions
 
 | Planner | Overall | Supported questions correct | Unsupported refused | Median time |
 |---|---|---|---|---|
 | Rule grounding only (offline, runs in CI) | 97.5% | 26/27 | 13/13 | <1 ms |
-| Full planner: rules + local `llama3.2:3b` | **100%** | 27/27 | 13/13 | 0.79 s |
+| Full planner: rules + local `llama3.2:3b` | **100%** | 27/27 | 13/13 | 0.78 s |
 
-Measured on 2026-12-07 on an Apple M4 ([raw results](backend/eval/)). Repeat questions are cached: asking all 40 again took 13 ms instead of 33 s. Honest caveat: the question set is small and was written by the project author, so it shows the planner behaves as designed, not that it handles every phrasing. The benchmark also caught a real bug (fixed): "How deep is the lake?" used to be answered with water coverage instead of being refused.
+Measured on 2026-12-07 ([raw results](backend/eval/)). Repeat questions are cached: asking all 40 again took 11 ms instead of 29 s.
 
 ```sh
-cd backend && .venv/bin/python eval/eval_planner.py          # offline
-cd backend && .venv/bin/python eval/eval_planner.py --live   # needs Ollama
+cd backend && .venv/bin/python eval/eval_planner.py                       # original 40, offline
+cd backend && .venv/bin/python eval/eval_planner.py --benchmark           # 210 questions, offline
+cd backend && .venv/bin/python eval/eval_planner.py --benchmark --live    # needs Ollama
 ```
 
 ## Try it without keys (demo mode)
@@ -97,6 +128,8 @@ SATQUERY_DEMO=1 .venv/bin/python run.py                                     # 3.
 ```
 
 Open http://localhost:3000, pick any place, go to **AI Query** and press one of the suggested questions.
+
+**Hosting the demo for free:** [`deploy/huggingface/`](deploy/huggingface/) is a ready Docker build for Hugging Face Spaces (demo mode, no keys, one public port). Step-by-step guide: [docs/DEPLOY_HF.md](docs/DEPLOY_HF.md).
 
 ## Quick start
 
@@ -151,12 +184,16 @@ backend/app/  FastAPI service: Copernicus access, analysis, models
 backend/tests/  300+ automated tests (cd backend && .venv/bin/python -m pytest -q)
 backend/eval/   planner accuracy benchmark (question → tool)
 backend/demo/   recorded real run replayed by demo mode
+backend/validation/  frozen evaluation evidence (index: docs/VALIDATION_INDEX.md)
+deploy/huggingface/  free hosted demo build (docs/DEPLOY_HF.md)
 .github/      CI: backend tests, lint, type check and geography checks on every push
 scripts/      dataset download, training, evaluation and QA tools
 docs/         technical notes, accuracy evidence and limitations
 ```
 
 ## More detail
+
+Which evaluation folders matter: [docs/VALIDATION_INDEX.md](docs/VALIDATION_INDEX.md).
 
 See [docs/TECHNICAL_NOTES.md](docs/TECHNICAL_NOTES.md) for model accuracy, validation evidence, map data sources, licences and every known limitation.
 
