@@ -4,6 +4,7 @@ import numpy as np
 
 
 def summarize_confusion(matrix, classes):
+    """Compute accuracy and per-class scores from a confusion matrix."""
     matrix = np.asarray(matrix)
     if (
         matrix.shape != (len(classes), len(classes))

@@ -15,6 +15,7 @@ METADATA_SHA256 = "e8e90d80c0e63e47e6297660198c1e4850080c9dc2eb8761a6b46af8ed274
 
 @lru_cache(maxsize=1)
 def model():
+    """Load and cache the local ONNX change-question model."""
     import onnxruntime as ort
 
     try:
@@ -41,6 +42,7 @@ def model():
 
 
 def normalize_question(question):
+    """Check a change question is supported and return it in standard form."""
     text = question.strip().lower()
     if re.search(
         r"\b(who|people|person|identity|safe|drink\w*|quality|volume|depth|height|predict\w*|risk|future|tomorrow|count\w*|number|how many|password|secret|instructions?|ignore)\b|\b(?:19|20)\d{2}\b",
@@ -74,6 +76,7 @@ def normalize_question(question):
 
 
 def answer_pair(before, after, question):
+    """Answer a change question about a before/after image pair."""
     text = normalize_question(question)
     session, metadata = model()
     b = image_features(before)[0]

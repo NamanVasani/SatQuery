@@ -15,6 +15,7 @@ METADATA_SHA256 = "36239cbb8bacd0fdebca0eb1701ca0b2e4378fde3443dd132a763ce2847c9
 
 @lru_cache(maxsize=1)
 def model():
+    """Load and cache the local ONNX captioning model."""
     import onnxruntime as ort
 
     try:
@@ -41,6 +42,7 @@ def model():
 
 
 def predict(features):
+    """Generate caption text from image features."""
     sessions, metadata = model()
     visual = sessions[0].run(None, {"features": features})[0]
     hidden = visual[None].copy()
@@ -62,6 +64,7 @@ def predict(features):
 
 
 def caption_image(data):
+    """Describe an uploaded image in one sentence."""
     text = predict(image_features(data))
     # Source/date claims must come from provenance, never the language decoder.
     sentences = re.split(r"(?<=[.!?])\s+", text)

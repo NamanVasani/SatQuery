@@ -90,6 +90,7 @@ SECURITY_HEADERS = {
 
 @app.middleware("http")
 async def local_security(request: Request, call_next):
+    """Allow only local clients and trusted hosts."""
     client = request.client.host if request.client else ""
     try:
         is_local = ip_address(client).is_loopback
@@ -149,6 +150,7 @@ async def local_security(request: Request, call_next):
 
 @app.middleware("http")
 async def response_security(request: Request, call_next):
+    """Add security headers and processing counters to every response."""
     counts = {"raster": 0}
     token = processing_calls.set(counts)
     try:
@@ -167,6 +169,7 @@ async def response_security(request: Request, call_next):
 @app.exception_handler(Exception)
 async def unexpected_error(request: Request, exc: Exception):
     # Do not return provider URLs, credentials or native raster/runtime errors.
+    """Return a generic error instead of leaking internal details."""
     return JSONResponse(
         {"detail": "The local service could not complete this request. Check the server log and retry."},
         status_code=500,
@@ -175,12 +178,14 @@ async def unexpected_error(request: Request, exc: Exception):
 
 
 async def service(config: Settings = Depends(get_settings)) -> CDSEClient:
+    """Return the shared Copernicus client."""
     if not hasattr(app.state, "cdse"):
         app.state.cdse = CDSEClient(config)
     return app.state.cdse
 
 
 async def interpreter_service(config: Settings = Depends(get_settings)) -> QuestionInterpreter:
+    """Return a question interpreter for the current settings."""
     return QuestionInterpreter(config)
 
 
@@ -188,12 +193,14 @@ async def interpreter_service(config: Settings = Depends(get_settings)) -> Quest
 async def plan_question(
     request: QuestionRequest, interpreter: QuestionInterpreter = Depends(interpreter_service)
 ):
+    """Turn a question into an analysis plan."""
     if request.context_index:
         return await interpreter.plan(request.question, context_index=request.context_index)
     return await interpreter.plan(request.question)
 
 
 async def infrastructure_service() -> InfrastructureClient:
+    """Return the shared infrastructure client."""
     if not hasattr(app.state, "infrastructure"):
         app.state.infrastructure = InfrastructureClient()
     return app.state.infrastructure
@@ -201,6 +208,7 @@ async def infrastructure_service() -> InfrastructureClient:
 
 @app.get("/health")
 async def health():
+    """Report that the service is running and which features are configured."""
     return {
         "status": "ok",
         "collection": "sentinel-2-l2a",
@@ -211,21 +219,25 @@ async def health():
 
 @app.get("/docs", include_in_schema=False)
 async def docs():
+    """Serve the API docs page."""
     return api_docs(app.openapi())
 
 
 @app.get("/redoc", include_in_schema=False)
 async def legacy_docs():
+    """Serve the API docs page at the old /redoc path."""
     return api_docs(app.openapi())
 
 
 @app.post("/api/satellite/search", response_model=list[Scene])
 async def search(params: SearchParams, client: CDSEClient = Depends(service)):
+    """Search Sentinel-2 scenes."""
     return await client.search(params)
 
 
 @app.post("/api/satellite/image", responses={200: {"content": {"image/png": {}}}})
 async def image(request: ImageRequest, client: CDSEClient = Depends(service)):
+    """Return a rendered image of a searched scene."""
     scene = client.cached_scene(request.scene_id, request)
     if scene is None:
         scenes = await client.search(request)
@@ -249,6 +261,7 @@ async def image(request: ImageRequest, client: CDSEClient = Depends(service)):
 
 
 def route_question(question: str, index=None) -> tuple[str, str, float, str]:
+    """Pick the analysis intent, index and threshold for a question."""
     text = question.casefold()
     if index == "ndvi" or (
         index is None
@@ -284,6 +297,7 @@ def route_question(question: str, index=None) -> tuple[str, str, float, str]:
 def summarize_index(
     values: np.ndarray, mask: np.ndarray, index: str, target_threshold: float
 ) -> IndexStatistics:
+    """Compute statistics for index values inside the valid mask."""
     valid = values[mask]
     if valid.size == 0:
         raise HTTPException(422, "No valid pixels were available for analysis")
@@ -302,11 +316,13 @@ def summarize_index(
 
 
 def data_quality(valid_fraction: float, *cloud_values: float) -> float:
+    """Score data quality from valid pixel share and cloud cover (0 to 1)."""
     cloud_quality = 1 - (sum(cloud_values) / len(cloud_values)) / 100 if cloud_values else 1
     return round(max(0.0, min(1.0, valid_fraction * cloud_quality)), 3)
 
 
 def bbox_area_km2(bbox: list[float]) -> float:
+    """Approximate area of a bounding box in square kilometres."""
     west, south, east, north = bbox
     radius = 6371.0088
     return (
@@ -319,6 +335,7 @@ def bbox_area_km2(bbox: list[float]) -> float:
 
 @app.post("/api/analysis/question", response_model=SpectralAnalysisResponse)
 async def analyze_question(request: SpectralAnalysisRequest, client: CDSEClient = Depends(service)):
+    """Answer a spectral question about a Sentinel-2 scene."""
     intent, index, target_threshold, label = route_question(request.question, request.analysis_index)
     scene = client.cached_scene(request.scene_id, request)
     if scene is None:
@@ -361,6 +378,7 @@ async def analyze_question(request: SpectralAnalysisRequest, client: CDSEClient 
 
 @app.post("/api/analysis/change", response_model=ChangeAnalysisResponse)
 async def analyze_change(request: ChangeRequest, client: CDSEClient = Depends(service)):
+    """Compare a spectral index between two dates."""
     before_scenes, after_scenes = await asyncio.gather(
         client.search(request.search_params("before")), client.search(request.search_params("after"))
     )
@@ -446,6 +464,7 @@ async def analyze_change(request: ChangeRequest, client: CDSEClient = Depends(se
 async def infrastructure_history(
     request: InfrastructureHistoryRequest, client: InfrastructureClient = Depends(infrastructure_service)
 ):
+    """Return yearly building counts for an area."""
     return await client.history(request)
 
 
@@ -455,6 +474,7 @@ async def infrastructure_features(
     http_request: Request,
     client: InfrastructureClient = Depends(infrastructure_service),
 ):
+    """Return map features for an area, cancelling if the client disconnects."""
     job = asyncio.create_task(client.features(request))
 
     async def disconnected():
@@ -478,6 +498,7 @@ async def infrastructure_features(
 
 @app.post("/api/analysis/sar", response_model=SarAnalysisResponse)
 async def analyze_sar(request: SarAnalysisRequest, client: CDSEClient = Depends(service)):
+    """Analyse Sentinel-1 radar backscatter for an area."""
     scenes = await client.search_sar(request)
     scene = (
         next((item for item in scenes if item.id == request.scene_id), None)
@@ -534,6 +555,7 @@ async def analyze_sar(request: SarAnalysisRequest, client: CDSEClient = Depends(
 
 @app.post("/api/analysis/optical-sar")
 async def analyze_optical_sar(request: ImageRequest, client: CDSEClient = Depends(service)):
+    """Combine the closest optical and radar scenes for an area."""
     optical, radar = await asyncio.gather(client.search(request), client.search_sar(request))
     pairs = [(abs((o.datetime - r.datetime).total_seconds()), o, r) for o in optical for r in radar]
     if not pairs:
@@ -566,6 +588,7 @@ async def analyze_optical_sar(request: ImageRequest, client: CDSEClient = Depend
 
 @app.post("/api/satellite/sar-image", responses={200: {"content": {"image/png": {}}}})
 async def sar_image(request: ImageRequest, client: CDSEClient = Depends(service)):
+    """Return a rendered image of a radar scene."""
     scene = client.cached_scene(request.scene_id, request, "sentinel-1-grd")
     if scene is None:
         scenes = await client.search_sar(request)
@@ -616,6 +639,7 @@ def inspect_geotiff(data: bytes, filename: str):
 
 
 async def read_geotiff(file: UploadFile):
+    """Read and validate an uploaded GeoTIFF; return its bytes and metadata."""
     filename = Path(file.filename or "upload.tif").name
     if Path(filename).suffix.lower() not in {".tif", ".tiff"}:
         raise HTTPException(415, "Only .tif and .tiff files are accepted")
@@ -632,17 +656,20 @@ async def read_geotiff(file: UploadFile):
 
 @app.post("/api/uploads/geotiff/validate", response_model=RasterMetadata)
 async def validate_geotiff(file: UploadFile = File(...)):
+    """Check an uploaded GeoTIFF and return its metadata."""
     _, metadata = await read_geotiff(file)
     return metadata
 
 
 @app.post("/api/uploads/geotiff/analyze", response_model=LandcoverAnalysisResponse)
 async def analyze_geotiff(file: UploadFile = File(...)):
+    """Classify the land cover of an uploaded GeoTIFF."""
     data, metadata = await read_geotiff(file)
     return await classify_upload(data, metadata)
 
 
 async def classify_upload(data, metadata, require_georeferencing=True):
+    """Run land-cover classification on uploaded raster bytes."""
     if require_georeferencing and not metadata.has_georeferencing:
         raise HTTPException(422, "GeoTIFF analysis requires a CRS and georeferencing.")
     async with landcover_jobs:
@@ -656,6 +683,7 @@ async def uploaded_scene_question(
     question: str = Form(..., min_length=3, max_length=500),
     vqa_profile: Literal["rsvqa_lr", "vrsbench"] = Form("rsvqa_lr"),
 ):
+    """Answer a question about an uploaded image."""
     target = target_class(question)
     if target:
         pass
@@ -705,6 +733,7 @@ async def uploaded_scene_question(
 async def analyze_uploaded_pair(
     before: UploadFile = File(...), after: UploadFile = File(...), question: str = Form("", max_length=500)
 ):
+    """Compare two uploaded GeoTIFFs and optionally answer a change question."""
     if question.strip():
         validate_change_question(question)
     before_data, before_meta = await read_geotiff(before)
@@ -737,6 +766,7 @@ async def analyze_uploaded_pair(
 async def uploaded_optical_sar(
     optical: UploadFile = File(...), sar: UploadFile = File(...), metadata: str = Form(..., max_length=10000)
 ):
+    """Fuse uploaded optical and radar rasters."""
     try:
         spec = FusionUploadSpec.model_validate(json.loads(metadata))
     except (ValueError, TypeError, ValidationError) as exc:
@@ -760,6 +790,7 @@ async def uploaded_optical_sar(
 @app.post("/api/analysis/scene-question")
 async def analyze_scene_question(request: SpectralAnalysisRequest, client: CDSEClient = Depends(service)):
     # Validate capabilities before making a provider request.
+    """Answer a question about a Sentinel-2 scene image."""
     target = target_class(request.question)
     if target:
         pass
@@ -805,6 +836,7 @@ async def analyze_scene_question(request: SpectralAnalysisRequest, client: CDSEC
 
 @app.post("/api/analysis/landcover", response_model=LandcoverAnalysisResponse)
 async def analyze_landcover(request: ImageRequest, client: CDSEClient = Depends(service)):
+    """Classify the land cover of a Sentinel-2 scene."""
     scene = client.cached_scene(request.scene_id, request)
     if scene is None:
         scenes = await client.search(request)

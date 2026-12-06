@@ -17,6 +17,7 @@ APPLICATION_ID = 0x53514F53
 
 
 def parse_poly(text):
+    """Parse an Osmosis .poly boundary file into polygon rings."""
     rings = []
     points = None
     hole = False
@@ -52,6 +53,7 @@ def _inside(point, ring):
 
 
 def covers_bbox(rings, bbox):
+    """Check whether a boundary fully contains a bounding box."""
     west, south, east, north = bbox
     corners = [(west, south), (west, north), (east, south), (east, north)]
     if not all(
@@ -112,6 +114,7 @@ def _intersects(element, bbox):
 
 
 def local_elements(request: InfrastructureFeaturesRequest):
+    """Read map elements for a bbox from the local OSM extract, if it covers the area."""
     path = MAP_INDEX_PATH
     if not path.is_file():
         return None

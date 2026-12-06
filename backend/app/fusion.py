@@ -5,6 +5,7 @@ from fastapi import HTTPException
 
 
 def joint_statistics(ndwi, optical_mask, vv, vh, radar_mask):
+    """Summarise how optical water (NDWI) and radar (VV) agree over the same pixels."""
     if (
         ndwi.shape != vv.shape
         or vv.shape != vh.shape

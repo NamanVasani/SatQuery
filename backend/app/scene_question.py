@@ -5,10 +5,12 @@ from fastapi import HTTPException
 
 
 def caption_question(question):
+    """True if the question asks for a description or caption."""
     return bool(re.search(r"\b(describe|caption)\b", question, re.I))
 
 
 def class_question(question):
+    """True if the question asks about land-cover classes."""
     return bool(
         re.search(
             r"\b(fraction|percent\w*|coverage|describe|caption|dominant|dominates|how much|how green)\b",
@@ -19,6 +21,7 @@ def class_question(question):
 
 
 def answer_scene(question, classes):
+    """Answer a scene question using captioning, land cover or VQA."""
     text = question.casefold()
     if re.search(
         r"\b(count|how many|individual|person|people|cars?|height|depth|predict|risk|safe|pollution)\b", text

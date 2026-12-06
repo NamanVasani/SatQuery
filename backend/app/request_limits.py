@@ -4,6 +4,8 @@ from fastapi import HTTPException
 
 
 class UploadBodyLimit:
+    """ASGI middleware that rejects request bodies over a size limit."""
+
     def __init__(self, app, max_bytes=51 * 1024 * 1024):
         self.app = app
         self.max_bytes = max_bytes

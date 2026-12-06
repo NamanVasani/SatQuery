@@ -42,6 +42,7 @@ LIVE_ONLY_PREFIXES = ("/api/analysis/", "/api/satellite/", "/api/infrastructure/
 
 @lru_cache
 def manifest() -> dict:
+    """Load the cached demo replay manifest."""
     return json.loads((DEMO_DIR / "manifest.json").read_text())
 
 
@@ -80,6 +81,7 @@ def _index(body: dict, key: str) -> str:
 
 
 def replay(path: str, body: dict) -> Response:
+    """Return a recorded demo response for a request, if one exists."""
     try:
         if path == "/api/analysis/plan":
             question = body.get("question")

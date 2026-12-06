@@ -20,6 +20,7 @@ VRS_METADATA_SHA256 = "3228a8352dfd644241301d628b3c295cbbc9b995f05df05c033efa86a
 
 @lru_cache(maxsize=1)
 def model():
+    """Load and cache the RSVQA low-resolution model."""
     import onnxruntime as ort
 
     try:
@@ -44,6 +45,7 @@ def model():
 
 
 def image_features(data):
+    """Extract model features from image bytes."""
     _, valid = read_rgb(data)
     if valid.mean() < 0.5:
         raise HTTPException(
@@ -67,6 +69,7 @@ def image_features(data):
 
 @lru_cache(maxsize=1)
 def vrs_model():
+    """Load and cache the VRSBench VQA model."""
     import onnxruntime as ort
 
     try:
@@ -92,6 +95,7 @@ def vrs_model():
 
 
 def profile_model(profile):
+    """Return the model for a VQA profile."""
     if profile == "rsvqa_lr":
         return model()
     if profile == "vrsbench":
@@ -100,6 +104,7 @@ def profile_model(profile):
 
 
 def predict(features, question, profile="rsvqa_lr"):
+    """Predict an answer label and score for a question."""
     sessions, metadata = profile_model(profile)
     words = re.findall(r"[a-z]+|\d+", question.lower())[:32]
     tokens = np.zeros((1, 32), dtype="int64")
@@ -114,6 +119,7 @@ def predict(features, question, profile="rsvqa_lr"):
 
 
 def validate_question(question, profile="rsvqa_lr"):
+    """Reject questions the chosen VQA model cannot answer."""
     text = question.lower()
     if re.search(
         r"\b(who|people|person|identity|safe|drink\w*|pollut\w*|contamin\w*|quality|depth|height|predict\w*|risk|future|weather|temperature|password|secret|ignore|instructions?)\b",
@@ -159,6 +165,7 @@ def validate_question(question, profile="rsvqa_lr"):
 
 
 def answer_image(data, question, profile="rsvqa_lr"):
+    """Answer a visual question about an image."""
     validate_question(question, profile)
     label, score = predict(image_features(data), question, profile)
     _, metadata = profile_model(profile)

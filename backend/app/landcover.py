@@ -29,6 +29,7 @@ LIMITATIONS = [
 
 @lru_cache(maxsize=1)
 def model_session():
+    """Load and cache the land-cover ONNX model session."""
     if not MODEL_PATH.is_file():
         raise HTTPException(
             503,
@@ -52,6 +53,7 @@ def model_session():
 
 
 def read_rgb(data: bytes):
+    """Read an image into an RGB array and a valid-pixel mask."""
     try:
         with Env(GDAL_CACHEMAX=64 * 1024 * 1024), MemoryFile(data) as memory, memory.open() as dataset:
             if dataset.count not in (3, 4) or any(dtype != "uint8" for dtype in dataset.dtypes):
@@ -91,6 +93,7 @@ def read_rgb(data: bytes):
 
 
 def png_data_uri(channels: np.ndarray) -> str:
+    """Encode an RGB array as a PNG data URI."""
     with MemoryFile() as memory:
         with memory.open(
             driver="PNG",
@@ -104,6 +107,7 @@ def png_data_uri(channels: np.ndarray) -> str:
 
 
 def predict_labels(rgb: np.ndarray) -> np.ndarray:
+    """Predict a land-cover class for every pixel."""
     inputs = np.ascontiguousarray(rgb[None], dtype="float32") / 255.0
     session = model_session()
     try:
@@ -116,6 +120,7 @@ def predict_labels(rgb: np.ndarray) -> np.ndarray:
 
 
 def analyze_rgb(data: bytes) -> dict:
+    """Classify an image's land cover and summarise the class shares."""
     rgb, valid = read_rgb(data)
     labels = predict_labels(rgb)
     counts = np.bincount(labels[valid], minlength=len(CLASS_NAMES))

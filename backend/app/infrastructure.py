@@ -37,6 +37,7 @@ QUERIES = {
 
 
 def validate_feature_payload(payload):
+    """Raise if an OpenStreetMap response is not in the expected shape."""
     if (
         not isinstance(payload.get("elements"), list)
         or payload.get("remark")
@@ -74,6 +75,7 @@ def validate_feature_payload(payload):
 
 
 def mapped_features(payload, provider_url):
+    """Convert OpenStreetMap elements into GeoJSON features."""
     validate_feature_payload(payload)
     features = []
     allowed = (
@@ -175,6 +177,8 @@ LEGACY_OHSOME_SUNSET = datetime(2026, 11, 30, tzinfo=timezone.utc)
 
 
 class InfrastructureClient:
+    """Fetches building history and map features from OpenStreetMap services."""
+
     def __init__(self, settings: Settings | None = None):
         self.settings = settings or get_settings()
         self._cache: dict[tuple[float, ...], tuple[float, InfrastructureHistoryResponse]] = {}
@@ -185,6 +189,7 @@ class InfrastructureClient:
         self._local_jobs = asyncio.Semaphore(2)
 
     async def history(self, request: InfrastructureHistoryRequest) -> InfrastructureHistoryResponse:
+        """Count mapped buildings per year for an area."""
         cache_key = tuple(request.bbox) + (request.year_from, request.year_to)
         cached = self._cache.get(cache_key)
         if cached and time.monotonic() - cached[0] < 3600:
@@ -326,6 +331,7 @@ class InfrastructureClient:
         return result
 
     async def features(self, request: InfrastructureFeaturesRequest) -> InfrastructureFeaturesResponse:
+        """Return mapped roads and buildings for an area as GeoJSON."""
         from .local_osm import local_elements
 
         async with self._local_jobs:

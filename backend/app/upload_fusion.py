@@ -20,6 +20,8 @@ IMPLEMENTATION_SHA256 = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
 
 
 class FusionUploadSpec(BaseModel):
+    """Band choices and timestamps for an optical + radar upload."""
+
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False, str_strip_whitespace=True)
     green_band: int = Field(ge=1, le=32)
     nir_band: int = Field(ge=1, le=32)
@@ -39,12 +41,14 @@ class FusionUploadSpec(BaseModel):
     @field_validator("optical_acquired_at", "sar_acquired_at")
     @classmethod
     def timezone_required(cls, value):
+        """Require timestamps with a timezone."""
         if value.tzinfo is None or value.utcoffset() is None:
             raise ValueError("Acquisition timestamps require an explicit timezone.")
         return value
 
 
 def read_band(dataset, band, shape):
+    """Read one measurement band from a raster, rejecting missing or alpha bands."""
     if band > dataset.count or dataset.colorinterp[band - 1] == ColorInterp.alpha:
         raise HTTPException(422, "A selected measurement band is missing or is an alpha channel.")
     if np.dtype(dataset.dtypes[band - 1]).kind == "c":
@@ -68,6 +72,7 @@ def read_band(dataset, band, shape):
 
 
 def analyze_uploaded_fusion(optical_data, sar_data, spec: FusionUploadSpec):
+    """Fuse uploaded optical and radar rasters into joint water statistics."""
     if spec.green_band == spec.nir_band:
         raise HTTPException(422, "Green and NIR must be different calibrated optical bands.")
     with (

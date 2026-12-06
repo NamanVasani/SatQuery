@@ -6,6 +6,7 @@ from fastapi.responses import HTMLResponse
 
 
 def api_docs(schema):
+    """Render the self-hosted API docs page for the given OpenAPI schema."""
     nonce = secrets.token_urlsafe(24)
     options = "".join(
         f'<option value="{html.escape(method.upper()+" "+path)}">{html.escape(method.upper()+" "+path)}</option>'

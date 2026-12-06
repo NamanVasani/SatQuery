@@ -10,6 +10,7 @@ from .landcover import CLASS_NAMES, MODEL_SHA256, png_data_uri, predict_labels, 
 
 
 def analyze_pair(before: bytes, after: bytes) -> dict:
+    """Compare land cover between two aligned uploaded rasters."""
     with MemoryFile(before) as bm, bm.open() as b, MemoryFile(after) as am, am.open() as a:
         if not b.crs or b.crs != a.crs or b.transform != a.transform or b.shape != a.shape:
             raise HTTPException(

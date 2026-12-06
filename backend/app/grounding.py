@@ -11,6 +11,7 @@ from .landcover import png_data_uri
 
 
 def target_class(question):
+    """Find which land-cover class a 'highlight/where' question asks about, if any."""
     if not re.search(r"\b(highlight|outline|locate|where|show.*mask)\b", question, re.I):
         return None
     aliases = {
@@ -31,6 +32,7 @@ def target_class(question):
 
 
 def ground_mask(mask_uri, classes, target, bbox):
+    """Build a highlight mask for the requested class in an image."""
     equivalent = {
         "woodland": "woody_vegetation",
         "building": "artificial_surface",

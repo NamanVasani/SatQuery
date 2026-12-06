@@ -15,12 +15,16 @@ from .models import SpectralIndex
 
 
 class QuestionRequest(BaseModel):
+    """Incoming plain-English question for the planner."""
+
     model_config = ConfigDict(str_strip_whitespace=True)
     question: str = Field(min_length=3, max_length=500)
     context_index: Optional[SpectralIndex] = None
 
 
 class ToolPlan(BaseModel):
+    """Structured plan saying which analysis tool to run and with what inputs."""
+
     model_config = ConfigDict(extra="forbid")
     mode: Literal["current", "change", "sar", "landcover", "unsupported"]
     index: SpectralIndex
@@ -31,6 +35,7 @@ class ToolPlan(BaseModel):
 
     @model_validator(mode="after")
     def validate_years(self):
+        """Reject years in the future."""
         current_year = date.today().year
         if any(year is not None and year > current_year for year in (self.before_year, self.after_year)):
             raise ValueError(f"Comparison years cannot be later than {current_year}")
@@ -46,11 +51,15 @@ class ToolPlan(BaseModel):
 
 
 class PrivacyResult(BaseModel):
+    """Record of what was redacted before the question reached the model."""
+
     processed_locally: bool = True
     redacted_categories: list[str] = Field(default_factory=list)
 
 
 class QuestionPlan(ToolPlan):
+    """Planner output: the tool plan plus model and privacy details."""
+
     model: str
     privacy: PrivacyResult
 
@@ -69,6 +78,7 @@ PATTERNS = {
 
 
 def redact_question(question: str, settings: Settings) -> tuple[str, list[str]]:
+    """Remove secrets and personal details from a question; return clean text and redacted categories."""
     categories = []
     if settings.cdse_client_id and settings.cdse_client_id in question:
         question = question.replace(settings.cdse_client_id, "[REDACTED_CREDENTIAL]")
@@ -187,6 +197,7 @@ _model_checked: dict[tuple, float] = {}
 
 
 def clear_plan_cache() -> None:
+    """Forget cached plans and model checks."""
     _plan_cache.clear()
     _model_checked.clear()
 
@@ -206,10 +217,13 @@ def plan_schema() -> dict:
 
 
 class QuestionInterpreter:
+    """Turns a user question into a ToolPlan using the local language model."""
+
     def __init__(self, settings: Settings):
         self.settings = settings
 
     async def plan(self, question: str, context_index: SpectralIndex | None = None) -> QuestionPlan:
+        """Plan which analysis to run for a question, using the cache when possible."""
         clean, categories = redact_question(question, self.settings)
         if (
             context_index

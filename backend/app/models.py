@@ -6,6 +6,8 @@ from pydantic import AwareDatetime, BaseModel, Field, model_validator
 
 
 class SearchParams(BaseModel):
+    """Area and date range for a scene search."""
+
     west: float = Field(ge=-180, le=180)
     south: float = Field(ge=-90, le=90)
     east: float = Field(ge=-180, le=180)
@@ -16,6 +18,7 @@ class SearchParams(BaseModel):
 
     @model_validator(mode="after")
     def validate_extent(self):
+        """Check the box and date range are valid."""
         if self.west >= self.east or self.south >= self.north:
             raise ValueError("Bounding box must satisfy west < east and south < north")
         if self.date_from > self.date_to:
@@ -28,14 +31,18 @@ class SearchParams(BaseModel):
 
     @property
     def bbox(self) -> list[float]:
+        """Bounding box as [west, south, east, north]."""
         return [self.west, self.south, self.east, self.north]
 
     @property
     def interval(self) -> str:
+        """Date range as an ISO 8601 interval string."""
         return f"{self.date_from.isoformat()}T00:00:00Z/{self.date_to.isoformat()}T23:59:59Z"
 
 
 class Scene(BaseModel):
+    """One satellite scene from a search."""
+
     id: str = Field(min_length=1)
     datetime: AwareDatetime
     cloud_cover: float = Field(ge=0, le=100)
@@ -44,6 +51,7 @@ class Scene(BaseModel):
 
     @model_validator(mode="after")
     def validate_bbox(self):
+        """Check the scene bounding box is valid."""
         west, south, east, north = self.bbox
         if not (-180 <= west < east <= 180 and -90 <= south < north <= 90):
             raise ValueError("Scene has invalid geographic bounds")
@@ -51,6 +59,8 @@ class Scene(BaseModel):
 
 
 class ProcessingSource(BaseModel):
+    """A source scene that contributed to a processed raster."""
+
     id: int
     datetime: datetime
     data_path: str = Field(min_length=1, max_length=2048)
@@ -58,6 +68,8 @@ class ProcessingSource(BaseModel):
 
 
 class ProcessingProvenance(BaseModel):
+    """Where a processed raster came from."""
+
     collection: Literal["sentinel-2-l2a", "sentinel-1-grd"]
     time_from: datetime
     time_to: datetime
@@ -68,6 +80,8 @@ class ProcessingProvenance(BaseModel):
 
 
 class ImageRequest(SearchParams):
+    """Request to render or analyse a scene image."""
+
     width: int = Field(default=512)
     height: int = Field(default=512)
     scene_id: Optional[str] = None
@@ -75,12 +89,15 @@ class ImageRequest(SearchParams):
 
     @model_validator(mode="after")
     def validate_size(self):
+        """Only allow supported image sizes."""
         if self.width not in (256, 512, 1024) or self.height not in (256, 512, 1024):
             raise ValueError("width and height must be 256, 512, or 1024")
         return self
 
 
 class RasterMetadata(BaseModel):
+    """Basic facts about an uploaded raster."""
+
     filename: str
     driver: str
     width: int
@@ -97,11 +114,15 @@ SpectralIndex = Literal["ndvi", "ndwi", "ndbi"]
 
 
 class SpectralAnalysisRequest(ImageRequest):
+    """Question about a scene, answered with a spectral index."""
+
     question: str = Field(min_length=3, max_length=500)
     analysis_index: Optional[SpectralIndex] = None
 
 
 class IndexStatistics(BaseModel):
+    """Summary statistics for a spectral index."""
+
     index: SpectralIndex
     mean: float
     median: float
@@ -116,6 +137,8 @@ class IndexStatistics(BaseModel):
 
 
 class SpectralAnalysisResponse(BaseModel):
+    """Answer and statistics for a spectral question."""
+
     intent: Literal["vegetation", "water", "built_up"]
     answer: str
     confidence: float
@@ -127,6 +150,8 @@ class SpectralAnalysisResponse(BaseModel):
 
 
 class ChangeRequest(BaseModel):
+    """Request to compare an index between two date ranges."""
+
     west: float = Field(ge=-180, le=180)
     south: float = Field(ge=-90, le=90)
     east: float = Field(ge=-180, le=180)
@@ -143,6 +168,7 @@ class ChangeRequest(BaseModel):
 
     @model_validator(mode="after")
     def validate_change_request(self):
+        """Check the box and both date ranges are valid."""
         if self.west >= self.east or self.south >= self.north:
             raise ValueError("Bounding box must satisfy west < east and south < north")
         if self.east - self.west > 2 or self.north - self.south > 2:
@@ -159,9 +185,11 @@ class ChangeRequest(BaseModel):
 
     @property
     def bbox(self) -> list[float]:
+        """Bounding box as [west, south, east, north]."""
         return [self.west, self.south, self.east, self.north]
 
     def search_params(self, period: Literal["before", "after"]) -> SearchParams:
+        """Search parameters for the before or after period."""
         return SearchParams(
             west=self.west,
             south=self.south,
@@ -174,6 +202,8 @@ class ChangeRequest(BaseModel):
 
 
 class ChangeAnalysisResponse(BaseModel):
+    """Result of a two-date change comparison."""
+
     index: SpectralIndex
     answer: str
     confidence: float
@@ -195,6 +225,8 @@ class ChangeAnalysisResponse(BaseModel):
 
 
 class InfrastructureHistoryRequest(BaseModel):
+    """Area and year range for building history."""
+
     west: float = Field(ge=-180, le=180)
     south: float = Field(ge=-90, le=90)
     east: float = Field(ge=-180, le=180)
@@ -204,6 +236,7 @@ class InfrastructureHistoryRequest(BaseModel):
 
     @model_validator(mode="after")
     def validate_history_request(self):
+        """Check the box and year range are valid."""
         if self.west >= self.east or self.south >= self.north:
             raise ValueError("Bounding box must satisfy west < east and south < north")
         if self.east - self.west > 0.25 or self.north - self.south > 0.25:
@@ -214,10 +247,13 @@ class InfrastructureHistoryRequest(BaseModel):
 
     @property
     def bbox(self) -> list[float]:
+        """Bounding box as [west, south, east, north]."""
         return [self.west, self.south, self.east, self.north]
 
 
 class InfrastructureYear(BaseModel):
+    """Building counts for one year."""
+
     year: int
     building_count: int
     building_area_km2: float
@@ -227,6 +263,8 @@ class InfrastructureYear(BaseModel):
 
 
 class InfrastructureHistoryResponse(BaseModel):
+    """Yearly building history for an area."""
+
     source: str = "OpenStreetMap history via ohsome API"
     provider_url: str = "https://api.ohsome.org/v1"
     retrieved_at: Optional[str] = None
@@ -236,6 +274,8 @@ class InfrastructureHistoryResponse(BaseModel):
 
 
 class InfrastructureFeaturesRequest(BaseModel):
+    """Area to fetch map features for."""
+
     west: float = Field(ge=-180, le=180)
     south: float = Field(ge=-90, le=90)
     east: float = Field(ge=-180, le=180)
@@ -243,6 +283,7 @@ class InfrastructureFeaturesRequest(BaseModel):
 
     @model_validator(mode="after")
     def validate_feature_request(self):
+        """Check the box is valid and small enough."""
         if self.west >= self.east or self.south >= self.north:
             raise ValueError("Bounding box must satisfy west < east and south < north")
         if self.east - self.west > 0.04 + 1e-10 or self.north - self.south > 0.04 + 1e-10:
@@ -251,10 +292,13 @@ class InfrastructureFeaturesRequest(BaseModel):
 
     @property
     def bbox(self) -> list[float]:
+        """Bounding box as [west, south, east, north]."""
         return [self.west, self.south, self.east, self.north]
 
 
 class InfrastructureFeaturesResponse(BaseModel):
+    """GeoJSON map features for an area."""
+
     type: Literal["FeatureCollection"] = "FeatureCollection"
     features: list[dict]
     feature_count: int
@@ -269,11 +313,15 @@ class InfrastructureFeaturesResponse(BaseModel):
 
 
 class SarAnalysisRequest(ImageRequest):
+    """Request to analyse radar backscatter."""
+
     question: str = Field(default="Analyze radar backscatter", min_length=3, max_length=500)
     analysis_index: Optional[SpectralIndex] = None
 
 
 class SarStatistics(BaseModel):
+    """Summary statistics for radar backscatter."""
+
     mean_vv_db: float
     mean_vh_db: float
     mean_vv_vh_difference_db: float
@@ -283,6 +331,8 @@ class SarStatistics(BaseModel):
 
 
 class SarAnalysisResponse(BaseModel):
+    """Answer and statistics for a radar analysis."""
+
     intent: Literal["surface_water", "infrastructure", "general_backscatter"]
     answer: str
     confidence: float
@@ -294,6 +344,8 @@ class SarAnalysisResponse(BaseModel):
 
 
 class LandcoverClass(BaseModel):
+    """Share of one land-cover class in an image."""
+
     id: int
     label: str
     fraction: float
@@ -301,6 +353,8 @@ class LandcoverClass(BaseModel):
 
 
 class LandcoverAnalysisResponse(BaseModel):
+    """Land-cover classification result."""
+
     answer: str
     model: str
     model_sha256: str

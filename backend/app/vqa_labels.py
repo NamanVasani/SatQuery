@@ -5,6 +5,7 @@ Source: https://github.com/syvlo/RSVQA/blob/main/VQA_model/VocabEncoder.py
 
 
 def answer_category(answer):
+    """Group a raw answer into a broad category."""
     text = str(answer).strip().lower()
     if not text.isdigit() or int(text) == 0:
         return text

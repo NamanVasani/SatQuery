@@ -22,6 +22,7 @@ PALETTE = np.array([[125, 112, 90], [239, 159, 67], [57, 151, 77], [45, 119, 210
 
 
 def make_model():
+    """Build the small U-Net used for multispectral analysis."""
     from torch import nn
     import torch
 
@@ -78,6 +79,7 @@ def make_model():
 
 @lru_cache(maxsize=1)
 def load_model():
+    """Load the verified PyTorch checkpoint once."""
     if not CHECKPOINT.is_file() or hashlib.sha256(CHECKPOINT.read_bytes()).hexdigest() != SHA256:
         raise HTTPException(503, "The qualified satellite checkpoint is missing or failed its hash check.")
     try:
@@ -103,6 +105,7 @@ def load_model():
 
 
 def features(reflectance, clear, mean, std):
+    """Turn band reflectances into model input features."""
     refl = np.clip(reflectance.astype("float32"), 0, 1)
     _, green, red, nir, swir, _ = refl
 
@@ -117,6 +120,7 @@ def features(reflectance, clear, mean, std):
 
 @lru_cache(maxsize=1)
 def onnx_model():
+    """Load and cache the ONNX version of the satellite model."""
     import onnxruntime as ort
 
     try:
@@ -153,6 +157,7 @@ def onnx_model():
 
 
 def analyze_multispectral(data):
+    """Run the satellite model on a 7-band raster and summarise the result."""
     with MemoryFile(data) as memory, memory.open() as raster:
         if raster.count != 7:
             raise HTTPException(502, "Expected six reflectance bands and a clear-pixel mask.")

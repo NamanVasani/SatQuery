@@ -72,6 +72,7 @@ function evaluatePixel(s){if(!(s.VV>0&&s.VH>0))return [0,0,0,0];let vv=10*Math.l
 
 def with_provenance(evalscript: str) -> str:
     # TILE exposes the source of each selected sample; SIMPLE hides its mosaic sources.
+    """Add tile mosaicking to an evalscript so source scenes are reported."""
     return (
         evalscript.replace("output:{", 'mosaicking:"TILE",output:{').replace(
             "function evaluatePixel(s)", "function renderSample(s)"
@@ -100,6 +101,7 @@ function updateOutputMetadata(scenes, inputMetadata, outputMetadata) {
 
 
 def unpack_processing(response: httpx.Response, media_type: str, collection: str, start, end, order: str):
+    """Split a Sentinel Hub processing response into raster bytes and provenance."""
     try:
         if len(response.content) > 65 * 1024 * 1024:
             raise ValueError("Oversized processing response")
@@ -192,6 +194,8 @@ def fill_window(request, scene, days: int):
 
 
 class CDSEClient:
+    """Client for Copernicus Data Space search and image processing."""
+
     def __init__(self, settings: Settings):
         self.settings = settings
         self._token: str | None = None
@@ -202,6 +206,7 @@ class CDSEClient:
     def cached_scene(
         self, scene_id: str | None, params: SearchParams, collection="sentinel-2-l2a"
     ) -> Scene | None:
+        """Return a previously searched scene if it still matches the request."""
         scene = self._scene_cache.get(scene_id) if scene_id else None
         if (
             scene is None
@@ -224,6 +229,7 @@ class CDSEClient:
         return scenes
 
     async def token(self, client: httpx.AsyncClient) -> str:
+        """Return a valid OAuth access token, refreshing it when it is about to expire."""
         if self._token and time.monotonic() < self._expires_at - 30:
             return self._token
         async with self._lock:
@@ -303,6 +309,7 @@ class CDSEClient:
         return self._remember(scenes)
 
     async def search(self, params: SearchParams) -> list[Scene]:
+        """Search Sentinel-2 L2A scenes for the given area and dates."""
         body = {
             "collections": ["sentinel-2-l2a"],
             "bbox": params.bbox,
@@ -327,6 +334,7 @@ class CDSEClient:
         return self._catalogue_scenes(response, "sentinel-2-l2a")
 
     async def search_sar(self, params: SearchParams) -> list[Scene]:
+        """Search Sentinel-1 GRD radar scenes for the given area and dates."""
         body = {
             "collections": ["sentinel-1-grd"],
             "bbox": params.bbox,
@@ -355,6 +363,7 @@ class CDSEClient:
         return self._catalogue_scenes(response, "sentinel-1-grd")
 
     async def image(self, request: ImageRequest, scene: Scene) -> tuple[bytes, ProcessingProvenance]:
+        """Render a PNG image of a scene in the requested style."""
         evalscript = EVALSCRIPT if request.render == "true_color" else VISUAL_EVALSCRIPTS[request.render]
         return await self._process(request, scene, evalscript, "image/png")
 
@@ -443,6 +452,7 @@ class CDSEClient:
     async def index_data(
         self, request: ImageRequest, scene: Scene, index: str
     ) -> tuple[np.ndarray, np.ndarray, ProcessingProvenance]:
+        """Download raw spectral index values for a scene."""
         evalscript = INDEX_EVALSCRIPTS.get(index)
         if evalscript is None:
             raise HTTPException(422, "Unsupported spectral index")
@@ -460,6 +470,7 @@ class CDSEClient:
         return values, mask, provenance
 
     async def multispectral_data(self, request: ImageRequest, scene: Scene):
+        """Download the multispectral bands of a scene as an array."""
         data, provenance = await self._process(request, scene, MULTISPECTRAL_EVALSCRIPT, "image/tiff")
         try:
             with MemoryFile(data) as memory, memory.open() as raster:
@@ -483,6 +494,7 @@ class CDSEClient:
     async def sar_data(
         self, request: ImageRequest, scene: Scene
     ) -> tuple[np.ndarray, np.ndarray, np.ndarray, ProcessingProvenance]:
+        """Download radar backscatter values for a Sentinel-1 scene."""
         data, provenance = await self._process_sar(request, scene, SAR_EVALSCRIPT, "image/tiff")
         try:
             with MemoryFile(data) as memory, memory.open() as dataset:
@@ -498,6 +510,7 @@ class CDSEClient:
         return vv, vh, mask, provenance
 
     async def sar_image(self, request: ImageRequest, scene: Scene) -> tuple[bytes, ProcessingProvenance]:
+        """Render a PNG preview of a Sentinel-1 radar scene."""
         return await self._process_sar(request, scene, SAR_VISUAL_EVALSCRIPT, "image/png")
 
     async def _process_sar(
