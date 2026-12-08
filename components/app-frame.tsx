@@ -1,0 +1,55 @@
+"use client";
+import type { ReactNode } from "react";
+import { usePathname } from "next/navigation";
+import { Satellite } from "lucide-react";
+import { PUBLIC_PAGES, useAuth } from "@/components/auth-provider";
+import { SatQueryProvider } from "@/components/satquery-provider";
+import ModuleShell from "@/components/module-shell";
+
+function Centered({ children }: { children: ReactNode }) {
+  return (
+    <div className="auth-page">
+      <div className="brand-lockup auth-brand">
+        <div className="brand-mark">
+          <Satellite size={18} />
+        </div>
+        <div>
+          <strong>SatQuery</strong>
+          <span>AI</span>
+        </div>
+      </div>
+      {children}
+    </div>
+  );
+}
+
+/** Sign-in gate: login/signup pages are open; every other page needs a signed-in user. */
+export default function AppFrame({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
+  const { user, checking, offline, retry } = useAuth();
+  if (PUBLIC_PAGES.includes(pathname)) return <Centered>{children}</Centered>;
+  if (offline)
+    return (
+      <Centered>
+        <section className="module-card auth-card" role="alert">
+          <h1>SatQuery is not reachable</h1>
+          <p className="module-note">The SatQuery server is not answering. Start it and try again.</p>
+          <button className="run-button" type="button" onClick={retry}>
+            Try again
+          </button>
+        </section>
+      </Centered>
+    );
+  if (checking || !user)
+    return (
+      <Centered>
+        <p className="module-note" aria-live="polite">Loading…</p>
+      </Centered>
+    );
+  // A new account starts with a clean workspace (no results from the last user).
+  return (
+    <SatQueryProvider key={user.id}>
+      <ModuleShell>{children}</ModuleShell>
+    </SatQueryProvider>
+  );
+}

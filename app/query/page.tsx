@@ -11,16 +11,15 @@ export default function QueryPage() {
     setQuestion,
     runSmartQuery,
     error,
-    queryPlan,
   } = useSatQuery();
   return (
     <section className="module-page">
       <header className="page-heading">
-        <p>LOCAL ANALYSIS COPILOT</p>
+        <p>ASK IN YOUR OWN WORDS</p>
         <h1>AI Query</h1>
         <span>
-          Ask a satellite question. Your local LLM chooses a tool and opens its
-          analysis page.
+          Ask a question about the selected area. SatQuery opens the right page
+          and shows the answer with images and graphs.
         </span>
       </header>
       <div className="analysis-workspace">
@@ -36,7 +35,7 @@ export default function QueryPage() {
                 <Bot size={22} />
               </div>
               <p>
-                <b>Analysis copilot</b>
+                <b>Ask SatQuery</b>
                 <span>
                   Choose an area and ask about vegetation, water, built-up
                   changes, radar or land cover.
@@ -49,8 +48,8 @@ export default function QueryPage() {
                 'How green is this area right now?',
                 'Compare water between 2020 and 2024',
                 'Is this area heavily urbanized?',
-                'Analyze infrastructure with SAR radar',
-                'Segment land cover with deep learning',
+                'Is there flood water? Check with SAR radar',
+                'What is the land cover of this area?',
               ].map((item) => (
                 <button
                   key={item}
@@ -86,23 +85,9 @@ export default function QueryPage() {
           >
             <Send size={17} />
             {status === 'searching'
-              ? 'Planning locally…'
-              : 'Ask AI and run analysis'}
+              ? 'Working on it…'
+              : 'Ask'}
           </button>
-          <p className="module-note">
-            Common secrets and contact details are filtered before local
-            planning. Imagery, uploaded files and coordinates stay out of the
-            LLM request.
-          </p>
-          {queryPlan && (
-            <p className="module-note">
-              {queryPlan.model} · DLP{' '}
-              {queryPlan.privacy.redacted_categories.length
-                ? `filtered ${queryPlan.privacy.redacted_categories.join(', ')}`
-                : 'checked'}{' '}
-              · processed locally
-            </p>
-          )}
           {error && (
             <p className="api-error" role="alert">
               {error}

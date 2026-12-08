@@ -4,7 +4,7 @@ export const MODULES = [
   {
     href: "/query",
     title: "AI Query",
-    description: "Ask a question. The local LLM selects a supported analysis tool.",
+    description: "Ask a question in your own words and get the answer.",
     icon: Bot,
   },
   {
@@ -22,26 +22,26 @@ export const MODULES = [
   {
     href: "/radar",
     title: "SAR Radar",
-    description: "Inspect terrain-corrected Sentinel-1 VV/VH backscatter.",
+    description: "Use Sentinel-1 radar to find surface water and rough surfaces, even through clouds.",
     icon: Radio,
   },
   {
     href: "/landcover",
-    title: "DL Land Cover",
-    description: "Explore experimental local segmentation and its validation limits.",
+    title: "Land Cover",
+    description: "Estimate how much of an area is water, trees, built-up or other land.",
     icon: ScanSearch,
   },
   {
     href: "/uploads",
     title: "GeoTIFF Uploads",
     description:
-      "Analyze a georeferenced RGB GeoTIFF locally, without sending the file to a provider.",
+      "Analyze your own satellite or aerial image file. It stays on this computer.",
     icon: Upload,
   },
   {
     href: "/reports",
-    title: "Reports & Evidence",
-    description: "Review your latest result, contributing satellite sources and JSON export.",
+    title: "Reports",
+    description: "Every analysis you ran: open it again, download a PDF or delete it.",
     icon: FileDown,
   },
 ];

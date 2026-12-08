@@ -1,4 +1,5 @@
 import asyncio
+import hmac
 import base64
 from pathlib import Path
 from collections import defaultdict, deque
@@ -28,7 +29,9 @@ from .grounding import target_class, ground_mask
 from .change_vqa import answer_pair as answer_change_pair, normalize_question as validate_change_question
 from .performance import processing_calls, peak_rss_mib
 from .api_docs import api_docs
-from . import demo
+from .sar_questions import LOW_VV_DB, STRONG_VV_DB, sar_answer, sar_target
+from . import accounts, demo
+from .account_routes import MAX_REPORT_BYTES, router as account_router
 from .request_limits import UploadBodyLimit
 from .assistant import QuestionInterpreter, QuestionPlan, QuestionRequest
 from .cdse import CDSEClient
@@ -68,10 +71,10 @@ settings = get_settings()
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.origins,
-    allow_methods=["GET", "POST"],
-    allow_headers=["Content-Type"],
-    allow_credentials=False,
-    expose_headers=["X-SatQuery-Provenance", "X-SatQuery-Demo"],
+    allow_methods=["GET", "POST", "PUT", "DELETE"],
+    allow_headers=["Content-Type", accounts.CSRF_HEADER, "X-Report-Date"],
+    allow_credentials=True,
+    expose_headers=["X-SatQuery-Provenance", "X-SatQuery-Demo", "Content-Disposition"],
 )
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"])
 app.add_middleware(UploadBodyLimit, max_bytes=MAX_UPLOAD_BYTES + 1024 * 1024)
@@ -93,9 +96,35 @@ def _demo_cors(request: Request, response):
     origin = request.headers.get("origin")
     if origin and origin in settings.origins:
         response.headers["Access-Control-Allow-Origin"] = origin
+        response.headers["Access-Control-Allow-Credentials"] = "true"
         response.headers["Access-Control-Expose-Headers"] = "X-SatQuery-Provenance, X-SatQuery-Demo"
         response.headers["Vary"] = "Origin"
     return response
+
+
+PUBLIC_API = frozenset({"/api/auth/login", "/api/auth/signup", "/api/auth/logout", "/api/auth/me"})
+CSRF_EXEMPT = frozenset({"/api/auth/login", "/api/auth/signup", "/api/auth/logout"})
+
+
+async def authorize(request: Request) -> JSONResponse | None:
+    """Require a signed-in user for the API (not in demo mode) and a CSRF token on writes."""
+    request.state.user = None
+    if settings.satquery_demo or not settings.auth_required:
+        return None
+    session = await run_in_threadpool(accounts.session_user, request.cookies.get(accounts.SESSION_COOKIE))
+    path = request.url.path
+    if session is None:
+        if path in PUBLIC_API:
+            return None
+        return JSONResponse({"detail": "Please sign in."}, status_code=401)
+    request.state.user, request.state.csrf = session
+    if request.method in {"POST", "PUT", "PATCH", "DELETE"} and path not in CSRF_EXEMPT:
+        sent = request.headers.get(accounts.CSRF_HEADER, "")
+        if not hmac.compare_digest(sent.encode(), request.state.csrf.encode()):
+            return JSONResponse(
+                {"detail": "Your session check failed. Refresh the page and try again."}, status_code=403
+            )
+    return None
 
 
 @app.middleware("http")
@@ -120,9 +149,17 @@ async def local_security(request: Request, call_next):
         length = request.headers.get("content-length")
         if length and (not length.isdecimal() or int(length) > MAX_UPLOAD_BYTES + 1024 * 1024):
             return JSONResponse({"detail": "Upload request exceeds the 50 MiB file limit"}, status_code=413)
+    if request.url.path.startswith("/api/reports"):
+        length = request.headers.get("content-length")
+        if length and (not length.isdecimal() or int(length) > MAX_REPORT_BYTES):
+            return JSONResponse({"detail": "This report is too large to save"}, status_code=413)
     if request.method != "OPTIONS" and request.url.path.startswith("/api/"):
         group = (
-            "upload"
+            "auth"
+            if request.url.path.startswith("/api/auth/")
+            else "reports"
+            if request.url.path.startswith(("/api/reports", "/api/admin/"))
+            else "upload"
             if "/uploads/" in request.url.path
             else "image"
             if request.url.path.endswith(("/image", "/sar-image"))
@@ -132,7 +169,15 @@ async def local_security(request: Request, call_next):
             if "/analysis/" in request.url.path
             else "search"
         )
-        limit = {"upload": 60, "image": 300, "planner": 120, "analysis": 120, "search": 120}[group]
+        limit = {
+            "auth": 30,
+            "reports": 600,
+            "upload": 60,
+            "image": 300,
+            "planner": 120,
+            "analysis": 120,
+            "search": 120,
+        }[group]
         now = time.monotonic()
         bucket = request_times[(client, group)]
         while bucket and bucket[0] < now - 60:
@@ -142,6 +187,10 @@ async def local_security(request: Request, call_next):
                 {"detail": "Rate limit exceeded"}, status_code=429, headers={"Retry-After": "60"}
             )
         bucket.append(now)
+    if request.method != "OPTIONS" and request.url.path.startswith("/api/"):
+        refused = await authorize(request)
+        if refused is not None:
+            return _demo_cors(request, refused)
     if settings.satquery_demo and request.method == "POST" and request.url.path in demo.REPLAYED:
         try:
             body = json.loads(await request.body() or b"{}")
@@ -190,6 +239,10 @@ async def unexpected_error(request: Request, exc: Exception):
     )
 
 
+app.include_router(account_router)
+accounts.seed_admin_from_env()
+
+
 async def service(config: Settings = Depends(get_settings)) -> CDSEClient:
     """Return the shared Copernicus client."""
     if not hasattr(app.state, "cdse"):
@@ -227,6 +280,7 @@ async def health():
         "collection": "sentinel-2-l2a",
         "credentials_configured": bool(settings.cdse_client_id and settings.cdse_client_secret),
         "demo": settings.satquery_demo,
+        "auth": settings.auth_required and not settings.satquery_demo,
     }
 
 
@@ -366,12 +420,12 @@ async def analyze_question(request: SpectralAnalysisRequest, client: CDSEClient 
     answer = f"{label} is {percent:.1f}% of valid pixels in the selected area. The {index.upper()} mean is {statistics.mean:.3f}."
     limitations = (
         [
-            "This is a deterministic spectral-index result, not a visual-language model opinion.",
+            "This is a direct measurement from the satellite image's colour bands, not a guess.",
             "Bare soil and construction material can resemble built-up surfaces in NDBI; use higher-resolution building data for individual structures.",
         ]
         if index == "ndbi"
         else [
-            "This is a deterministic spectral-index result, not a visual-language model opinion.",
+            "This is a direct measurement from the satellite image's colour bands, not a guess.",
             "Cloud, shadow, season, mixed pixels, and the 10 m Sentinel-2 resolution can affect the measurement.",
         ]
     )
@@ -511,7 +565,8 @@ async def infrastructure_features(
 
 @app.post("/api/analysis/sar", response_model=SarAnalysisResponse)
 async def analyze_sar(request: SarAnalysisRequest, client: CDSEClient = Depends(service)):
-    """Analyse Sentinel-1 radar backscatter for an area."""
+    """Analyse Sentinel-1 radar backscatter for an area (water/flood or rough surfaces only)."""
+    target = sar_target(request.question, request.analysis_index)
     scenes = await client.search_sar(request)
     scene = (
         next((item for item in scenes if item.id == request.scene_id), None)
@@ -525,25 +580,9 @@ async def analyze_sar(request: SarAnalysisRequest, client: CDSEClient = Depends(
     valid_vh = vh[mask]
     if valid_vv.size == 0:
         raise HTTPException(422, "No valid Sentinel-1 pixels were available")
-    low = float(np.mean(valid_vv < -17))
-    strong = float(np.mean(valid_vv > -8))
-    text = request.question.casefold()
-    if request.analysis_index == "ndwi" or (
-        request.analysis_index is None and any(word in text for word in ("water", "flood", "river", "lake"))
-    ):
-        intent = "surface_water"
-        answer = (
-            f"Low radar backscatter, a possible smooth-water signal, covers {low*100:.1f}% of valid pixels."
-        )
-    elif request.analysis_index == "ndbi" or (
-        request.analysis_index is None
-        and any(word in text for word in ("building", "urban", "infrastructure", "construction"))
-    ):
-        intent = "infrastructure"
-        answer = f"Strong VV radar backscatter, which can include buildings and other rough structures, covers {strong*100:.1f}% of valid pixels."
-    else:
-        intent = "general_backscatter"
-        answer = f"Mean terrain-corrected radar backscatter is {float(np.mean(valid_vv)):.2f} dB VV and {float(np.mean(valid_vh)):.2f} dB VH."
+    low = float(np.mean(valid_vv < LOW_VV_DB))
+    strong = float(np.mean(valid_vv > STRONG_VV_DB))
+    intent, answer = sar_answer(target, low, strong)
     statistics = SarStatistics(
         mean_vv_db=round(float(np.mean(valid_vv)), 3),
         mean_vh_db=round(float(np.mean(valid_vh)), 3),
@@ -560,8 +599,8 @@ async def analyze_sar(request: SarAnalysisRequest, client: CDSEClient = Depends(
         provenance=provenance,
         statistics=statistics,
         limitations=[
-            "Radar backscatter is not a direct object label: smooth surfaces, soil moisture, geometry, and speckle can affect it.",
-            "Flood or infrastructure conclusions should be cross-checked with optical imagery and multi-date SAR when available.",
+            "Radar brightness is not an object label: smooth roads, wet soil, slopes and radar speckle can look like water or rough ground.",
+            "Check flood or building conclusions against optical imagery and more than one date when you can.",
         ],
     )
 

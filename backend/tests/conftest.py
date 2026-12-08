@@ -3,6 +3,16 @@ import pytest
 
 
 @pytest.fixture(autouse=True)
+def isolate_accounts(monkeypatch, tmp_path):
+    """Older API tests call endpoints without signing in; tests/test_accounts.py turns auth on."""
+    from app import accounts, main
+    monkeypatch.setattr(main.settings, 'auth_required', False)
+    monkeypatch.setattr(main.settings, 'satquery_db_path', str(tmp_path / 'accounts.sqlite3'))
+    accounts._failures.clear()
+    main.request_times.clear()
+
+
+@pytest.fixture(autouse=True)
 def isolate_local_map_index(monkeypatch, tmp_path):
     from app.assistant import clear_plan_cache
     clear_plan_cache()

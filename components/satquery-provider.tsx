@@ -3,10 +3,16 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState } from 
 import type { ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { geometryBBox } from "@/lib/geography";
-import { listReports, getReport, deleteReport, saveReport, type SavedReport } from "@/lib/report-history";
+import { API_URL, apiError, apiFetch } from "@/lib/api";
 import { describeArea, type AreaCity, type AreaState } from "@/lib/area-description";
 import { ANALYSIS_ROUTES } from "@/lib/modules";
 import { namedPlaces } from "@/lib/question-place";
+import { plainLimitations } from "@/lib/plain-text";
+import { COPERNICUS, NATURAL_EARTH, OSM, blobToDataUrl, newReportId, saveReport, toDataUrl, type ReportChart, type ReportInput } from "@/lib/reports";
+
+const MODULE_NAMES: Record<string, string> = { current: "Optical Analysis", change: "Historical Change", sar: "SAR Radar", landcover: "Land Cover" };
+const INDEX_LABELS = { ndvi: "Vegetation", ndwi: "Surface water", ndbi: "Built-up" } as const;
+const round = (value: number) => Math.round(value * 100) / 100;
 
 type ImageSlot = "image" | "before" | "after" | "evidence" | "beforeEvidence" | "afterEvidence";
 type BBox = [number, number, number, number];
@@ -168,21 +174,7 @@ function analysisBox(outline: BBox | null, sample: BBox): [BBox, boolean] {
     return [outline, true];
   return [sample, false];
 }
-export const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8004").replace(
-  /\/$/,
-  "",
-);
-function apiError(payload: unknown, fallback: string): string {
-  if (!payload || typeof payload !== "object" || !("detail" in payload)) return fallback;
-  if (typeof payload.detail === "string") return payload.detail;
-  if (Array.isArray(payload.detail))
-    return (
-      payload.detail
-        .map((item) => (typeof item?.msg === "string" ? item.msg.replace(/^Value error, /, "") : fallback))
-        .join("; ") || fallback
-    );
-  return fallback;
-}
+export { API_URL };
 const nearbyBBox = (longitude: number, latitude: number, delta: number): BBox => [
   Math.max(-180, longitude - delta),
   Math.max(-90, latitude - delta * 0.82),
@@ -203,9 +195,6 @@ function useWorkspaceState() {
   const [locationError, setLocationError] = useState("");
   const [locationDataError, setLocationDataError] = useState("");
   const [locationRetry, setLocationRetry] = useState(0);
-  const [reportExporting, setReportExporting] = useState(false);
-  const [reportExportError, setReportExportError] = useState("");
-  const exportLock = useRef(false);
   const [hasSelectedLocation, setHasSelectedLocation] = useState(false);
   const [showGlobe, setShowGlobe] = useState(true);
   const [mapAccessApproved, setMapAccessApproved] = useState(false);
@@ -248,7 +237,6 @@ function useWorkspaceState() {
   const imageJobs = useRef<Partial<Record<ImageSlot, () => Promise<void>>>>({});
   const imageUrls = useRef(new Set<string>());
   const activeRun = useRef<AbortController | null>(null);
-  const [runStartedAt, setRunStartedAt] = useState<string | null>(null);
   const [completedAt, setCompletedAt] = useState<string | null>(null);
   const [historyError, setHistoryError] = useState("");
   const [resultQuery, setResultQuery] = useState<Record<string, unknown> | null>(null);
@@ -444,23 +432,39 @@ function useWorkspaceState() {
     imageUrls.current.forEach(url => URL.revokeObjectURL(url));
   }, []);
 
+  const imageData = useRef(new Map<string, Promise<string>>());
   function loadImage(slot: ImageSlot, label: string, endpoint: string, body: object) {
     const controller = imageRun.current;
+    const runId = reportId.current;
     const job = async () => {
       if (controller.signal.aborted) return;
       setImageErrors(errors => ({ ...errors, [slot]: undefined }));
       try {
-        const response = await fetch(`${API_URL}${endpoint}`, {
+        // Not cancelled when a new run starts: a late image still completes this run's report.
+        const response = await apiFetch(`${API_URL}${endpoint}`, {
           method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify(body),
-          signal: AbortSignal.any([controller.signal, AbortSignal.timeout(60_000)]),
+          signal: AbortSignal.timeout(60_000),
         });
-        if (!response.ok) throw new Error(`Image retrieval failed (${response.status})`);
+        if (!response.ok) throw new Error(`Image could not be loaded (${response.status})`);
         const source = imageProvenance(response);
         const blob = await response.blob();
-        if (controller.signal.aborted) return;
+        if (controller.signal.aborted) {
+          const built = runId ? builtReports.current.get(runId) : undefined;
+          const name = built?.slotNames[slot];
+          if (runId && built && name && !built.input.images[name]) {
+            const temporary = URL.createObjectURL(blob);
+            built.input.images[name] = await toDataUrl(temporary).finally(() => URL.revokeObjectURL(temporary));
+            await saveReport(runId, built.input).catch(() => undefined);
+          }
+          return;
+        }
         const url = URL.createObjectURL(blob);
         imageUrls.current.add(url);
+        // Keep a saveable copy now: the blob: URL is revoked when the next run starts,
+        // possibly while this run's report is still being saved.
+        imageData.current.set(url, blobToDataUrl(blob));
+        for (const old of [...imageData.current.keys()].slice(0, -12)) imageData.current.delete(old);
         setImageSources(sources => ({ ...sources, [label]: source }));
         setImages(current => ({ ...current, [slot]: url }));
       } catch (cause) {
@@ -476,7 +480,7 @@ function useWorkspaceState() {
   async function request(url: string, init: RequestInit, timeout = 130_000) {
     const controller = activeRun.current;
     try {
-      return await fetch(url, {
+      return await apiFetch(url, {
         ...init,
         signal: AbortSignal.any([
           ...(controller ? [controller.signal] : []),
@@ -499,7 +503,9 @@ function useWorkspaceState() {
     if (activeRun.current) return;
     const controller = new AbortController();
     activeRun.current = controller;
-    setRunStartedAt(new Date().toISOString());
+    // Save the previous result right away if its debounced save has not run yet.
+    pendingSave.current?.();
+    reportId.current = newReportId();
     setCompletedAt(null);
     setHistoryError("");
     const deadline = window.setTimeout(() => controller.abort(new Error("Analysis timed out. Retry with a smaller area or shorter window.")), 300_000);
@@ -564,7 +570,7 @@ function useWorkspaceState() {
         body: JSON.stringify({ question, context_index: queryPlan?.mode === "current" || queryPlan?.mode === "change" ? queryPlan.index : undefined }),
       });
       const payload = (await response.json()) as QueryPlan | { detail?: string };
-      if (!response.ok) throw new Error(apiError(payload, "Question planning failed"));
+      if (!response.ok) throw new Error(apiError(payload, "Could not understand the question. Try rewording it."));
       const plan = payload as QueryPlan;
       const destination = ANALYSIS_ROUTES[plan.mode];
       if (typeof destination !== "string") throw new Error("Unsupported analysis plan");
@@ -585,7 +591,8 @@ function useWorkspaceState() {
       } else if (plan.mode === "landcover") {
         await runLandcover(undefined, plan);
       } else if (plan.mode === "sar") {
-        await runSarAnalysis(plan.index, plan);
+        // Free wording: the radar tool decides from the words and refuses what it cannot measure.
+        await runSarAnalysis(undefined, plan);
       } else {
         if (plan.index === "ndvi" || plan.index === "ndwi" || plan.index === "ndbi")
           setChangeIndex(plan.index);
@@ -593,7 +600,7 @@ function useWorkspaceState() {
       }
       setTrace((steps) => [planStep, ...steps]);
     } catch (cause) {
-      setError(failureMessage(cause, "Question planning failed"));
+      setError(failureMessage(cause, "Could not understand the question. Try rewording it."));
       setStatus("error");
     }
   }
@@ -606,7 +613,7 @@ function useWorkspaceState() {
     setSearchNotice(clamped ? `Date range exceeds 366 days; searched the most recent window ${clampedFrom} → ${dateTo}.` : "");
     return { date_from: clamped ? clampedFrom : dateFrom, date_to: dateTo };
   }
-  async function runAnalysis(analysisIndex?: QueryPlan["index"], plan: QueryPlan | null = null) {
+  async function runAnalysis(analysisIndex?: QueryPlan["index"], plan: QueryPlan | null = null, asked = question) {
     setQueryPlan(plan);
     setStatus("searching");
     setError("");
@@ -673,7 +680,7 @@ function useWorkspaceState() {
           width: Number(resolution),
           height: Number(resolution),
           scene_id: selected.id,
-          question,
+          question: asked,
           analysis_index: analysisIndex,
         }),
       });
@@ -681,7 +688,7 @@ function useWorkspaceState() {
         | SpectralAnalysis
         | { detail?: string };
       if (!analysisResponse.ok)
-        throw new Error(apiError(analysisPayload, "Verified analysis failed"));
+        throw new Error(apiError(analysisPayload, "The analysis could not be completed."));
       const analysisStep: TraceStep = {
         name: "Verified spectral analysis",
         duration_ms: Math.round(performance.now() - analysisStarted),
@@ -694,7 +701,7 @@ function useWorkspaceState() {
       setResultQuery({
         bbox,
         analysis_mode: "current",
-        question,
+        question: asked,
         date_from: searchBody.date_from,
         date_to: searchBody.date_to,
         max_cloud_cover: searchBody.max_cloud_cover,
@@ -704,8 +711,8 @@ function useWorkspaceState() {
       setCompletedAt(new Date().toISOString());
       setStatus("complete");
       const imageBody = { ...searchBody, width: Number(resolution), height: Number(resolution), scene_id: selected.id };
-      loadImage("image", "Image", "/api/satellite/image", imageBody);
-      loadImage("evidence", "Evidence", "/api/satellite/image", { ...imageBody, render: verified.statistics.index });
+      loadImage("image", "Natural-colour", "/api/satellite/image", imageBody);
+      loadImage("evidence", `${INDEX_LABELS[verified.statistics.index]} highlight`, "/api/satellite/image", { ...imageBody, render: verified.statistics.index });
     } catch (cause) {
       setError(failureMessage(cause, "Satellite request failed"));
       setStatus("error");
@@ -758,7 +765,8 @@ function useWorkspaceState() {
       };
       setChangeAnalysis(result);
       setScene(result.after_scene);
-      setResultQuery({ bbox, analysis_mode: "change", question, ...requestBody, render_resolution: Number(resolution) });
+      const asked = plan ? question : `How did ${INDEX_LABELS[index].toLowerCase()} change between ${before} and ${after}?`;
+      setResultQuery({ bbox, analysis_mode: "change", question: asked, ...requestBody, render_resolution: Number(resolution) });
       setTrace([comparisonStep]);
       setCompletedAt(new Date().toISOString());
       setStatus("complete");
@@ -773,10 +781,10 @@ function useWorkspaceState() {
         const label = period === "before" ? "Before" : "After";
         loadImage(period, label, "/api/satellite/image", periodBody);
         // Signal-specific evidence so the change view differs by selected index.
-        loadImage(`${period}Evidence`, `${label} ${index.toUpperCase()}`, "/api/satellite/image", { ...periodBody, render: index });
+        loadImage(`${period}Evidence`, `${label} ${INDEX_LABELS[index].toLowerCase()} highlight`, "/api/satellite/image", { ...periodBody, render: index });
       }
       const historyController = imageRun.current;
-      void fetch(`${API_URL}/api/infrastructure/history`, {
+      void apiFetch(`${API_URL}/api/infrastructure/history`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -802,7 +810,7 @@ function useWorkspaceState() {
       setStatus("error");
     }
   }
-  async function runSarAnalysis(analysisIndex?: QueryPlan["index"], plan: QueryPlan | null = null) {
+  async function runSarAnalysis(analysisIndex?: QueryPlan["index"], plan: QueryPlan | null = null, asked = question) {
     setQueryPlan(plan);
     setStatus("searching");
     setError("");
@@ -822,7 +830,7 @@ function useWorkspaceState() {
       max_cloud_cover: cloud[0],
       width: Number(resolution) || 512,
       height: Number(resolution) || 512,
-      question,
+      question: asked,
       analysis_index: analysisIndex,
     };
     try {
@@ -872,7 +880,7 @@ function useWorkspaceState() {
     }
     if (file) {
       setQueryPlan(null);
-      setUploadResult("Analyzing locally…");
+      setUploadResult("Analyzing on this computer…");
     }
     const requestBody = {
       west: bbox[0],
@@ -902,7 +910,7 @@ function useWorkspaceState() {
       if (!response.ok) throw new Error(apiError(payload, "Land-cover analysis failed"));
       setLandcoverAnalysis(payload);
       setScene(payload.scene);
-      setImageSources(payload.provenance ? { Image: payload.provenance } : {});
+      setImageSources(payload.provenance ? { Satellite: payload.provenance } : {});
       setImages({ image: payload.preview_png, evidence: payload.mask_png });
       setResultQuery(
         file
@@ -910,6 +918,7 @@ function useWorkspaceState() {
               analysis_mode: "landcover",
               source: "uploaded_geotiff",
               filename: file.name,
+              question: `What land cover is in ${file.name}?`,
               sha256: payload.source_sha256,
               analysis_resolution: 512,
             }
@@ -917,7 +926,7 @@ function useWorkspaceState() {
               bbox,
               analysis_mode: "landcover",
               source: "sentinel-2",
-              question,
+              question: plan ? question : "What land cover is in this area?",
               ...requestBody,
             },
       );
@@ -930,7 +939,7 @@ function useWorkspaceState() {
       ]);
       if (file)
         setUploadResult(
-          `${file.name}: analyzed locally · ${payload.raster?.width}×${payload.raster?.height} source pixels`,
+          `${file.name}: done · ${payload.raster?.width}×${payload.raster?.height} pixels`,
         );
       setCompletedAt(new Date().toISOString());
       setStatus("complete");
@@ -941,138 +950,130 @@ function useWorkspaceState() {
       if (file) setUploadResult(`Rejected: ${message}`);
     }
   }
-  const [history, setHistory] = useState<SavedReport[]>([]);
-  const [historyStorageError, setHistoryStorageError] = useState("");
-  const refreshHistory = () =>
-    listReports().then(setHistory).catch(() => setHistoryStorageError("Saved history is unavailable in this browser (private window or blocked storage)."));
-  useEffect(() => { void refreshHistory(); }, []);
-  const buildReportRef = useRef<() => Promise<Record<string, unknown>>>(async () => ({}));
+  // Save each completed run to Reports; re-save (same id) as late images arrive.
+  const reportId = useRef<string | null>(null);
+  const lastSlotNames = useRef<Partial<Record<ImageSlot, string>>>({});
+  const builtReports = useRef(new Map<string, { input: ReportInput; slotNames: Partial<Record<ImageSlot, string>> }>());
+  const [reportSaveError, setReportSaveError] = useState("");
+  const buildReportRef = useRef<() => Promise<ReportInput | null>>(async () => null);
   useEffect(() => { buildReportRef.current = buildReport; });
-  // Save each completed run; re-save as late images arrive (same id overwrites).
+  const pendingSave = useRef<(() => void) | null>(null);
   useEffect(() => {
-    if (status !== "complete" || !completedAt || !resultQuery) return;
-    const timer = window.setTimeout(() => {
+    if (status !== "complete" || !completedAt || !resultQuery || !reportId.current) return;
+    const id = reportId.current;
+    const save = () => {
+      pendingSave.current = null;
       buildReportRef.current()
-        .then((report) => saveReport({
-          id: completedAt,
-          saved_at: completedAt,
-          // Label from the analysed box itself, not the (editable) search text.
-          place: Array.isArray(resultQuery.bbox) && resultQuery.bbox.length === 4
-            ? describeArea(resultQuery.bbox as BBox, areaCities, areaStates).near || "Selected area"
-            : "Uploaded file",
-          mode: typeof resultQuery.analysis_mode === "string" ? resultQuery.analysis_mode : "analysis",
-          summary: (landcoverAnalysis ?? changeAnalysis ?? sarAnalysis ?? analysis)?.answer ?? "Completed analysis",
-          report,
-        }))
-        .then(refreshHistory)
-        .catch(() => setHistoryStorageError("This result could not be saved to history. Download the JSON report to keep it."));
-    }, 1500);
-    return () => window.clearTimeout(timer);
-  }, [status, completedAt, resultQuery, images, analysis, changeAnalysis, sarAnalysis, landcoverAnalysis, areaCities, areaStates]);
-  async function openSavedReport(id: string) {
-    const saved = await getReport(id);
-    if (!saved || activeRun.current) return;
-    const report = saved.report as Partial<{
-      started_at: string | null; completed_at: string | null; scene: Scene | null;
-      query: Record<string, unknown> | null; question_plan: QueryPlan | null; execution_trace: TraceStep[];
-      verified_analysis: SpectralAnalysis | null; verified_change_analysis: ChangeAnalysis | null;
-      mapped_infrastructure_history: InfrastructureHistory | null; verified_sar_analysis: SarAnalysis | null;
-      model_landcover_analysis: LandcoverAnalysis | null; rendered_image_sources: Record<string, ProcessingProvenance>;
-      rendered_images: Partial<Record<ImageSlot, string>>; optional_history_error: string | null;
-    }>;
-    imageRun.current.abort();
-    imageRun.current = new AbortController();
-    setError("");
-    setSearchNotice("");
-    setImageErrors({});
-    setPlace(saved.place);
-    setRunStartedAt(report.started_at ?? null);
-    setCompletedAt(report.completed_at ?? saved.saved_at);
-    setScene(report.scene ?? null);
-    setResultQuery(report.query ?? null);
-    setQueryPlan(report.question_plan ?? null);
-    setTrace(report.execution_trace ?? []);
-    setAnalysis(report.verified_analysis ?? null);
-    setChangeAnalysis(report.verified_change_analysis ?? null);
-    setInfrastructureHistory(report.mapped_infrastructure_history ?? null);
-    setSarAnalysis(report.verified_sar_analysis ?? null);
-    setLandcoverAnalysis(report.model_landcover_analysis ?? null);
-    setImageSources(report.rendered_image_sources ?? {});
-    setImages(report.rendered_images ?? {});
-    setHistoryError(report.optional_history_error ?? "");
-    setStatus("complete");
-  }
-  async function removeSavedReport(id: string) {
-    await deleteReport(id).catch(() => undefined);
-    await refreshHistory();
-  }
-  async function downloadSavedReport(id: string) {
-    const saved = await getReport(id);
-    if (!saved) return;
-    const url = URL.createObjectURL(new Blob([JSON.stringify(saved.report, null, 2)], { type: "application/json" }));
-    const anchor = document.createElement("a");
-    anchor.href = url;
-    anchor.download = `satquery-${saved.mode}-${saved.saved_at.slice(0, 19).replace(/:/g, "")}.json`;
-    anchor.click();
-    URL.revokeObjectURL(url);
-  }
-  async function buildReport() {
-    // Capture the completed run before awaiting local Blob reads. These URLs
-    // never point at imagery providers; include them for an offline evidence view.
-    const report = {
-      generated_at: new Date().toISOString(),
-      started_at: runStartedAt,
-      completed_at: completedAt,
-      optional_history_error: historyError || null,
-      rendered_image_sources: imageSources,
-      rendered_image_errors: imageErrors,
-      scene,
-      query: resultQuery,
-      question_plan: queryPlan,
-      execution_trace: trace,
-      verified_analysis: analysis,
-      verified_change_analysis: changeAnalysis,
-      mapped_infrastructure_history: infrastructureHistory,
-      verified_sar_analysis: sarAnalysis,
-      model_landcover_analysis: landcoverAnalysis,
+        .then((report) => {
+          if (!report) return;
+          builtReports.current.set(id, { input: report, slotNames: lastSlotNames.current });
+          for (const old of [...builtReports.current.keys()].slice(0, -5)) builtReports.current.delete(old);
+          return saveReport(id, report);
+        })
+        .then(() => setReportSaveError(""))
+        .catch((cause) => setReportSaveError(cause instanceof Error ? cause.message : "This result could not be saved to Reports."));
     };
-    const localImages = Object.entries(images);
-    const artifacts = Object.fromEntries(await Promise.all(localImages.map(async ([name, source]) => {
-      if (source.startsWith("data:image/png;base64,")) return [name, source];
-      if (!source.startsWith("blob:")) throw new Error("Report image is not a local artifact");
-      const response = await fetch(source);
-      const blob = await response.blob();
-      const encoded = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => typeof reader.result === "string" ? resolve(reader.result) : reject(new Error("Could not encode the local evidence image"));
-        reader.onerror = () => reject(new Error("Could not read the local evidence image"));
-        reader.readAsDataURL(blob);
-      });
-      return [name, encoded];
-    })));
-    return { ...report, rendered_images: artifacts };
+    pendingSave.current = save;
+    const timer = window.setTimeout(save, 300);
+    return () => window.clearTimeout(timer);
+  }, [status, completedAt, resultQuery, images, analysis, changeAnalysis, sarAnalysis, landcoverAnalysis, infrastructureHistory]);
+  /** Save a result from one of the extra panels (scene question, uploads, joint check). */
+  async function saveExtraReport(input: Pick<ReportInput, "module" | "question" | "answer"> & Partial<ReportInput> & { uploaded?: boolean }) {
+    const { uploaded, ...rest } = input;
+    const described = describeArea(bbox, areaCities, areaStates);
+    const pictures: Record<string, string> = {};
+    for (const [name, source] of Object.entries(rest.images ?? {})) if (source) pictures[name] = await toDataUrl(source);
+    await saveReport(newReportId(), {
+      kind: "simple",
+      area: uploaded ? "Uploaded file" : `${place ? `${place} — ` : ""}${described.near || `centred at ${described.centre}`} (${described.size})`,
+      details: [],
+      limitations: [],
+      credits: uploaded ? ["Image: your uploaded file."] : [COPERNICUS("Sentinel-2", ""), NATURAL_EARTH],
+      charts: [],
+      data: {},
+      ...rest,
+      images: pictures,
+    });
   }
-  async function downloadReport() {
-    if (!resultQuery || exportLock.current) return;
-    exportLock.current = true;
-    setReportExporting(true);
-    setReportExportError("");
-    try {
-    const full = await buildReport();
-    const url = URL.createObjectURL(
-      new Blob([JSON.stringify(full, null, 2)], { type: "application/json" }),
-    );
-    const anchor = document.createElement("a");
-    anchor.href = url;
-    anchor.download = `satquery-${scene?.id ?? "uploaded-landcover"}.json`;
-    anchor.click();
-    URL.revokeObjectURL(url);
-    } catch (cause) {
-      setReportExportError(cause instanceof Error ? cause.message : "Could not export the report. Retry the download.");
-    } finally {
-      exportLock.current = false;
-      setReportExporting(false);
+  async function buildReport(): Promise<ReportInput | null> {
+    if (!resultQuery) return null;
+    const text = (value: unknown) => (typeof value === "string" ? value : "");
+    const mode = text(resultQuery.analysis_mode);
+    const uploaded = resultQuery.source === "uploaded_geotiff";
+    const box = Array.isArray(resultQuery.bbox) && resultQuery.bbox.length === 4 ? (resultQuery.bbox as BBox) : null;
+    const described = box ? describeArea(box, areaCities, areaStates) : null;
+    const area = uploaded
+      ? `Uploaded file: ${text(resultQuery.filename) || "GeoTIFF"}`
+      : described
+        ? `${place ? `${place} — ` : ""}${described.near || `centred at ${described.centre}`} (${described.size})`
+        : place || "Selected area";
+    const year = (value?: string) => (value ? value.slice(0, 4) : "");
+    const page = uploaded ? "GeoTIFF Upload" : MODULE_NAMES[mode] ?? "Analysis";
+    const moduleName = queryPlan ? `AI Query · ${page}` : page;
+    const slotNames: Partial<Record<ImageSlot, string>> = {};
+    let answer = "", details: string[] = [], limitations: string[] = [], credits: string[] = [], charts: ReportChart[] = [];
+    if (analysis) {
+      const label = INDEX_LABELS[analysis.statistics.index];
+      answer = analysis.answer;
+      details = [`Satellite image date: ${analysis.scene.datetime.slice(0, 10)} · cloud ${analysis.scene.cloud_cover.toFixed(1)}%`, `Data quality ${(analysis.confidence * 100).toFixed(0)}% · clear pixels ${(analysis.statistics.valid_fraction * 100).toFixed(1)}%`];
+      limitations = plainLimitations(analysis.limitations);
+      credits = [COPERNICUS("Sentinel-2", year(analysis.scene.datetime))];
+      charts = [
+        { title: `${label} coverage`, unit: "%", bars: [{ label, value: round(analysis.statistics.target_fraction * 100) }, { label: "Other", value: round((1 - analysis.statistics.target_fraction) * 100) }] },
+        { title: `${label} index values`, unit: "", bars: [{ label: "Low (10%)", value: analysis.statistics.p10 }, { label: "Middle", value: analysis.statistics.median }, { label: "High (90%)", value: analysis.statistics.p90 }] },
+      ];
+      Object.assign(slotNames, { image: "Natural colour", evidence: `${label} highlight` });
+    } else if (changeAnalysis) {
+      const label = INDEX_LABELS[changeAnalysis.index];
+      const before = year(changeAnalysis.before_scene.datetime), after = year(changeAnalysis.after_scene.datetime);
+      answer = changeAnalysis.answer;
+      details = [`Compared ${before} with ${after} · data quality ${(changeAnalysis.confidence * 100).toFixed(0)}%`];
+      limitations = plainLimitations(changeAnalysis.limitations);
+      credits = [COPERNICUS("Sentinel-2", `${before}, ${after}`), ...(infrastructureHistory ? [OSM] : [])];
+      charts = [
+        { title: "Changed area", unit: " km²", bars: [{ label: "Gain", value: round(changeAnalysis.estimated_gain_km2) }, { label: "Loss", value: round(changeAnalysis.estimated_loss_km2) }] },
+        { title: `Average ${label.toLowerCase()} index`, unit: "", bars: [{ label: before, value: changeAnalysis.mean_before }, { label: after, value: changeAnalysis.mean_after }] },
+      ];
+      Object.assign(slotNames, { before: `Before (${before})`, after: `After (${after})`, beforeEvidence: `${label} highlight ${before}`, afterEvidence: `${label} highlight ${after}` });
+    } else if (sarAnalysis) {
+      const stats = sarAnalysis.statistics;
+      answer = sarAnalysis.answer;
+      details = [`Radar image date: ${sarAnalysis.scene.datetime.slice(0, 10)} · clear pixels ${(stats.valid_fraction * 100).toFixed(1)}%`];
+      limitations = plainLimitations(sarAnalysis.limitations);
+      credits = [COPERNICUS("Sentinel-1", year(sarAnalysis.scene.datetime))];
+      charts = [{ title: "Radar surface types", unit: "%", bars: [
+        { label: "Very dark (water-like)", value: round(stats.low_backscatter_fraction * 100) },
+        { label: "Bright (rough)", value: round(stats.strong_backscatter_fraction * 100) },
+        { label: "In between", value: round(Math.max(0, 1 - stats.low_backscatter_fraction - stats.strong_backscatter_fraction) * 100) },
+      ] }];
+      Object.assign(slotNames, { image: "Radar image" });
+    } else if (landcoverAnalysis) {
+      answer = landcoverAnalysis.answer;
+      limitations = plainLimitations(landcoverAnalysis.limitations);
+      credits = uploaded ? ["Image: your uploaded file."] : [COPERNICUS("Sentinel-2", year(landcoverAnalysis.scene?.datetime))];
+      charts = [{ title: "Land-cover share", unit: "%", bars: landcoverAnalysis.classes.map((item) => ({ label: item.label.replace(/_/g, " "), value: round(item.fraction * 100) })) }];
+      Object.assign(slotNames, { image: "Source image", evidence: "Land-cover classes" });
+    } else return null;
+    if (!uploaded) credits.push(NATURAL_EARTH);
+    lastSlotNames.current = slotNames;
+    const pictures: Record<string, string> = {};
+    for (const [slot, name] of Object.entries(slotNames) as Array<[ImageSlot, string]>) {
+      const source = images[slot];
+      if (source) pictures[name] = await (imageData.current.get(source) ?? toDataUrl(source));
     }
+    return {
+      kind: "workspace",
+      module: moduleName,
+      question: text(resultQuery.question).slice(0, 500) || moduleName,
+      area,
+      answer,
+      details,
+      limitations,
+      credits,
+      charts,
+      images: pictures,
+      data: { query: resultQuery, scene, completed_at: completedAt, analysis, change: changeAnalysis, sar: sarAnalysis, landcover: landcoverAnalysis ? { ...landcoverAnalysis, preview_png: undefined, mask_png: undefined } : null, history: infrastructureHistory },
+    };
   }
   return {
     place,
@@ -1082,8 +1083,6 @@ function useWorkspaceState() {
     locationError,
     locationDataError,
     retryLocations: () => setLocationRetry(value => value + 1),
-    reportExporting,
-    reportExportError,
     hasSelectedLocation,
     setHasSelectedLocation,
     showGlobe,
@@ -1096,11 +1095,8 @@ function useWorkspaceState() {
     setBbox,
     bboxLabel,
     areaDescription,
-    history,
-    historyStorageError,
-    openSavedReport,
-    removeSavedReport,
-    downloadSavedReport,
+    reportSaveError,
+    saveExtraReport,
     selectedKind,
     selectedOption,
     describeBBox: (box: BBox) => describeArea(box, areaCities, areaStates),
@@ -1154,14 +1150,13 @@ function useWorkspaceState() {
     toggleInfrastructure,
     resolvePlace,
     runSmartQuery: () => execute(runSmartQuery),
-    runAnalysis: (index?: QueryPlan["index"]) => execute(() => runAnalysis(index)),
+    runAnalysis: (index?: QueryPlan["index"], asked?: string) => execute(() => runAnalysis(index, null, asked)),
     runChangeAnalysis: () => execute(() => runChangeAnalysis()),
-    runSarAnalysis: (index?: QueryPlan["index"]) => execute(() => runSarAnalysis(index)),
+    runSarAnalysis: (index?: QueryPlan["index"], asked?: string) => execute(() => runSarAnalysis(index, null, asked)),
     runLandcover: (file?: File) => execute(() => runLandcover(file)),
     cancelRun,
     completedAt,
     historyError,
-    downloadReport,
     infrastructureBefore,
     infrastructureAfter,
     savedMapView,

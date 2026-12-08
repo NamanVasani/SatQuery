@@ -1,0 +1,470 @@
+"""User accounts, sessions and saved reports (SQLite, standard library only).
+
+* Passwords: scrypt (n=2^15, r=8, p=1) with a random 16-byte salt per user.
+* Sessions: a random token in an HttpOnly, SameSite cookie; only its SHA-256
+  is stored. Each session also has a CSRF token that the browser must echo in
+  the X-CSRF-Token header on every POST/PUT/DELETE.
+* Reports belong to one user; every query filters on user_id, so one user can
+  never list, open, download or delete another user's report.
+
+Create the local admin account with the CLI (the password is read from the
+SATQUERY_ADMIN_PASSWORD environment variable or asked for interactively):
+
+    python -m app.accounts create-admin --email admin@satquery.local
+"""
+
+import argparse
+import base64
+import binascii
+import getpass
+import hashlib
+import hmac
+import json
+import os
+import re
+import secrets
+import sqlite3
+import sys
+import threading
+import time
+from collections import defaultdict, deque
+from contextlib import contextmanager
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+from .config import get_settings
+
+SESSION_COOKIE = "satquery_session"
+CSRF_HEADER = "X-CSRF-Token"
+SESSION_DAYS = 14
+EMAIL = re.compile(r"[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,63}\Z")
+MIN_PASSWORD = 8
+MAX_PASSWORD = 256
+SCRYPT = {"n": 2**15, "r": 8, "p": 1, "maxmem": 64 * 1024 * 1024, "dklen": 32}
+SCRYPT_PREFIX = "scrypt$32768$8$1$"
+DEFAULT_DB = Path(__file__).resolve().parents[1] / "data" / "satquery.sqlite3"
+_schema_lock = threading.Lock()
+_ready: set[str] = set()
+
+# Failed sign-ins per (client, email) and per client, in a sliding window.
+LOGIN_WINDOW_SECONDS = 15 * 60
+LOGIN_MAX_FAILURES_PER_EMAIL = 5
+LOGIN_MAX_FAILURES_PER_CLIENT = 20
+_failures: dict[tuple[str, str], deque[float]] = defaultdict(deque)
+
+
+class AccountError(ValueError):
+    """A user-facing account problem (bad input, wrong password, ...)."""
+
+    def __init__(self, message: str, status: int = 400):
+        super().__init__(message)
+        self.status = status
+
+
+def db_path() -> Path:
+    """Where the accounts database lives (SATQUERY_DB_PATH overrides the default)."""
+    configured = get_settings().satquery_db_path
+    return Path(configured) if configured else DEFAULT_DB
+
+
+@contextmanager
+def connect():
+    """Open the database, creating the schema on first use."""
+    path = db_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    connection = sqlite3.connect(path, timeout=10)
+    try:
+        connection.row_factory = sqlite3.Row
+        connection.execute("PRAGMA foreign_keys = ON")
+        key = str(path.resolve())
+        if key not in _ready:
+            with _schema_lock:
+                _create_schema(connection)
+                try:
+                    path.chmod(0o600)
+                except OSError:
+                    pass
+                _ready.add(key)
+        yield connection
+        connection.commit()
+    finally:
+        connection.close()
+
+
+def _create_schema(connection: sqlite3.Connection) -> None:
+    connection.executescript(
+        """
+        CREATE TABLE IF NOT EXISTS users (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            email TEXT NOT NULL UNIQUE COLLATE NOCASE,
+            password_hash TEXT NOT NULL,
+            salt TEXT NOT NULL,
+            is_admin INTEGER NOT NULL DEFAULT 0,
+            created_at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS sessions (
+            token_hash TEXT PRIMARY KEY,
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            csrf_token TEXT NOT NULL,
+            expires_at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS reports (
+            id TEXT NOT NULL,
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            module TEXT NOT NULL,
+            question TEXT NOT NULL,
+            area TEXT NOT NULL,
+            answer TEXT NOT NULL,
+            body TEXT NOT NULL,
+            PRIMARY KEY (user_id, id)
+        );
+        CREATE TABLE IF NOT EXISTS report_images (
+            user_id INTEGER NOT NULL,
+            report_id TEXT NOT NULL,
+            name TEXT NOT NULL,
+            position INTEGER NOT NULL,
+            mime TEXT NOT NULL,
+            data BLOB NOT NULL,
+            PRIMARY KEY (user_id, report_id, name),
+            FOREIGN KEY (user_id, report_id) REFERENCES reports(user_id, id) ON DELETE CASCADE
+        );
+        CREATE INDEX IF NOT EXISTS reports_by_user ON reports(user_id, created_at);
+        """
+    )
+
+
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def hash_password(password: str, salt: str) -> str:
+    """Strong, salted password hash (scrypt)."""
+    digest = hashlib.scrypt(password.encode(), salt=bytes.fromhex(salt), **SCRYPT)
+    return SCRYPT_PREFIX + digest.hex()
+
+
+def _check_password(password: str) -> None:
+    if not MIN_PASSWORD <= len(password) <= MAX_PASSWORD:
+        raise AccountError(f"Use a password of {MIN_PASSWORD} to {MAX_PASSWORD} characters.")
+
+
+def _clean_email(email: str) -> str:
+    email = email.strip().lower()
+    if not EMAIL.match(email):
+        raise AccountError("Enter a valid email address.")
+    return email
+
+
+def public_user(row: sqlite3.Row) -> dict:
+    """User fields that are safe to send to the browser."""
+    return {"id": row["id"], "email": row["email"], "is_admin": bool(row["is_admin"])}
+
+
+def create_user(email: str, password: str, is_admin: bool = False) -> dict:
+    """Create an account; raises AccountError if the email is taken or input is invalid."""
+    email = _clean_email(email)
+    _check_password(password)
+    salt = secrets.token_hex(16)
+    try:
+        with connect() as db:
+            cursor = db.execute(
+                "INSERT INTO users (email, password_hash, salt, is_admin, created_at) VALUES (?, ?, ?, ?, ?)",
+                (email, hash_password(password, salt), salt, int(is_admin), _now().isoformat()),
+            )
+            row = db.execute("SELECT * FROM users WHERE id = ?", (cursor.lastrowid,)).fetchone()
+    except sqlite3.IntegrityError as exc:
+        raise AccountError("An account with this email already exists.", 409) from exc
+    return public_user(row)
+
+
+def set_admin(email: str, password: str) -> dict:
+    """Create the admin account, or reset an existing account's password and make it admin."""
+    email = _clean_email(email)
+    _check_password(password)
+    salt = secrets.token_hex(16)
+    with connect() as db:
+        existing = db.execute("SELECT id FROM users WHERE email = ?", (email,)).fetchone()
+        if existing:
+            db.execute(
+                "UPDATE users SET password_hash = ?, salt = ?, is_admin = 1 WHERE id = ?",
+                (hash_password(password, salt), salt, existing["id"]),
+            )
+            db.execute("DELETE FROM sessions WHERE user_id = ?", (existing["id"],))
+            row = db.execute("SELECT * FROM users WHERE id = ?", (existing["id"],)).fetchone()
+            return public_user(row)
+    return create_user(email, password, is_admin=True)
+
+
+def seed_admin_from_env() -> None:
+    """First-run seed: create the admin from SATQUERY_ADMIN_EMAIL/PASSWORD if none exists."""
+    settings = get_settings()
+    if settings.satquery_demo or not settings.satquery_admin_email or not settings.satquery_admin_password:
+        return
+    with connect() as db:
+        if db.execute("SELECT 1 FROM users WHERE is_admin = 1").fetchone():
+            return
+    try:
+        set_admin(settings.satquery_admin_email, settings.satquery_admin_password.get_secret_value())
+    except AccountError:
+        pass
+
+
+def _recent_failures(key: tuple[str, str], now: float) -> deque[float]:
+    bucket = _failures[key]
+    while bucket and bucket[0] < now - LOGIN_WINDOW_SECONDS:
+        bucket.popleft()
+    return bucket
+
+
+def login_allowed(client: str, email: str) -> bool:
+    """False when this client or this email has too many recent failed sign-ins."""
+    now = time.monotonic()
+    email = email.strip().lower()
+    return (
+        len(_recent_failures((client, email), now)) < LOGIN_MAX_FAILURES_PER_EMAIL
+        and len(_recent_failures((client, "*"), now)) < LOGIN_MAX_FAILURES_PER_CLIENT
+    )
+
+
+def authenticate(email: str, password: str, client: str = "") -> dict:
+    """Return the user for a correct email/password, else raise AccountError."""
+    if not login_allowed(client, email):
+        raise AccountError("Too many sign-in attempts. Wait 15 minutes and try again.", 429)
+    clean = email.strip().lower()
+    with connect() as db:
+        row = db.execute("SELECT * FROM users WHERE email = ?", (clean,)).fetchone()
+    # Hash even for unknown emails so timing does not reveal which accounts exist.
+    salt = row["salt"] if row else "00" * 16
+    actual = hash_password(password[:MAX_PASSWORD], salt)
+    if not row or not hmac.compare_digest(actual, row["password_hash"]):
+        now = time.monotonic()
+        _recent_failures((client, clean), now).append(now)
+        _recent_failures((client, "*"), now).append(now)
+        raise AccountError("Email or password is incorrect.", 401)
+    _failures.pop((client, clean), None)
+    return public_user(row)
+
+
+def create_session(user_id: int) -> tuple[str, str]:
+    """Start a session; returns (cookie token, CSRF token)."""
+    token, csrf = secrets.token_urlsafe(32), secrets.token_urlsafe(32)
+    expires = _now() + timedelta(days=SESSION_DAYS)
+    with connect() as db:
+        db.execute("DELETE FROM sessions WHERE expires_at < ?", (_now().isoformat(),))
+        db.execute(
+            "INSERT INTO sessions (token_hash, user_id, csrf_token, expires_at) VALUES (?, ?, ?, ?)",
+            (_token_hash(token), user_id, csrf, expires.isoformat()),
+        )
+    return token, csrf
+
+
+def _token_hash(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def session_user(token: str | None) -> tuple[dict, str] | None:
+    """Return (user, csrf token) for a valid session cookie, else None."""
+    if not token or len(token) > 200:
+        return None
+    with connect() as db:
+        row = db.execute(
+            """SELECT users.*, sessions.csrf_token, sessions.expires_at FROM sessions
+               JOIN users ON users.id = sessions.user_id WHERE sessions.token_hash = ?""",
+            (_token_hash(token),),
+        ).fetchone()
+    if not row or row["expires_at"] < _now().isoformat():
+        return None
+    return public_user(row), row["csrf_token"]
+
+
+def end_session(token: str | None) -> None:
+    """Sign out: forget the session."""
+    if token:
+        with connect() as db:
+            db.execute("DELETE FROM sessions WHERE token_hash = ?", (_token_hash(token),))
+
+
+# ---- Reports -------------------------------------------------------------
+
+DATA_URL = re.compile(r"data:(image/(?:png|jpeg));base64,([A-Za-z0-9+/=\s]+)\Z")
+MAX_IMAGE_BYTES = 8 * 1024 * 1024
+
+
+def decode_image(data_url: str) -> tuple[str, bytes]:
+    """Decode a PNG/JPEG data URL; raises AccountError for anything else."""
+    match = DATA_URL.match(data_url)
+    if not match:
+        raise AccountError("Report images must be PNG or JPEG pictures.", 422)
+    try:
+        data = base64.b64decode(match.group(2), validate=False)
+    except (binascii.Error, ValueError) as exc:
+        raise AccountError("A report image could not be read.", 422) from exc
+    signature = b"\x89PNG\r\n\x1a\n" if match.group(1) == "image/png" else b"\xff\xd8\xff"
+    if not data.startswith(signature) or len(data) > MAX_IMAGE_BYTES:
+        raise AccountError("A report image is not a valid picture or is too large.", 422)
+    return match.group(1), data
+
+
+def save_report(user_id: int, report_id: str, report: dict) -> dict:
+    """Create or replace one of this user's reports (images stored separately)."""
+    images = [(name, *decode_image(url)) for name, url in report.pop("images", {}).items()]
+    now = _now().isoformat()
+    body = json.dumps(report, separators=(",", ":"))
+    with connect() as db:
+        existing = db.execute(
+            "SELECT created_at FROM reports WHERE user_id = ? AND id = ?", (user_id, report_id)
+        ).fetchone()
+        created = existing["created_at"] if existing else now
+        # Upsert: a later save never drops pictures an earlier save already stored
+        # (saves can arrive out of order while late images load).
+        db.execute(
+            """INSERT INTO reports (id, user_id, created_at, updated_at, module, question, area, answer, body)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+               ON CONFLICT (user_id, id) DO UPDATE SET updated_at = excluded.updated_at,
+               module = excluded.module, question = excluded.question, area = excluded.area,
+               answer = excluded.answer, body = excluded.body""",
+            (
+                report_id,
+                user_id,
+                created,
+                now,
+                report["module"],
+                report["question"],
+                report["area"],
+                report["answer"],
+                body,
+            ),
+        )
+        start = db.execute(
+            "SELECT COALESCE(MAX(position) + 1, 0) FROM report_images WHERE user_id = ? AND report_id = ?",
+            (user_id, report_id),
+        ).fetchone()[0]
+        db.executemany(
+            """INSERT INTO report_images (user_id, report_id, name, position, mime, data) VALUES (?, ?, ?, ?, ?, ?)
+               ON CONFLICT (user_id, report_id, name) DO UPDATE SET mime = excluded.mime, data = excluded.data""",
+            [
+                (user_id, report_id, name, start + i, mime, data)
+                for i, (name, mime, data) in enumerate(images)
+            ],
+        )
+    return {"id": report_id, "created_at": created}
+
+
+def _summary(row: sqlite3.Row, image_names: list[str]) -> dict:
+    body = json.loads(row["body"])
+    return {
+        "id": row["id"],
+        "created_at": row["created_at"],
+        "module": row["module"],
+        "question": row["question"],
+        "area": row["area"],
+        "answer": row["answer"],
+        "images": image_names,
+        "charts": body.get("charts", []),
+    }
+
+
+def list_reports(user_id: int) -> list[dict]:
+    """This user's reports, newest first (no image bytes)."""
+    with connect() as db:
+        rows = db.execute(
+            "SELECT * FROM reports WHERE user_id = ? ORDER BY created_at DESC", (user_id,)
+        ).fetchall()
+        names: dict[str, list[str]] = defaultdict(list)
+        for image in db.execute(
+            "SELECT report_id, name FROM report_images WHERE user_id = ? ORDER BY position", (user_id,)
+        ):
+            names[image["report_id"]].append(image["name"])
+    return [_summary(row, names[row["id"]]) for row in rows]
+
+
+def get_report(user_id: int, report_id: str, with_images: bool = True) -> dict | None:
+    """One of this user's reports with its saved data (and images as data URLs)."""
+    with connect() as db:
+        row = db.execute(
+            "SELECT * FROM reports WHERE user_id = ? AND id = ?", (user_id, report_id)
+        ).fetchone()
+        if not row:
+            return None
+        images = db.execute(
+            "SELECT name, mime, data FROM report_images WHERE user_id = ? AND report_id = ? ORDER BY position",
+            (user_id, report_id),
+        ).fetchall()
+    report = {**json.loads(row["body"]), "id": row["id"], "created_at": row["created_at"]}
+    report["images"] = (
+        {img["name"]: f"data:{img['mime']};base64,{base64.b64encode(img['data']).decode()}" for img in images}
+        if with_images
+        else {}
+    )
+    report["_image_bytes"] = [(img["name"], img["mime"], img["data"]) for img in images]
+    return report
+
+
+def get_report_image(user_id: int, report_id: str, name: str) -> tuple[str, bytes] | None:
+    """One saved image of one of this user's reports."""
+    with connect() as db:
+        row = db.execute(
+            "SELECT mime, data FROM report_images WHERE user_id = ? AND report_id = ? AND name = ?",
+            (user_id, report_id, name),
+        ).fetchone()
+    return (row["mime"], row["data"]) if row else None
+
+
+def delete_report(user_id: int, report_id: str) -> bool:
+    """Delete one of this user's reports; False if it is not theirs or does not exist."""
+    with connect() as db:
+        cursor = db.execute("DELETE FROM reports WHERE user_id = ? AND id = ?", (user_id, report_id))
+    return cursor.rowcount > 0
+
+
+# ---- Admin ---------------------------------------------------------------
+
+
+def list_users() -> list[dict]:
+    """All users with how many reports each has saved."""
+    with connect() as db:
+        rows = db.execute(
+            """SELECT users.id, users.email, users.is_admin, users.created_at, COUNT(reports.id) AS reports
+               FROM users LEFT JOIN reports ON reports.user_id = users.id
+               GROUP BY users.id ORDER BY users.created_at"""
+        ).fetchall()
+    return [
+        {
+            "id": row["id"],
+            "email": row["email"],
+            "is_admin": bool(row["is_admin"]),
+            "created_at": row["created_at"],
+            "reports": row["reports"],
+        }
+        for row in rows
+    ]
+
+
+def delete_user(user_id: int) -> bool:
+    """Delete a user with all their sessions and reports."""
+    with connect() as db:
+        cursor = db.execute("DELETE FROM users WHERE id = ?", (user_id,))
+    return cursor.rowcount > 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Command line: create or reset the admin account."""
+    parser = argparse.ArgumentParser(prog="python -m app.accounts")
+    commands = parser.add_subparsers(dest="command", required=True)
+    admin = commands.add_parser("create-admin", help="create the admin account or reset its password")
+    admin.add_argument("--email", required=True)
+    args = parser.parse_args(argv)
+    password = os.environ.get("SATQUERY_ADMIN_PASSWORD") or getpass.getpass("Admin password: ")
+    try:
+        user = set_admin(args.email, password)
+    except AccountError as exc:
+        print(exc, file=sys.stderr)
+        return 1
+    print(f"Admin account ready: {user['email']} (database: {db_path()})")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

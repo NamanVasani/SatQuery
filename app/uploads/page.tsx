@@ -10,9 +10,9 @@ export default function UploadsPage() {
   return (
     <section className="module-page">
       <header className="page-heading">
-        <p>LOCAL RASTER ANALYSIS</p>
+        <p>YOUR OWN IMAGES</p>
         <h1>GeoTIFF Uploads</h1>
-        <span>Analyze your own georeferenced RGB raster locally.</span>
+        <span>Analyze your own satellite or aerial image. The file stays on this computer.</span>
       </header>
       <div className="analysis-workspace">
         <section className="module-card analysis-controls">
@@ -23,7 +23,7 @@ export default function UploadsPage() {
             A fourth alpha band is optional.
           </p>
           <label className="module-field" htmlFor="geotiff-file">
-            Analyze RGB GeoTIFF locally
+            Choose your image file
           </label>
           <input
             className="file-picker"
@@ -48,16 +48,16 @@ export default function UploadsPage() {
             </p>
           )}
           <p className="module-note">
-            The file stays local. No-data pixels are excluded from predicted class fractions; source
-            hashes and raster metadata appear in Reports.
+            The file stays on this computer. Empty (no-data) parts of the image are ignored. Results
+            are saved to Reports.
           </p>
           <p className="model-notice">
-            Model estimates are experimental. This aerial checkpoint is unsuitable for reliable
-            Sentinel-2 mapping.
+            These land-cover estimates are experimental and can be wrong, especially for satellite
+            images.
           </p>
         </section>
-        <section className="module-card result-panel" aria-label="Uploaded raster result">
-          <h2>Uploaded raster result</h2>
+        <section className="module-card result-panel" aria-label="Uploaded image result">
+          <h2>Result</h2>
           <EvidencePanel mode="landcover" uploaded />
         </section>
       </div>
