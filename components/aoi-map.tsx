@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { circleMarker, latLng } from "leaflet";
 import { visibleBBoxes, wrapLongitude } from "@/lib/geography";
+import { apiFetch } from "@/lib/api";
 import type { GeoJsonObject } from "geojson";
 import { GeoJSON, MapContainer, Rectangle, TileLayer, useMap, useMapEvents } from "react-leaflet";
 import type { LatLngBoundsExpression, Layer } from "leaflet";
@@ -339,7 +340,7 @@ function DetailedInfrastructure({
       onStatus("Loading visible buildings, roads, hospitals, and shops…");
       Promise.all(
         boxes.map(([west, south, east, north]) =>
-          fetch(`${apiUrl}/api/infrastructure/features`, {
+          apiFetch(`${apiUrl}/api/infrastructure/features`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ west, south, east, north }),

@@ -1,7 +1,9 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { API_URL } from "./satquery-provider";
+import { API_URL, useSatQuery } from "./satquery-provider";
+import { plainLimitations } from "@/lib/plain-text";
+import { apiFetch } from "@/lib/api";
 import { EvidenceImage } from "./evidence-panel";
 
 type Result = {
@@ -13,6 +15,7 @@ type Result = {
 };
 
 export default function UploadFusion() {
+  const { saveExtraReport } = useSatQuery();
   const [result, setResult] = useState<Result | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -34,10 +37,17 @@ export default function UploadFusion() {
       setBusy(true); setResult(null); setError("");
       const controller = new AbortController(); active.current = controller;
       try {
-        const response = await fetch(`${API_URL}/api/uploads/geotiff/optical-sar`, {method: "POST", body: data, signal: AbortSignal.any([controller.signal, AbortSignal.timeout(120000)])});
+        const response = await apiFetch(`${API_URL}/api/uploads/geotiff/optical-sar`, {method: "POST", body: data, signal: AbortSignal.any([controller.signal, AbortSignal.timeout(120000)])});
         const payload = await response.json() as Result & {detail?: string};
         if (!response.ok) throw new Error(typeof payload.detail === "string" ? payload.detail : "Uploaded sensor comparison failed");
         setResult(payload);
+        void saveExtraReport({ module: "GeoTIFF Upload · Optical and radar", uploaded: true, question: "Do the optical and radar images both show water?",
+          answer: payload.answer, limitations: plainLimitations(payload.limitations),
+          images: { "Optical water signal": payload.optical_png, "Radar signal": payload.sar_png, "Both signals": payload.joint_png },
+          charts: [{ title: "Water-like signals", unit: "%", bars: [
+            { label: "Optical", value: Math.round(payload.statistics.optical_water_sensitive_fraction * 1000) / 10 },
+            { label: "Low radar", value: Math.round(payload.statistics.low_backscatter_fraction * 1000) / 10 },
+            { label: "Both", value: Math.round(payload.statistics.joint_signal_fraction * 1000) / 10 }] }] }).catch(() => undefined);
       } catch (cause) { setError(cause instanceof Error ? cause.message : "Uploaded sensor comparison failed"); }
       finally { active.current = null; setBusy(false); }
     }}>
@@ -75,8 +85,7 @@ export default function UploadFusion() {
         ["sar_png", `Calibrated SAR evidence · declared ${result.declared_metadata.sar_sensor} · ${result.declared_metadata.sar_acquired_at}`],
         ["joint_png", "Joint threshold evidence; cyan marks both signals, not validated water labels"],
       ] as const).map(([key, caption]) => <figure key={key}><figcaption>{caption}</figcaption><div className="result-image"><EvidenceImage key={result[key]} src={result[key]} alt={caption} /></div></figure>)}</div>}
-      {result.limitations.map(text => <p key={text}>{text}</p>)}
-      <p><a download="satquery-uploaded-optical-sar.json" href={`data:application/json;charset=utf-8,${encodeURIComponent(JSON.stringify(result,null,2))}`}>Download uploaded sensor report</a></p>
+      {plainLimitations(result.limitations).map(text => <p key={text}>{text}</p>)}
       <p><a download="satquery-joint-threshold-signal.tif" href={result.joint_signal_tiff}>Download sampled georeferenced signal</a></p>
     </div>}
   </section>;

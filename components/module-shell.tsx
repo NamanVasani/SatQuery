@@ -1,23 +1,17 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Home, Satellite } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { Home, LogOut, Satellite, ShieldCheck } from "lucide-react";
+import type { ReactNode } from "react";
 import { MODULES } from "@/lib/modules";
-import { API_URL, useSatQuery } from "@/components/satquery-provider";
+import { useSatQuery } from "@/components/satquery-provider";
+import { useAuth } from "@/components/auth-provider";
 
 export default function ModuleShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const { status, place, hasSelectedLocation, cancelRun, areaDescription } = useSatQuery();
   const busy = status === "searching";
-  const [demoMode, setDemoMode] = useState(false);
-  useEffect(() => {
-    // Only shown when the backend runs with SATQUERY_DEMO=1; otherwise nothing renders.
-    fetch(`${API_URL}/health`, { signal: AbortSignal.timeout(5_000) })
-      .then((response) => (response.ok ? (response.json() as Promise<{ demo?: boolean }>) : null))
-      .then((health) => setDemoMode(Boolean(health?.demo)))
-      .catch(() => setDemoMode(false));
-  }, []);
+  const { user, demo: demoMode, signOut } = useAuth();
   return (
     <div className="modules-app">
       <header className="topbar">
@@ -42,18 +36,30 @@ export default function ModuleShell({ children }: { children: ReactNode }) {
           {busy ? "Analysis in progress" : "Local workspace"}
           {busy && <button type="button" onClick={cancelRun}>Cancel analysis</button>}
         </output>
+        {user && !demoMode && (
+          <div className="account-menu">
+            <span title={user.email}>{user.email}</span>
+            <button type="button" onClick={() => void signOut()} disabled={busy}>
+              <LogOut size={14} /> Sign out
+            </button>
+          </div>
+        )}
       </header>
       {demoMode && (
         <output className="demo-banner">
-          <b>Demo mode</b> · Results are a cached real Sentinel run for central Ahmedabad,
-          shown whatever area you pick. Add Copernicus keys for live analysis.
+          <b>Demo mode</b> · No sign-in needed. Results are a saved real satellite run for central
+          Ahmedabad, shown whatever area you pick. Reports are kept only in this browser tab.
         </output>
       )}
       <div className="module-shell">
         <aside className="module-sidebar">
           <p className="nav-caption">ANALYSIS TOOLS</p>
           <nav className="module-nav" aria-label="Project modules">
-            {[{ href: "/", title: "Home", icon: Home }, ...MODULES].map(
+            {[
+              { href: "/", title: "Home", icon: Home },
+              ...MODULES,
+              ...(user?.is_admin && !demoMode ? [{ href: "/admin", title: "Admin", icon: ShieldCheck }] : []),
+            ].map(
               ({ href, title, icon: Icon }) => (
                 <Link
                   key={href}

@@ -1,11 +1,14 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { EvidenceImage } from "./evidence-panel";
-import { API_URL } from "./satquery-provider";
+import { API_URL, useSatQuery } from "./satquery-provider";
+import { plainLimitations } from "@/lib/plain-text";
+import { apiFetch } from "@/lib/api";
 
 type PairResult = { answer: string; before_png: string; after_png: string; change_png: string; limitations: string[]; experimental_class_changes: {label:string; before_fraction:number; after_fraction:number; delta_percentage_points:number}[]; change_answer?:string; change_vqa_error?:string; change_vqa_limitations?:string[] };
 
 export default function UploadPair() {
+  const { saveExtraReport } = useSatQuery();
   const [result, setResult] = useState<PairResult | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -20,10 +23,16 @@ export default function UploadPair() {
       setBusy(true); setError(""); setResult(null);
       const controller = new AbortController(); active.current = controller;
       try {
-        const response = await fetch(`${API_URL}/api/uploads/geotiff/change`, { method: "POST", body: data, signal: AbortSignal.any([controller.signal, AbortSignal.timeout(120000)]) });
+        const response = await apiFetch(`${API_URL}/api/uploads/geotiff/change`, { method: "POST", body: data, signal: AbortSignal.any([controller.signal, AbortSignal.timeout(120000)]) });
         const payload = await response.json() as PairResult & { detail?: string };
         if (!response.ok) throw new Error(typeof payload.detail === "string" ? payload.detail : "Pair analysis failed");
         setResult(payload);
+        const asked = data.get("question");
+        void saveExtraReport({ module: "GeoTIFF Upload · Compare two images", uploaded: true,
+          question: typeof asked === "string" && asked.trim() ? asked.trim() : "What changed between the two images?",
+          answer: payload.answer, details: payload.change_answer ? [payload.change_answer] : [], limitations: plainLimitations([...payload.limitations, ...(payload.change_vqa_limitations ?? [])]),
+          images: { Before: payload.before_png, After: payload.after_png, Change: payload.change_png },
+          charts: [{ title: "Land-cover change", unit: " points", bars: payload.experimental_class_changes.map(row => ({ label: row.label.replace(/_/g, " "), value: Math.round(row.delta_percentage_points * 10) / 10 })) }] }).catch(() => undefined);
       } catch (cause) { setError(cause instanceof Error ? cause.message : "Pair analysis failed"); }
       finally { active.current = null; setBusy(false); }
     }}>
@@ -36,13 +45,11 @@ export default function UploadPair() {
     {error && <p role="alert">{error}</p>}
     {result && <div aria-live="polite"><p>{result.answer}</p>
       {result.change_answer && <p>{result.change_answer}</p>}
-      {result.change_vqa_error && <p role="alert">Change Q&A unavailable: {result.change_vqa_error} Raster measurements remain visible.</p>}
-      {result.change_vqa_limitations?.map(text => <p key={text}>{text}</p>)}
-      <h3>Experimental model class changes</h3>
+      {result.change_vqa_error && <p role="alert">Change answer unavailable: {result.change_vqa_error} The measured differences below still apply.</p>}
+      <h3>Estimated land-cover changes</h3>
       {result.experimental_class_changes.map(row => <p key={row.label}>{row.label}: {(row.before_fraction*100).toFixed(1)}% → {(row.after_fraction*100).toFixed(1)}% ({row.delta_percentage_points.toFixed(1)} percentage points)</p>)}
       {(["before_png", "after_png", "change_png"] as const).map(key => <figure key={key}><figcaption>{key.replace("_png", "")}</figcaption><div className="result-image"><EvidenceImage key={result[key]} src={result[key]} alt={`${key.replace("_png", "")} aligned raster`} /></div></figure>)}
-      {result.limitations.map(text => <p key={text}>{text}</p>)}
-      <a download="satquery-upload-change.json" href={`data:application/json;charset=utf-8,${encodeURIComponent(JSON.stringify(result, null, 2))}`}>Download comparison report</a>
+      {plainLimitations([...result.limitations, ...(result.change_vqa_limitations ?? [])]).map(text => <p key={text}>{text}</p>)}
     </div>}
   </section>;
 }

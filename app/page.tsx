@@ -29,7 +29,7 @@ export default function EarthHome() {
             Run satellite analysis →
           </Link>
           <Link className="module-link" href="/reports">
-            View your latest report →
+            View your reports →
           </Link>
         </aside>
       </div>

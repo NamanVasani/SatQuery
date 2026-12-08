@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
-import { SatQueryProvider } from "@/components/satquery-provider";
-import ModuleShell from "@/components/module-shell";
+import { AuthProvider } from "@/components/auth-provider";
+import AppFrame from "@/components/app-frame";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -18,16 +18,16 @@ export const metadata: Metadata = {
   metadataBase: new URL("https://satquery-ai.namanmahaveer5.chatgpt.site"),
   title: "SatQuery AI — Remote Sensing Mission Control",
   description:
-    "Ask grounded questions about Sentinel-2 imagery with an agentic geospatial analysis workflow.",
+    "Ask questions about satellite images of any place and get answers with pictures and graphs.",
   openGraph: {
     title: "SatQuery AI",
-    description: "Evidence-first remote sensing intelligence",
+    description: "Answers about any place on Earth from satellite images",
     images: ["/og.png"],
   },
   twitter: {
     card: "summary_large_image",
     title: "SatQuery AI",
-    description: "Evidence-first remote sensing intelligence",
+    description: "Answers about any place on Earth from satellite images",
     images: ["/og.png"],
   },
 };
@@ -40,9 +40,9 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body className={`${geistSans.variable} ${geistMono.variable} antialiased`}>
-        <SatQueryProvider>
-          <ModuleShell>{children}</ModuleShell>
-        </SatQueryProvider>
+        <AuthProvider>
+          <AppFrame>{children}</AppFrame>
+        </AuthProvider>
       </body>
     </html>
   );

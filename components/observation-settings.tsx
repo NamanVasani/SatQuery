@@ -92,9 +92,9 @@ export default function ObservationSettings({ mode }: { mode: AnalysisMode }) {
                 setChangeIndex(event.target.value as 'ndbi' | 'ndvi' | 'ndwi')
               }
             >
-              <option value="ndbi">Built-up · NDBI</option>
-              <option value="ndvi">Vegetation · NDVI</option>
-              <option value="ndwi">Water · NDWI</option>
+              <option value="ndbi">Built-up surfaces</option>
+              <option value="ndvi">Vegetation</option>
+              <option value="ndwi">Surface water</option>
             </select>
           </label>
         </div>
@@ -119,11 +119,7 @@ export default function ObservationSettings({ mode }: { mode: AnalysisMode }) {
           />
         </>
       )}
-      {mode === 'landcover' ? (
-        <p className="module-note">
-          The DL model uses 512 × 512 sampled multispectral pixels (RGB for uploads).
-        </p>
-      ) : (
+      {mode === 'landcover' ? null : (
         <div className="output-settings">
           <p>Image output size</p>
           <div className="resolution-toggle">

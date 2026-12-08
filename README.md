@@ -133,6 +133,27 @@ Open http://localhost:3000, pick any place, go to **AI Query** and press one of 
 
 **Hosting the demo for free:** [`deploy/huggingface/`](deploy/huggingface/) is a ready Docker build for Hugging Face Spaces (demo mode, no keys, one public port). Step-by-step guide: [docs/DEPLOY_HF.md](docs/DEPLOY_HF.md).
 
+## Accounts, admin and reports
+
+Every page needs a signed-in user (except Sign in / Sign up). Users, sessions and
+saved reports live in `backend/data/satquery.sqlite3` (git-ignored; override with
+`SATQUERY_DB_PATH`). Passwords are hashed with scrypt; the session is an HttpOnly,
+SameSite cookie, every write needs the session's CSRF token, and sign-in is
+rate-limited. Each user sees only their own reports (Open, Download PDF, Delete).
+
+Create the local admin account once (the password is never stored in the code):
+
+```bash
+cd backend
+SATQUERY_ADMIN_PASSWORD='choose-a-password' .venv/bin/python -m app.accounts create-admin --email admin@satquery.local
+```
+
+Running it again resets that account's password. Alternatively set
+`SATQUERY_ADMIN_EMAIL` and `SATQUERY_ADMIN_PASSWORD` in `backend/.env`; the admin is
+created on first start if none exists. The admin sees **Admin** in the sidebar
+(users, their report counts, delete user). Demo mode (`SATQUERY_DEMO=1`) needs no
+sign-in and keeps reports only in the browser tab.
+
 ## Quick start
 
 You need **Node 22.13+**, **Python 3.11**, and a free [Copernicus Data Space](https://dataspace.copernicus.eu/) account.

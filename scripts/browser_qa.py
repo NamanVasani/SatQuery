@@ -119,7 +119,7 @@ def verify(page, output, engine):
             page.wait_for_timeout(750)
         page.get_by_role("navigation", name="Project modules").locator(f'a[href="{path}"]').click()
         page.wait_for_url(args.url.rstrip("/") + path, timeout=15000)
-        heading = {"/": "Explore our Earth.", "/query": "AI Query", "/analysis": "Optical Analysis", "/change": "Historical Change", "/radar": "SAR Radar", "/landcover": "DL Land Cover", "/uploads": "GeoTIFF Uploads", "/reports": "Reports & Evidence"}[path]
+        heading = {"/": "Explore our Earth.", "/query": "AI Query", "/analysis": "Optical Analysis", "/change": "Historical Change", "/radar": "SAR Radar", "/landcover": "Land Cover", "/uploads": "GeoTIFF Uploads", "/reports": "Reports"}[path]
         expect(active().get_by_role("heading", name=heading)).to_be_visible(timeout=15000)
     navigate("/query")
     expect(active().get_by_role("button", name="Send query")).to_be_disabled()
@@ -422,7 +422,7 @@ def verify(page, output, engine):
     expect(active().get_by_role("heading", name="Explore our Earth.")).to_be_visible()
     page.go_forward()
     expect(active().get_by_role("heading", name="SAR Radar")).to_be_visible()
-    routes = {"/": "Explore our Earth.", "/query": "AI Query", "/analysis": "Optical Analysis", "/change": "Historical Change", "/radar": "SAR Radar", "/landcover": "DL Land Cover", "/uploads": "GeoTIFF Uploads", "/reports": "Reports & Evidence"}
+    routes = {"/": "Explore our Earth.", "/query": "AI Query", "/analysis": "Optical Analysis", "/change": "Historical Change", "/radar": "SAR Radar", "/landcover": "Land Cover", "/uploads": "GeoTIFF Uploads", "/reports": "Reports"}
     direct = page.context.new_page()
     response = direct.goto(args.url.rstrip('/') + '/explore')
     assert response.status == 200 and urlparse(direct.url).path == '/', 'Legacy map URL must redirect home' 

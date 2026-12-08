@@ -1,5 +1,5 @@
 from functools import lru_cache
-from typing import Optional
+from typing import Literal, Optional
 from urllib.parse import urlparse
 from pydantic import SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -22,6 +22,16 @@ class Settings(BaseSettings):
     overpass_api_key: Optional[SecretStr] = None
     # SATQUERY_DEMO=1 replays a recorded real run (no keys needed); see app/demo.py.
     satquery_demo: bool = False
+    # Accounts: every page and API call needs a signed-in user (except in demo mode).
+    auth_required: bool = True
+    # SQLite file for users, sessions and saved reports; empty = backend/data/satquery.sqlite3.
+    satquery_db_path: str = ""
+    # Session cookie flags. Use secure=1 behind HTTPS; samesite "none" also needs secure.
+    cookie_secure: bool = False
+    cookie_samesite: Literal["lax", "strict", "none"] = "lax"
+    # Optional first-run admin seed (local development only; never commit these values).
+    satquery_admin_email: str = ""
+    satquery_admin_password: Optional[SecretStr] = None
     model_config = SettingsConfigDict(env_file=(".env", "API_KEY.env"), extra="ignore")
 
     @field_validator("ollama_url")

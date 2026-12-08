@@ -14,6 +14,7 @@ from fastapi import HTTPException
 from fastapi.responses import JSONResponse, Response
 
 from .assistant import requested_index, supported_request
+from .sar_questions import sar_answer, sar_target
 
 DEMO_DIR = Path(__file__).resolve().parents[1] / "demo"
 DEMO_HEADER = {"X-SatQuery-Demo": "1"}
@@ -95,7 +96,18 @@ def replay(path: str, body: dict) -> Response:
         if path == "/api/analysis/change":
             return _entry(f"change-{_index(body, 'index')}")
         if path == "/api/analysis/sar":
-            return _entry("sar")
+            question = body.get("question")
+            index = body.get("analysis_index")
+            target = sar_target(
+                question if isinstance(question, str) else "", index if isinstance(index, str) else None
+            )
+            item = manifest()["sar"]
+            recorded = dict(item["json"])
+            stats = recorded["statistics"]
+            recorded["intent"], recorded["answer"] = sar_answer(
+                target, stats["low_backscatter_fraction"], stats["strong_backscatter_fraction"]
+            )
+            return JSONResponse(recorded, headers={**item.get("headers", {}), **DEMO_HEADER})
         if path == "/api/satellite/sar-image":
             return _entry("sar-image")
         if path == "/api/analysis/landcover":

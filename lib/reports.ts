@@ -1,0 +1,137 @@
+// Saved analyses ("Reports"). Signed-in users keep them on the SatQuery server,
+// one list per account. In demo mode they live only in this browser tab.
+import { API_URL, apiError, apiFetch } from "@/lib/api";
+
+export type ReportChart = { title: string; unit: string; bars: Array<{ label: string; value: number }> };
+export type ReportInput = {
+  kind: "workspace" | "simple";
+  module: string;
+  question: string;
+  area: string;
+  answer: string;
+  details: string[];
+  limitations: string[];
+  credits: string[];
+  charts: ReportChart[];
+  /** Picture name -> PNG/JPEG data URL. */
+  images: Record<string, string>;
+  data: Record<string, unknown>;
+};
+export type SavedReport = ReportInput & { id: string; created_at: string };
+export type ReportSummary = Pick<SavedReport, "id" | "created_at" | "module" | "question" | "area" | "answer" | "charts"> & {
+  images: string[];
+};
+
+let demoMode = false;
+const memory = new Map<string, SavedReport>();
+export function setDemoReports(value: boolean) {
+  demoMode = value;
+}
+export const reportsAreLocal = () => demoMode;
+
+export function newReportId() {
+  const random = Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) => b.toString(16).padStart(2, "0")).join("");
+  return `r-${Date.now().toString(36)}-${random}`;
+}
+
+async function ok(response: Response, fallback: string) {
+  if (response.ok) return response;
+  throw new Error(apiError(await response.json().catch(() => null), fallback));
+}
+
+export async function saveReport(id: string, input: ReportInput) {
+  if (demoMode) {
+    memory.set(id, { ...input, id, created_at: memory.get(id)?.created_at ?? new Date().toISOString() });
+    return;
+  }
+  await ok(
+    await apiFetch(`${API_URL}/api/reports/${id}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(input),
+    }),
+    "This result could not be saved to Reports.",
+  );
+}
+
+export async function listReports(): Promise<ReportSummary[]> {
+  if (demoMode)
+    return [...memory.values()]
+      .sort((a, b) => b.created_at.localeCompare(a.created_at))
+      .map((report) => ({ ...report, images: Object.keys(report.images) }));
+  const response = await ok(await apiFetch(`${API_URL}/api/reports`), "Your reports could not be loaded.");
+  return (await response.json()) as ReportSummary[];
+}
+
+export async function getReport(id: string): Promise<SavedReport> {
+  if (demoMode) {
+    const report = memory.get(id);
+    if (!report) throw new Error("Report not found");
+    return report;
+  }
+  const response = await ok(await apiFetch(`${API_URL}/api/reports/${id}`), "This report could not be opened.");
+  return (await response.json()) as SavedReport;
+}
+
+export async function deleteReport(id: string) {
+  if (demoMode) {
+    memory.delete(id);
+    return;
+  }
+  await ok(await apiFetch(`${API_URL}/api/reports/${id}`, { method: "DELETE" }), "This report could not be deleted.");
+}
+
+export function thumbnailUrl(id: string, name: string) {
+  if (demoMode) return memory.get(id)?.images[name] ?? "";
+  return `${API_URL}/api/reports/${id}/images/${encodeURIComponent(name)}`;
+}
+
+function fileName(report: Pick<SavedReport, "module" | "created_at">) {
+  const slug = report.module.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  return `satquery-${slug || "report"}-${report.created_at.slice(0, 10)}.pdf`;
+}
+
+export async function downloadReportPdf(id: string) {
+  let response: Response;
+  let name = "satquery-report.pdf";
+  if (demoMode) {
+    const report = memory.get(id);
+    if (!report) throw new Error("Report not found");
+    const { id: _id, created_at, ...body } = report;
+    void _id;
+    name = fileName(report);
+    response = await apiFetch(`${API_URL}/api/reports/pdf`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Report-Date": created_at },
+      body: JSON.stringify(body),
+    });
+  } else {
+    response = await apiFetch(`${API_URL}/api/reports/${id}/pdf`);
+    const match = /filename="([^"]+)"/.exec(response.headers.get("Content-Disposition") ?? "");
+    if (match) name = match[1];
+  }
+  await ok(response, "The PDF could not be made. Try again.");
+  const url = URL.createObjectURL(await response.blob());
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = name;
+  anchor.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/** Turn a blob: or data: picture URL into a data URL that can be saved. */
+export async function toDataUrl(source: string): Promise<string> {
+  if (source.startsWith("data:image/")) return source;
+  const blob = await (await fetch(source)).blob();
+  return await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => (typeof reader.result === "string" ? resolve(reader.result) : reject(new Error("Could not read an image")));
+    reader.onerror = () => reject(new Error("Could not read an image"));
+    reader.readAsDataURL(blob);
+  });
+}
+
+export const NATURAL_EARTH = "Place names and borders: Natural Earth (public domain).";
+export const COPERNICUS = (sensor: "Sentinel-1" | "Sentinel-2", years: string) =>
+  `Contains modified Copernicus ${sensor} data${years ? ` (${years})` : ""}, via the Copernicus Data Space Ecosystem.`;
+export const OSM = "Map history: © OpenStreetMap contributors (ODbL).";

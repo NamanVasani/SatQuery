@@ -88,7 +88,7 @@ def main():
                 page.wait_for_timeout(200)
                 assert len(held) == 2
                 page.get_by_role('navigation', name='Project modules').locator('a[href="/reports"]').click()
-                expect(page.get_by_role('heading', name='Reports & Evidence')).to_be_visible()
+                expect(page.get_by_role('heading', name='Reports')).to_be_visible()
                 expect(page.get_by_role('button', name='Waiting for image results…')).to_be_disabled()
                 state["hold"] = False
                 for route, headers in held:
