@@ -111,9 +111,10 @@ def test_reports_crud_and_pdf(auth_on):
     assert pdf.status_code == 200 and pdf.headers["content-type"] == "application/pdf"
     assert pdf.content.startswith(b"%PDF") and "attachment" in pdf.headers["content-disposition"]
     assert pdf.content.count(b"/Subtype /Image") >= 1
-    # Updating keeps one report; deleting removes it and its images.
-    assert client.put("/api/reports/report-0001", json=report(answer="Updated answer")).status_code == 200
+    # Updating keeps one report and never drops stored pictures (saves can arrive out of order).
+    assert client.put("/api/reports/report-0001", json=report(answer="Updated answer", images={})).status_code == 200
     assert client.get("/api/reports").json()[0]["answer"] == "Updated answer"
+    assert client.get("/api/reports").json()[0]["images"] == ["Natural colour", "Vegetation highlight"]
     assert client.delete("/api/reports/report-0001").status_code == 200
     assert client.get("/api/reports").json() == []
     assert client.get("/api/reports/report-0001/images/Natural colour").status_code == 404
@@ -237,3 +238,19 @@ def test_sar_refuses_unsupported_questions(question, index):
               "date_to": "2025-03-31", "question": question, "analysis_index": index},
     )
     assert response.status_code == 422 and "Optical Analysis" in response.json()["detail"]
+
+
+def test_owner_gets_a_real_png_for_a_saved_picture(auth_on):
+    from PIL import Image as PILImage
+    import io as _io
+
+    client = signed_in("thumbs@example.com")
+    assert client.put("/api/reports/thumb-report", json=report()).status_code == 200
+    for name in client.get("/api/reports").json()[0]["images"]:
+        response = client.get(f"/api/reports/thumb-report/images/{name}")
+        assert response.status_code == 200 and response.headers["content-type"] == "image/png"
+        with PILImage.open(_io.BytesIO(response.content)) as picture:
+            picture.load()
+            assert picture.format == "PNG" and picture.size == (2, 2)
+    # Not signed in: no picture.
+    assert browser().get("/api/reports/thumb-report/images/Natural colour").status_code == 401

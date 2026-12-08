@@ -136,9 +136,11 @@ export default function AnalysisWorkspace({ mode }: { mode: AnalysisMode }) {
               {error}
             </p>
           )}
-          <Link className="module-link" href="/query">
-            Ask in your own words instead →
-          </Link>
+          {mode !== 'current' && mode !== 'sar' && (
+            <Link className="module-link" href="/query">
+              Ask in your own words instead →
+            </Link>
+          )}
         </section>
         <section
           className="module-card result-panel"

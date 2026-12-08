@@ -81,9 +81,18 @@ export async function deleteReport(id: string) {
   await ok(await apiFetch(`${API_URL}/api/reports/${id}`, { method: "DELETE" }), "This report could not be deleted.");
 }
 
-export function thumbnailUrl(id: string, name: string) {
+/**
+ * Load a saved picture for a thumbnail. Uses the same signed-in fetch as every
+ * other API call (a plain <img src> to the API is a cookie-less, no-CORS request
+ * that the browser refused to show). Returns a blob: or data: URL.
+ */
+export async function loadThumbnail(id: string, name: string): Promise<string> {
   if (demoMode) return memory.get(id)?.images[name] ?? "";
-  return `${API_URL}/api/reports/${id}/images/${encodeURIComponent(name)}`;
+  const response = await ok(
+    await apiFetch(`${API_URL}/api/reports/${id}/images/${encodeURIComponent(name)}`),
+    "Picture unavailable",
+  );
+  return URL.createObjectURL(await response.blob());
 }
 
 function fileName(report: Pick<SavedReport, "module" | "created_at">) {
@@ -122,8 +131,11 @@ export async function downloadReportPdf(id: string) {
 /** Turn a blob: or data: picture URL into a data URL that can be saved. */
 export async function toDataUrl(source: string): Promise<string> {
   if (source.startsWith("data:image/")) return source;
-  const blob = await (await fetch(source)).blob();
-  return await new Promise<string>((resolve, reject) => {
+  return blobToDataUrl(await (await fetch(source)).blob());
+}
+
+export function blobToDataUrl(blob: Blob): Promise<string> {
+  return new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => (typeof reader.result === "string" ? resolve(reader.result) : reject(new Error("Could not read an image")));
     reader.onerror = () => reject(new Error("Could not read an image"));

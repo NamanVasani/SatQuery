@@ -10,7 +10,7 @@ import {
   getReport,
   listReports,
   reportsAreLocal,
-  thumbnailUrl,
+  loadThumbnail,
   type ReportChart,
   type ReportSummary,
   type SavedReport,
@@ -29,6 +29,22 @@ function MiniChart({ chart }: { chart: ReportChart }) {
       })}
     </svg>
   );
+}
+
+function Thumbnail({ id, name }: { id: string; name: string }) {
+  const [src, setSrc] = useState('');
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let active = true;
+    let url = '';
+    loadThumbnail(id, name)
+      .then((value) => { url = value; if (active) setSrc(value); })
+      .catch(() => { if (active) setFailed(true); });
+    return () => { active = false; if (url.startsWith('blob:')) URL.revokeObjectURL(url); };
+  }, [id, name]);
+  if (failed) return <span className="report-thumb-missing" title={name}>No picture</span>;
+  // eslint-disable-next-line @next/next/no-img-element
+  return src ? <img src={src} alt={name} title={name} /> : <span className="report-thumb-missing" aria-label={`Loading ${name}`} />;
 }
 
 export function ReportChartView({ chart }: { chart: ReportChart }) {
@@ -135,10 +151,7 @@ export default function ReportHistory() {
                   <p>{entry.answer}</p>
                   {(entry.images.length > 0 || entry.charts.length > 0) && (
                     <div className="report-thumbs">
-                      {entry.images.slice(0, 4).map((name) => (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img key={name} src={thumbnailUrl(entry.id, name)} alt={name} title={name} loading="lazy" />
-                      ))}
+                      {entry.images.slice(0, 4).map((name) => <Thumbnail key={name} id={entry.id} name={name} />)}
                       {entry.charts.map((chart) => <span key={chart.title} className="report-mini-chart-wrap" title={`${chart.title} graph`}><MiniChart chart={chart} /></span>)}
                     </div>
                   )}

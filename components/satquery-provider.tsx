@@ -8,7 +8,7 @@ import { describeArea, type AreaCity, type AreaState } from "@/lib/area-descript
 import { ANALYSIS_ROUTES } from "@/lib/modules";
 import { namedPlaces } from "@/lib/question-place";
 import { plainLimitations } from "@/lib/plain-text";
-import { COPERNICUS, NATURAL_EARTH, OSM, newReportId, saveReport, toDataUrl, type ReportChart, type ReportInput } from "@/lib/reports";
+import { COPERNICUS, NATURAL_EARTH, OSM, blobToDataUrl, newReportId, saveReport, toDataUrl, type ReportChart, type ReportInput } from "@/lib/reports";
 
 const MODULE_NAMES: Record<string, string> = { current: "Optical Analysis", change: "Historical Change", sar: "SAR Radar", landcover: "Land Cover" };
 const INDEX_LABELS = { ndvi: "Vegetation", ndwi: "Surface water", ndbi: "Built-up" } as const;
@@ -432,6 +432,7 @@ function useWorkspaceState() {
     imageUrls.current.forEach(url => URL.revokeObjectURL(url));
   }, []);
 
+  const imageData = useRef(new Map<string, Promise<string>>());
   function loadImage(slot: ImageSlot, label: string, endpoint: string, body: object) {
     const controller = imageRun.current;
     const runId = reportId.current;
@@ -460,6 +461,10 @@ function useWorkspaceState() {
         }
         const url = URL.createObjectURL(blob);
         imageUrls.current.add(url);
+        // Keep a saveable copy now: the blob: URL is revoked when the next run starts,
+        // possibly while this run's report is still being saved.
+        imageData.current.set(url, blobToDataUrl(blob));
+        for (const old of [...imageData.current.keys()].slice(0, -12)) imageData.current.delete(old);
         setImageSources(sources => ({ ...sources, [label]: source }));
         setImages(current => ({ ...current, [slot]: url }));
       } catch (cause) {
@@ -498,6 +503,8 @@ function useWorkspaceState() {
     if (activeRun.current) return;
     const controller = new AbortController();
     activeRun.current = controller;
+    // Save the previous result right away if its debounced save has not run yet.
+    pendingSave.current?.();
     reportId.current = newReportId();
     setCompletedAt(null);
     setHistoryError("");
@@ -950,10 +957,12 @@ function useWorkspaceState() {
   const [reportSaveError, setReportSaveError] = useState("");
   const buildReportRef = useRef<() => Promise<ReportInput | null>>(async () => null);
   useEffect(() => { buildReportRef.current = buildReport; });
+  const pendingSave = useRef<(() => void) | null>(null);
   useEffect(() => {
     if (status !== "complete" || !completedAt || !resultQuery || !reportId.current) return;
     const id = reportId.current;
-    const timer = window.setTimeout(() => {
+    const save = () => {
+      pendingSave.current = null;
       buildReportRef.current()
         .then((report) => {
           if (!report) return;
@@ -963,7 +972,9 @@ function useWorkspaceState() {
         })
         .then(() => setReportSaveError(""))
         .catch((cause) => setReportSaveError(cause instanceof Error ? cause.message : "This result could not be saved to Reports."));
-    }, 300);
+    };
+    pendingSave.current = save;
+    const timer = window.setTimeout(save, 300);
     return () => window.clearTimeout(timer);
   }, [status, completedAt, resultQuery, images, analysis, changeAnalysis, sarAnalysis, landcoverAnalysis, infrastructureHistory]);
   /** Save a result from one of the extra panels (scene question, uploads, joint check). */
@@ -1048,7 +1059,7 @@ function useWorkspaceState() {
     const pictures: Record<string, string> = {};
     for (const [slot, name] of Object.entries(slotNames) as Array<[ImageSlot, string]>) {
       const source = images[slot];
-      if (source) pictures[name] = await toDataUrl(source);
+      if (source) pictures[name] = await (imageData.current.get(source) ?? toDataUrl(source));
     }
     return {
       kind: "workspace",

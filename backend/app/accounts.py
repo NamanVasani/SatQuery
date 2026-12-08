@@ -317,10 +317,14 @@ def save_report(user_id: int, report_id: str, report: dict) -> dict:
             "SELECT created_at FROM reports WHERE user_id = ? AND id = ?", (user_id, report_id)
         ).fetchone()
         created = existing["created_at"] if existing else now
-        db.execute("DELETE FROM reports WHERE user_id = ? AND id = ?", (user_id, report_id))
+        # Upsert: a later save never drops pictures an earlier save already stored
+        # (saves can arrive out of order while late images load).
         db.execute(
             """INSERT INTO reports (id, user_id, created_at, updated_at, module, question, area, answer, body)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+               ON CONFLICT (user_id, id) DO UPDATE SET updated_at = excluded.updated_at,
+               module = excluded.module, question = excluded.question, area = excluded.area,
+               answer = excluded.answer, body = excluded.body""",
             (
                 report_id,
                 user_id,
@@ -333,9 +337,17 @@ def save_report(user_id: int, report_id: str, report: dict) -> dict:
                 body,
             ),
         )
+        start = db.execute(
+            "SELECT COALESCE(MAX(position) + 1, 0) FROM report_images WHERE user_id = ? AND report_id = ?",
+            (user_id, report_id),
+        ).fetchone()[0]
         db.executemany(
-            "INSERT INTO report_images (user_id, report_id, name, position, mime, data) VALUES (?, ?, ?, ?, ?, ?)",
-            [(user_id, report_id, name, i, mime, data) for i, (name, mime, data) in enumerate(images)],
+            """INSERT INTO report_images (user_id, report_id, name, position, mime, data) VALUES (?, ?, ?, ?, ?, ?)
+               ON CONFLICT (user_id, report_id, name) DO UPDATE SET mime = excluded.mime, data = excluded.data""",
+            [
+                (user_id, report_id, name, start + i, mime, data)
+                for i, (name, mime, data) in enumerate(images)
+            ],
         )
     return {"id": report_id, "created_at": created}
 
