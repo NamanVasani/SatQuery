@@ -220,9 +220,9 @@ def test_demo_sar_answers_follow_the_chosen_question(monkeypatch, question, inde
     "question,index",
     [
         ("Analyze radar backscatter", None),
-        ("How much vegetation does radar see?", None),
-        ("How much vegetation does radar see?", "ndvi"),
+        ("How much soil moisture does radar see?", None),
         ("Compare buildings and water", None),
+        ("Is it forest or water?", "ndvi"),
     ],
 )
 def test_sar_refuses_unsupported_questions(question, index):

@@ -111,6 +111,12 @@ class RasterMetadata(BaseModel):
 
 
 SpectralIndex = Literal["ndvi", "ndwi", "ndbi"]
+# Every index an optical question can report (the three above also drive change and maps).
+AnalysisIndex = Literal["ndvi", "ndwi", "ndbi", "mndwi", "ndmi", "bsi"]
+OpticalQuestionId = Literal[
+    "vegetation", "dense_vegetation", "leaf_moisture", "surface_water", "open_water", "built_up", "bare_soil"
+]
+SarQuestionId = Literal["surface_water", "open_water", "vegetation", "rough_surface"]
 
 
 class SpectralAnalysisRequest(ImageRequest):
@@ -118,12 +124,14 @@ class SpectralAnalysisRequest(ImageRequest):
 
     question: str = Field(min_length=3, max_length=500)
     analysis_index: Optional[SpectralIndex] = None
+    # The picked question card; wins over the free-text words and analysis_index.
+    question_id: Optional[OpticalQuestionId] = None
 
 
 class IndexStatistics(BaseModel):
     """Summary statistics for a spectral index."""
 
-    index: SpectralIndex
+    index: AnalysisIndex
     mean: float
     median: float
     p10: float
@@ -134,12 +142,23 @@ class IndexStatistics(BaseModel):
     units: str = "dimensionless index; fractions among valid pixels"
     valid_pixels: int = 0
     total_pixels: int = 0
+    # "above" or "below" target_threshold counts as the measured class.
+    target_direction: Literal["above", "below"] = "above"
+    target_label: Optional[str] = None
+    # Set when the share is measured inside part of the area (e.g. vegetated pixels only).
+    region_label: Optional[str] = None
+    region_fraction: Optional[float] = None
+    secondary_label: Optional[str] = None
+    secondary_fraction: Optional[float] = None
 
 
 class SpectralAnalysisResponse(BaseModel):
     """Answer and statistics for a spectral question."""
 
-    intent: Literal["vegetation", "water", "built_up"]
+    intent: Literal[
+        "vegetation", "water", "built_up", "dense_vegetation", "leaf_moisture", "open_water", "bare_soil"
+    ]
+    question_id: Optional[OpticalQuestionId] = None
     answer: str
     confidence: float
     confidence_kind: str = "data_quality"
@@ -317,6 +336,7 @@ class SarAnalysisRequest(ImageRequest):
 
     question: str = Field(default="Analyze radar backscatter", min_length=3, max_length=500)
     analysis_index: Optional[SpectralIndex] = None
+    question_id: Optional[SarQuestionId] = None
 
 
 class SarStatistics(BaseModel):
@@ -328,12 +348,16 @@ class SarStatistics(BaseModel):
     low_backscatter_fraction: float
     strong_backscatter_fraction: float
     valid_fraction: float
+    # Share of valid pixels matching the asked question, with its plain name.
+    target_fraction: Optional[float] = None
+    target_label: Optional[str] = None
 
 
 class SarAnalysisResponse(BaseModel):
     """Answer and statistics for a radar analysis."""
 
-    intent: Literal["surface_water", "infrastructure", "general_backscatter"]
+    intent: Literal["surface_water", "infrastructure", "general_backscatter", "open_water", "vegetation"]
+    question_id: Optional[SarQuestionId] = None
     answer: str
     confidence: float
     confidence_kind: str = "data_quality"

@@ -1,26 +1,32 @@
 'use client';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ScanSearch, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import PlacePicker from '@/components/place-picker';
 import ObservationSettings from '@/components/observation-settings';
 import EvidencePanel from '@/components/evidence-panel';
+import QuestionPicker from '@/components/question-picker';
 import { useSatQuery } from '@/components/satquery-provider';
 import { MODULES, ANALYSIS_ROUTES } from '@/lib/modules';
 import type { AnalysisMode } from '@/lib/modules';
+import {
+  OPTICAL_QUESTIONS,
+  SAR_QUESTIONS,
+  type OpticalQuestionId,
+  type SarQuestionId,
+} from '@/lib/questions';
 
-// Only questions the tools can really answer; other questions belong elsewhere
-// (comparisons in Historical Change, free wording in AI Query).
-export const OPTICAL_QUESTIONS = [
-  { index: 'ndvi', label: 'How much of this area is covered by vegetation?' },
-  { index: 'ndwi', label: 'How much of this area is covered by surface water?' },
-  { index: 'ndbi', label: 'How much of this area is built-up (buildings, roads, paved ground)?' },
-] as const;
-export const SAR_QUESTIONS = [
-  { index: 'ndwi', label: 'Is there surface water or a flood signal?' },
-  { index: 'ndbi', label: 'How much of this area has rough surfaces (buildings, rocks, rough ground)?' },
-] as const;
+// Scroll only the panel's own scrolling container (the app frame), never the whole page,
+// so the top bar stays in place.
+function scrollToTop(element: HTMLElement) {
+  let box = element.parentElement;
+  while (box && !(/(auto|scroll)/.test(getComputedStyle(box).overflowY) && box.scrollHeight > box.clientHeight))
+    box = box.parentElement;
+  const offset = element.getBoundingClientRect().top - (box ? box.getBoundingClientRect().top : 0) - 16;
+  if (box) box.scrollBy({ top: offset, behavior: 'smooth' });
+  else window.scrollBy({ top: offset, behavior: 'smooth' });
+}
 
 export default function AnalysisWorkspace({ mode }: { mode: AnalysisMode }) {
   const workspace = useSatQuery();
@@ -30,15 +36,32 @@ export default function AnalysisWorkspace({ mode }: { mode: AnalysisMode }) {
     error,
     beforeYear,
     afterYear,
-    changeIndex,
-    setChangeIndex,
     setQueryPlan,
+    analysis,
+    sarAnalysis,
     runAnalysis,
     runChangeAnalysis,
     runSarAnalysis,
     runLandcover,
   } = workspace;
-  const [sarIndex, setSarIndex] = useState<'ndwi' | 'ndbi'>('ndwi');
+  const [opticalQuestion, setOpticalQuestion] = useState<OpticalQuestionId>('vegetation');
+  const [sarQuestion, setSarQuestion] = useState<SarQuestionId>('surface_water');
+  // A question routed from AI Query shows up as the picked card.
+  const answeredOptical = analysis?.question_id;
+  const answeredSar = sarAnalysis?.question_id;
+  const [seen, setSeen] = useState({ optical: answeredOptical, sar: answeredSar });
+  if (seen.optical !== answeredOptical || seen.sar !== answeredSar) {
+    setSeen({ optical: answeredOptical, sar: answeredSar });
+    if (answeredOptical) setOpticalQuestion(answeredOptical);
+    if (answeredSar) setSarQuestion(answeredSar);
+  }
+  // Results sit below the settings: bring a finished answer into view.
+  const resultRef = useRef<HTMLElement>(null);
+  const wasRunning = useRef(false);
+  useEffect(() => {
+    if (wasRunning.current && status === 'complete' && resultRef.current) scrollToTop(resultRef.current);
+    wasRunning.current = status === 'searching';
+  }, [status]);
   const moduleInfo = MODULES.find(
     (item) => item.href === ANALYSIS_ROUTES[mode],
   )!;
@@ -47,9 +70,14 @@ export default function AnalysisWorkspace({ mode }: { mode: AnalysisMode }) {
     setQueryPlan(null);
     if (mode === 'change') void runChangeAnalysis();
     else if (mode === 'sar')
-      void runSarAnalysis(sarIndex, SAR_QUESTIONS.find((item) => item.index === sarIndex)!.label);
+      void runSarAnalysis(undefined, SAR_QUESTIONS.find((item) => item.id === sarQuestion)!.label, sarQuestion);
     else if (mode === 'landcover') void runLandcover();
-    else void runAnalysis(changeIndex, OPTICAL_QUESTIONS.find((item) => item.index === changeIndex)!.label);
+    else
+      void runAnalysis(
+        undefined,
+        OPTICAL_QUESTIONS.find((item) => item.id === opticalQuestion)!.label,
+        opticalQuestion,
+      );
   };
   return (
     <section className="module-page">
@@ -66,49 +94,31 @@ export default function AnalysisWorkspace({ mode }: { mode: AnalysisMode }) {
           result.
         </p>
       )}
-      <div className="analysis-workspace">
+      <div className="analysis-workspace stacked">
         <section className="module-card analysis-controls">
           <h2>Configure analysis</h2>
           <div className="analysis-settings">
             <PlacePicker />
             <ObservationSettings mode={mode} />
-            {mode === 'current' && (
-              <label className="module-field">
-                Question
-                <select
-                  aria-label="Optical question"
-                  value={changeIndex}
-                  onChange={(event) =>
-                    setChangeIndex(event.target.value as 'ndbi' | 'ndvi' | 'ndwi')
-                  }
-                  disabled={status === 'searching'}
-                >
-                  {OPTICAL_QUESTIONS.map((item) => (
-                    <option key={item.index} value={item.index}>
-                      {item.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
-            {mode === 'sar' && (
-              <label className="module-field">
-                Question
-                <select
-                  aria-label="Radar question"
-                  value={sarIndex}
-                  onChange={(event) => setSarIndex(event.target.value as 'ndwi' | 'ndbi')}
-                  disabled={status === 'searching'}
-                >
-                  {SAR_QUESTIONS.map((item) => (
-                    <option key={item.index} value={item.index}>
-                      {item.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
           </div>
+          {mode === 'current' && (
+            <QuestionPicker
+              label="Optical question"
+              questions={OPTICAL_QUESTIONS}
+              value={opticalQuestion}
+              onChange={setOpticalQuestion}
+              disabled={status === 'searching'}
+            />
+          )}
+          {mode === 'sar' && (
+            <QuestionPicker
+              label="Radar question"
+              questions={SAR_QUESTIONS}
+              value={sarQuestion}
+              onChange={setSarQuestion}
+              disabled={status === 'searching'}
+            />
+          )}
           <Button
             className="run-button"
             onClick={run}
@@ -143,6 +153,7 @@ export default function AnalysisWorkspace({ mode }: { mode: AnalysisMode }) {
           )}
         </section>
         <section
+          ref={resultRef}
           className="module-card result-panel"
           aria-label="Analysis result"
         >
