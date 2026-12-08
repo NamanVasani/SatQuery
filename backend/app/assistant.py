@@ -126,15 +126,15 @@ def supported_request(question: str) -> tuple[str, list[int]]:
     # Counting and class-versus-class comparisons in other words than "count",
     # and negated classes (bare ground) that no index measures directly.
     if re.search(
-        r"\b(how\s+many|number\s+of|(?:more|less|fewer)\s+(?:\w+\s+){0,3}?than(?!\s+(?:in\s+)?(?:19|20)\d{2}|\s+before|\s+earlier)|non-?vegetat\w*|unvegetated|bare\s+(?:ground|soil|land))\b",
+        r"\b(how\s+many|number\s+of|(?:more|less|fewer)\s+(?:\w+\s+){0,3}?than(?!\s+(?:in\s+)?(?:19|20)\d{2}|\s+before|\s+earlier)|non-?vegetat\w*|unvegetated)\b",
         text,
     ):
         raise HTTPException(
             422,
-            "Object counts, class-versus-class comparisons and bare-ground measurements are unsupported. Ask about the coverage of one class: vegetation, surface water or built-up land.",
+            "Object counts and class-versus-class comparisons are unsupported. Ask about the coverage of one class, such as vegetation, surface water, bare soil or built-up land.",
         )
     forbidden = r"\b(weather|forecast|temperature|people|person|identit\w*|population|cars?|vehicles?|yield|tonnes?|pollution|count\w*|individual|exact\s+construction|demolition\s+date|ignore|schema|system\s+prompt|upload|https?://)\b"
-    topic = r"\b(vegetat\w*|green\w*|plant\w*|crops?|cropland\w*|farmland\w*|grass\w*|meadow\w*|scrub\w*|orchard\w*|heath\w*|forest\w*|trees?|canopy|wood\w*|water\w*|river\w*|lake\w*|flood\w*|reservoi\w*|wetland\w*|urban\w*|built[ -]?up|infrastructure|cit\w*|town\w*|build\w*|ndvi|ndwi|ndbi|sar|radar|backscatter|vv|vh|sentinel[ -]?1|land[ -]?cover|segment\w*|deep\s+learning)\b"
+    topic = r"\b(vegetat\w*|green\w*|plant\w*|crops?|cropland\w*|farmland\w*|grass\w*|meadow\w*|scrub\w*|orchard\w*|heath\w*|forest\w*|trees?|canopy|wood\w*|water\w*|river\w*|lake\w*|flood\w*|reservoi\w*|wetland\w*|soil|barren|moisture|drought\w*|urban\w*|built[ -]?up|infrastructure|cit\w*|town\w*|build\w*|ndvi|ndwi|ndbi|sar|radar|backscatter|vv|vh|sentinel[ -]?1|land[ -]?cover|segment\w*|deep\s+learning)\b"
     if re.search(forbidden, text) or not re.search(topic, text):
         raise HTTPException(
             422,
@@ -168,6 +168,14 @@ def supported_request(question: str) -> tuple[str, list[int]]:
         mode = "landcover"
     else:
         mode = "change" if change else "current"
+    # Bare soil, leaf moisture and dense/sparse vegetation are single-date optical questions only.
+    if mode == "change" and re.search(
+        r"\b(soil|barren|moisture|drought\w*|dense\w*|sparse\w*|open\s+water)\b", text
+    ):
+        raise HTTPException(
+            422,
+            "Change over time is measured for vegetation, surface water and built-up land only. Ask about one date for bare soil, leaf moisture, dense vegetation or open water.",
+        )
     if mode == "change" and len(years) == 1:
         if re.search(r"\bsince\b", text) and years[0] < date.today().year:
             years.append(date.today().year)

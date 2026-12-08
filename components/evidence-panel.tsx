@@ -21,8 +21,10 @@ import { useSatQuery } from '@/components/satquery-provider';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import type { AnalysisMode } from '@/lib/modules';
 import { plainLimitations } from '@/lib/plain-text';
+import { isHighlightIndex } from '@/lib/questions';
 
-const INDEX_NAMES = { ndvi: 'Vegetation', ndwi: 'Surface water', ndbi: 'Built-up' } as const;
+const INDEX_NAMES = { ndvi: 'Vegetation', ndwi: 'Surface water', ndbi: 'Built-up', mndwi: 'Open water', ndmi: 'Leaf moisture', bsi: 'Bare soil' } as const;
+const INDEX_COLORS: Record<keyof typeof INDEX_NAMES, string> = { ndvi: '#10b981', ndwi: '#0ea5e9', ndbi: '#f97316', mndwi: '#0284c7', ndmi: '#65a30d', bsi: '#b45309' };
 
 export function EvidenceImage({ src, alt, slot }: { src?: string; alt: string; slot?: 'image' | 'before' | 'after' | 'evidence' | 'beforeEvidence' | 'afterEvidence' }) {
   const { imageErrors, retryImage } = useSatQuery();
@@ -296,7 +298,7 @@ function SpectralCharts({
 }) {
   const stat = analysis.statistics;
   const thresh = stat.target_threshold ?? (stat.index === 'ndvi' ? 0.3 : stat.index === 'ndwi' ? 0.2 : 0.1);
-  const color = stat.index === 'ndvi' ? '#10b981' : stat.index === 'ndwi' ? '#0ea5e9' : '#f97316';
+  const color = INDEX_COLORS[stat.index];
 
   const distributionData = [
     { bracket: 'Low (10%)', value: stat.p10 },
@@ -310,7 +312,10 @@ function SpectralCharts({
         <h3>
           <Activity size={12} className="inline mr-1" /> Measured index values
         </h3>
-        <span>Counted when the index is above {thresh}</span>
+        <span>
+          Counted when the index is {stat.target_direction === 'below' ? 'below' : 'above'} {thresh}
+          {stat.region_label ? ` · measured within: ${stat.region_label.toLowerCase()}` : ''}
+        </span>
       </div>
       <div className="chart-card">
         <div className="chart-card-title">Index values: low, middle and high parts of the area</div>
@@ -339,9 +344,21 @@ function SpectralCharts({
           <div className="kpi-card-value">{stat.median.toFixed(3)}</div>
         </div>
         <div className="kpi-card">
-          <div className="kpi-card-label">Coverage</div>
+          <div className="kpi-card-label">{stat.target_label ?? 'Coverage'}</div>
           <div className="kpi-card-value text-emerald-600">{(stat.target_fraction * 100).toFixed(1)}%</div>
         </div>
+        {stat.secondary_label && stat.secondary_fraction != null && (
+          <div className="kpi-card">
+            <div className="kpi-card-label">{stat.secondary_label}</div>
+            <div className="kpi-card-value">{(stat.secondary_fraction * 100).toFixed(1)}%</div>
+          </div>
+        )}
+        {stat.region_label && stat.region_fraction != null && (
+          <div className="kpi-card">
+            <div className="kpi-card-label">{stat.region_label}</div>
+            <div className="kpi-card-value">{(stat.region_fraction * 100).toFixed(1)}%</div>
+          </div>
+        )}
       </div>
     </div>
   );
@@ -415,6 +432,13 @@ function SarCharts({
         </div>
       </div>
       <div className="metric-chips-row">
+        {stats.target_label && stats.target_fraction != null && (
+          <div className="metric-chip">
+            <span className="metric-chip-dot" style={{ backgroundColor: '#246bfe' }} />
+            <span>Your question · {stats.target_label}:</span>
+            <span className="metric-chip-val">{(stats.target_fraction * 100).toFixed(1)}%</span>
+          </div>
+        )}
         {surfaceData.map((item) => (
           <div key={item.name} className="metric-chip">
             <span className="metric-chip-dot" style={{ backgroundColor: item.fill }} />
@@ -594,15 +618,17 @@ export default function EvidencePanel({
               />
             <div className="image-caption">NATURAL COLOUR</div>
           </div>
-          <div className="result-image">
-            <EvidenceImage
-              key={evidenceImageUrl} src={evidenceImageUrl} slot="evidence"
-              alt={`${INDEX_NAMES[analysis.statistics.index]} highlight`}
-            />
-            <div className="image-caption">
-              {INDEX_NAMES[analysis.statistics.index].toUpperCase()} HIGHLIGHT
+          {isHighlightIndex(analysis.statistics.index) && (
+            <div className="result-image">
+              <EvidenceImage
+                key={evidenceImageUrl} src={evidenceImageUrl} slot="evidence"
+                alt={`${INDEX_NAMES[analysis.statistics.index]} highlight`}
+              />
+              <div className="image-caption">
+                {INDEX_NAMES[analysis.statistics.index].toUpperCase()} HIGHLIGHT
+              </div>
             </div>
-          </div>
+          )}
         </div>
       ) : (
         <div className="result-image">
@@ -678,7 +704,7 @@ export default function EvidencePanel({
         <>
           <div className="answer-card verified">
             <p>
-              {INDEX_NAMES[analysis.statistics.index].toUpperCase()} RESULT
+              {(analysis.statistics.target_label ?? INDEX_NAMES[analysis.statistics.index]).toUpperCase()} RESULT
             </p>
             <h2>{analysis.answer}</h2>
             <span>
@@ -696,7 +722,7 @@ export default function EvidencePanel({
       ) : (
         <div className="answer-card simulated">
           <p>NO RESULT</p>
-          <h2>Ask about vegetation, water or built-up land.</h2>
+          <h2>Pick a question above, then run the analysis.</h2>
         </div>
       )}
       {changeAnalysis && infrastructureBefore && infrastructureAfter && (

@@ -1,4 +1,4 @@
-"""Headless walkthrough of sign-up, dropdown analyses, AI Query, Reports and the admin page.
+"""Headless walkthrough of sign-up, every question card, AI Query, Reports and the admin page.
 
 Runs against a live frontend + API (real Sentinel data, so it needs Copernicus
 keys and, for AI Query, Ollama). Example:
@@ -31,6 +31,22 @@ FORBIDDEN = re.compile(
     r"\b(LLM|ONNX|U-?Net|DeepLab\w*|benchmark|provenance|SHA-256|JSON|DLP|RSVQA|VRSBench|IoU|holdout|checkpoint)\b"
 )
 ANALYSIS_TIMEOUT = 240_000
+# (question card, words the answer must contain, pictures shown: natural colour + highlight map if any)
+OPTICAL = [
+    ("vegetation", "Vegetation", 2),
+    ("dense_vegetation", "Dense vegetation", 2),  # NDVI map: all vegetation, brighter = denser
+    ("leaf_moisture", "low leaf moisture", 1),
+    ("surface_water", "Surface-water", 2),
+    ("open_water", "Open water", 1),
+    ("built_up", "Built-up", 2),
+    ("bare_soil", "Bare soil", 1),
+]
+RADAR = [
+    ("surface_water", "surface water"),
+    ("open_water", "Calm open water"),
+    ("vegetation", "vegetation-like radar signal"),
+    ("rough_surface", "Rough surfaces"),
+]
 
 
 def install_socket_routes(context, web_socket: str, api_socket: str) -> None:
@@ -69,6 +85,7 @@ def main() -> int:
     email = f"walk-{secrets.token_hex(4)}@example.com"
     password = "walkthrough-" + secrets.token_hex(4)
     steps: list[str] = []
+    answers: dict[str, str] = {}
     seen_text: dict[str, str] = {}
 
     def shot(page, name):
@@ -101,22 +118,27 @@ def main() -> int:
         page.locator(".module-nav").get_by_role("link", name="Optical Analysis", exact=True).click()
         page.get_by_label("Search worldwide locations").first.fill(PLACE)
         expect(page.locator(".selected-location strong")).to_contain_text("Ahmedabad", timeout=30_000)
-        select = page.get_by_label("Optical question")
-        expect(select.locator("option")).to_have_count(3)
-        select.select_option("ndvi")
-        page.get_by_role("button", name="Answer with satellite image").click()
-        expect(page.locator(".answer-card h2")).to_contain_text("Vegetation", timeout=ANALYSIS_TIMEOUT)
-        expect(page.locator(".result-image img")).to_have_count(2, timeout=ANALYSIS_TIMEOUT)
-        shot(page, "optical-vegetation")
+        cards = page.get_by_role("radiogroup", name="Optical question").get_by_role("radio")
+        expect(cards).to_have_count(len(OPTICAL))
+        for value, expected, pictures in OPTICAL:
+            page.locator(f'.question-card:has(input[value="{value}"])').first.click()
+            expect(page.locator(f'input[name="Optical question"][value="{value}"]')).to_be_checked()
+            page.get_by_role("button", name="Answer with satellite image").click()
+            expect(page.locator(".answer-card h2")).to_contain_text(expected, timeout=ANALYSIS_TIMEOUT)
+            expect(page.locator(".result-image img")).to_have_count(pictures, timeout=ANALYSIS_TIMEOUT)
+            answers[f"optical {value}"] = page.locator(".answer-card h2").inner_text()
+            shot(page, f"optical-{value}")
 
         page.locator(".module-nav").get_by_role("link", name="SAR Radar", exact=True).click()
-        select = page.get_by_label("Radar question")
-        expect(select.locator("option")).to_have_count(2)
-        select.select_option("ndwi")
-        page.get_by_role("button", name="Answer with radar").click()
-        expect(page.locator(".answer-card h2")).to_contain_text("surface water", timeout=ANALYSIS_TIMEOUT)
-        expect(page.locator(".result-image img")).to_have_count(1, timeout=ANALYSIS_TIMEOUT)
-        shot(page, "sar-water")
+        cards = page.get_by_role("radiogroup", name="Radar question").get_by_role("radio")
+        expect(cards).to_have_count(len(RADAR))
+        for value, expected in RADAR:
+            page.locator(f'.question-card:has(input[value="{value}"])').first.click()
+            page.get_by_role("button", name="Answer with radar").click()
+            expect(page.locator(".answer-card h2")).to_contain_text(expected, timeout=ANALYSIS_TIMEOUT)
+            expect(page.locator(".result-image img")).to_have_count(1, timeout=ANALYSIS_TIMEOUT)
+            answers[f"radar {value}"] = page.locator(".answer-card h2").inner_text()
+            shot(page, f"sar-{value}")
 
         page.locator(".module-nav").get_by_role("link", name="AI Query", exact=True).click()
         page.get_by_label("Satellite image question").fill("How much water is in this area right now?")
@@ -127,11 +149,28 @@ def main() -> int:
         page.wait_for_timeout(1500)
         shot(page, "ai-query-routed")
 
+        # Free wording for a newer question: routed to the bare-soil card, unsupported wording refused.
+        page.locator(".module-nav").get_by_role("link", name="AI Query", exact=True).click()
+        page.get_by_label("Satellite image question").fill("How much bare soil is in this area?")
+        page.get_by_role("button", name="Send query").click()
+        expect(page).to_have_url(re.compile(r"/analysis$"), timeout=ANALYSIS_TIMEOUT)
+        expect(page.locator(".answer-card h2")).to_contain_text("Bare soil", timeout=ANALYSIS_TIMEOUT)
+        expect(page.locator('input[name="Optical question"][value="bare_soil"]')).to_be_checked()
+        answers["ai query bare soil"] = page.locator(".answer-card h2").inner_text()
+        shot(page, "ai-query-bare-soil")
+        page.locator(".module-nav").get_by_role("link", name="AI Query", exact=True).click()
+        page.get_by_label("Satellite image question").fill("How much snow is in this area?")
+        page.get_by_role("button", name="Send query").click()
+        expect(page.locator("[role=alert]").first).to_be_visible(timeout=ANALYSIS_TIMEOUT)
+        shot(page, "ai-query-refused")
+
         page.locator(".module-nav").get_by_role("link", name="Reports", exact=True).click()
         items = page.locator(".report-history li")
-        expect(items).to_have_count(3, timeout=30_000)
+        saved = len(OPTICAL) + len(RADAR) + 2
+        expect(items).to_have_count(saved, timeout=30_000)
         thumbs = page.locator(".report-thumbs img")
-        expect(thumbs).to_have_count(5, timeout=30_000)  # 2 optical + 1 radar + 2 AI Query pictures
+        pictures = sum(count for _, _, count in OPTICAL) + len(RADAR) + 2 + 1  # AI Query: water 2, bare soil 1
+        expect(thumbs).to_have_count(pictures, timeout=30_000)
         page.wait_for_function(
             "() => [...document.querySelectorAll('.report-thumbs img')].every(i => i.complete && i.naturalWidth > 0)",
             timeout=30_000,
@@ -148,7 +187,7 @@ def main() -> int:
         (args.shots / "report.pdf").write_bytes(pdf)
         steps.append("pdf-downloaded")
         items.first.get_by_role("button", name="Delete").click()
-        expect(items).to_have_count(2, timeout=15_000)
+        expect(items).to_have_count(saved - 1, timeout=15_000)
         shot(page, "report-deleted")
 
         page.get_by_role("button", name="Sign out").click()
@@ -169,6 +208,8 @@ def main() -> int:
     if bad:
         print("internal wording found:", bad, file=sys.stderr)
         return 1
+    for name, answer in answers.items():
+        print(f"answer · {name}: {answer}")
     print("walkthrough passed:", ", ".join(steps))
     return 0
 

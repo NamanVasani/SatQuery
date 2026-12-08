@@ -2710,3 +2710,138 @@ button {
   font-size: 9px;
   color: #61758f;
 }
+
+/* Visible question cards (Optical Analysis, SAR Radar): every supported question shows, one is picked. */
+.question-picker {
+  min-width: 0;
+  margin: 18px 0 0;
+  padding: 0;
+  border: 0;
+}
+.question-picker > legend {
+  padding: 0;
+  margin-bottom: 9px;
+  font-size: 13px;
+  color: #203c5e;
+}
+.question-picker > legend span {
+  color: #61758f;
+  font-size: 12px;
+}
+.question-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 10px;
+}
+.question-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  padding: 12px 12px 12px 38px;
+  border: 1px solid #d8e3f0;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #203c5e;
+  cursor: pointer;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.question-card:hover {
+  border-color: #9dbcf8;
+}
+.question-card[data-selected="true"] {
+  border-color: #246bfe;
+  box-shadow: 0 0 0 1px #246bfe;
+  background: #f0f5ff;
+}
+.question-card input {
+  position: absolute;
+  top: 14px;
+  left: 13px;
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: #246bfe;
+}
+.question-card:has(input:focus-visible) {
+  outline: 2px solid #246bfe;
+  outline-offset: 2px;
+}
+.question-card strong {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.question-card span {
+  font-size: 12px;
+  line-height: 1.5;
+  color: #61758f;
+}
+.question-picker:disabled .question-card {
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+
+/* Top/bottom layout: configuration across the top, result full width below. */
+.analysis-workspace.stacked {
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  gap: 20px;
+}
+.analysis-workspace.stacked > .module-card,
+.analysis-workspace.stacked .analysis-settings {
+  overflow: visible;
+}
+.analysis-workspace.stacked > .analysis-controls {
+  display: grid;
+  grid-template-columns: minmax(260px, 340px) minmax(0, 1fr);
+  column-gap: 28px;
+  align-items: start;
+}
+.analysis-workspace.stacked > .analysis-controls > :not(.analysis-settings, .question-picker) {
+  grid-column: 1 / -1;
+}
+.analysis-workspace.stacked > .analysis-controls > .analysis-settings {
+  grid-column: 1;
+  grid-row: 2 / span 2;
+  flex: none;
+}
+.analysis-workspace.stacked > .analysis-controls > .question-picker {
+  grid-column: 2;
+  grid-row: 2;
+  margin-top: 0;
+}
+/* Pages without question cards spread their settings over two columns. */
+.analysis-workspace.stacked > .analysis-controls:not(:has(.question-picker)) > .analysis-settings {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 28px;
+  align-items: start;
+}
+.analysis-workspace.stacked > .analysis-controls > .run-button {
+  justify-self: start;
+  width: min(100%, 340px);
+}
+@media (max-width: 900px) {
+  .analysis-workspace.stacked > .analysis-controls,
+  .analysis-workspace.stacked > .analysis-controls:not(:has(.question-picker)) > .analysis-settings {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .analysis-workspace.stacked > .analysis-controls > :is(.analysis-settings, .question-picker) {
+    grid-column: 1;
+    grid-row: auto;
+  }
+  .analysis-workspace.stacked > .analysis-controls > .question-picker {
+    margin-top: 18px;
+  }
+  .analysis-workspace.stacked > .analysis-controls > .run-button {
+    width: 100%;
+  }
+}
+.module-page:has(> .analysis-workspace.stacked) {
+  height: auto;
+  min-height: 100%;
+}

@@ -29,7 +29,11 @@ from .grounding import target_class, ground_mask
 from .change_vqa import answer_pair as answer_change_pair, normalize_question as validate_change_question
 from .performance import processing_calls, peak_rss_mib
 from .api_docs import api_docs
-from .sar_questions import LOW_VV_DB, STRONG_VV_DB, sar_answer, sar_target
+from .optical_questions import INDEX_ONLY, measure_bands, optical_question_id
+from .optical_questions import QUESTIONS as OPTICAL_QUESTIONS
+from .optical_questions import limitations as optical_limitations
+from .sar_questions import LABELS as SAR_LABELS
+from .sar_questions import sar_limitations, sar_measure, sar_target
 from . import accounts, demo
 from .account_routes import MAX_REPORT_BYTES, router as account_router
 from .request_limits import UploadBodyLimit
@@ -403,7 +407,7 @@ def bbox_area_km2(bbox: list[float]) -> float:
 @app.post("/api/analysis/question", response_model=SpectralAnalysisResponse)
 async def analyze_question(request: SpectralAnalysisRequest, client: CDSEClient = Depends(service)):
     """Answer a spectral question about a Sentinel-2 scene."""
-    intent, index, target_threshold, label = route_question(request.question, request.analysis_index)
+    question_id = optical_question_id(request.question, request.question_id, request.analysis_index)
     scene = client.cached_scene(request.scene_id, request)
     if scene is None:
         scenes = await client.search(request)
@@ -414,23 +418,21 @@ async def analyze_question(request: SpectralAnalysisRequest, client: CDSEClient 
         )
     if scene is None:
         raise HTTPException(404, "No matching low-cloud Sentinel-2 L2A scene was found")
-    values, mask, provenance = await client.index_data(request, scene, index)
-    statistics = summarize_index(values, mask, index, target_threshold)
-    percent = statistics.target_fraction * 100
-    answer = f"{label} is {percent:.1f}% of valid pixels in the selected area. The {index.upper()} mean is {statistics.mean:.3f}."
-    limitations = (
-        [
-            "This is a direct measurement from the satellite image's colour bands, not a guess.",
-            "Bare soil and construction material can resemble built-up surfaces in NDBI; use higher-resolution building data for individual structures.",
-        ]
-        if index == "ndbi"
-        else [
-            "This is a direct measurement from the satellite image's colour bands, not a guess.",
-            "Cloud, shadow, season, mixed pixels, and the 10 m Sentinel-2 resolution can affect the measurement.",
-        ]
-    )
+    if question_id in INDEX_ONLY:
+        index = OPTICAL_QUESTIONS[question_id].index
+        intent, index, target_threshold, label = route_question(request.question, index)
+        values, mask, provenance = await client.index_data(request, scene, index)
+        statistics = summarize_index(values, mask, index, target_threshold)
+        statistics.target_label = OPTICAL_QUESTIONS[question_id].target_label
+        percent = statistics.target_fraction * 100
+        answer = f"{label} is {percent:.1f}% of valid pixels in the selected area. The {index.upper()} mean is {statistics.mean:.3f}."
+    else:
+        intent = OPTICAL_QUESTIONS[question_id].intent
+        bands, mask, provenance = await client.band_data(request, scene)
+        statistics, answer = measure_bands(question_id, bands, mask)
     return SpectralAnalysisResponse(
         intent=intent,
+        question_id=question_id,
         answer=answer,
         confidence=data_quality(
             statistics.valid_fraction,
@@ -439,7 +441,7 @@ async def analyze_question(request: SpectralAnalysisRequest, client: CDSEClient 
         scene=scene,
         provenance=provenance,
         statistics=statistics,
-        limitations=limitations,
+        limitations=optical_limitations(question_id),
     )
 
 
@@ -565,8 +567,8 @@ async def infrastructure_features(
 
 @app.post("/api/analysis/sar", response_model=SarAnalysisResponse)
 async def analyze_sar(request: SarAnalysisRequest, client: CDSEClient = Depends(service)):
-    """Analyse Sentinel-1 radar backscatter for an area (water/flood or rough surfaces only)."""
-    target = sar_target(request.question, request.analysis_index)
+    """Analyse Sentinel-1 radar backscatter for an area (see sar_questions for the supported questions)."""
+    target = sar_target(request.question, request.analysis_index, request.question_id)
     scenes = await client.search_sar(request)
     scene = (
         next((item for item in scenes if item.id == request.scene_id), None)
@@ -580,28 +582,26 @@ async def analyze_sar(request: SarAnalysisRequest, client: CDSEClient = Depends(
     valid_vh = vh[mask]
     if valid_vv.size == 0:
         raise HTTPException(422, "No valid Sentinel-1 pixels were available")
-    low = float(np.mean(valid_vv < LOW_VV_DB))
-    strong = float(np.mean(valid_vv > STRONG_VV_DB))
-    intent, answer = sar_answer(target, low, strong)
+    intent, answer, fractions = sar_measure(target, valid_vv, valid_vh)
     statistics = SarStatistics(
         mean_vv_db=round(float(np.mean(valid_vv)), 3),
         mean_vh_db=round(float(np.mean(valid_vh)), 3),
         mean_vv_vh_difference_db=round(float(np.mean(valid_vv - valid_vh)), 3),
-        low_backscatter_fraction=round(low, 4),
-        strong_backscatter_fraction=round(strong, 4),
+        low_backscatter_fraction=round(fractions["surface_water"], 4),
+        strong_backscatter_fraction=round(fractions["rough_surface"], 4),
         valid_fraction=round(float(mask.mean()), 4),
+        target_fraction=round(fractions[target], 4),
+        target_label=SAR_LABELS[target],
     )
     return SarAnalysisResponse(
         intent=intent,
+        question_id=target,
         answer=answer,
         confidence=round(float(mask.mean()), 3),
         scene=scene,
         provenance=provenance,
         statistics=statistics,
-        limitations=[
-            "Radar brightness is not an object label: smooth roads, wet soil, slopes and radar speckle can look like water or rough ground.",
-            "Check flood or building conclusions against optical imagery and more than one date when you can.",
-        ],
+        limitations=sar_limitations(target),
     )
 
 

@@ -44,6 +44,13 @@ function setup(){return {input:["B02","B03","B04","B08","B11","B12","SCL","dataM
 function evaluatePixel(s){return [s.B02,s.B03,s.B04,s.B08,s.B11,s.B12,s.dataMask]}
 """
 
+# Surface reflectance for the multi-band optical questions (see optical_questions.py).
+OPTICAL_BANDS = ("B02", "B03", "B04", "B08", "B11")
+OPTICAL_BANDS_EVALSCRIPT = """//VERSION=3
+function setup(){return {input:["B02","B03","B04","B08","B11","SCL","dataMask"],output:{bands:6,sampleType:"FLOAT32"}}}
+function evaluatePixel(s){return [s.B02,s.B03,s.B04,s.B08,s.B11,s.dataMask]}
+"""
+
 VISUAL_EVALSCRIPTS = {
     "ndvi": """//VERSION=3
 function setup(){return {input:["B08","B04","B03","B02","SCL","dataMask"],output:{bands:4,sampleType:"AUTO"}}}
@@ -468,6 +475,26 @@ class CDSEClient:
             raise HTTPException(502, "Sentinel Hub returned an invalid analysis raster") from exc
         mask &= np.isfinite(values)
         return values, mask, provenance
+
+    async def band_data(
+        self, request: ImageRequest, scene: Scene
+    ) -> tuple[dict[str, np.ndarray], np.ndarray, ProcessingProvenance]:
+        """Download clear-pixel surface reflectance bands (B02, B03, B04, B08, B11) for a scene."""
+        data, provenance = await self._process(request, scene, OPTICAL_BANDS_EVALSCRIPT, "image/tiff")
+        try:
+            with MemoryFile(data) as memory, memory.open() as dataset:
+                if (
+                    dataset.shape != (request.height, request.width)
+                    or dataset.count != len(OPTICAL_BANDS) + 1
+                ):
+                    raise ValueError("Unexpected optical grid or bands")
+                self._validate_grid(dataset, request)
+                stack = dataset.read().astype("float32", copy=False)
+        except Exception as exc:
+            raise HTTPException(502, "Sentinel Hub returned an invalid analysis raster") from exc
+        bands = {name: stack[i] for i, name in enumerate(OPTICAL_BANDS)}
+        mask = (stack[-1] == 1) & np.all(np.isfinite(stack[:-1]), axis=0)
+        return bands, mask, provenance
 
     async def multispectral_data(self, request: ImageRequest, scene: Scene):
         """Download the multispectral bands of a scene as an array."""

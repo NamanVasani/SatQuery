@@ -8,10 +8,11 @@ import { describeArea, type AreaCity, type AreaState } from "@/lib/area-descript
 import { ANALYSIS_ROUTES } from "@/lib/modules";
 import { namedPlaces } from "@/lib/question-place";
 import { plainLimitations } from "@/lib/plain-text";
+import { isHighlightIndex, type OpticalQuestionId, type SarQuestionId } from "@/lib/questions";
 import { COPERNICUS, NATURAL_EARTH, OSM, blobToDataUrl, newReportId, saveReport, toDataUrl, type ReportChart, type ReportInput } from "@/lib/reports";
 
 const MODULE_NAMES: Record<string, string> = { current: "Optical Analysis", change: "Historical Change", sar: "SAR Radar", landcover: "Land Cover" };
-const INDEX_LABELS = { ndvi: "Vegetation", ndwi: "Surface water", ndbi: "Built-up" } as const;
+const INDEX_LABELS = { ndvi: "Vegetation", ndwi: "Surface water", ndbi: "Built-up", mndwi: "Open water", ndmi: "Leaf moisture", bsi: "Bare soil" } as const;
 const round = (value: number) => Math.round(value * 100) / 100;
 
 type ImageSlot = "image" | "before" | "after" | "evidence" | "beforeEvidence" | "afterEvidence";
@@ -77,14 +78,15 @@ type LandcoverAnalysis = {
   limitations: string[];
 };
 type SpectralAnalysis = {
-  intent: "vegetation" | "water" | "built_up";
+  intent: "vegetation" | "water" | "built_up" | "dense_vegetation" | "leaf_moisture" | "open_water" | "bare_soil";
+  question_id?: OpticalQuestionId;
   answer: string;
   confidence: number;
   confidence_kind: "data_quality";
   scene: Scene;
   provenance: ProcessingProvenance;
   statistics: {
-    index: "ndvi" | "ndwi" | "ndbi";
+    index: keyof typeof INDEX_LABELS;
     mean: number;
     median: number;
     p10: number;
@@ -95,6 +97,12 @@ type SpectralAnalysis = {
     total_pixels?: number;
     target_fraction: number;
     valid_fraction: number;
+    target_direction?: "above" | "below";
+    target_label?: string | null;
+    region_label?: string | null;
+    region_fraction?: number | null;
+    secondary_label?: string | null;
+    secondary_fraction?: number | null;
   };
   limitations: string[];
 };
@@ -134,7 +142,8 @@ type InfrastructureHistory = {
   limitations: string[];
 };
 type SarAnalysis = {
-  intent: "surface_water" | "infrastructure" | "general_backscatter";
+  intent: "surface_water" | "infrastructure" | "general_backscatter" | "open_water" | "vegetation";
+  question_id?: SarQuestionId;
   answer: string;
   confidence: number;
   confidence_kind: "data_quality";
@@ -147,6 +156,8 @@ type SarAnalysis = {
     low_backscatter_fraction: number;
     strong_backscatter_fraction: number;
     valid_fraction: number;
+    target_fraction?: number | null;
+    target_label?: string | null;
   };
   limitations: string[];
 };
@@ -613,7 +624,7 @@ function useWorkspaceState() {
     setSearchNotice(clamped ? `Date range exceeds 366 days; searched the most recent window ${clampedFrom} → ${dateTo}.` : "");
     return { date_from: clamped ? clampedFrom : dateFrom, date_to: dateTo };
   }
-  async function runAnalysis(analysisIndex?: QueryPlan["index"], plan: QueryPlan | null = null, asked = question) {
+  async function runAnalysis(analysisIndex?: QueryPlan["index"], plan: QueryPlan | null = null, asked = question, questionId?: OpticalQuestionId) {
     setQueryPlan(plan);
     setStatus("searching");
     setError("");
@@ -682,6 +693,7 @@ function useWorkspaceState() {
           scene_id: selected.id,
           question: asked,
           analysis_index: analysisIndex,
+          question_id: questionId,
         }),
       });
       const analysisPayload = (await analysisResponse.json()) as
@@ -707,12 +719,15 @@ function useWorkspaceState() {
         max_cloud_cover: searchBody.max_cloud_cover,
         resolution: Number(resolution),
         analysis_index: verified.statistics.index,
+        question_id: verified.question_id,
       });
       setCompletedAt(new Date().toISOString());
       setStatus("complete");
       const imageBody = { ...searchBody, width: Number(resolution), height: Number(resolution), scene_id: selected.id };
       loadImage("image", "Natural-colour", "/api/satellite/image", imageBody);
-      loadImage("evidence", `${INDEX_LABELS[verified.statistics.index]} highlight`, "/api/satellite/image", { ...imageBody, render: verified.statistics.index });
+      // Only the original three indexes have a highlight map layer.
+      if (isHighlightIndex(verified.statistics.index))
+        loadImage("evidence", `${INDEX_LABELS[verified.statistics.index]} highlight`, "/api/satellite/image", { ...imageBody, render: verified.statistics.index });
     } catch (cause) {
       setError(failureMessage(cause, "Satellite request failed"));
       setStatus("error");
@@ -810,7 +825,7 @@ function useWorkspaceState() {
       setStatus("error");
     }
   }
-  async function runSarAnalysis(analysisIndex?: QueryPlan["index"], plan: QueryPlan | null = null, asked = question) {
+  async function runSarAnalysis(analysisIndex?: QueryPlan["index"], plan: QueryPlan | null = null, asked = question, questionId?: SarQuestionId) {
     setQueryPlan(plan);
     setStatus("searching");
     setError("");
@@ -832,6 +847,7 @@ function useWorkspaceState() {
       height: Number(resolution) || 512,
       question: asked,
       analysis_index: analysisIndex,
+      question_id: questionId,
     };
     try {
       const analysisStarted = performance.now();
@@ -850,6 +866,7 @@ function useWorkspaceState() {
         bbox,
         analysis_mode: "sar",
         ...requestBody,
+        question_id: result.question_id,
         render_resolution: Number(resolution),
       });
       setCompletedAt(new Date().toISOString());
@@ -1013,7 +1030,7 @@ function useWorkspaceState() {
     const slotNames: Partial<Record<ImageSlot, string>> = {};
     let answer = "", details: string[] = [], limitations: string[] = [], credits: string[] = [], charts: ReportChart[] = [];
     if (analysis) {
-      const label = INDEX_LABELS[analysis.statistics.index];
+      const label = analysis.statistics.target_label || INDEX_LABELS[analysis.statistics.index];
       answer = analysis.answer;
       details = [`Satellite image date: ${analysis.scene.datetime.slice(0, 10)} · cloud ${analysis.scene.cloud_cover.toFixed(1)}%`, `Data quality ${(analysis.confidence * 100).toFixed(0)}% · clear pixels ${(analysis.statistics.valid_fraction * 100).toFixed(1)}%`];
       limitations = plainLimitations(analysis.limitations);
@@ -1022,7 +1039,8 @@ function useWorkspaceState() {
         { title: `${label} coverage`, unit: "%", bars: [{ label, value: round(analysis.statistics.target_fraction * 100) }, { label: "Other", value: round((1 - analysis.statistics.target_fraction) * 100) }] },
         { title: `${label} index values`, unit: "", bars: [{ label: "Low (10%)", value: analysis.statistics.p10 }, { label: "Middle", value: analysis.statistics.median }, { label: "High (90%)", value: analysis.statistics.p90 }] },
       ];
-      Object.assign(slotNames, { image: "Natural colour", evidence: `${label} highlight` });
+      // The map layer belongs to the index (e.g. all vegetation for NDVI), not to the question's threshold.
+      Object.assign(slotNames, isHighlightIndex(analysis.statistics.index) ? { image: "Natural colour", evidence: `${INDEX_LABELS[analysis.statistics.index]} highlight` } : { image: "Natural colour" });
     } else if (changeAnalysis) {
       const label = INDEX_LABELS[changeAnalysis.index];
       const before = year(changeAnalysis.before_scene.datetime), after = year(changeAnalysis.after_scene.datetime);
@@ -1041,7 +1059,10 @@ function useWorkspaceState() {
       details = [`Radar image date: ${sarAnalysis.scene.datetime.slice(0, 10)} · clear pixels ${(stats.valid_fraction * 100).toFixed(1)}%`];
       limitations = plainLimitations(sarAnalysis.limitations);
       credits = [COPERNICUS("Sentinel-1", year(sarAnalysis.scene.datetime))];
-      charts = [{ title: "Radar surface types", unit: "%", bars: [
+      charts = [...(stats.target_label && stats.target_fraction != null ? [{ title: stats.target_label, unit: "%", bars: [
+        { label: stats.target_label, value: round(stats.target_fraction * 100) },
+        { label: "Other", value: round((1 - stats.target_fraction) * 100) },
+      ] }] : []), { title: "Radar surface types", unit: "%", bars: [
         { label: "Very dark (water-like)", value: round(stats.low_backscatter_fraction * 100) },
         { label: "Bright (rough)", value: round(stats.strong_backscatter_fraction * 100) },
         { label: "In between", value: round(Math.max(0, 1 - stats.low_backscatter_fraction - stats.strong_backscatter_fraction) * 100) },
@@ -1150,9 +1171,9 @@ function useWorkspaceState() {
     toggleInfrastructure,
     resolvePlace,
     runSmartQuery: () => execute(runSmartQuery),
-    runAnalysis: (index?: QueryPlan["index"], asked?: string) => execute(() => runAnalysis(index, null, asked)),
+    runAnalysis: (index?: QueryPlan["index"], asked?: string, questionId?: OpticalQuestionId) => execute(() => runAnalysis(index, null, asked, questionId)),
     runChangeAnalysis: () => execute(() => runChangeAnalysis()),
-    runSarAnalysis: (index?: QueryPlan["index"], asked?: string) => execute(() => runSarAnalysis(index, null, asked)),
+    runSarAnalysis: (index?: QueryPlan["index"], asked?: string, questionId?: SarQuestionId) => execute(() => runSarAnalysis(index, null, asked, questionId)),
     runLandcover: (file?: File) => execute(() => runLandcover(file)),
     cancelRun,
     completedAt,

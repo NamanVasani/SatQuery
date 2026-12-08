@@ -14,10 +14,16 @@ from fastapi import HTTPException
 from fastapi.responses import JSONResponse, Response
 
 from .assistant import requested_index, supported_request
+from .optical_questions import LEGACY_INDEX, optical_question_id
+from .sar_questions import LABELS as SAR_LABELS
 from .sar_questions import sar_answer, sar_target
 
 DEMO_DIR = Path(__file__).resolve().parents[1] / "demo"
 DEMO_HEADER = {"X-SatQuery-Demo": "1"}
+NOT_RECORDED = (
+    "This question is not in the recorded demo sample. Demo mode replays vegetation, surface water and "
+    "built-up (optical) and water/flood or rough surfaces (radar); run the live app with keys for the others."
+)
 NOT_IN_DEMO = (
     "Demo mode replays a cached Ahmedabad sample. This feature needs a live backend with keys (see README)."
 )
@@ -92,21 +98,45 @@ def replay(path: str, body: dict) -> Response:
         if path == "/api/satellite/search":
             return _entry("search")
         if path == "/api/analysis/question":
-            return _entry(f"question-{_index(body, 'analysis_index')}")
+            question = body.get("question")
+            index = body.get("analysis_index")
+            picked = body.get("question_id")
+            question_id = optical_question_id(
+                question if isinstance(question, str) else "",
+                picked if isinstance(picked, str) else None,
+                index if index in INDEXES else None,
+            )
+            recorded = {name: key for key, name in LEGACY_INDEX.items()}
+            if question_id not in recorded:
+                raise HTTPException(422, NOT_RECORDED)
+            item = manifest()[f"question-{recorded[question_id]}"]
+            payload = {**item["json"], "question_id": question_id}
+            return JSONResponse(payload, headers={**item.get("headers", {}), **DEMO_HEADER})
         if path == "/api/analysis/change":
             return _entry(f"change-{_index(body, 'index')}")
         if path == "/api/analysis/sar":
             question = body.get("question")
             index = body.get("analysis_index")
+            picked = body.get("question_id")
             target = sar_target(
-                question if isinstance(question, str) else "", index if isinstance(index, str) else None
+                question if isinstance(question, str) else "",
+                index if isinstance(index, str) else None,
+                picked if isinstance(picked, str) else None,
             )
+            if target not in ("surface_water", "rough_surface"):
+                raise HTTPException(422, NOT_RECORDED)
             item = manifest()["sar"]
             recorded = dict(item["json"])
             stats = recorded["statistics"]
             recorded["intent"], recorded["answer"] = sar_answer(
                 target, stats["low_backscatter_fraction"], stats["strong_backscatter_fraction"]
             )
+            recorded["question_id"] = target
+            stats = recorded["statistics"] = dict(stats)
+            stats["target_label"] = SAR_LABELS[target]
+            stats["target_fraction"] = stats[
+                "low_backscatter_fraction" if target == "surface_water" else "strong_backscatter_fraction"
+            ]
             return JSONResponse(recorded, headers={**item.get("headers", {}), **DEMO_HEADER})
         if path == "/api/satellite/sar-image":
             return _entry("sar-image")

@@ -10,7 +10,7 @@ export const MODULES = [
   {
     href: "/analysis",
     title: "Optical Analysis",
-    description: "Measure vegetation, water and built-up signals from Sentinel-2 imagery.",
+    description: "Measure vegetation, leaf moisture, water, built-up and bare-soil signals from Sentinel-2 imagery.",
     icon: Satellite,
   },
   {
@@ -22,7 +22,7 @@ export const MODULES = [
   {
     href: "/radar",
     title: "SAR Radar",
-    description: "Use Sentinel-1 radar to find surface water and rough surfaces, even through clouds.",
+    description: "Use Sentinel-1 radar to find surface water, vegetation-like signals and rough surfaces, even through clouds.",
     icon: Radio,
   },
   {

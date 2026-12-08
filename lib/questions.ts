@@ -1,0 +1,41 @@
+// The questions Optical Analysis and SAR Radar can really answer (the backend
+// refuses anything else). `index` is the matching map layer for the original
+// three optical questions; the newer ones show the natural-colour image only.
+export type OpticalQuestionId =
+  | 'vegetation'
+  | 'dense_vegetation'
+  | 'leaf_moisture'
+  | 'surface_water'
+  | 'open_water'
+  | 'built_up'
+  | 'bare_soil';
+export type SarQuestionId = 'surface_water' | 'open_water' | 'vegetation' | 'rough_surface';
+
+export type QuestionCard<Id extends string> = {
+  id: Id;
+  label: string;
+  description: string;
+};
+
+export const OPTICAL_QUESTIONS: ReadonlyArray<QuestionCard<OpticalQuestionId>> = [
+  { id: 'vegetation', label: 'How much of this area is covered by vegetation?', description: 'Share of green plants: crops, trees, grass (NDVI above 0.3).' },
+  { id: 'dense_vegetation', label: 'How much vegetation is dense, and how much is sparse?', description: 'Thick canopy (NDVI above 0.6) versus thin or patchy plants (0.2 to 0.6).' },
+  { id: 'leaf_moisture', label: 'How much of the vegetation has low leaf moisture?', description: 'Dry or moisture-stressed plants among the vegetation (NDMI below 0).' },
+  { id: 'surface_water', label: 'How much of this area is covered by surface water?', description: 'Rivers, lakes and ponds from green and near-infrared light (NDWI above 0.2).' },
+  { id: 'open_water', label: 'How much open water is there (fewer false hits on roofs)?', description: 'Water from green and short-wave infrared light, better in towns (MNDWI above 0).' },
+  { id: 'built_up', label: 'How much of this area is built-up (buildings, roads, paved ground)?', description: 'Concrete, roofs and paved ground (NDBI above 0.1).' },
+  { id: 'bare_soil', label: 'How much of this area is bare soil or dry open ground?', description: 'Exposed earth with almost no plants (BSI above 0.1, NDVI below 0.2).' },
+];
+
+export const SAR_QUESTIONS: ReadonlyArray<QuestionCard<SarQuestionId>> = [
+  { id: 'surface_water', label: 'Is there surface water or a flood signal?', description: 'Very dark radar: water, but also smooth roads and wet sand (VV below -17 dB).' },
+  { id: 'open_water', label: 'How much calm open water is there?', description: 'Dark in both radar channels: a stricter water reading (VV below -17, VH below -24 dB).' },
+  { id: 'vegetation', label: 'How much of this area gives a vegetation-like radar signal?', description: 'Signal from leaves and stems: crops, scrub, trees (VH -18 to -12 dB, VV below -6 dB).' },
+  { id: 'rough_surface', label: 'How much of this area has rough surfaces (buildings, rocks, rough ground)?', description: 'Bright radar: buildings, rocks, rough ground, some tree canopy (VV above -8 dB).' },
+];
+
+// Map layer for an optical index; the newer indexes have none.
+export const HIGHLIGHT_INDEXES = ['ndvi', 'ndwi', 'ndbi'] as const;
+export type HighlightIndex = (typeof HIGHLIGHT_INDEXES)[number];
+export const isHighlightIndex = (index: string): index is HighlightIndex =>
+  (HIGHLIGHT_INDEXES as readonly string[]).includes(index);
