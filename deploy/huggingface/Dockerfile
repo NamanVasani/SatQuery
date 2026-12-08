@@ -35,8 +35,9 @@ WORKDIR /app
 # used by the trained specialists, which demo mode never loads).
 COPY backend/requirements.txt backend/constraints.txt backend/
 RUN python3 -m venv /opt/venv \
- && grep -vE '^(torch|onnxruntime|pytest)==' backend/requirements.txt > /tmp/req-demo.txt \
- && /opt/venv/bin/pip install -r /tmp/req-demo.txt
+ && grep -vE '^(torch|onnxruntime|pytest)==' backend/requirements.txt > backend/req-demo.txt \
+ && /opt/venv/bin/pip install -r backend/req-demo.txt \
+ && rm backend/req-demo.txt
 COPY backend/app backend/app
 COPY backend/demo backend/demo
 COPY backend/models/*.json backend/models/
