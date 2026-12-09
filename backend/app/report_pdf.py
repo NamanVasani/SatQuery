@@ -1,6 +1,7 @@
 """Readable PDF export of one saved analysis (title, question, answer, images, graphs, credits)."""
 
 import io
+from pathlib import Path
 from datetime import datetime
 
 from fpdf import FPDF
@@ -10,30 +11,27 @@ BLUE = (36, 107, 254)
 INK = (15, 23, 42)
 MUTED = (100, 116, 139)
 BAR_COLOURS = [(36, 107, 254), (16, 185, 129), (245, 158, 11), (239, 68, 68), (14, 165, 233), (132, 204, 22)]
-_ASCII = {
-    "→": "->",
-    "←": "<-",
-    "—": "-",
-    "–": "-",
-    "‘": "'",
-    "’": "'",
-    "“": '"',
-    "”": '"',
-    "…": "...",
-    "≤": "<=",
-    "≥": ">=",
-    "−": "-",
-    " ": " ",
-    "≈": "~",
-}
+FONTS = Path(__file__).resolve().parent / "fonts"
+# DejaVu Sans covers Latin, Greek, Cyrillic and most symbols (check marks, arrows, degrees);
+# Noto Sans Devanagari is the fallback for Hindi, Marathi and other Devanagari text.
+FONT = "DejaVu"
 
 
 def _text(value: object) -> str:
-    """Core PDF fonts are Latin-1 only; swap common symbols and drop the rest."""
-    text = str(value)
-    for char, ascii_text in _ASCII.items():
-        text = text.replace(char, ascii_text)
-    return text.encode("latin-1", "replace").decode("latin-1")
+    """Text for the PDF; the bundled Unicode fonts render it as typed."""
+    return str(value)
+
+
+def _setup_fonts(pdf: FPDF) -> None:
+    pdf.add_font(FONT, "", str(FONTS / "DejaVuSans.ttf"))
+    pdf.add_font(FONT, "B", str(FONTS / "DejaVuSans-Bold.ttf"))
+    pdf.add_font("NotoDevanagari", "", str(FONTS / "NotoSansDevanagari-Regular.ttf"))
+    pdf.add_font("NotoDevanagari", "B", str(FONTS / "NotoSansDevanagari-Regular.ttf"))
+    pdf.set_fallback_fonts(["NotoDevanagari"], exact_match=False)
+    try:  # joins Devanagari letters and vowel signs correctly when uharfbuzz is installed
+        pdf.set_text_shaping(True)
+    except Exception:  # noqa: BLE001 - shaping is optional; letters still render without it
+        pass
 
 
 def _date(value: str) -> str:
@@ -46,7 +44,7 @@ def _date(value: str) -> str:
 class _Report(FPDF):
     def footer(self):
         self.set_y(-12)
-        self.set_font("Helvetica", size=8)
+        self.set_font(FONT, size=8)
         self.set_text_color(*MUTED)
         self.cell(0, 6, f"SatQuery AI report - page {self.page_no()}", align="C")
 
@@ -55,16 +53,16 @@ def _heading(pdf: FPDF, text: str) -> None:
     if pdf.get_y() + 25 > pdf.h - pdf.b_margin:
         pdf.add_page()
     pdf.ln(3)
-    pdf.set_font("Helvetica", "B", 12)
+    pdf.set_font(FONT, "B", 12)
     pdf.set_text_color(*BLUE)
     pdf.cell(0, 7, _text(text), new_x="LMARGIN", new_y="NEXT")
     pdf.set_text_color(*INK)
 
 
 def _field(pdf: FPDF, label: str, value: str) -> None:
-    pdf.set_font("Helvetica", "B", 10)
+    pdf.set_font(FONT, "B", 10)
     pdf.cell(28, 6, _text(label))
-    pdf.set_font("Helvetica", size=10)
+    pdf.set_font(FONT, size=10)
     pdf.multi_cell(0, 6, _text(value), new_x="LMARGIN", new_y="NEXT")
 
 
@@ -84,7 +82,7 @@ def _images(pdf: FPDF, images: list[tuple[str, str, bytes]]) -> None:
             x = pdf.l_margin + j * (width + 6)
             pdf.image(io.BytesIO(data), x=x, y=top, w=width, h=width * h / w)
             pdf.set_xy(x, top + height + 1)
-            pdf.set_font("Helvetica", size=8)
+            pdf.set_font(FONT, size=8)
             pdf.set_text_color(*MUTED)
             pdf.cell(width, 4, _text(name), align="C")
         pdf.set_text_color(*INK)
@@ -100,14 +98,14 @@ def _chart(pdf: FPDF, chart: dict) -> None:
     needed = 10 + row_h * len(bars)
     if pdf.get_y() + needed > pdf.h - pdf.b_margin:
         pdf.add_page()
-    pdf.set_font("Helvetica", "B", 10)
+    pdf.set_font(FONT, "B", 10)
     pdf.cell(0, 6, _text(chart.get("title", "")), new_x="LMARGIN", new_y="NEXT")
     values = [float(bar.get("value", 0)) for bar in bars]
     scale = max(abs(v) for v in values) or 1
     track = pdf.epw - label_w - 28
     for i, (bar, value) in enumerate(zip(bars, values)):
         y = pdf.get_y()
-        pdf.set_font("Helvetica", size=9)
+        pdf.set_font(FONT, size=9)
         pdf.set_xy(pdf.l_margin, y)
         pdf.cell(label_w, row_h - 1, _text(bar.get("label", "")))
         pdf.set_fill_color(226, 232, 240)
@@ -123,13 +121,14 @@ def _chart(pdf: FPDF, chart: dict) -> None:
 def render_pdf(report: dict, images: list[tuple[str, str, bytes]]) -> bytes:
     """Build the PDF for a saved report and its images [(name, mime, bytes)]."""
     pdf = _Report(format="A4")
+    _setup_fonts(pdf)
     pdf.set_auto_page_break(auto=True, margin=16)
     pdf.set_title(_text(f"SatQuery report - {report.get('module', '')}"))
     pdf.set_author("SatQuery AI")
     pdf.add_page()
-    pdf.set_font("Helvetica", "B", 18)
+    pdf.set_font(FONT, "B", 18)
     pdf.set_text_color(*INK)
-    pdf.cell(0, 10, "SatQuery AI - Analysis report", new_x="LMARGIN", new_y="NEXT")
+    pdf.cell(0, 10, "SatQuery AI – Analysis report", new_x="LMARGIN", new_y="NEXT")
     pdf.set_draw_color(*BLUE)
     pdf.set_line_width(0.6)
     pdf.line(pdf.l_margin, pdf.get_y(), pdf.l_margin + pdf.epw, pdf.get_y())
@@ -139,10 +138,10 @@ def render_pdf(report: dict, images: list[tuple[str, str, bytes]]) -> bytes:
     _field(pdf, "Date", _date(report.get("created_at", "")))
     _field(pdf, "Area", report.get("area", ""))
     _heading(pdf, "Answer")
-    pdf.set_font("Helvetica", size=11)
+    pdf.set_font(FONT, size=11)
     pdf.multi_cell(0, 6, _text(report.get("answer", "")), new_x="LMARGIN", new_y="NEXT")
     for line in report.get("details", []):
-        pdf.set_font("Helvetica", size=9)
+        pdf.set_font(FONT, size=9)
         pdf.set_text_color(*MUTED)
         pdf.multi_cell(0, 5, _text(line), new_x="LMARGIN", new_y="NEXT")
     pdf.set_text_color(*INK)
@@ -156,11 +155,11 @@ def render_pdf(report: dict, images: list[tuple[str, str, bytes]]) -> bytes:
             _chart(pdf, chart)
     if report.get("limitations"):
         _heading(pdf, "Limitations")
-        pdf.set_font("Helvetica", size=9)
+        pdf.set_font(FONT, size=9)
         for line in report["limitations"]:
             pdf.multi_cell(0, 5, _text(f"- {line}"), new_x="LMARGIN", new_y="NEXT")
     _heading(pdf, "Data sources")
-    pdf.set_font("Helvetica", size=9)
+    pdf.set_font(FONT, size=9)
     for line in report.get("credits") or ["SatQuery AI"]:
         pdf.multi_cell(0, 5, _text(line), new_x="LMARGIN", new_y="NEXT")
     return bytes(pdf.output())

@@ -24,6 +24,24 @@ import { plainLimitations } from '@/lib/plain-text';
 import { isHighlightIndex } from '@/lib/questions';
 
 const INDEX_NAMES = { ndvi: 'Vegetation', ndwi: 'Surface water', ndbi: 'Built-up', mndwi: 'Open water', ndmi: 'Leaf moisture', bsi: 'Bare soil' } as const;
+// Colour key for the highlight pictures (matches the Copernicus evalscripts in backend/app/cdse.py).
+const HIGHLIGHT_KEY: Record<'ndvi' | 'ndwi' | 'ndbi', { from: string; to: string; label: string }> = {
+  ndvi: { from: '#59bf1f', to: '#00ff00', label: 'Vegetation (NDVI above 0.3): light to bright green = more plants' },
+  ndwi: { from: '#0d73d9', to: '#00ccff', label: 'Water (NDWI above 0.2): darker to brighter blue = clearer water' },
+  ndbi: { from: '#eb8519', to: '#ff4200', label: 'Built-up signal (NDBI above 0.1): orange to red-orange = stronger. Bare sand can also show here' },
+};
+
+export function HighlightLegend({ index }: { index: string }) {
+  const key = HIGHLIGHT_KEY[index as keyof typeof HIGHLIGHT_KEY];
+  if (!key) return null;
+  return (
+    <ul className="highlight-legend" aria-label="Colour key">
+      <li><i style={{ background: `linear-gradient(90deg, ${key.from}, ${key.to})` }} /> {key.label}</li>
+      <li><i className="highlight-legend-dim" /> Dimmed natural colour: everything else</li>
+    </ul>
+  );
+}
+
 const INDEX_COLORS: Record<keyof typeof INDEX_NAMES, string> = { ndvi: '#10b981', ndwi: '#0ea5e9', ndbi: '#f97316', mndwi: '#0284c7', ndmi: '#65a30d', bsi: '#b45309' };
 
 export function EvidenceImage({ src, alt, slot }: { src?: string; alt: string; slot?: 'image' | 'before' | 'after' | 'evidence' | 'beforeEvidence' | 'afterEvidence' }) {
@@ -597,6 +615,7 @@ export default function EvidencePanel({
                   alt={`${signal} highlight, ${period}`}
                 />
                 <div className="image-caption">{period.toUpperCase()} · {signal.toUpperCase()} HIGHLIGHT</div>
+                <HighlightLegend index={changeAnalysis.index} />
               </div>
             );
           })}
@@ -627,6 +646,7 @@ export default function EvidencePanel({
               <div className="image-caption">
                 {INDEX_NAMES[analysis.statistics.index].toUpperCase()} HIGHLIGHT
               </div>
+              <HighlightLegend index={analysis.statistics.index} />
             </div>
           )}
         </div>

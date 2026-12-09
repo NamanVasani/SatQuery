@@ -288,6 +288,42 @@ function useWorkspaceState() {
   const infrastructureAfter = infrastructureHistory?.records.find(
     (record) => record.year === new Date(changeAnalysis?.after_scene.datetime ?? "").getUTCFullYear(),
   );
+  // Anything not in the built-in list (lakes, farms, villages, any city, or "lat, lon") is looked up
+  // worldwide through OpenStreetMap Nominatim by the SatQuery server.
+  async function searchWorld(text: string) {
+    setLocationError("Searching the world map…");
+    try {
+      const response = await apiFetch(`${API_URL}/api/places/search?q=${encodeURIComponent(text)}`);
+      const payload = (await response.json()) as { places?: unknown[]; detail?: unknown };
+      if (!response.ok) throw new Error(apiError(payload, "The world place search did not answer. Try again."));
+      const found = (payload?.places ?? [])[0] as
+        | { label: string; bbox: BBox; center: [number, number]; trimmed: boolean }
+        | undefined;
+      if (!found) {
+        setLocationError(`No place called "${text}" was found. Check the spelling, or type coordinates like 23.03, 72.58.`);
+        return;
+      }
+      if (pathname === "/") approveMapAccess();
+      const [west, south, east, north] = found.bbox;
+      const span = Math.max(east - west, north - south);
+      setShowGlobe(false);
+      setLocationError(
+        found.trimmed ? `${found.label} is larger than the 2° (~220 km) processing limit, so a box at its centre is used.` : "",
+      );
+      setPlace(found.label.split(",").slice(0, 2).join(",").trim());
+      setSavedMapView(null);
+      setCenter(found.center);
+      setMapZoom(span > 1 ? 8 : span > 0.3 ? 10 : 12);
+      setViewBounds(found.bbox);
+      setBbox(found.bbox);
+      setSelectedKind(null);
+      setSelectedOption(null);
+      setHasSelectedLocation(true);
+      setStatus("ready");
+    } catch (searchError) {
+      setLocationError(searchError instanceof Error ? searchError.message : "The world place search did not answer.");
+    }
+  }
   function resolvePlace(label: string, countryOnly = false) {
     if (status === "searching") return false;
     const normalized = label.trim().toLocaleLowerCase();
@@ -303,11 +339,11 @@ function useWorkspaceState() {
     }
     const selected = matches[0];
     if (!selected) {
-      setLocationError(
-        placeOptions.length
-          ? "Location not found. Choose a matching name from the list."
-          : "The location list is still loading. Please try again in a moment.",
-      );
+      if (countryOnly || label.trim().length < 2) {
+        setLocationError("Location not found. Choose a matching name from the list.");
+        return false;
+      }
+      void searchWorld(label.trim());
       return false;
     }
     if (pathname === "/") approveMapAccess();

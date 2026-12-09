@@ -19,6 +19,20 @@ from .config import Settings
 from .models import ImageRequest, ProcessingProvenance, Scene, SearchParams
 from .performance import count_processing_call, count_auth_retry
 
+# Plain-English messages for satellite sign-in problems (shown to users as-is).
+AUTH_NOT_CONFIGURED = (
+    "Satellite data is not set up yet: the Copernicus key is missing. An admin needs to add it to the "
+    "server settings."
+)
+AUTH_REJECTED = (
+    "Satellite service sign-in failed: Copernicus rejected SatQuery's key (it may have expired or been "
+    "deleted). An admin needs to create a new Copernicus key and update the server settings."
+)
+AUTH_UNAVAILABLE = (
+    "The Copernicus satellite sign-in service is not answering right now. Please try again in a few minutes."
+)
+AUTH_BAD_REPLY = "The Copernicus satellite sign-in service sent an unexpected reply. Please try again later."
+
 EVALSCRIPT = """//VERSION=3
 function setup(){return {input:[\"B04\",\"B03\",\"B02\",\"SCL\",\"dataMask\"],output:{bands:4,sampleType:\"AUTO\"}}}
 function evaluatePixel(s){let g=3.0;return [Math.min(1,Math.pow(Math.max(0,s.B04*g),0.85)),Math.min(1,Math.pow(Math.max(0,s.B03*g),0.85)),Math.min(1,Math.pow(Math.max(0,s.B02*g),0.85)),s.dataMask]}
@@ -243,7 +257,7 @@ class CDSEClient:
             if self._token and time.monotonic() < self._expires_at - 30:
                 return self._token
             if not self.settings.cdse_client_id or not self.settings.cdse_client_secret:
-                raise HTTPException(503, "CDSE credentials are not configured")
+                raise HTTPException(503, AUTH_NOT_CONFIGURED)
             for attempt in range(2):
                 try:
                     response = await client.post(
@@ -263,11 +277,11 @@ class CDSEClient:
                     if attempt == 0:
                         await asyncio.sleep(0.25)
                         continue
-                    raise HTTPException(
-                        502, "CDSE authentication service is temporarily unavailable"
-                    ) from exc
+                    raise HTTPException(502, AUTH_UNAVAILABLE) from exc
+            if response.status_code in (502, 503, 504):
+                raise HTTPException(502, AUTH_UNAVAILABLE)
             if response.is_error:
-                raise HTTPException(502, "CDSE authentication failed")
+                raise HTTPException(502, AUTH_REJECTED)
             try:
                 payload = response.json()
                 token = payload["access_token"]
@@ -280,7 +294,7 @@ class CDSEClient:
                 ):
                     raise ValueError("Invalid token or expiry")
             except (ValueError, KeyError, TypeError, AttributeError) as exc:
-                raise HTTPException(502, "CDSE authentication returned an invalid token response") from exc
+                raise HTTPException(502, AUTH_BAD_REPLY) from exc
             self._token = token
             self._expires_at = time.monotonic() + lifetime
             return self._token

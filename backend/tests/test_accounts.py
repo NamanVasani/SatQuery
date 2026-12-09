@@ -121,19 +121,17 @@ def test_reports_crud_and_pdf(auth_on):
 
 
 def test_pdf_contains_readable_report_text():
-    import re
-    import zlib
+    import io
+    from pypdf import PdfReader
     from app.report_pdf import render_pdf
 
     body = report(created_at="2026-12-08T10:00:00Z", answer="Water covers 4.2% → low — ok")
     images = [(name, *accounts.decode_image(url)) for name, url in body.pop("images").items()]
     pdf = render_pdf(body, images)
-    text = b"".join(
-        zlib.decompress(stream) for stream in re.findall(rb"stream\r?\n(.*?)\r?\nendstream", pdf, re.S)
-        if stream[:1] == b"x"
-    )
-    for expected in (b"Optical Analysis", b"Water covers 4.2% -> low - ok", b"Near Ahmedabad", b"Copernicus",
-                     b"08 Dec 2026", b"Limitations", b"Graphs"):
+    # Unicode fonts are embedded, so read the text back the way a PDF viewer does.
+    text = "\n".join(page.extract_text() for page in PdfReader(io.BytesIO(pdf)).pages)
+    for expected in ("Optical Analysis", "Water covers 4.2% → low — ok", "Near Ahmedabad", "Copernicus",
+                     "08 Dec 2026", "Limitations", "Graphs"):
         assert expected in text, expected
 
 
