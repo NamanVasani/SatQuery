@@ -94,10 +94,12 @@ export default function PlacePicker() {
           )}
         </label>
       )}
-      <div className="coordinate-box">
-        <span>BBOX · WGS84</span>
-        <code>{hasSelectedLocation ? bboxLabel : 'Choose a location'}</code>
-      </div>
+      {hasSelectedLocation && (
+        <div className="coordinate-box" title="Bounding box (WGS84: west, south, east, north)">
+          <span>Coordinates</span>
+          <code>{bboxLabel}</code>
+        </div>
+      )}
       {hasSelectedLocation && (
         <p className="area-description">
           <b>Analysed area:</b> {areaDescription.size}, centred {areaDescription.near || `at ${areaDescription.centre}`}.
