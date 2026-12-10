@@ -40,6 +40,8 @@ from .scene_reasons import check_dates, no_scene_reason
 from fastapi.exceptions import RequestValidationError
 from . import accounts, demo
 from .account_routes import MAX_REPORT_BYTES, router as account_router
+from .city_report import router as city_report_router
+from .nightlights import router as nightlights_router
 from .request_limits import UploadBodyLimit
 from .assistant import QuestionInterpreter, QuestionPlan, QuestionRequest
 from .cdse import CDSEClient
@@ -341,6 +343,8 @@ async def unexpected_error(request: Request, exc: Exception):
 
 
 app.include_router(account_router)
+app.include_router(nightlights_router)
+app.include_router(city_report_router)
 accounts.seed_admin_from_env()
 
 

@@ -36,6 +36,12 @@ class Settings(BaseSettings):
     # Optional first-run admin seed (local development only; never commit these values).
     satquery_admin_email: str = ""
     satquery_admin_password: Optional[SecretStr] = None
+    # Night lights (NASA Black Marble). A free NASA Earthdata download token; see docs/NIGHT_LIGHTS.md.
+    nasa_earthdata_token: Optional[SecretStr] = None
+    # NIGHTLIGHTS_SAMPLE=1 shows clearly labelled sample data instead of downloading from NASA.
+    nightlights_sample: bool = False
+    # Disk space for cached NASA tiles (gigabytes); oldest tiles are removed first.
+    nightlights_cache_gb: float = 4.0
     model_config = SettingsConfigDict(env_file=(".env", "API_KEY.env"), extra="ignore")
 
     @field_validator("ollama_url")
