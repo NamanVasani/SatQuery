@@ -470,12 +470,18 @@ def _with_backup(value: dict) -> dict:
     ):
         return value
     label = providers.PROVIDER_LABELS[settings["force"] or backups[0]]
+    reason = value.get("message", "")
+    if value.get("state") == "quota":
+        reason = (
+            "The free Copernicus processing allowance is used up; it renews on "
+            f"{cdse_messages.quota_reset_date()}."
+        )
     # ok stays False (Copernicus itself is not working); backup_active tells the page analyses still run.
     return {
         **value,
         "backup_active": True,
         "backup_provider": label,
-        "message": f"{value.get('message', '')} Analyses still work: SatQuery automatically uses the free backup "
+        "message": f"{reason} Analyses still work: SatQuery automatically uses the free backup "
         f"provider {label} for the same Copernicus Sentinel-1/Sentinel-2 data.",
     }
 

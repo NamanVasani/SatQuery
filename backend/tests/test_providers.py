@@ -217,3 +217,24 @@ def test_settings_validation(monkeypatch):
         providers.save_settings(["copernicus", "copernicus", "planetary"], None)
     with pytest.raises(HTTPException):
         providers.save_settings(list(providers.PROVIDERS), "nasa")
+
+
+def test_status_says_backup_keeps_analyses_working(monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from app import key_store, main
+
+    class SignInOK:
+        async def token(self, http):
+            return "token"
+
+    main.app.dependency_overrides[main.service] = lambda: SignInOK()
+    main._satellite_status.clear()
+    try:
+        key_store.record_processing(False, "quota")
+        body = TestClient(main.app).get("/api/satellite/status").json()
+    finally:
+        main.app.dependency_overrides.pop(main.service, None)
+        main._satellite_status.clear()
+    assert body["state"] == "quota" and body["backup_active"] is True
+    assert "Analyses still work" in body["message"] and "Microsoft Planetary Computer" in body["message"]
