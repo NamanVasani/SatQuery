@@ -3078,3 +3078,14 @@ html, body { font-size: 16px; line-height: 1.5; }
 .image-failure { color: #e8eef7; text-align: center; font-size: 16px; line-height: 1.5; gap: 12px; }
 .image-failure button { color: #9cc2ff; text-decoration: underline; min-height: 44px; }
 .run-timer { margin-left: 8px; font-weight: 500; opacity: .9; }
+
+/* Deep-zoom result viewer (components/zoom-map.tsx) */
+.zoom-map { display: grid; gap: 8px; }
+.zoom-map-controls { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; font-size: 13px; }
+.zoom-map-controls label { display: inline-flex; gap: 6px; align-items: center; }
+.zoom-map-canvas { height: 70vh; width: 100%; background: #090d16; }
+/* Keep satellite pixels as sharp squares when zoomed past native resolution (no blur). */
+.zoom-map-image { image-rendering: pixelated; }
+.provider-order { display: grid; gap: 6px; padding-left: 20px; margin: 8px 0; }
+.provider-order li span { display: inline-block; min-width: 300px; }
+.provider-order button { margin-left: 8px; }

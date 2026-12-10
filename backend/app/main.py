@@ -54,6 +54,8 @@ from .watch_routes import router as watch_router
 from . import watch
 from .assistant import QuestionInterpreter, QuestionPlan, QuestionRequest
 from .cdse import CDSEClient
+from . import providers
+from .providers import ProviderClient
 from .config import Settings, get_settings
 from .farm_flood_routes import router as farm_flood_router
 from .infrastructure import InfrastructureClient
@@ -359,9 +361,9 @@ accounts.seed_admin_from_env()
 
 
 async def service(config: Settings = Depends(get_settings)) -> CDSEClient:
-    """Return the shared Copernicus client."""
+    """Return the shared satellite client (Copernicus with automatic backup providers)."""
     if not hasattr(app.state, "cdse"):
-        app.state.cdse = CDSEClient(config)
+        app.state.cdse = ProviderClient(config)
     return app.state.cdse
 
 
@@ -451,7 +453,55 @@ async def satellite_status(client: CDSEClient = Depends(service)):
             "state": "quota",
             "message": cdse_messages.QUOTA_USED.format(reset=cdse_messages.quota_reset_date()),
         }
+    value = await run_in_threadpool(_with_backup, value)
     return await run_in_threadpool(_key_details, value)
+
+
+def _with_backup(value: dict) -> dict:
+    """When Copernicus cannot process, analyses still run through the backup providers: say so."""
+    settings = providers.read_settings()
+    backups = [p for p in settings["order"] if p != providers.COPERNICUS]
+    value = {**value, "provider_order": settings["order"], "provider_forced": settings["force"]}
+    if (
+        value.get("ok")
+        or settings["force"] == providers.COPERNICUS
+        or not backups
+        or value.get("state") == "demo"
+    ):
+        return value
+    label = providers.PROVIDER_LABELS[settings["force"] or backups[0]]
+    # ok stays False (Copernicus itself is not working); backup_active tells the page analyses still run.
+    return {
+        **value,
+        "backup_active": True,
+        "backup_provider": label,
+        "message": f"{value.get('message', '')} Analyses still work: SatQuery automatically uses the free backup "
+        f"provider {label} for the same Copernicus Sentinel-1/Sentinel-2 data.",
+    }
+
+
+class ProviderSettings(BaseModel):
+    """Admin: order in which imagery providers are tried, and an optional forced provider."""
+
+    order: list[str]
+    force: Optional[str] = None
+
+
+@app.get("/api/admin/imagery-providers")
+async def admin_providers(request: Request):
+    """Admin: current provider order / forced provider, with names."""
+    admin_only(request)
+    settings = await run_in_threadpool(providers.read_settings)
+    return {**settings, "labels": providers.PROVIDER_LABELS}
+
+
+@app.put("/api/admin/imagery-providers")
+async def admin_providers_update(update: ProviderSettings, request: Request):
+    """Admin: choose the provider order or force one provider."""
+    admin_only(request)
+    await run_in_threadpool(providers.save_settings, update.order, update.force)
+    _satellite_status.clear()
+    return await admin_providers(request)
 
 
 class KeyUpdate(BaseModel):
@@ -609,7 +659,7 @@ async def image(request: ImageRequest, client: CDSEClient = Depends(service)):
         )
     if scene is None:
         await no_scene(client, request)
-    data, provenance = await client.image(request, scene)
+    data, provenance = await client.image(request, scene, **({"native": True} if request.native else {}))
     return Response(
         data,
         media_type="image/png",
@@ -1095,7 +1145,7 @@ async def sar_image(request: ImageRequest, client: CDSEClient = Depends(service)
         )
     if scene is None:
         await no_scene(client, request, "sentinel-1")
-    data, provenance = await client.sar_image(request, scene)
+    data, provenance = await client.sar_image(request, scene, **({"native": True} if request.native else {}))
     return Response(
         data,
         media_type="image/png",

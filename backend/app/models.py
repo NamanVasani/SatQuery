@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from datetime import date, datetime
-from typing import Literal, Optional
+from typing import Literal, Optional, Union
 from pydantic import AwareDatetime, BaseModel, Field, model_validator
 
 
@@ -63,7 +63,8 @@ class Scene(BaseModel):
 class ProcessingSource(BaseModel):
     """A source scene that contributed to a processed raster."""
 
-    id: int
+    # Sentinel Hub tile ids are numbers; backup providers use STAC item ids (text).
+    id: Union[int, str]
     datetime: datetime
     data_path: str = Field(min_length=1, max_length=2048)
     cloud_cover: Optional[float] = Field(default=None, ge=0, le=100)
@@ -79,6 +80,10 @@ class ProcessingProvenance(BaseModel):
     sources: list[ProcessingSource]
     raster_sha256: str = Field(pattern="^[a-f0-9]{64}$")
     description: str = "Contributing tiles selected per valid pixel; catalogue scene is a search reference."
+    # Which imagery provider delivered the raster (see providers.py) and the attribution to show.
+    provider: str = "copernicus"
+    provider_label: str = "Copernicus Data Space (Sentinel Hub)"
+    attribution: Optional[str] = None
 
 
 class ImageRequest(SearchParams):
@@ -88,6 +93,8 @@ class ImageRequest(SearchParams):
     height: int = Field(default=512)
     scene_id: Optional[str] = None
     render: Literal["true_color", "ndvi", "ndwi", "ndbi"] = "true_color"
+    # Pictures only: render at native 10 m resolution (up to 4096 px a side) from the COG archives.
+    native: bool = False
 
     @model_validator(mode="after")
     def validate_size(self):

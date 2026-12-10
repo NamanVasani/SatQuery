@@ -30,6 +30,9 @@ type ProcessingProvenance = {
   sources: Array<{ id: number; datetime: string; data_path: string }>;
   raster_sha256: string;
   description: string;
+  provider?: string;
+  provider_label?: string;
+  attribution?: string;
 };
 function imageProvenance(response: Response): ProcessingProvenance {
   const header = response.headers.get("X-SatQuery-Provenance");
@@ -518,7 +521,8 @@ function useWorkspaceState() {
         // Not cancelled when a new run starts: a late image still completes this run's report.
         const response = await apiFetch(`${API_URL}${endpoint}`, {
           method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(body),
+          // native: sharp 10 m pictures (up to 4096 px) for the deep-zoom viewer when the COG archives answer.
+          body: JSON.stringify({ ...(body as object), native: true }),
           // The server may wait up to 150 s for Copernicus to build a large picture.
           signal: AbortSignal.timeout(180_000),
         });
@@ -1100,7 +1104,7 @@ function useWorkspaceState() {
       answer = analysis.answer;
       details = [`Satellite image date: ${analysis.scene.datetime.slice(0, 10)} · cloud ${analysis.scene.cloud_cover.toFixed(1)}%`, `Data quality ${(analysis.confidence * 100).toFixed(0)}% · clear pixels ${(analysis.statistics.valid_fraction * 100).toFixed(1)}%`];
       limitations = plainLimitations(analysis.limitations);
-      credits = [COPERNICUS("Sentinel-2", year(analysis.scene.datetime))];
+      credits = [COPERNICUS("Sentinel-2", year(analysis.scene.datetime), analysis.provenance?.provider_label)];
       charts = [
         { title: `${label} coverage`, unit: "%", bars: [{ label, value: round(analysis.statistics.target_fraction * 100) }, { label: "Other", value: round((1 - analysis.statistics.target_fraction) * 100) }] },
         { title: `${label} index values`, unit: "", bars: [{ label: "Low (10%)", value: analysis.statistics.p10 }, { label: "Middle", value: analysis.statistics.median }, { label: "High (90%)", value: analysis.statistics.p90 }] },
@@ -1113,7 +1117,7 @@ function useWorkspaceState() {
       answer = changeAnalysis.answer;
       details = [`Compared ${before} with ${after} · data quality ${(changeAnalysis.confidence * 100).toFixed(0)}%`];
       limitations = plainLimitations(changeAnalysis.limitations);
-      credits = [COPERNICUS("Sentinel-2", `${before}, ${after}`), ...(infrastructureHistory ? [OSM] : [])];
+      credits = [COPERNICUS("Sentinel-2", `${before}, ${after}`, changeAnalysis.after_provenance?.provider_label), ...(infrastructureHistory ? [OSM] : [])];
       charts = [
         { title: "Changed area", unit: " km²", bars: [{ label: "Gain", value: round(changeAnalysis.estimated_gain_km2) }, { label: "Loss", value: round(changeAnalysis.estimated_loss_km2) }] },
         { title: `Average ${label.toLowerCase()} index`, unit: "", bars: [{ label: before, value: changeAnalysis.mean_before }, { label: after, value: changeAnalysis.mean_after }] },
@@ -1128,7 +1132,7 @@ function useWorkspaceState() {
           : `Radar image date: ${sarAnalysis.scene.datetime.slice(0, 10)} · clear pixels ${(stats.valid_fraction * 100).toFixed(1)}%`,
       ];
       limitations = plainLimitations(sarAnalysis.limitations);
-      credits = [COPERNICUS("Sentinel-1", year(sarAnalysis.scene.datetime))];
+      credits = [COPERNICUS("Sentinel-1", year(sarAnalysis.scene.datetime), sarAnalysis.provenance?.provider_label)];
       charts = [...(stats.target_label && stats.target_fraction != null ? [{ title: stats.target_label, unit: "%", bars: [
         { label: stats.target_label, value: round(stats.target_fraction * 100) },
         { label: "Other", value: round((1 - stats.target_fraction) * 100) },
@@ -1141,7 +1145,7 @@ function useWorkspaceState() {
     } else if (landcoverAnalysis) {
       answer = landcoverAnalysis.answer;
       limitations = plainLimitations(landcoverAnalysis.limitations);
-      credits = uploaded ? ["Image: your uploaded file."] : [COPERNICUS("Sentinel-2", year(landcoverAnalysis.scene?.datetime))];
+      credits = uploaded ? ["Image: your uploaded file."] : [COPERNICUS("Sentinel-2", year(landcoverAnalysis.scene?.datetime), landcoverAnalysis.provenance?.provider_label)];
       charts = [{ title: "Land-cover share", unit: "%", bars: landcoverAnalysis.classes.map((item) => ({ label: item.label.replace(/_/g, " "), value: round(item.fraction * 100) })) }];
       Object.assign(slotNames, { image: "Source image", evidence: "Land-cover classes" });
     } else return null;

@@ -23,10 +23,14 @@ export default function ModuleShell({ children }: { children: ReactNode }) {
     if (!signedIn) return;
     let active = true;
     apiFetch(`${API_URL}/api/satellite/status`)
-      .then((response) => (response.ok ? (response.json() as Promise<{ ok?: boolean; message?: unknown; warning?: unknown }>) : null))
+      .then((response) => (response.ok ? (response.json() as Promise<{ ok?: boolean; message?: unknown; warning?: unknown; backup_active?: boolean }>) : null))
       .then((body) => {
         if (!active || !body) return;
-        if (body.ok === false && typeof body.message === "string") setServiceProblem(body.message);
+        if (body.ok === false && typeof body.message === "string") {
+          // Copernicus is out but the backup provider keeps analyses working: a notice, not an error.
+          setServiceWarningOnly(Boolean(body.backup_active));
+          setServiceProblem(body.message);
+        }
         else if (typeof body.warning === "string") {
           setServiceWarningOnly(true);
           setServiceProblem(body.warning);
