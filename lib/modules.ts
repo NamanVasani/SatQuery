@@ -1,4 +1,4 @@
-import { Bot, FileDown, Layers3, Radio, Satellite, ScanSearch, Upload } from "lucide-react";
+import { Bot, CloudRain, FileDown, Earth, Layers3, Radio, Satellite, ScanSearch, Upload } from "lucide-react";
 
 export const MODULES = [
   {
@@ -6,6 +6,18 @@ export const MODULES = [
     title: "AI Query",
     description: "Ask a question in your own words and get the answer.",
     icon: Bot,
+  },
+  {
+    href: "/planet",
+    title: "Ask the Earth",
+    description: "One question about many places, e.g. which big city lost the most greenery.",
+    icon: Earth,
+  },
+  {
+    href: "/monsoon",
+    title: "Monsoon floods",
+    description: "Weekly radar flood check of flood-prone Indian districts (June to September).",
+    icon: CloudRain,
   },
   {
     href: "/analysis",

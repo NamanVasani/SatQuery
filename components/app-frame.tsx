@@ -2,7 +2,7 @@
 import type { ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { Satellite } from "lucide-react";
-import { PUBLIC_PAGES, useAuth } from "@/components/auth-provider";
+import { OPEN_PAGES, PUBLIC_PAGES, useAuth } from "@/components/auth-provider";
 import { SatQueryProvider } from "@/components/satquery-provider";
 import ModuleShell from "@/components/module-shell";
 
@@ -40,6 +40,8 @@ export default function AppFrame({ children }: { children: ReactNode }) {
         </section>
       </Centered>
     );
+  if (OPEN_PAGES.includes(pathname) && !checking && !user)
+    return <main className="open-page">{children}</main>;
   if (checking || !user)
     return (
       <Centered>
