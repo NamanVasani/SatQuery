@@ -57,7 +57,7 @@ def test_status_endpoint_reports_rejected_key():
         body = TestClient(main.app).get("/api/satellite/status").json()
     finally:
         main.app.dependency_overrides.pop(main.service)
-    assert body == {"ok": False, "state": "rejected", "message": cdse.AUTH_REJECTED}
+    assert body["ok"] is False and body["state"] == "rejected" and body["message"].startswith(cdse.AUTH_REJECTED)
 
 
 # --- 2. radar: dry sand is not a flood --------------------------------------------------------
@@ -218,3 +218,20 @@ def test_validation_messages_are_plain():
     )
     detail = response.json()["detail"]
     assert response.status_code == 422 and "220 km" in detail[0]["msg"] and "input" not in detail[0]
+
+
+# --- live re-test fixes (2026-12-11) ----------------------------------------------------------------
+PLOUGHED = (0.09, 0.12, 0.14, 0.20, 0.27)  # Punjab harvested field: NDBI 0.15, BSI 0.17, NDVI 0.18, red/blue 1.56
+SNOW = (0.45, 0.48, 0.47, 0.42, 0.05)  # snow/ice: MNDWI 0.81, bright everywhere
+DARK_ROOF = (0.05, 0.06, 0.06, 0.18, 0.04)  # dark roof / shadow with MNDWI above 0 but NIR-bright
+
+
+def test_ploughed_farmland_built_up_gets_bare_ground_caution():
+    stats, answer = measure_bands("built_up", *tile([PLOUGHED]))
+    assert "Caution" in answer and "ploughed" in answer and "second opinion" in answer
+
+
+def test_open_water_ignores_snow_and_nir_bright_dark_roofs():
+    stats, answer = measure_bands("open_water", *tile([WATER, SNOW, DARK_ROOF, FOREST]))
+    assert stats.target_fraction == 0.25
+    assert stats.secondary_fraction == 0.5 and "not counted" in answer

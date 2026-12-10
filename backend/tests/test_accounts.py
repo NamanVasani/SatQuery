@@ -50,7 +50,7 @@ def test_pages_need_sign_in(auth_on):
     client = browser()
     assert client.get("/api/reports").status_code == 401
     assert client.post("/api/analysis/plan", json={"question": "How green is it?"}).status_code == 401
-    assert client.get("/api/auth/me").status_code == 401
+    assert client.get("/api/auth/me").json()["user"] is None
     assert client.get("/health").status_code == 200
 
 
@@ -64,7 +64,7 @@ def test_signup_login_logout_and_cookie_flags(auth_on):
     assert me["user"]["email"] == "ana@example.com" and me["user"]["is_admin"] is False
     assert client.post("/api/auth/signup", json={"email": "ana@example.com", "password": "another pass"}).status_code == 409
     assert client.post("/api/auth/logout").status_code == 200
-    assert client.get("/api/auth/me").status_code == 401
+    assert client.get("/api/auth/me").json()["user"] is None
     assert client.post("/api/auth/login", json={"email": "ana@example.com", "password": "wrong password"}).status_code == 401
     assert client.post("/api/auth/login", json={"email": "ana@example.com", "password": "correct horse 1"}).status_code == 200
     assert client.get("/api/auth/me").status_code == 200

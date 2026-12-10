@@ -16,18 +16,27 @@ export default function ModuleShell({ children }: { children: ReactNode }) {
   const { user, demo: demoMode, signOut } = useAuth();
   // Tell people up front when the Copernicus key is broken, instead of failing every analysis.
   const [serviceProblem, setServiceProblem] = useState("");
+  const [serviceWarningOnly, setServiceWarningOnly] = useState(false);
+  const signedIn = Boolean(user);
   useEffect(() => {
+    // Only once signed in: before that the API answers "Please sign in" (a console error for nothing).
+    if (!signedIn) return;
     let active = true;
     apiFetch(`${API_URL}/api/satellite/status`)
-      .then((response) => (response.ok ? (response.json() as Promise<{ ok?: boolean; message?: unknown }>) : null))
+      .then((response) => (response.ok ? (response.json() as Promise<{ ok?: boolean; message?: unknown; warning?: unknown }>) : null))
       .then((body) => {
-        if (active && body && body.ok === false && typeof body.message === "string") setServiceProblem(body.message);
+        if (!active || !body) return;
+        if (body.ok === false && typeof body.message === "string") setServiceProblem(body.message);
+        else if (typeof body.warning === "string") {
+          setServiceWarningOnly(true);
+          setServiceProblem(body.warning);
+        }
       })
       .catch(() => undefined);
     return () => {
       active = false;
     };
-  }, []);
+  }, [signedIn]);
   return (
     <div className="modules-app">
       <header className="topbar">
@@ -71,7 +80,11 @@ export default function ModuleShell({ children }: { children: ReactNode }) {
             <summary>
               <AlertTriangle size={18} aria-hidden="true" />
               <span>
-                <b>Satellite analyses are paused.</b> Saved reports, uploads and the map still work.
+                {serviceWarningOnly ? (
+                  <><b>Satellite key reminder.</b> Everything works today.</>
+                ) : (
+                  <><b>Satellite analyses are paused.</b> Saved reports, uploads and the map still work.</>
+                )}
               </span>
               <span className="service-banner-toggle">Details</span>
             </summary>

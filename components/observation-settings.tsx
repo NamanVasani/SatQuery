@@ -20,7 +20,14 @@ export default function ObservationSettings({ mode }: { mode: AnalysisMode }) {
     setCloud,
     resolution,
     setResolution,
+    bbox,
   } = useSatQuery();
+  // Ground size of one picture pixel. Sentinel-2's sharpest detail is 10 m, so a big box
+  // in a small picture looks blurry however good the satellite is.
+  const [west, south, east] = bbox;
+  const widthM = Math.abs(east - west) * 111320 * Math.cos((((south + bbox[3]) / 2) * Math.PI) / 180);
+  const metresPerPixel = (size: number) => Math.max(1, Math.round(widthM / size));
+  const detail = metresPerPixel(Number(resolution) || 512);
   return (
     <fieldset
       className="observation-settings"
@@ -126,6 +133,8 @@ export default function ObservationSettings({ mode }: { mode: AnalysisMode }) {
             {['512', '1024'].map((s) => (
               <button
                 key={s}
+                type="button"
+                aria-pressed={resolution === s}
                 className={resolution === s ? 'active' : ''}
                 onClick={() => setResolution(s)}
               >
@@ -133,6 +142,14 @@ export default function ObservationSettings({ mode }: { mode: AnalysisMode }) {
               </button>
             ))}
           </div>
+          <p className="detail-hint" aria-live="polite">
+            About {detail} m per pixel
+            {detail <= 10
+              ? ' (as sharp as Sentinel-2 gets, 10 m).'
+              : resolution === '512' && metresPerPixel(1024) < detail
+                ? ` · 1024 gives about ${metresPerPixel(1024)} m. For more detail, choose 1024 or draw a smaller box.`
+                : ' · For more detail, draw a smaller box (Sentinel-2 can show 10 m).'}
+          </p>
         </div>
       )}
     </fieldset>

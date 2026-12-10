@@ -72,7 +72,7 @@ export function EvidenceImage({ src, alt, slot }: { src?: string; alt: string; s
       </button>
       <DialogContent className="image-lightbox">
         <DialogTitle>{alt}</DialogTitle>
-        <DialogDescription>Drag to move the picture. Zoom in to look closer.</DialogDescription>
+        <DialogDescription>Drag to move the picture. Zoom in (buttons or mouse wheel) to look closer.</DialogDescription>
         <div className="lightbox-controls">
           <button type="button" onClick={() => setZoom(value => Math.max(1, value - 0.5))} disabled={zoom <= 1}>Zoom out</button>
           <span aria-live="polite">{Math.round(zoom * 100)}%</span>
@@ -93,8 +93,10 @@ export function EvidenceImage({ src, alt, slot }: { src?: string; alt: string; s
             setPan(value => ({ x: value.x + dx, y: value.y + dy }));
             drag.current = { x: event.clientX, y: event.clientY };
           }}
+          onWheel={event => { setZoom(value => Math.min(8, Math.max(1, value + (event.deltaY < 0 ? 0.5 : -0.5)))); }}
           onPointerUp={() => { drag.current = null; }} onPointerCancel={() => { drag.current = null; }}>
           <Image src={src} alt={alt} width={1024} height={1024} unoptimized draggable={false}
+            className={zoom >= 2 ? 'crisp' : undefined}
             style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})` }} />
         </button>
       </DialogContent>
@@ -631,12 +633,28 @@ export default function EvidencePanel({
         </div>
         </>
       ) : sarAnalysis ? (
-        <div className="result-image">
-          <EvidenceImage
-            key={imageUrl} src={imageUrl} slot="image"
-            alt="Sentinel-1 radar image"
-          />
-          <div className="image-caption">RADAR IMAGE</div>
+        <div className={sarAnalysis.map_png ? "comparison-images" : undefined}>
+          <div className="result-image">
+            <EvidenceImage
+              key={imageUrl} src={imageUrl} slot="image"
+              alt="Sentinel-1 radar image"
+            />
+            <div className="image-caption">RADAR IMAGE{sarAnalysis.scene ? ` · ${sarAnalysis.scene.datetime.slice(0, 10)}` : ''}</div>
+          </div>
+          {sarAnalysis.map_png && (
+            <div className="result-image">
+              <EvidenceImage key={evidenceImageUrl} src={evidenceImageUrl} slot="evidence" alt="Radar findings map" />
+              <div className="image-caption">
+                {sarAnalysis.before_scene ? `CHANGE ${sarAnalysis.before_scene.datetime.slice(0, 10)} → ${sarAnalysis.scene.datetime.slice(0, 10)}` : 'RADAR FINDINGS'}
+              </div>
+              <ul className="highlight-legend" aria-label="Colour key">
+                {(sarAnalysis.map_legend ?? []).map((item) => (
+                  <li key={item.label}><i style={{ background: item.color }} /> {item.label}</li>
+                ))}
+                <li><i className="highlight-legend-dim" /> Grey: radar picture (brighter = rougher surface)</li>
+              </ul>
+            </div>
+          )}
         </div>
       ) : analysis ? (
         <div className="comparison-images">
