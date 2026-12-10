@@ -2941,3 +2941,32 @@ html, body { font-size: 16px; line-height: 1.5; }
 .auth-card > .module-note { margin-top: 16px; font-size: 15.5px; }
 .auth-brand .brand-mark { width: 44px; height: 44px; }
 @media (max-width: 760px) { .auth-card { padding: 24px 20px; } }
+
+.detail-hint { margin-top: 8px; font-size: 14px; line-height: 1.45; color: #475d78; }
+/* Zoomed satellite pixels: show them crisp instead of smeared. */
+.lightbox-viewport img.crisp { image-rendering: pixelated; }
+
+.key-card { margin-bottom: 24px; }
+.key-card h2 { font-size: 20px; margin: 0 0 12px; color: #203c5e; }
+.key-facts { display: grid; gap: 6px; margin: 0 0 12px; font-size: 16px; }
+.key-facts div { display: grid; grid-template-columns: 140px 1fr; gap: 12px; }
+.key-facts dt { color: #61758f; }
+.key-facts dd { margin: 0; overflow-wrap: anywhere; }
+.key-ok { color: #157347; }
+.key-bad { color: #b42318; }
+.key-help { margin: 12px 0; font-size: 16px; }
+.key-help summary { cursor: pointer; color: #246bfe; min-height: 44px; display: flex; align-items: center; }
+.key-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; align-items: end; }
+.key-form label { display: grid; gap: 6px; font-size: 16px; }
+.key-form input { min-height: 44px; padding: 8px 10px; border: 1px solid #c7d4e5; border-radius: 6px; font-size: 16px; background: #fff; }
+.key-actions { display: flex; flex-wrap: wrap; gap: 10px; grid-column: 1 / -1; }
+.key-actions button { min-height: 44px; padding: 0 16px; border-radius: 6px; border: 1px solid #246bfe; font-size: 16px; font-weight: 700; background: #fff; color: #246bfe; }
+.key-actions button[type="submit"] { background: #246bfe; color: #fff; }
+.key-notice { display: block; }
+.key-small, .key-notice { grid-column: 1 / -1; font-size: 15px; color: #475d78; margin: 0; }
+.key-notice { color: #157347; }
+@media (max-width: 600px) { .key-facts div { grid-template-columns: 1fr; gap: 0; } }
+/* Image errors sit on the dark picture frame: keep the text readable. */
+.image-failure { color: #e8eef7; text-align: center; font-size: 16px; line-height: 1.5; gap: 12px; }
+.image-failure button { color: #9cc2ff; text-decoration: underline; min-height: 44px; }
+.run-timer { margin-left: 8px; font-weight: 500; opacity: .9; }

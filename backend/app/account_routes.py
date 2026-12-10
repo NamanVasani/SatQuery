@@ -160,7 +160,7 @@ async def logout(request: Request):
 
 @router.get("/api/auth/me")
 async def me(request: Request):
-    """Who is signed in (401 if nobody). Demo mode always answers with the demo guest."""
+    """Who is signed in ({"user": null} when nobody, so signed-out pages log no error). Demo mode: the demo guest."""
     settings = get_settings()
     if settings.satquery_demo or not settings.auth_required:
         return {
@@ -168,7 +168,9 @@ async def me(request: Request):
             "csrf_token": "",
             "demo": settings.satquery_demo,
         }
-    user = current_user(request)
+    user = getattr(request.state, "user", None)
+    if not user:
+        return {"user": None, "csrf_token": "", "demo": False}
     return {"user": user, "csrf_token": request.state.csrf, "demo": False}
 
 

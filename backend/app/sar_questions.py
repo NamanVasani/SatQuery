@@ -23,6 +23,9 @@ from typing import Literal
 import numpy as np
 from fastapi import HTTPException
 
+from .sar_change import LABELS as CHANGE_LABELS
+from .sar_change import LIMITATIONS as CHANGE_LIMITATIONS
+
 LOW_VV_DB = -17.0
 STRONG_VV_DB = -8.0
 OPEN_WATER_VH_DB = -24.0
@@ -30,14 +33,33 @@ VEGETATION_VH_DB = (-18.0, -12.0)
 VEGETATION_VV_MAX_DB = -6.0
 VERY_BRIGHT_VV_DB = -3.0
 
-SarTarget = Literal["surface_water", "open_water", "vegetation", "rough_surface"]
+SarTarget = Literal[
+    "surface_water",
+    "open_water",
+    "vegetation",
+    "rough_surface",
+    "flood_change",
+    "forest_loss",
+    "new_construction",
+    "crop_activity",
+    "surface_change",
+    "ships",
+    "dark_slick",
+]
 LABELS: dict[str, str] = {
     "surface_water": "Possible surface water or flood",
     "open_water": "Calm open water",
     "vegetation": "Vegetation-like radar signal",
     "rough_surface": "Rough or bright surfaces",
+    **CHANGE_LABELS,
 }
 INTENTS = {
+    **{
+        name: "radar_change"
+        for name in ("flood_change", "forest_loss", "new_construction", "crop_activity", "surface_change")
+    },
+    "ships": "sea",
+    "dark_slick": "sea",
     "surface_water": "surface_water",
     "open_water": "open_water",
     "vegetation": "vegetation",
@@ -45,9 +67,45 @@ INTENTS = {
 }
 
 UNSUPPORTED_SAR = (
-    "Radar can answer four questions here: surface water / flood signal, calm open water, vegetation-like "
-    "radar signal, or rough surfaces (buildings, rocks, rough ground). For leaf moisture, bare soil or "
-    "built-up share use Optical Analysis; for comparisons between years use Historical Change."
+    "Radar can answer: surface water / flood signal, calm open water, vegetation-like signal, rough surfaces; "
+    "between your start and end dates: flood extent change, forest loss, new construction, crop field activity, "
+    "ground surface change; and at sea: ships or boats, oil-slick-like calm patches. Soil moisture and crop "
+    "types cannot be measured honestly from radar alone. For leaf moisture, bare soil or built-up share use "
+    "Optical Analysis."
+)
+
+# Checked before the single-date words (they contain words such as "change" and "count").
+_NEW_QUESTIONS = (
+    ("dark_slick", re.compile(r"\b(oil\w*|slicks?|spills?)\b")),
+    ("ships", re.compile(r"\b(ships?|boats?|vessels?|shipping|tankers?)\b")),
+    (
+        "forest_loss",
+        re.compile(r"\b(deforest\w*|forest\s+loss|tree\s+loss|clear[- ]?cut\w*|logging|felling)\b"),
+    ),
+    (
+        "new_construction",
+        re.compile(
+            r"\b(new\s+(construction|buildings?|structures?)|construction\s+change|urban\s+(growth|change|expansion))\b"
+        ),
+    ),
+    (
+        "crop_activity",
+        re.compile(
+            r"\b(harvest\w*|plough\w*|plow\w*|crop\s+(activity|growth|change)|sowing|field\s+activity)\b"
+        ),
+    ),
+    (
+        "surface_change",
+        re.compile(
+            r"\b(landslides?|mudslides?|earthworks?|surface\s+change|ground\s+change|quarry\w*|mining)\b"
+        ),
+    ),
+    (
+        "flood_change",
+        re.compile(
+            r"\b(flood\w*\s+(extent\s+)?change|change\w*\s+in\s+(flood|water)\w*|flood\w*\s+(spread|grow|extent)\w*|water\s+extent\s+change)\b"
+        ),
+    ),
 )
 
 _OPEN = re.compile(r"\b(open\s+water|calm\s+water|both\s+polari[sz]ations?)\b")
@@ -75,6 +133,9 @@ def sar_target(question: str, analysis_index: str | None = None, question_id: st
             raise HTTPException(422, UNSUPPORTED_SAR)
         return question_id  # type: ignore[return-value]
     text = question.casefold()
+    for name, pattern in _NEW_QUESTIONS:
+        if pattern.search(text):
+            return name  # type: ignore[return-value]
     if _OTHER.search(text):
         raise HTTPException(422, UNSUPPORTED_SAR)
     found = [
@@ -175,18 +236,53 @@ def dry_land_check(vv: np.ndarray, vh: np.ndarray, mndwi: np.ndarray, bsi: np.nd
     }
 
 
+def vegetation_check(vv: np.ndarray, vh: np.ndarray, ndvi: np.ndarray) -> dict[str, float]:
+    """Split vegetation-like radar pixels with a same-area optical picture: NDVI below 0.2 is not plants
+    (rough rock and gravel give the same VH, e.g. 40% "vegetation" over the Sahara)."""
+    radar = (vh >= VEGETATION_VH_DB[0]) & (vh <= VEGETATION_VH_DB[1]) & (vv < VEGETATION_VV_MAX_DB)
+    return {
+        "kind": "vegetation",
+        "radar": float(np.mean(radar)),
+        "not_plants": float(np.mean(radar & (ndvi < 0.20))),
+        "checked": float(np.mean(radar & (ndvi >= 0.20))),
+    }
+
+
 def apply_dry_land_check(
     target: SarTarget, answer: str, fractions: dict, check: dict | None
 ) -> tuple[str, float]:
     """Rewrite a water answer with the dry-ground check; return (answer, share to report as the target)."""
+    if target == "vegetation":
+        if check is None:
+            answer += (
+                " Not cross-checked: no cloud-free optical picture of the same weeks was available, and rough rock "
+                "or gravel can give the same radar signal as plants."
+            )
+            return answer, fractions[target]
+        share = check["checked"]
+        if check["not_plants"] > 0.005:
+            answer = (
+                f"{LABELS[target]} covers {share * 100:.1f}% of valid pixels after an optical check. Radar alone "
+                f"showed {check['radar'] * 100:.1f}%, but a same-period optical picture shows "
+                f"{check['not_plants'] * 100:.1f}% of the area has no plants (NDVI below 0.2: rock, gravel or bare "
+                "ground), so that part is not counted."
+            )
+        else:
+            answer += " A same-period optical picture confirms plants on these pixels."
+        return answer, share
     if target not in ("surface_water", "open_water"):
         return answer, fractions[target]
     if check is None:
         if fractions["surface_water"] >= LARGE_DARK_SHARE:
             answer += (
-                " Caution: a large dark share like this can also be dry sand, desert or smooth bare ground, "
-                "which looks the same to radar. No cloud-free optical picture was available to check, so do not "
-                "call this a flood without looking at the picture."
+                " Caution: a large dark share like this can also be dry sand, desert, smooth bare ground or radar "
+                "shadow behind mountains, which look the same to radar. No cloud-free optical picture was available "
+                "to check, so do not call this a flood without looking at the picture."
+            )
+        elif fractions["surface_water"] >= 0.05:
+            answer += (
+                " Not cross-checked: no cloud-free optical picture of the same weeks was available, so dark sand, "
+                "smooth ground or mountain shadow may be counted as water."
             )
         return answer, fractions[target]
     share = check["water_checked"] if target == "surface_water" else check["open_water_checked"]
@@ -204,6 +300,8 @@ def apply_dry_land_check(
 
 def sar_limitations(target: SarTarget) -> list[str]:
     """Plain limitation lines for a radar question."""
+    if target in CHANGE_LIMITATIONS:
+        return [CHANGE_LIMITATIONS[target], "Check conclusions against optical imagery when you can."]
     first = {
         "surface_water": "Radar brightness is not an object label: smooth roads, runways, wet soil, dry sand, "
         "slopes and radar speckle can look like water. When a cloud-free optical picture of the same weeks exists, "

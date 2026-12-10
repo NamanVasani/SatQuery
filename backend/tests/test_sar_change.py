@@ -1,0 +1,151 @@
+"""Two-date and sea radar questions on realistic Sentinel-1 backscatter (dB)."""
+from datetime import datetime, timezone
+
+import numpy as np
+import pytest
+from fastapi.testclient import TestClient
+
+from app.main import app, service
+from app.models import ProcessingProvenance, Scene
+from app.sar_change import change_answer, change_masks, label_blobs, sea_answer, sea_masks
+from app.sar_questions import sar_target
+
+RNG = np.random.default_rng(7)
+N = 80
+
+
+def speckled(mean_db, shape=(N, N)):
+    """Realistic single-look-ish speckle: exponential intensity around the mean (linear power)."""
+    linear = 10 ** (np.asarray(mean_db, dtype="float64") / 10) * RNG.gamma(4.4, 1 / 4.4, shape)
+    return (10 * np.log10(linear)).astype("float32")
+
+
+def test_flood_spreading_is_measured_and_dry_land_is_not():
+    farmland = np.full((N, N), -10.0)  # VV of moist fields
+    after = farmland.copy(); after[:, :40] = -22.0  # left half flooded (smooth water)
+    vh0, vh1 = farmland - 7, after - 7
+    valid = np.ones((N, N), bool)
+    masks = change_masks(speckled(farmland), speckled(vh0), speckled(after), speckled(vh1), valid)
+    text, share, extra = change_answer("flood_change", masks, "01 Jul 2025", "20 Jul 2025")
+    assert 0.40 < share < 0.55  # about half of the area (edges lose a little to despeckling)
+    assert extra["decrease_fraction"] < 0.01
+    assert text.startswith("Water spread between 01 Jul 2025 and 20 Jul 2025")
+
+
+def test_unchanged_area_reports_almost_no_change_despite_speckle():
+    vv = np.full((N, N), -9.0); vh = np.full((N, N), -15.0); valid = np.ones((N, N), bool)
+    masks = change_masks(speckled(vv), speckled(vh), speckled(vv), speckled(vh), valid)
+    for target in ("flood_change", "forest_loss", "new_construction", "crop_activity", "surface_change"):
+        _, share, _ = change_answer(target, masks, "a", "b")
+        assert share < 0.02, target
+
+
+def test_forest_clearing_shows_as_vh_drop():
+    vh0 = np.full((N, N), -13.0); vv0 = np.full((N, N), -7.5)  # forest: strong volume scattering
+    vh1 = vh0.copy(); vv1 = vv0.copy(); vh1[20:60, 20:60] = -19.0; vv1[20:60, 20:60] = -10.0  # cleared to bare soil
+    masks = change_masks(speckled(vv0), speckled(vh0), speckled(vv1), speckled(vh1), np.ones((N, N), bool))
+    text, share, _ = change_answer("forest_loss", masks, "a", "b")
+    assert 0.18 < share < 0.30  # 1600 / 6400 = 25%
+    assert "clearing" in text
+
+
+def test_new_buildings_need_a_big_rise_to_very_bright():
+    vv0 = np.full((N, N), -12.0); vv1 = vv0.copy(); vv1[:10, :10] = 2.0  # new block: double bounce
+    vv1[40:, :] = -10.0  # mild 2 dB brightening (wet soil) must NOT count
+    vh0, vh1 = vv0 - 7, vv1 - 7
+    masks = change_masks(speckled(vv0), speckled(vh0), speckled(vv1), speckled(vh1), np.ones((N, N), bool))
+    _, share, _ = change_answer("new_construction", masks, "a", "b")
+    assert 0.01 < share < 0.025  # 100 / 6400 = 1.6%
+
+
+def test_crop_growth_and_harvest_are_split():
+    vv0 = np.full((N, N), -12.0); vh0 = np.full((N, N), -20.0)
+    vv1 = vv0.copy(); vh1 = vh0.copy()
+    vh1[:, :30] = -14.0  # crops grew (VH +6 dB)
+    vh0[:, 50:] = -14.0; vh1[:, 50:] = -21.0  # harvested (VH -7 dB)
+    masks = change_masks(speckled(vv0), speckled(vh0), speckled(vv1), speckled(vh1), np.ones((N, N), bool))
+    _, _, extra = change_answer("crop_activity", masks, "a", "b")
+    assert 0.30 < extra["increase_fraction"] < 0.40 and 0.30 < extra["decrease_fraction"] < 0.40
+
+
+def ship_scene():
+    vv = speckled(np.full((N, N), -18.0))  # wind-roughened sea
+    for y, x in ((10, 10), (30, 50), (60, 20)):
+        vv[y:y + 2, x:x + 3] = 3.0  # steel hulls: very bright point targets
+    return vv
+
+
+def test_ships_are_counted_on_sea():
+    vv = ship_scene(); valid = np.ones((N, N), bool)
+    text, _, extra = sea_answer("ships", sea_masks(vv, valid), valid, 10.0)
+    assert extra["object_count"] == 3 and text.startswith("About 3 bright objects")
+
+
+def test_ships_refused_over_land():
+    vv = speckled(np.full((N, N), -8.0)); valid = np.ones((N, N), bool)  # city/fields: no dark sea
+    text, share, _ = sea_answer("ships", sea_masks(vv, valid), valid, 10.0)
+    assert share == 0 and text.startswith("Not enough open sea")
+
+
+def test_calm_patch_on_windy_sea_and_windless_sea_refused():
+    sea = np.full((N, N), -16.0); sea[30:50, 30:60] = -24.0  # slick dampens capillary waves
+    vv = speckled(sea); valid = np.ones((N, N), bool)
+    text, share, _ = sea_answer("dark_slick", sea_masks(vv, valid), valid, 10.0)
+    assert 0.05 < share < 0.12 and "oil films" in text
+    calm = speckled(np.full((N, N), -24.0))
+    text, share, _ = sea_answer("dark_slick", sea_masks(calm, valid), valid, 10.0)
+    assert share == 0 and "almost windless" in text
+
+
+def test_blob_labelling():
+    mask = np.zeros((6, 6), bool); mask[0, 0] = mask[1, 1] = True; mask[4, 4] = True
+    assert sorted(label_blobs(mask)) == [1, 2]
+
+
+@pytest.mark.parametrize("question,expected", [
+    ("How did the flood extent change?", "flood_change"),
+    ("Count the ships in this port", "ships"),
+    ("Any oil spill near the coast?", "dark_slick"),
+    ("Is there deforestation?", "forest_loss"),
+    ("Any new buildings or new construction?", "new_construction"),
+    ("Has the harvest started?", "crop_activity"),
+    ("Was there a landslide?", "surface_change"),
+])
+def test_questions_route(question, expected):
+    assert sar_target(question) == expected
+
+
+def prov(scene):
+    return ProcessingProvenance(collection=scene.collection, time_from=scene.datetime, time_to=scene.datetime,
+                                mosaicking_order="fixture", sources=[], raster_sha256="a" * 64)
+
+
+class TwoDateCDSE:
+    def __init__(self): self.windows = []
+    async def search_sar(self, params):
+        self.windows.append((params.date_from, params.date_to))
+        day = params.date_to
+        return [Scene(id=f"S1_{day}", datetime=datetime(day.year, day.month, day.day, tzinfo=timezone.utc), cloud_cover=0,
+                      bbox=params.bbox, collection="sentinel-1-grd", relative_orbit=12)]
+    async def sar_data(self, request, scene):
+        vv = np.full((40, 40), -10.0, "float32")
+        if scene.datetime.month == 3: vv[:, :20] = -23.0
+        return vv, vv - 7, np.ones((40, 40), bool), prov(scene)
+
+
+def test_two_date_api_compares_start_and_end_windows():
+    fake = TwoDateCDSE(); app.dependency_overrides[service] = lambda: fake
+    try:
+        client = TestClient(app)
+        body = {"west": 72.5, "south": 22.9, "east": 72.7, "north": 23.1, "date_from": "2025-01-01", "date_to": "2025-03-01",
+                "width": 256, "height": 256, "question": "flood change", "question_id": "flood_change"}
+        r = client.post("/api/analysis/sar", json=body)
+        assert r.status_code == 200, r.text
+        data = r.json()
+        assert data["before_scene"]["id"] != data["scene"]["id"] and data["intent"] == "radar_change"
+        assert data["map_png"].startswith("data:image/png;base64,") and data["map_legend"]
+        assert 0.4 < data["statistics"]["target_fraction"] < 0.55
+        short = client.post("/api/analysis/sar", json={**body, "date_to": "2025-01-10"})
+        assert short.status_code == 422 and "at least 24 days" in short.json()["detail"]
+    finally:
+        app.dependency_overrides.pop(service, None)

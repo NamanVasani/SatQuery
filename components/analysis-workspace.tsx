@@ -13,6 +13,7 @@ import type { AnalysisMode } from '@/lib/modules';
 import {
   OPTICAL_QUESTIONS,
   SAR_QUESTIONS,
+  SAR_TWO_DATE,
   type OpticalQuestionId,
   type SarQuestionId,
 } from '@/lib/questions';
@@ -119,6 +120,12 @@ export default function AnalysisWorkspace({ mode }: { mode: AnalysisMode }) {
               disabled={status === 'searching'}
             />
           )}
+          {mode === 'sar' && SAR_TWO_DATE.includes(sarQuestion) && (
+            <p className="module-info-note" role="note">
+              This question compares the radar picture nearest your FROM date with the one nearest your TO date.
+              Set FROM before the event and TO after it, at least 24 days apart.
+            </p>
+          )}
           <Button
             className="run-button"
             onClick={run}
@@ -126,7 +133,7 @@ export default function AnalysisWorkspace({ mode }: { mode: AnalysisMode }) {
           >
             {status === 'searching' ? (
               <>
-                <ScanSearch className="animate-pulse" /> Running analysis…
+                <ScanSearch className="animate-pulse" /> Running analysis… <RunTimer />
               </>
             ) : (
               <>
@@ -162,5 +169,20 @@ export default function AnalysisWorkspace({ mode }: { mode: AnalysisMode }) {
         </section>
       </div>
     </section>
+  );
+}
+
+// Long satellite runs: show elapsed time so people know it is still working.
+function RunTimer() {
+  const [seconds, setSeconds] = useState(0);
+  useEffect(() => {
+    const started = Date.now();
+    const timer = window.setInterval(() => setSeconds(Math.round((Date.now() - started) / 1000)), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+  return (
+    <span className="run-timer" aria-live="off">
+      {seconds} s{seconds >= 20 ? ' · large areas can take 1–3 minutes' : ''}
+    </span>
   );
 }

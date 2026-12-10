@@ -15,6 +15,11 @@ const MODULE_NAMES: Record<string, string> = { current: "Optical Analysis", chan
 const INDEX_LABELS = { ndvi: "Vegetation", ndwi: "Surface water", ndbi: "Built-up", mndwi: "Open water", ndmi: "Leaf moisture", bsi: "Bare soil" } as const;
 const round = (value: number) => Math.round(value * 100) / 100;
 
+function isoDay(offsetDays: number) {
+  const day = new Date(Date.now() + offsetDays * 86_400_000);
+  return day.toISOString().slice(0, 10);
+}
+
 type ImageSlot = "image" | "before" | "after" | "evidence" | "beforeEvidence" | "afterEvidence";
 type BBox = [number, number, number, number];
 type ProcessingProvenance = {
@@ -142,8 +147,12 @@ type InfrastructureHistory = {
   limitations: string[];
 };
 type SarAnalysis = {
-  intent: "surface_water" | "infrastructure" | "general_backscatter" | "open_water" | "vegetation";
+  intent: "surface_water" | "infrastructure" | "general_backscatter" | "open_water" | "vegetation" | "radar_change" | "sea";
   question_id?: SarQuestionId;
+  before_scene?: Scene | null;
+  map_png?: string | null;
+  map_legend?: Array<{ label: string; color: string }>;
+  extra?: Record<string, number>;
   answer: string;
   confidence: number;
   confidence_kind: "data_quality";
@@ -218,8 +227,9 @@ function useWorkspaceState() {
   const [queryPlan, setQueryPlan] = useState<QueryPlan | null>(null);
   const [question, setQuestion] = useState("Identify the dense built-up area in this region.");
   const [status, setStatus] = useState<"ready" | "searching" | "complete" | "error">("ready");
-  const [dateFrom, setDateFrom] = useState("2025-01-01");
-  const [dateTo, setDateTo] = useState("2025-03-31");
+  // Default to the most recent 90 days (enough for two radar dates and cloud-free optical pictures).
+  const [dateFrom, setDateFrom] = useState(() => isoDay(-90));
+  const [dateTo, setDateTo] = useState(() => isoDay(0));
   const [scene, setScene] = useState<Scene | null>(null);
   const [analysis, setAnalysis] = useState<SpectralAnalysis | null>(null);
   const [beforeYear, setBeforeYear] = useState("2017");
@@ -491,7 +501,8 @@ function useWorkspaceState() {
         const response = await apiFetch(`${API_URL}${endpoint}`, {
           method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify(body),
-          signal: AbortSignal.timeout(60_000),
+          // The server may wait up to 150 s for Copernicus to build a large picture.
+          signal: AbortSignal.timeout(180_000),
         });
         if (!response.ok) throw new Error(`Image could not be loaded (${response.status})`);
         const source = imageProvenance(response);
@@ -907,6 +918,7 @@ function useWorkspaceState() {
       });
       setCompletedAt(new Date().toISOString());
       setStatus("complete");
+      if (result.map_png) setImages(current => ({ ...current, evidence: result.map_png ?? undefined }));
       loadImage("image", "Radar", "/api/satellite/sar-image", { ...requestBody, scene_id: result.scene.id });
     } catch (cause) {
       setError(failureMessage(cause, "SAR analysis failed"));
@@ -1092,7 +1104,11 @@ function useWorkspaceState() {
     } else if (sarAnalysis) {
       const stats = sarAnalysis.statistics;
       answer = sarAnalysis.answer;
-      details = [`Radar image date: ${sarAnalysis.scene.datetime.slice(0, 10)} · clear pixels ${(stats.valid_fraction * 100).toFixed(1)}%`];
+      details = [
+        sarAnalysis.before_scene
+          ? `Radar dates compared: ${sarAnalysis.before_scene.datetime.slice(0, 10)} → ${sarAnalysis.scene.datetime.slice(0, 10)} · valid pixels ${(stats.valid_fraction * 100).toFixed(1)}%`
+          : `Radar image date: ${sarAnalysis.scene.datetime.slice(0, 10)} · clear pixels ${(stats.valid_fraction * 100).toFixed(1)}%`,
+      ];
       limitations = plainLimitations(sarAnalysis.limitations);
       credits = [COPERNICUS("Sentinel-1", year(sarAnalysis.scene.datetime))];
       charts = [...(stats.target_label && stats.target_fraction != null ? [{ title: stats.target_label, unit: "%", bars: [
@@ -1103,7 +1119,7 @@ function useWorkspaceState() {
         { label: "Bright (rough)", value: round(stats.strong_backscatter_fraction * 100) },
         { label: "In between", value: round(Math.max(0, 1 - stats.low_backscatter_fraction - stats.strong_backscatter_fraction) * 100) },
       ] }];
-      Object.assign(slotNames, { image: "Radar image" });
+      Object.assign(slotNames, sarAnalysis.map_png ? { image: "Radar image", evidence: "Radar findings" } : { image: "Radar image" });
     } else if (landcoverAnalysis) {
       answer = landcoverAnalysis.answer;
       limitations = plainLimitations(landcoverAnalysis.limitations);
@@ -1129,7 +1145,7 @@ function useWorkspaceState() {
       credits,
       charts,
       images: pictures,
-      data: { query: resultQuery, scene, completed_at: completedAt, analysis, change: changeAnalysis, sar: sarAnalysis, landcover: landcoverAnalysis ? { ...landcoverAnalysis, preview_png: undefined, mask_png: undefined } : null, history: infrastructureHistory },
+      data: { query: resultQuery, scene, completed_at: completedAt, analysis, change: changeAnalysis, sar: sarAnalysis ? { ...sarAnalysis, map_png: undefined } : null, landcover: landcoverAnalysis ? { ...landcoverAnalysis, preview_png: undefined, mask_png: undefined } : null, history: infrastructureHistory },
     };
   }
   return {

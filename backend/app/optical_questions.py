@@ -124,6 +124,10 @@ MIN_VEGETATION_SHARE = 0.005
 # Bare ground that NDBI would call built-up: BSI above 0.1, NDVI below 0.2 and reddish (B04/B02 at least 1.5;
 # dry sand and soil are about 1.7-2.0, concrete and asphalt about 1.1-1.4).
 BARE_RED_BLUE_MIN = 1.5
+# Open water: water absorbs near-infrared; snow and ice are bright in blue and green.
+WATER_NIR_MAX = 0.15
+SNOW_VISIBLE_MIN = 0.20
+SOIL_CAUTION_RED_BLUE = 1.35
 
 UNSUPPORTED_OPTICAL = (
     "This question is not supported by a verified analysis tool yet. Optical Analysis measures vegetation, "
@@ -228,6 +232,15 @@ def measure_bands(
             "farms or trees.",
         )
     target = values < question.threshold if question.direction == "below" else values > question.threshold
+    not_water = None
+    if question_id == "open_water":
+        # MNDWI is also high on snow/ice and on some dark roofs and shadows. Water absorbs near-infrared
+        # (B08 below 0.15) and is not bright in blue and green (snow/ice is, B02 and B03 above 0.2).
+        not_water = target & (
+            (bands["B08"] >= WATER_NIR_MAX)
+            | ((bands["B02"] > SNOW_VISIBLE_MIN) & (bands["B03"] > SNOW_VISIBLE_MIN))
+        )
+        target = target & ~not_water
     if question_id == "bare_soil":
         target &= ndvi < 0.20
     bare_like = None
@@ -272,15 +285,35 @@ def measure_bands(
             f"Another {bare * 100:.1f}% looks like bare sand or soil, which NDBI alone would wrongly count as "
             f"built-up, so it is left out. The NDBI mean is {mean:.3f}."
         )
-        if bare >= 0.20:
+        bsi_all, _ = _nd(bands["B11"] + bands["B04"], bands["B08"] + bands["B02"])
+        # Caution only (nothing removed): ploughed or harvested soil is a little reddish (B04/B02 above
+        # about 1.35); concrete and asphalt are greyer (1.1-1.3).
+        soil_like = (bsi_all > 0.10) & (ndvi < 0.20) & (red_blue > SOIL_CAUTION_RED_BLUE)
+        bare_any = float(np.mean(soil_like[region]))
+        if bare >= 0.20 or bare_any >= 0.20:
             answer += (
-                " Caution: much of this area is bare ground (desert, dry fields or quarries), so treat the "
-                "built-up share as rough and check the picture."
+                f" Caution: about {max(bare, bare_any) * 100:.0f}% of this area is bare ground (desert, rock, "
+                "ploughed or harvested fields, quarries), which reflects like roofs, so treat the built-up share as "
+                "rough and check the picture."
             )
+        answer += (
+            " This measures the roof-and-pavement signal in the colour bands; mixed or very bright roofs are often "
+            "missed in cities. SAR Radar's rough-surfaces question gives a second opinion."
+        )
     elif question_id == "open_water":
         answer = (
             f"Open water (MNDWI above 0) covers {percent:.1f}% of clear pixels. The MNDWI mean is {mean:.3f}."
         )
+        removed = float(np.mean(not_water[region]))
+        if removed >= 0.005:
+            extra = {
+                "secondary_label": "Water-like but not water (snow, ice, roofs)",
+                "secondary_fraction": round(removed, 4),
+            }
+            answer += (
+                f" Another {removed * 100:.1f}% has a water-like MNDWI but reflects near-infrared or is very bright "
+                "(snow, ice, roofs or shadows), so it is not counted."
+            )
     else:  # bare_soil
         answer = (
             f"Bare soil or dry open ground (BSI above 0.1 and NDVI below 0.2) covers {percent:.1f}% of clear "
