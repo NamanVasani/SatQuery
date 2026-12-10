@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Home, LogOut, Satellite, ShieldCheck } from "lucide-react";
+import { AlertTriangle, Home, LogOut, Satellite, ShieldCheck } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { API_URL, apiFetch } from "@/lib/api";
 import { MODULES } from "@/lib/modules";
@@ -39,31 +39,43 @@ export default function ModuleShell({ children }: { children: ReactNode }) {
           }}
         >
           <div className="brand-mark">
-            <Satellite size={18} />
+            <Satellite size={21} />
           </div>
           <div>
             <strong>SatQuery</strong>
             <span>AI</span>
           </div>
-          <span className="mission-tag">MISSION CONTROL</span>
         </Link>
         <output className="workspace-status">
-          {busy ? "Analysis in progress" : "Local workspace"}
-          {busy && <button type="button" onClick={cancelRun}>Cancel analysis</button>}
+          {busy && (
+            <>
+              Analysis in progress
+              <button type="button" onClick={cancelRun}>Cancel analysis</button>
+            </>
+          )}
         </output>
         {user && !demoMode && (
           <div className="account-menu">
             <span title={user.email}>{user.email}</span>
             <button type="button" onClick={() => void signOut()} disabled={busy}>
-              <LogOut size={14} /> Sign out
+              <LogOut size={16} /> Sign out
             </button>
           </div>
         )}
       </header>
       {serviceProblem && (
-        <output className="service-banner" role="alert">
-          <b>Satellite analyses are paused.</b> {serviceProblem} Saved reports, uploads and the map still work.
-        </output>
+        <div className="service-banner" role="alert">
+          <details>
+            <summary>
+              <AlertTriangle size={18} aria-hidden="true" />
+              <span>
+                <b>Satellite analyses are paused.</b> Saved reports, uploads and the map still work.
+              </span>
+              <span className="service-banner-toggle">Details</span>
+            </summary>
+            <p>{serviceProblem}</p>
+          </details>
+        </div>
       )}
       {demoMode && (
         <output className="demo-banner">
@@ -73,7 +85,7 @@ export default function ModuleShell({ children }: { children: ReactNode }) {
       )}
       <div className="module-shell">
         <aside className="module-sidebar">
-          <p className="nav-caption">ANALYSIS TOOLS</p>
+          <p className="nav-caption">Analysis tools</p>
           <nav className="module-nav" aria-label="Project modules">
             {[
               { href: "/", title: "Home", icon: Home },
@@ -91,14 +103,14 @@ export default function ModuleShell({ children }: { children: ReactNode }) {
                     if (busy) event.preventDefault();
                   }}
                 >
-                  <Icon size={18} />
+                  <Icon size={20} />
                   <span>{title}</span>
                 </Link>
               ),
             )}
           </nav>
           <div className="selected-location">
-            <span>SELECTED AREA</span>
+            <span>Selected area</span>
             <strong>{hasSelectedLocation ? place : "No area selected"}</strong>
             <p>
               {hasSelectedLocation
