@@ -1,4 +1,4 @@
-import { Bot, FileDown, Layers3, Radio, Satellite, ScanSearch, Upload } from "lucide-react";
+import { Bot, FileDown, Layers3, Radio, Satellite, ScanSearch, Sprout, Upload, Waves } from "lucide-react";
 
 export const MODULES = [
   {
@@ -24,6 +24,18 @@ export const MODULES = [
     title: "SAR Radar",
     description: "Use Sentinel-1 radar, even through clouds: water, vegetation and rough surfaces; changes between two dates (floods, forest loss, construction, crops, landslides); ships and oil-like patches at sea.",
     icon: Radio,
+  },
+  {
+    href: "/farm",
+    title: "Farm health",
+    description: "Mark your field: crop greenness and leaf moisture over the season, weak patches and plain advice.",
+    icon: Sprout,
+  },
+  {
+    href: "/flood",
+    title: "Flood check",
+    description: "Is my area flooded? Radar compares the latest pass with the dry season, even through clouds.",
+    icon: Waves,
   },
   {
     href: "/landcover",

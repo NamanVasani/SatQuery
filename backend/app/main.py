@@ -53,6 +53,7 @@ from .request_limits import UploadBodyLimit
 from .assistant import QuestionInterpreter, QuestionPlan, QuestionRequest
 from .cdse import CDSEClient
 from .config import Settings, get_settings
+from .farm_flood_routes import router as farm_flood_router
 from .infrastructure import InfrastructureClient
 from .models import (
     ChangeAnalysisResponse,
@@ -350,6 +351,7 @@ async def unexpected_error(request: Request, exc: Exception):
 
 
 app.include_router(account_router)
+app.include_router(farm_flood_router)
 accounts.seed_admin_from_env()
 
 
