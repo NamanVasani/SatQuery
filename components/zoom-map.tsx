@@ -11,6 +11,9 @@ type Props = {
   src: string;
   alt: string;
   overlay?: { src: string; label: string };
+  // Fetch the native 10 m versions (picture / highlight) in the background; shown when they arrive.
+  loadHd?: () => Promise<string | null>;
+  loadOverlayHd?: () => Promise<string | null>;
 };
 
 function Fit({ bbox }: { bbox: [number, number, number, number] }) {
@@ -28,7 +31,23 @@ function ZoomReadout({ onZoom }: { onZoom: (zoom: number) => void }) {
   return null;
 }
 
-export default function ZoomMap({ bbox, src, alt, overlay }: Props) {
+export default function ZoomMap({ bbox, src, alt, overlay, loadHd, loadOverlayHd }: Props) {
+  const hasOverlay = Boolean(overlay);
+  const [hdSrc, setHdSrc] = useState<string | null>(null);
+  const [hdOverlay, setHdOverlay] = useState<string | null>(null);
+  const [hdState, setHdState] = useState<"loading" | "ready" | "failed" | "none">(loadHd ? "loading" : "none");
+  useEffect(() => {
+    let active = true;
+    void loadHd?.().then((url) => {
+      if (!active) return;
+      setHdSrc(url);
+      setHdState(url ? "ready" : "failed");
+    });
+    if (hasOverlay) void loadOverlayHd?.().then((url) => active && setHdOverlay(url));
+    return () => {
+      active = false;
+    };
+  }, [loadHd, loadOverlayHd, hasOverlay]);
   const [west, south, east, north] = bbox;
   const bounds: LatLngBoundsExpression = [[south, west], [north, east]];
   const [showOverlay, setShowOverlay] = useState(Boolean(overlay));
@@ -40,6 +59,9 @@ export default function ZoomMap({ bbox, src, alt, overlay }: Props) {
   return (
     <div className="zoom-map">
       <div className="zoom-map-controls">
+        <span className="zoom-map-hd" aria-live="polite">
+          {hdState === "loading" ? "Loading full 10 m detail…" : hdState === "ready" ? "Full 10 m detail" : hdState === "failed" ? "Full detail unavailable right now; showing the quick picture" : ""}
+        </span>
         <span aria-live="polite">{zoom ? `${metres < 1 ? metres.toFixed(2) : metres.toFixed(1)} m per screen pixel${metres < 10 ? " · each square is one 10 m satellite pixel" : ""}` : ""}</span>
         {overlay && (
           <>
@@ -62,9 +84,9 @@ export default function ZoomMap({ bbox, src, alt, overlay }: Props) {
           attribution='Tiles &copy; Esri &mdash; Source: Esri, HERE, Garmin, &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'
           url="https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}"
         />
-        <ImageOverlay url={src} bounds={bounds} className="zoom-map-image" alt={alt} />
+        <ImageOverlay url={hdSrc ?? src} bounds={bounds} className="zoom-map-image" alt={alt} />
         {overlay && showOverlay && (
-          <ImageOverlay url={overlay.src} bounds={bounds} opacity={opacity} className="zoom-map-image" alt={overlay.label} />
+          <ImageOverlay url={hdOverlay ?? overlay.src} bounds={bounds} opacity={opacity} className="zoom-map-image" alt={overlay.label} />
         )}
         <Fit bbox={bbox} />
         <ZoomReadout onZoom={setZoom} />

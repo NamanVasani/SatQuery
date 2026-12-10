@@ -259,6 +259,25 @@ function useWorkspaceState() {
   const [searchNotice, setSearchNotice] = useState("");
   const imageRun = useRef(new AbortController());
   const imageJobs = useRef<Partial<Record<ImageSlot, () => Promise<void>>>>({});
+  // The quick picture comes first; the native 10 m picture (up to 4096 px) is fetched only when
+  // someone opens the zoom viewer, so a slow archive never leaves the result without an image.
+  const imageRequests = useRef<Partial<Record<ImageSlot, { endpoint: string; body: object }>>>({});
+  const hdImages = useRef<Partial<Record<ImageSlot, Promise<string | null>>>>({});
+  function loadHdImage(slot: ImageSlot): Promise<string | null> {
+    const saved = imageRequests.current[slot];
+    if (!saved) return Promise.resolve(null);
+    hdImages.current[slot] ??= apiFetch(`${API_URL}${saved.endpoint}`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...saved.body, native: true }),
+      signal: AbortSignal.timeout(300_000),
+    }).then(async (response) => {
+      if (!response.ok) throw new Error(String(response.status));
+      const url = URL.createObjectURL(await response.blob());
+      imageUrls.current.add(url);
+      return url;
+    }).catch(() => { delete hdImages.current[slot]; return null; });
+    return hdImages.current[slot]!;
+  }
   const imageUrls = useRef(new Set<string>());
   const activeRun = useRef<AbortController | null>(null);
   const [completedAt, setCompletedAt] = useState<string | null>(null);
@@ -512,6 +531,8 @@ function useWorkspaceState() {
 
   const imageData = useRef(new Map<string, Promise<string>>());
   function loadImage(slot: ImageSlot, label: string, endpoint: string, body: object) {
+    imageRequests.current[slot] = { endpoint, body };
+    delete hdImages.current[slot];
     const controller = imageRun.current;
     const runId = reportId.current;
     const job = async () => {
@@ -521,10 +542,9 @@ function useWorkspaceState() {
         // Not cancelled when a new run starts: a late image still completes this run's report.
         const response = await apiFetch(`${API_URL}${endpoint}`, {
           method: "POST", headers: { "Content-Type": "application/json" },
-          // native: sharp 10 m pictures (up to 4096 px) for the deep-zoom viewer when the COG archives answer.
-          body: JSON.stringify({ ...(body as object), native: true }),
+          body: JSON.stringify(body),
           // The server may wait up to 150 s for Copernicus to build a large picture.
-          signal: AbortSignal.timeout(180_000),
+          signal: AbortSignal.timeout(260_000),
         });
         if (!response.ok) throw new Error(`Image could not be loaded (${response.status})`);
         const source = imageProvenance(response);
@@ -557,7 +577,7 @@ function useWorkspaceState() {
     void job();
   }
 
-  async function request(url: string, init: RequestInit, timeout = 130_000) {
+  async function request(url: string, init: RequestInit, timeout = 240_000) {
     const controller = activeRun.current;
     try {
       return await apiFetch(url, {
@@ -1222,6 +1242,7 @@ function useWorkspaceState() {
     imageErrors,
     searchNotice,
     retryImage: (slot: ImageSlot) => { void imageJobs.current[slot]?.(); },
+    loadHdImage,
     imageUrl,
     beforeImageUrl,
     afterImageUrl,

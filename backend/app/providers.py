@@ -25,6 +25,8 @@ from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 
+import logging
+
 import httpx
 import numpy as np
 from fastapi import HTTPException
@@ -64,6 +66,9 @@ MAX_SAR_ITEMS = 6
 CLEAR_SCL = (4, 5, 6, 7)
 # Retry Copernicus this long after it refused processing for quota.
 QUOTA_RETRY_SECONDS = 1800
+# Seconds one backup provider may take for one raster (reads continue in the background and fill
+# the cache, so "Try again" is fast even when a slow connection hits this limit).
+BACKUP_TIMEOUT = 220
 
 # Asset keys per provider for the Sentinel-2 bands the app uses.
 S2_ASSETS = {
@@ -88,6 +93,7 @@ NO_PIXELS = (
     "cloud limit."
 )
 
+log = logging.getLogger("satquery.providers")
 _executor = ThreadPoolExecutor(max_workers=8, thread_name_prefix="cog")
 
 
@@ -209,6 +215,8 @@ class _WindowCache:
 
 
 WINDOWS = _WindowCache()
+_INFLIGHT: dict = {}
+_INFLIGHT_LOCK = threading.Lock()
 
 
 # ----------------------------------------------------------------------------------- COG reads
@@ -229,10 +237,7 @@ def read_source(href: str, bbox, target_res_deg: float):
     Cached per asset + box + overview level, so the picture and the analysis of one run share downloads.
     """
     import rasterio
-    from affine import Affine
-    from rasterio.enums import Resampling
     from rasterio.warp import transform_bounds
-    from rasterio.windows import Window, from_bounds as window_from_bounds
 
     with rasterio.Env(**GDAL_ENV), rasterio.open(href) as src:
         left, bottom, right, top = transform_bounds("EPSG:4326", src.crs, *bbox, densify_pts=21)
@@ -245,22 +250,40 @@ def read_source(href: str, bbox, target_res_deg: float):
         cached = WINDOWS.get(key)
         if cached is not None:
             return cached
-        window = window_from_bounds(left, bottom, right, top, src.transform)
-        col0, row0 = max(0, math.floor(window.col_off) - 2), max(0, math.floor(window.row_off) - 2)
-        col1 = min(src.width, math.ceil(window.col_off + window.width) + 2)
-        row1 = min(src.height, math.ceil(window.row_off + window.height) + 2)
-        if col1 <= col0 or row1 <= row0:
-            return None
-        window = Window(col0, row0, col1 - col0, row1 - row0)
-        out_h, out_w = max(1, round(window.height / level)), max(1, round(window.width / level))
-        data = src.read(1, window=window, out_shape=(out_h, out_w), resampling=Resampling.nearest)
-        data = data.astype("float32")
-        if src.nodata is not None:
-            data[data == src.nodata] = np.nan
-        transform = src.window_transform(window) * Affine.scale(window.width / out_w, window.height / out_h)
-        value = (data, transform, src.crs)
-    WINDOWS.put(key, value)
-    return value
+        # One download per window: a second caller (e.g. picture after prefetch) waits for the first.
+        with _INFLIGHT_LOCK:
+            gate = _INFLIGHT.setdefault(key, threading.Lock())
+        with gate:
+            cached = WINDOWS.get(key)
+            if cached is not None:
+                return cached
+            value = _download(src, bbox, left, bottom, right, top, level)
+            if value is not None:
+                WINDOWS.put(key, value)
+        with _INFLIGHT_LOCK:
+            _INFLIGHT.pop(key, None)
+        return value
+
+
+def _download(src, bbox, left, bottom, right, top, level):
+    from affine import Affine
+    from rasterio.enums import Resampling
+    from rasterio.windows import Window, from_bounds as window_from_bounds
+
+    window = window_from_bounds(left, bottom, right, top, src.transform)
+    col0, row0 = max(0, math.floor(window.col_off) - 2), max(0, math.floor(window.row_off) - 2)
+    col1 = min(src.width, math.ceil(window.col_off + window.width) + 2)
+    row1 = min(src.height, math.ceil(window.row_off + window.height) + 2)
+    if col1 <= col0 or row1 <= row0:
+        return None
+    window = Window(col0, row0, col1 - col0, row1 - row0)
+    out_h, out_w = max(1, round(window.height / level)), max(1, round(window.width / level))
+    data = src.read(1, window=window, out_shape=(out_h, out_w), resampling=Resampling.nearest)
+    data = data.astype("float32")
+    if src.nodata is not None:
+        data[data == src.nodata] = np.nan
+    transform = src.window_transform(window) * Affine.scale(window.width / out_w, window.height / out_h)
+    return (data, transform, src.crs)
 
 
 def read_window(
@@ -368,6 +391,39 @@ def mosaic_optical(
         filled |= valid
         sources.append(_source(item, provider))
     return out, filled, sources
+
+
+# Bands each picture needs (natural colour underlies every highlight map).
+PICTURE_BANDS = {
+    "true_color": ("B02", "B03", "B04"),
+    "ndvi": ("B02", "B03", "B04", "B08"),
+    "ndwi": ("B02", "B03", "B04", "B08"),
+    "ndbi": ("B02", "B03", "B04", "B08", "B11"),
+}
+
+
+def prefetch_picture_bands(items: list[dict], provider: str, sources: list[dict], bbox, width: int) -> None:
+    """After an analysis, start downloading the natural-colour bands in the background.
+
+    The result picture is requested right after the answer; with the same box and overview level it
+    then comes from the window cache instead of waiting for fresh downloads.
+    """
+    used = {s["id"] for s in sources}
+    keys = S2_ASSETS[provider]
+    for item in items:
+        if item["id"] not in used:
+            continue
+        for band in PICTURE_BANDS["ndvi"]:
+            asset = item["assets"].get(keys[band])
+            if asset:
+                _executor.submit(_quiet_prefetch, asset["href"], provider, bbox, width)
+
+
+def _quiet_prefetch(href: str, provider: str, bbox, width: int) -> None:
+    try:
+        read_source(_sign(href, provider, "sentinel-2-l2a"), bbox, (bbox[2] - bbox[0]) / width)
+    except Exception:
+        pass
 
 
 def mosaic_sar(items: list[dict], bbox, width, height, resampling: str = "nearest"):
@@ -644,13 +700,18 @@ class ProviderClient(CDSEClient):
                 self.last_provider = COPERNICUS
                 return result, COPERNICUS
             try:
-                result = await asyncio.wait_for(asyncio.to_thread(backup_call, provider), timeout=170)
+                result = await asyncio.wait_for(
+                    asyncio.to_thread(backup_call, provider), timeout=BACKUP_TIMEOUT
+                )
             except HTTPException as exc:
                 if exc.status_code == 422:
                     raise
                 errors.append(exc)
                 continue
             except Exception as exc:  # network, GDAL read, timeout
+                log.warning(
+                    "Imagery provider %s failed: %s: %s", provider, type(exc).__name__, str(exc)[:300]
+                )
                 errors.append(HTTPException(502, f"{PROVIDER_LABELS[provider]} failed: {type(exc).__name__}"))
                 continue
             self.last_provider = provider
@@ -669,6 +730,7 @@ class ProviderClient(CDSEClient):
         )
         if not sources:
             raise HTTPException(422, NO_PIXELS)
+        prefetch_picture_bands(items, provider, sources, request.bbox, width)
         return values, mask, sources, start, end
 
     def _sar_backup(self, request: ImageRequest, scene: Scene, width, height, resampling="nearest"):
@@ -699,7 +761,7 @@ class ProviderClient(CDSEClient):
         def backup(provider):
             width, height = native_size(request.bbox) if native else (request.width, request.height)
             values, mask, sources, start, end = self._optical_backup(
-                provider, request, scene, ("B02", "B03", "B04", "B08", "B11"), width, height, "cubic"
+                provider, request, scene, PICTURE_BANDS[request.render], width, height, "cubic"
             )
             if request.render == "true_color":
                 data = enhance_true_color(true_color_tiff(values, mask, request.bbox))

@@ -51,7 +51,7 @@ export function HighlightLegend({ index }: { index: string }) {
 const INDEX_COLORS: Record<keyof typeof INDEX_NAMES, string> = { ndvi: '#10b981', ndwi: '#0ea5e9', ndbi: '#f97316', mndwi: '#0284c7', ndmi: '#65a30d', bsi: '#b45309' };
 
 export function EvidenceImage({ src, alt, slot, bbox, overlay }: { src?: string; alt: string; slot?: 'image' | 'before' | 'after' | 'evidence' | 'beforeEvidence' | 'afterEvidence'; bbox?: BBox4; overlay?: { src?: string; label: string } }) {
-  const { imageErrors, retryImage } = useSatQuery();
+  const { imageErrors, retryImage, loadHdImage } = useSatQuery();
   const [failed, setFailed] = useState(false);
   const [retry, setRetry] = useState(0);
   const [open, setOpen] = useState(false);
@@ -81,7 +81,9 @@ export function EvidenceImage({ src, alt, slot, bbox, overlay }: { src?: string;
           <>
             <DialogDescription>The picture sits on the map at its real place. Scroll or use + / − to zoom in until you see single 10 m satellite pixels; drag to move.</DialogDescription>
             <div className="lightbox-controls"><a href={src} download={`satquery-${slot ?? 'evidence'}.png`}>Download picture</a></div>
-            <ZoomMap bbox={bbox} src={src} alt={alt} overlay={overlay?.src ? { src: overlay.src, label: overlay.label } : undefined} />
+            <ZoomMap bbox={bbox} src={src} alt={alt} overlay={overlay?.src ? { src: overlay.src, label: overlay.label } : undefined}
+              loadHd={slot ? () => loadHdImage(slot) : undefined}
+              loadOverlayHd={slot === 'image' ? () => loadHdImage('evidence') : slot === 'before' ? () => loadHdImage('beforeEvidence') : slot === 'after' ? () => loadHdImage('afterEvidence') : undefined} />
           </>
         ) : (
           <>
