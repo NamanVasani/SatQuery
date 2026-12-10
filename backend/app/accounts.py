@@ -1,4 +1,10 @@
-"""User accounts, sessions and saved reports (SQLite, standard library only).
+"""User accounts, sessions and saved reports.
+
+Storage: a local SQLite file by default (standard library only). When
+DATABASE_URL is set (hosted deploys, e.g. Supabase), the same tables live in
+PostgreSQL instead, because free hosts wipe local files on every restart.
+Report pictures are stored in the database too (BLOB / BYTEA), so one
+backup of the database holds everything.
 
 * Passwords: scrypt (n=2^15, r=8, p=1) with a random 16-byte salt per user.
 * Sessions: a random token in an HttpOnly, SameSite cookie; only its SHA-256
@@ -61,6 +67,104 @@ class AccountError(ValueError):
         self.status = status
 
 
+class _Row(dict):
+    """A result row usable as row["name"] and row[0] (like sqlite3.Row)."""
+
+    def __init__(self, names: list[str], values: tuple):
+        super().__init__(zip(names, (bytes(v) if isinstance(v, memoryview) else v for v in values)))
+        self._values = list(self.values())
+
+    def __getitem__(self, key):
+        return self._values[key] if isinstance(key, int) else super().__getitem__(key)
+
+
+class _PgCursor:
+    def __init__(self, cursor):
+        self._cursor = cursor
+        self.rowcount = cursor.rowcount
+
+    def _rows(self, rows):
+        names = [column.name for column in self._cursor.description or []]
+        return [_Row(names, row) for row in rows]
+
+    def fetchone(self):
+        row = self._cursor.fetchone()
+        return self._rows([row])[0] if row is not None else None
+
+    def fetchall(self):
+        return self._rows(self._cursor.fetchall())
+
+    def __iter__(self):
+        return iter(self.fetchall())
+
+
+class _PgConnection:
+    """Minimal sqlite3-style wrapper: "?" placeholders, execute/executemany."""
+
+    def __init__(self, connection):
+        self._connection = connection
+
+    def execute(self, sql: str, params: tuple = ()):
+        cursor = self._connection.cursor()
+        cursor.execute(sql.replace("?", "%s"), params)
+        return _PgCursor(cursor)
+
+    def executemany(self, sql: str, rows: list):
+        cursor = self._connection.cursor()
+        if rows:
+            cursor.executemany(sql.replace("?", "%s"), rows)
+        return _PgCursor(cursor)
+
+
+_pool = None
+_pool_url = ""
+_pool_lock = threading.Lock()
+INTEGRITY_ERRORS: tuple[type[Exception], ...] = (sqlite3.IntegrityError,)
+try:  # psycopg is only needed for hosted (Postgres) deploys.
+    import psycopg
+    from psycopg_pool import ConnectionPool
+
+    INTEGRITY_ERRORS += (psycopg.IntegrityError,)
+except ImportError:  # pragma: no cover - local installs without the driver
+    psycopg = None
+    ConnectionPool = None
+
+
+def database_url() -> str:
+    """The Postgres URL when one is configured, else ""."""
+    url = get_settings().database_url
+    return url.get_secret_value().strip() if url else ""
+
+
+def using_postgres() -> bool:
+    return bool(database_url())
+
+
+def _postgres_pool():
+    global _pool, _pool_url
+    url = database_url()
+    with _pool_lock:
+        if _pool is None or _pool_url != url:
+            if ConnectionPool is None:
+                raise RuntimeError(
+                    "DATABASE_URL is set but psycopg is not installed (pip install -r requirements.txt)"
+                )
+            if _pool is not None:
+                _pool.close()
+            # prepare_threshold=None: the Supabase pooler (PgBouncer, transaction
+            # mode) does not support prepared statements.
+            _pool = ConnectionPool(
+                url,
+                min_size=1,
+                max_size=5,
+                kwargs={"prepare_threshold": None, "connect_timeout": 10},
+                check=ConnectionPool.check_connection,
+                open=True,
+            )
+            _pool_url = url
+    return _pool
+
+
 def db_path() -> Path:
     """Where the accounts database lives (SATQUERY_DB_PATH overrides the default)."""
     configured = get_settings().satquery_db_path
@@ -69,7 +173,18 @@ def db_path() -> Path:
 
 @contextmanager
 def connect():
-    """Open the database, creating the schema on first use."""
+    """Open the database (Postgres when DATABASE_URL is set, else SQLite), creating the schema on first use."""
+    if using_postgres():
+        with _postgres_pool().connection() as raw:  # commits on success, rolls back on error
+            db = _PgConnection(raw)
+            key = "postgres:" + _pool_url
+            if key not in _ready:
+                with _schema_lock:
+                    _create_postgres_schema(db)
+                    raw.commit()
+                    _ready.add(key)
+            yield db
+        return
     path = db_path()
     path.parent.mkdir(parents=True, exist_ok=True)
     connection = sqlite3.connect(path, timeout=10)
@@ -135,6 +250,55 @@ def _create_schema(connection: sqlite3.Connection) -> None:
     )
 
 
+POSTGRES_SCHEMA = """
+CREATE TABLE IF NOT EXISTS users (
+    id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+    email TEXT NOT NULL UNIQUE,
+    password_hash TEXT NOT NULL,
+    salt TEXT NOT NULL,
+    is_admin INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS sessions (
+    token_hash TEXT PRIMARY KEY,
+    user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    csrf_token TEXT NOT NULL,
+    expires_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS reports (
+    id TEXT NOT NULL,
+    user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    module TEXT NOT NULL,
+    question TEXT NOT NULL,
+    area TEXT NOT NULL,
+    answer TEXT NOT NULL,
+    body TEXT NOT NULL,
+    PRIMARY KEY (user_id, id)
+);
+CREATE TABLE IF NOT EXISTS report_images (
+    user_id BIGINT NOT NULL,
+    report_id TEXT NOT NULL,
+    name TEXT NOT NULL,
+    position INTEGER NOT NULL,
+    mime TEXT NOT NULL,
+    data BYTEA NOT NULL,
+    PRIMARY KEY (user_id, report_id, name),
+    FOREIGN KEY (user_id, report_id) REFERENCES reports(user_id, id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS reports_by_user ON reports(user_id, created_at);
+"""
+
+
+def _create_postgres_schema(db: "_PgConnection") -> None:
+    # Emails are always stored lower-case (_clean_email), so plain UNIQUE matches
+    # SQLite's COLLATE NOCASE behaviour.
+    for statement in POSTGRES_SCHEMA.split(";"):
+        if statement.strip():
+            db.execute(statement)
+
+
 def _now() -> datetime:
     return datetime.now(timezone.utc)
 
@@ -157,7 +321,7 @@ def _clean_email(email: str) -> str:
     return email
 
 
-def public_user(row: sqlite3.Row) -> dict:
+def public_user(row) -> dict:
     """User fields that are safe to send to the browser."""
     return {"id": row["id"], "email": row["email"], "is_admin": bool(row["is_admin"])}
 
@@ -169,12 +333,12 @@ def create_user(email: str, password: str, is_admin: bool = False) -> dict:
     salt = secrets.token_hex(16)
     try:
         with connect() as db:
-            cursor = db.execute(
-                "INSERT INTO users (email, password_hash, salt, is_admin, created_at) VALUES (?, ?, ?, ?, ?)",
+            row = db.execute(
+                "INSERT INTO users (email, password_hash, salt, is_admin, created_at) VALUES (?, ?, ?, ?, ?)"
+                " RETURNING *",
                 (email, hash_password(password, salt), salt, int(is_admin), _now().isoformat()),
-            )
-            row = db.execute("SELECT * FROM users WHERE id = ?", (cursor.lastrowid,)).fetchone()
-    except sqlite3.IntegrityError as exc:
+            ).fetchone()
+    except INTEGRITY_ERRORS as exc:
         raise AccountError("An account with this email already exists.", 409) from exc
     return public_user(row)
 
@@ -197,18 +361,55 @@ def set_admin(email: str, password: str) -> dict:
     return create_user(email, password, is_admin=True)
 
 
+HOSTED_MIN_ADMIN_PASSWORD = 14
+_COMMON_WORDS = ("password", "admin", "satquery", "qwerty", "letmein", "welcome", "123456", "abcdef")
+
+
+def hosted_admin_password_problem(password: str, email: str = "") -> str:
+    """Why this admin password is too weak for an online deploy ("" when it is fine)."""
+    if len(password) < HOSTED_MIN_ADMIN_PASSWORD:
+        return f"use at least {HOSTED_MIN_ADMIN_PASSWORD} characters"
+    if len(set(password)) < 8:
+        return "use more different characters"
+    classes = sum(
+        bool(re.search(pattern, password)) for pattern in (r"[a-z]", r"[A-Z]", r"[0-9]", r"[^A-Za-z0-9]")
+    )
+    if classes < 3:
+        return "mix at least three of: lower-case, upper-case, digits, symbols"
+    lowered = password.lower()
+    local = email.split("@")[0].lower()
+    if any(word in lowered for word in _COMMON_WORDS) or (len(local) >= 4 and local in lowered):
+        return "do not use common words or your email name"
+    return ""
+
+
 def seed_admin_from_env() -> None:
-    """First-run seed: create the admin from SATQUERY_ADMIN_EMAIL/PASSWORD if none exists."""
+    """First-run seed: create the admin from SATQUERY_ADMIN_EMAIL/PASSWORD if none exists.
+
+    Online (DATABASE_URL set or inside a Hugging Face Space) a weak password is
+    refused: no admin is created and the reason is printed to the log.
+    """
     settings = get_settings()
     if settings.satquery_demo or not settings.satquery_admin_email or not settings.satquery_admin_password:
         return
-    with connect() as db:
-        if db.execute("SELECT 1 FROM users WHERE is_admin = 1").fetchone():
+    password = settings.satquery_admin_password.get_secret_value()
+    if settings.hosted:
+        problem = hosted_admin_password_problem(password, settings.satquery_admin_email)
+        if problem:
+            print(
+                f"Admin NOT created: SATQUERY_ADMIN_PASSWORD is too weak for an online site ({problem}).",
+                file=sys.stderr,
+            )
             return
     try:
-        set_admin(settings.satquery_admin_email, settings.satquery_admin_password.get_secret_value())
-    except AccountError:
-        pass
+        with connect() as db:
+            if db.execute("SELECT 1 FROM users WHERE is_admin = 1").fetchone():
+                return
+        set_admin(settings.satquery_admin_email, password)
+    except AccountError as exc:
+        print(f"Admin NOT created: {exc}", file=sys.stderr)
+    except Exception as exc:  # e.g. the database is unreachable; the app still starts
+        print(f"Admin NOT created: database error ({type(exc).__name__}).", file=sys.stderr)
 
 
 def _recent_failures(key: tuple[str, str], now: float) -> deque[float]:
@@ -352,7 +553,7 @@ def save_report(user_id: int, report_id: str, report: dict) -> dict:
     return {"id": report_id, "created_at": created}
 
 
-def _summary(row: sqlite3.Row, image_names: list[str]) -> dict:
+def _summary(row, image_names: list[str]) -> dict:
     body = json.loads(row["body"])
     return {
         "id": row["id"],
@@ -457,12 +658,18 @@ def main(argv: list[str] | None = None) -> int:
     admin.add_argument("--email", required=True)
     args = parser.parse_args(argv)
     password = os.environ.get("SATQUERY_ADMIN_PASSWORD") or getpass.getpass("Admin password: ")
+    if get_settings().hosted:
+        problem = hosted_admin_password_problem(password, args.email)
+        if problem:
+            print(f"Password too weak for an online site: {problem}.", file=sys.stderr)
+            return 1
     try:
         user = set_admin(args.email, password)
     except AccountError as exc:
         print(exc, file=sys.stderr)
         return 1
-    print(f"Admin account ready: {user['email']} (database: {db_path()})")
+    where = "PostgreSQL (DATABASE_URL)" if using_postgres() else db_path()
+    print(f"Admin account ready: {user['email']} (database: {where})")
     return 0
 
 

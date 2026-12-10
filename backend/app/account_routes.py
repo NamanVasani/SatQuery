@@ -73,6 +73,25 @@ def current_user(request: Request) -> dict:
     return user
 
 
+def _client_address(request: Request) -> str:
+    """Who is signing in, for the failed-login limit.
+
+    Online, every request reaches the API from nginx on loopback, so the
+    visitor's address is taken from X-SatQuery-Client, which nginx fills from
+    the host proxy's X-Forwarded-For (last hop = the address the host saw).
+    """
+    client = request.client.host if request.client else ""
+    forwarded = request.headers.get("x-satquery-client", "")
+    if get_settings().hosted and forwarded and client in {"127.0.0.1", "::1"}:
+        return forwarded.split(",")[-1].strip()[:64]
+    return client
+
+
+def _secure_cookie(settings) -> bool:
+    """Send the session cookie over HTTPS only when online (or when asked to)."""
+    return settings.cookie_secure or settings.cookie_samesite == "none" or settings.hosted
+
+
 def _session_response(payload: dict, token: str) -> JSONResponse:
     settings = get_settings()
     response = JSONResponse(payload)
@@ -81,7 +100,7 @@ def _session_response(payload: dict, token: str) -> JSONResponse:
         token,
         max_age=accounts.SESSION_DAYS * 86400,
         httponly=True,
-        secure=settings.cookie_secure or settings.cookie_samesite == "none",
+        secure=_secure_cookie(settings),
         samesite=settings.cookie_samesite,
         path="/",
     )
@@ -114,7 +133,7 @@ async def signup(body: Credentials):
 async def login(body: Credentials, request: Request):
     """Sign in with email and password (rate-limited)."""
     _no_accounts_in_demo()
-    client = request.client.host if request.client else ""
+    client = _client_address(request)
     try:
         user = await run_in_threadpool(accounts.authenticate, body.email, body.password, client)
     except accounts.AccountError as exc:
@@ -133,7 +152,7 @@ async def logout(request: Request):
         accounts.SESSION_COOKIE,
         path="/",
         httponly=True,
-        secure=settings.cookie_secure or settings.cookie_samesite == "none",
+        secure=_secure_cookie(settings),
         samesite=settings.cookie_samesite,
     )
     return response

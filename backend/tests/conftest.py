@@ -1,5 +1,9 @@
 """Unit tests never depend on an operator's optional regional map cache."""
+import os
+
 import pytest
+
+POSTGRES_URL = os.environ.get("SATQUERY_TEST_POSTGRES_URL", "")
 
 
 @pytest.fixture(autouse=True)
@@ -8,6 +12,15 @@ def isolate_accounts(monkeypatch, tmp_path):
     from app import accounts, main
     monkeypatch.setattr(main.settings, 'auth_required', False)
     monkeypatch.setattr(main.settings, 'satquery_db_path', str(tmp_path / 'accounts.sqlite3'))
+    # SATQUERY_TEST_POSTGRES_URL set: the same account tests run against PostgreSQL
+    # (CI starts a throwaway Postgres; see .github/workflows/ci.yml).
+    if POSTGRES_URL:
+        from pydantic import SecretStr
+        monkeypatch.setattr(main.settings, 'database_url', SecretStr(POSTGRES_URL))
+        with accounts.connect() as db:
+            db.execute('TRUNCATE users, sessions, reports, report_images RESTART IDENTITY CASCADE')
+    else:
+        monkeypatch.setattr(main.settings, 'database_url', None)
     accounts._failures.clear()
     main.request_times.clear()
     main.user_request_times.clear()

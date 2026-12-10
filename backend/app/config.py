@@ -1,3 +1,4 @@
+import os
 from functools import lru_cache
 from typing import Literal, Optional
 from urllib.parse import urlparse
@@ -26,6 +27,9 @@ class Settings(BaseSettings):
     auth_required: bool = True
     # SQLite file for users, sessions and saved reports; empty = backend/data/satquery.sqlite3.
     satquery_db_path: str = ""
+    # Hosted database: a PostgreSQL URL (e.g. the Supabase pooler URL). When set,
+    # users, sessions and reports live there instead of the SQLite file.
+    database_url: Optional[SecretStr] = None
     # Session cookie flags. Use secure=1 behind HTTPS; samesite "none" also needs secure.
     cookie_secure: bool = False
     cookie_samesite: Literal["lax", "strict", "none"] = "lax"
@@ -43,6 +47,13 @@ class Settings(BaseSettings):
         if host not in {"127.0.0.1", "localhost", "::1", "host.docker.internal"}:
             raise ValueError("OLLAMA_URL must point to this computer")
         return value
+
+    @property
+    def hosted(self) -> bool:
+        """True when running online (a Postgres DATABASE_URL, or inside a Hugging Face Space)."""
+        return bool(self.database_url and self.database_url.get_secret_value()) or bool(
+            os.environ.get("SPACE_ID")
+        )
 
     @property
     def origins(self) -> list[str]:

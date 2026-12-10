@@ -19,3 +19,6 @@ certifi==2026.10.18
 setuptools==84.1.0
 uharfbuzz==0.57.0
 pypdf==6.1.1
+# PostgreSQL driver, used only when DATABASE_URL is set (hosted deploys).
+psycopg[binary]==3.2.10
+psycopg-pool==3.2.6
