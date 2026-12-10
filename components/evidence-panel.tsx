@@ -19,6 +19,7 @@ import {
 } from 'recharts';
 import { useSatQuery } from '@/components/satquery-provider';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import BeforeAfterSlider from '@/components/before-after-slider';
 import type { AnalysisMode } from '@/lib/modules';
 import { plainLimitations } from '@/lib/plain-text';
 import { isHighlightIndex } from '@/lib/questions';
@@ -582,6 +583,14 @@ export default function EvidencePanel({
           </div>
         </div>
       ) : changeAnalysis ? (
+        <>
+        {beforeImageUrl && afterImageUrl && (
+          <BeforeAfterSlider
+            beforeSrc={beforeImageUrl} afterSrc={afterImageUrl}
+            beforeDate={changeAnalysis.before_scene.datetime.slice(0, 10)}
+            afterDate={changeAnalysis.after_scene.datetime.slice(0, 10)}
+          />
+        )}
         <div className="comparison-images">
           <div className="result-image">
             <EvidenceImage
@@ -622,6 +631,7 @@ export default function EvidencePanel({
             );
           })}
         </div>
+        </>
       ) : sarAnalysis ? (
         <div className={sarAnalysis.map_png ? "comparison-images" : undefined}>
           <div className="result-image">

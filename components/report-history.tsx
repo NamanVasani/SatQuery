@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { Download, FolderOpen, Trash2 } from 'lucide-react';
 import { EvidenceImage } from '@/components/evidence-panel';
+import BeforeAfterSlider from '@/components/before-after-slider';
 import { useSatQuery } from '@/components/satquery-provider';
 import {
   deleteReport,
@@ -83,6 +84,15 @@ function ReportView({ report, onClose }: { report: SavedReport; onClose: () => v
         <h2>{report.answer}</h2>
         {report.details.map((line) => <span key={line}>{line}</span>)}
       </div>
+      {(() => {
+        const names = Object.keys(report.images);
+        const before = names.find((name) => /^before \(/i.test(name));
+        const after = names.find((name) => /^after \(/i.test(name));
+        const date = (name: string) => name.replace(/^(before|after) \((.*)\)$/i, '$2');
+        return before && after ? (
+          <BeforeAfterSlider beforeSrc={report.images[before]} afterSrc={report.images[after]} beforeDate={date(before)} afterDate={date(after)} />
+        ) : null;
+      })()}
       {Object.keys(report.images).length > 0 && (
         <div className="comparison-images">
           {Object.entries(report.images).map(([name, src]) => (

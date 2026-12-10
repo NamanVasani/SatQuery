@@ -46,7 +46,7 @@ jobs:
       - name: Run account tests on PostgreSQL
         env:
           SATQUERY_TEST_POSTGRES_URL: postgresql://postgres:ci-only-password@localhost:5432/postgres
-        run: python -m pytest -q tests/test_accounts.py tests/test_hosted_db.py tests/test_hf_demo.py
+        run: python -m pytest -q tests/test_accounts.py tests/test_hosted_db.py tests/test_hf_demo.py tests/test_watch.py
 
   frontend:
     name: Frontend checks

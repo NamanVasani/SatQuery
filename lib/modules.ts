@@ -1,4 +1,4 @@
-import { Bot, FileDown, Layers3, Radio, Satellite, ScanSearch, Sprout, Upload, Waves } from "lucide-react";
+import { Bot, FileDown, Layers3, MapPinned, Radio, Satellite, ScanSearch, Sprout, Upload, Waves } from "lucide-react";
 
 export const MODULES = [
   {
@@ -49,6 +49,12 @@ export const MODULES = [
     description:
       "Analyze your own satellite or aerial image file. It stays on this computer.",
     icon: Upload,
+  },
+  {
+    href: "/places",
+    title: "My Places",
+    description: "Watch up to 5 places and get an alert when a new satellite image shows a change.",
+    icon: MapPinned,
   },
   {
     href: "/reports",

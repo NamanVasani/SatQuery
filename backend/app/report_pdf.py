@@ -118,6 +118,16 @@ def _chart(pdf: FPDF, chart: dict) -> None:
     pdf.ln(3)
 
 
+def before_after_first(images: list[tuple[str, str, bytes]]) -> list[tuple[str, str, bytes]]:
+    """Put the true-colour Before and After pictures first, so the PDF shows them side by side."""
+
+    def rank(item: tuple[str, str, bytes]) -> int:
+        name = item[0].casefold()
+        return 0 if name.startswith("before") else 1 if name.startswith("after") else 2
+
+    return sorted(images, key=rank)
+
+
 def render_pdf(report: dict, images: list[tuple[str, str, bytes]]) -> bytes:
     """Build the PDF for a saved report and its images [(name, mime, bytes)]."""
     pdf = _Report(format="A4")
@@ -147,7 +157,7 @@ def render_pdf(report: dict, images: list[tuple[str, str, bytes]]) -> bytes:
     pdf.set_text_color(*INK)
     if images:
         _heading(pdf, "Images")
-        _images(pdf, images)
+        _images(pdf, before_after_first(images))
     charts = [chart for chart in report.get("charts", []) if chart.get("bars")]
     if charts:
         _heading(pdf, "Graphs")

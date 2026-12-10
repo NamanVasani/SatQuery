@@ -334,6 +334,24 @@ function useWorkspaceState() {
       setLocationError(searchError instanceof Error ? searchError.message : "The world place search did not answer.");
     }
   }
+  /** Select a ready-made box (from "Use my location" or a watched place) as the active area. */
+  function selectBox(label: string, box: BBox) {
+    if (status === "searching") return;
+    const [west, south, east, north] = box;
+    if (pathname === "/") approveMapAccess();
+    setShowGlobe(false);
+    setLocationError("");
+    setPlace(label);
+    setSavedMapView(null);
+    setCenter([(south + north) / 2, (west + east) / 2]);
+    setMapZoom(13);
+    setViewBounds(box);
+    setBbox(box);
+    setSelectedKind(null);
+    setSelectedOption(null);
+    setHasSelectedLocation(true);
+    setStatus("ready");
+  }
   function resolvePlace(label: string, countryOnly = false) {
     if (status === "searching") return false;
     const normalized = label.trim().toLocaleLowerCase();
@@ -1100,7 +1118,7 @@ function useWorkspaceState() {
         { title: "Changed area", unit: " km²", bars: [{ label: "Gain", value: round(changeAnalysis.estimated_gain_km2) }, { label: "Loss", value: round(changeAnalysis.estimated_loss_km2) }] },
         { title: `Average ${label.toLowerCase()} index`, unit: "", bars: [{ label: before, value: changeAnalysis.mean_before }, { label: after, value: changeAnalysis.mean_after }] },
       ];
-      Object.assign(slotNames, { before: `Before (${before})`, after: `After (${after})`, beforeEvidence: `${label} highlight ${before}`, afterEvidence: `${label} highlight ${after}` });
+      Object.assign(slotNames, { before: `Before (${changeAnalysis.before_scene.datetime.slice(0, 10)})`, after: `After (${changeAnalysis.after_scene.datetime.slice(0, 10)})`, beforeEvidence: `${label} highlight ${before}`, afterEvidence: `${label} highlight ${after}` });
     } else if (sarAnalysis) {
       const stats = sarAnalysis.statistics;
       answer = sarAnalysis.answer;
@@ -1222,6 +1240,7 @@ function useWorkspaceState() {
     approveMapAccess,
     toggleInfrastructure,
     resolvePlace,
+    selectBox,
     runSmartQuery: () => execute(runSmartQuery),
     runAnalysis: (index?: QueryPlan["index"], asked?: string, questionId?: OpticalQuestionId) => execute(() => runAnalysis(index, null, asked, questionId)),
     runChangeAnalysis: () => execute(() => runChangeAnalysis()),
