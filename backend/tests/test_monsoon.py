@@ -20,6 +20,11 @@ def clean(monkeypatch):
     monkeypatch.setattr(main.settings, "monsoon_months", "6,7,8,9")
     monkeypatch.setattr(main.settings, "monsoon_max_checks_per_week", 16)
     monkeypatch.setattr(main.settings, "monsoon_scheduler", True)
+    monkeypatch.setattr(main.settings, "satquery_sample_checks", False)
+    from pydantic import SecretStr
+
+    monkeypatch.setattr(main.settings, "cdse_client_id", "test-id")  # fake key: CI has no .env
+    monkeypatch.setattr(main.settings, "cdse_client_secret", SecretStr("test-secret"))
     yield
     quota_guard.reset()
 
