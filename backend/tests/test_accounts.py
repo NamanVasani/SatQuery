@@ -19,7 +19,8 @@ def auth_on(monkeypatch):
 
 
 def browser():
-    return TestClient(main.app, headers={"Origin": ORIGIN})
+    # https: hosted deploys mark the session cookie Secure, which plain http would drop.
+    return TestClient(main.app, base_url="https://testserver", headers={"Origin": ORIGIN})
 
 
 def signed_in(email, password="correct horse 1"):
@@ -157,14 +158,14 @@ def test_users_cannot_touch_each_others_reports(auth_on):
 
 
 def test_admin_lists_users_with_report_counts_and_deletes_users(auth_on, monkeypatch):
-    monkeypatch.setenv("SATQUERY_ADMIN_PASSWORD", "admin password 1")
+    monkeypatch.setenv("SATQUERY_ADMIN_PASSWORD", "Owl-Kite-Sunrise-42")
     assert accounts.main(["create-admin", "--email", "admin@satquery.local"]) == 0
     user = signed_in("user@example.com")
     user.put("/api/reports/report-0001", json=report())
     user.put("/api/reports/report-0002", json=report())
     assert user.get("/api/admin/users").status_code == 403
     admin = browser()
-    login = admin.post("/api/auth/login", json={"email": "admin@satquery.local", "password": "admin password 1"})
+    login = admin.post("/api/auth/login", json={"email": "admin@satquery.local", "password": "Owl-Kite-Sunrise-42"})
     assert login.status_code == 200 and login.json()["user"]["is_admin"] is True
     admin.headers[accounts.CSRF_HEADER] = login.json()["csrf_token"]
     users = {row["email"]: row for row in admin.get("/api/admin/users").json()}
@@ -181,9 +182,9 @@ def test_admin_lists_users_with_report_counts_and_deletes_users(auth_on, monkeyp
 def test_admin_seed_from_environment(monkeypatch):
     from pydantic import SecretStr
     monkeypatch.setattr(main.settings, "satquery_admin_email", "admin@satquery.local")
-    monkeypatch.setattr(main.settings, "satquery_admin_password", SecretStr("seeded password"))
+    monkeypatch.setattr(main.settings, "satquery_admin_password", SecretStr("Seeded-Kite-Sunrise-42"))
     accounts.seed_admin_from_env()
-    assert accounts.authenticate("admin@satquery.local", "seeded password")["is_admin"] is True
+    assert accounts.authenticate("admin@satquery.local", "Seeded-Kite-Sunrise-42")["is_admin"] is True
 
 
 def test_demo_mode_needs_no_sign_in_and_has_no_accounts(auth_on, monkeypatch):

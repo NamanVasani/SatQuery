@@ -11,6 +11,16 @@ jobs:
   backend:
     name: Backend tests
     runs-on: ubuntu-latest
+    # Throwaway Postgres so the hosted (DATABASE_URL) code path is tested too.
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: ci-only-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
     defaults:
       run:
         working-directory: backend
@@ -28,10 +38,15 @@ jobs:
       # Pyflakes rules (undefined names, unused imports) plus the ruff formatter
       # for app/ and eval/ (settings in backend/ruff.toml).
       - name: Lint and format check (ruff)
-        run: pip install ruff==0.8.6 && ruff check --select F app tests eval && ruff format --check app eval
+        run: pip install ruff==0.8.6 && ruff check --select F app tests eval scripts/migrate_sqlite_to_postgres.py && ruff format --check app eval
       # Tests that need trained weights (kept out of Git) are skipped with a reason.
       - name: Run tests
         run: python -m pytest -q
+      # Same account tests again, this time stored in PostgreSQL.
+      - name: Run account tests on PostgreSQL
+        env:
+          SATQUERY_TEST_POSTGRES_URL: postgresql://postgres:ci-only-password@localhost:5432/postgres
+        run: python -m pytest -q tests/test_accounts.py tests/test_hosted_db.py tests/test_hf_demo.py
 
   frontend:
     name: Frontend checks

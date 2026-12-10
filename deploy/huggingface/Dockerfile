@@ -1,6 +1,10 @@
 # SatQuery AI demo for a Hugging Face Docker Space (free CPU tier).
-# Demo mode only: SATQUERY_DEMO=1 replays one recorded real Sentinel run, so no
-# Copernicus keys, no Ollama and no model weights are needed or included.
+# Two modes (chosen in start.sh from the Space secrets):
+# * no DATABASE_URL secret -> demo mode: replays one recorded real Sentinel run.
+# * DATABASE_URL set (Supabase Postgres) -> full app with sign-in; users,
+#   sessions and saved reports live in Postgres, because the Space disk is
+#   wiped on every restart. Needs the CDSE_* and SATQUERY_ADMIN_* secrets too.
+# No Ollama and no model weights are included in either mode.
 # Build context = the folder made by scripts/build_hf_space.sh (Git-tracked
 # files only, so local key files can never end up in the image).
 
@@ -25,7 +29,6 @@ ENV HOME=/home/node \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
-    SATQUERY_DEMO=1 \
     SATQUERY_RELOAD=0 \
     WRANGLER_SEND_METRICS=false \
     NODE_ENV=production
