@@ -17,3 +17,5 @@ anyio==4.15.1
 python-dotenv==1.2.2
 certifi==2026.10.18
 setuptools==84.1.0
+uharfbuzz==0.57.0
+pypdf==6.1.1

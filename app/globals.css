@@ -2845,3 +2845,12 @@ button {
   height: auto;
   min-height: 100%;
 }
+
+/* Colour key under highlight pictures */
+.highlight-legend { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 3px; font-size: 11px; color: var(--muted-foreground, #64748b); }
+.highlight-legend li { display: flex; align-items: center; gap: 6px; }
+.highlight-legend i { flex: none; width: 28px; height: 10px; border-radius: 3px; border: 1px solid rgba(15, 23, 42, 0.15); }
+.highlight-legend .highlight-legend-dim { background: linear-gradient(90deg, #3a3a34, #8c8a7c); }
+
+/* Satellite key problem banner */
+.service-banner { display: block; margin: 0; padding: 10px 18px; background: #fef2f2; color: #991b1b; border-bottom: 1px solid #fecaca; font-size: 14px; }

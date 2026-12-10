@@ -54,7 +54,7 @@ export default function PlacePicker() {
               resolvePlace(event.currentTarget.value);
             }
           }}
-          placeholder="Search a country, state, or city"
+          placeholder="Search any place, lake or farm — or type lat, lon"
           aria-label="Search worldwide locations"
           disabled={status === 'searching'}
         />
@@ -106,6 +106,7 @@ export default function PlacePicker() {
             ` This ${selectedOption.kind} is larger than the 2° (~220 km) satellite processing limit, so a sample box at its centre is used. Pick a ${selectedOption.kind === 'country' ? (selectedOption.country === 'IND' ? 'state' : 'city') : 'city'} below, or draw your own area on the Home map.`}
         </p>
       )}
+      <small className="module-note">Press Enter to search. Names not in the built-in list are looked up on OpenStreetMap (only the typed name is sent).</small>
       {locationError && (
         <p className="api-error" role="alert">
           {locationError}

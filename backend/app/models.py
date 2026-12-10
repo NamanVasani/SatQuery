@@ -334,7 +334,7 @@ class InfrastructureFeaturesResponse(BaseModel):
 class SarAnalysisRequest(ImageRequest):
     """Request to analyse radar backscatter."""
 
-    question: str = Field(default="Analyze radar backscatter", min_length=3, max_length=500)
+    question: str = Field(default="Is there surface water or a flood signal?", min_length=3, max_length=500)
     analysis_index: Optional[SpectralIndex] = None
     question_id: Optional[SarQuestionId] = None
 

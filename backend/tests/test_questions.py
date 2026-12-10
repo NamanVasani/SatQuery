@@ -51,8 +51,9 @@ PIXELS = {
 }
 
 
-def bands(names):
-    stack = np.array([PIXELS[name] for name in names], dtype="float32").T[:, None, :]
+def bands(names, repeat=1):
+    # repeat tiles the pixels so leaf moisture has enough vegetated pixels (MIN_VEGETATION_PIXELS).
+    stack = np.tile(np.array([PIXELS[name] for name in names], dtype="float32").T[:, None, :], (1, 1, repeat))
     return {band: stack[i] for i, band in enumerate(("B02", "B03", "B04", "B08", "B11"))}
 
 
@@ -69,7 +70,7 @@ ALL = list(PIXELS)
     ],
 )
 def test_measure_bands_on_synthetic_pixels(question_id, share):
-    stats, answer = measure_bands(question_id, bands(ALL), np.ones((1, 5), dtype=bool))
+    stats, answer = measure_bands(question_id, bands(ALL, 100), np.ones((1, 500), dtype=bool))
     assert stats.target_fraction == pytest.approx(share)
     assert stats.index == QUESTIONS[question_id].index
     assert f"{share * 100:.1f}%" in answer
@@ -78,7 +79,7 @@ def test_measure_bands_on_synthetic_pixels(question_id, share):
 def test_dense_vegetation_reports_sparse_share_and_leaf_moisture_its_region():
     dense, _ = measure_bands("dense_vegetation", bands(ALL), np.ones((1, 5), dtype=bool))
     assert dense.secondary_fraction == pytest.approx(0.2)  # dry scrub NDVI 0.38
-    moisture, answer = measure_bands("leaf_moisture", bands(ALL), np.ones((1, 5), dtype=bool))
+    moisture, answer = measure_bands("leaf_moisture", bands(ALL, 100), np.ones((1, 500), dtype=bool))
     assert moisture.region_fraction == pytest.approx(0.4) and moisture.target_direction == "below"
     assert "40.0%" in answer and "50.0%" in answer
 
@@ -175,8 +176,8 @@ def test_sar_vegetation_without_bright_buildings_has_no_caution():
 
 class BandCDSE(FakeCDSE):
     async def band_data(self, request, scene):
-        data = bands(ALL)
-        return data, np.ones((1, 5), dtype=bool), provenance(scene)
+        data = bands(ALL, 100)
+        return data, np.ones((1, 500), dtype=bool), provenance(scene)
 
 
 @pytest.fixture

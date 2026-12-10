@@ -154,11 +154,60 @@ def sar_measure(target: SarTarget, vv: np.ndarray, vh: np.ndarray) -> tuple[str,
     return intent, answer, fractions
 
 
+# Dry sand is smooth to radar and can be as dark as water (VV below -17 dB).
+LARGE_DARK_SHARE = 0.30
+
+
+def dry_land_check(vv: np.ndarray, vh: np.ndarray, mndwi: np.ndarray, bsi: np.ndarray) -> dict[str, float]:
+    """Split dark radar pixels using a same-area optical picture (all arrays are the same valid pixels).
+
+    Dark radar plus MNDWI above 0 is water; dark radar with MNDWI below 0 and BSI above 0.1 is dry bare
+    ground (sand or soil), not water.
+    """
+    dark = vv < LOW_VV_DB
+    dry = dark & (mndwi <= 0) & (bsi > 0.10)
+    water = dark & ~dry
+    return {
+        "dark": float(np.mean(dark)),
+        "dry_ground": float(np.mean(dry)),
+        "water_checked": float(np.mean(water)),
+        "open_water_checked": float(np.mean(water & (vh < OPEN_WATER_VH_DB))),
+    }
+
+
+def apply_dry_land_check(
+    target: SarTarget, answer: str, fractions: dict, check: dict | None
+) -> tuple[str, float]:
+    """Rewrite a water answer with the dry-ground check; return (answer, share to report as the target)."""
+    if target not in ("surface_water", "open_water"):
+        return answer, fractions[target]
+    if check is None:
+        if fractions["surface_water"] >= LARGE_DARK_SHARE:
+            answer += (
+                " Caution: a large dark share like this can also be dry sand, desert or smooth bare ground, "
+                "which looks the same to radar. No cloud-free optical picture was available to check, so do not "
+                "call this a flood without looking at the picture."
+            )
+        return answer, fractions[target]
+    share = check["water_checked"] if target == "surface_water" else check["open_water_checked"]
+    if check["dry_ground"] > 0:
+        answer = (
+            f"{LABELS[target]} covers {share * 100:.1f}% of valid pixels after a dry-ground check. Radar was very "
+            f"dark over {check['dark'] * 100:.1f}%, but a same-period optical picture shows "
+            f"{check['dry_ground'] * 100:.1f}% of the area is dry sand or bare soil (no water colour), so that part "
+            "is not counted as water."
+        )
+    else:
+        answer += " A same-period optical picture found no dry sand or bare soil among the dark pixels."
+    return answer, share
+
+
 def sar_limitations(target: SarTarget) -> list[str]:
     """Plain limitation lines for a radar question."""
     first = {
-        "surface_water": "Radar brightness is not an object label: smooth roads, runways, wet soil, sand, slopes and "
-        "radar speckle can look like water.",
+        "surface_water": "Radar brightness is not an object label: smooth roads, runways, wet soil, dry sand, "
+        "slopes and radar speckle can look like water. When a cloud-free optical picture of the same weeks exists, "
+        "dark pixels that look like dry sand or bare soil in it are removed.",
         "open_water": "Very calm water is dark in both channels; wind-roughened water or flooded fields with plants "
         "sticking out can be missed.",
         "vegetation": "Radar sees the structure of plants, not their greenness: buildings at an angle to the satellite "

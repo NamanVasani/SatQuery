@@ -10,6 +10,8 @@ def isolate_accounts(monkeypatch, tmp_path):
     monkeypatch.setattr(main.settings, 'satquery_db_path', str(tmp_path / 'accounts.sqlite3'))
     accounts._failures.clear()
     main.request_times.clear()
+    main.user_request_times.clear()
+    main._satellite_status.clear()
 
 
 @pytest.fixture(autouse=True)

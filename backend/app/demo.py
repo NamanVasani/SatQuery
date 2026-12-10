@@ -17,6 +17,7 @@ from .assistant import requested_index, supported_request
 from .optical_questions import LEGACY_INDEX, optical_question_id
 from .sar_questions import LABELS as SAR_LABELS
 from .sar_questions import sar_answer, sar_target
+from .models import SarAnalysisRequest
 
 DEMO_DIR = Path(__file__).resolve().parents[1] / "demo"
 DEMO_HEADER = {"X-SatQuery-Demo": "1"}
@@ -115,7 +116,8 @@ def replay(path: str, body: dict) -> Response:
         if path == "/api/analysis/change":
             return _entry(f"change-{_index(body, 'index')}")
         if path == "/api/analysis/sar":
-            question = body.get("question")
+            # No question sent: use the API's default radar question (surface water / flood signal).
+            question = body.get("question", SarAnalysisRequest.model_fields["question"].default)
             index = body.get("analysis_index")
             picked = body.get("question_id")
             target = sar_target(

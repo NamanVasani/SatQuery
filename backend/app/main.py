@@ -33,7 +33,11 @@ from .optical_questions import INDEX_ONLY, measure_bands, optical_question_id
 from .optical_questions import QUESTIONS as OPTICAL_QUESTIONS
 from .optical_questions import limitations as optical_limitations
 from .sar_questions import LABELS as SAR_LABELS
-from .sar_questions import sar_limitations, sar_measure, sar_target
+from .sar_questions import apply_dry_land_check, dry_land_check, sar_limitations, sar_measure, sar_target
+from . import cdse as cdse_messages
+from .geocode import search_place
+from .scene_reasons import check_dates, no_scene_reason
+from fastapi.exceptions import RequestValidationError
 from . import accounts, demo
 from .account_routes import MAX_REPORT_BYTES, router as account_router
 from .request_limits import UploadBodyLimit
@@ -131,6 +135,36 @@ async def authorize(request: Request) -> JSONResponse | None:
     return None
 
 
+# Each signed-in person may start this many satellite analyses per minute (each one spends Copernicus quota).
+USER_ANALYSIS_PER_MINUTE = 10
+user_request_times: dict[str, deque[float]] = defaultdict(deque)
+
+
+def user_rate_limit(request: Request, client: str) -> JSONResponse | None:
+    """Per-user limit on analysis requests (falls back to the client address when nobody is signed in)."""
+    path = request.url.path
+    if request.method != "POST" or "/analysis/" not in path or path.endswith("/plan"):
+        return None
+    user = getattr(request.state, "user", None)
+    key = f"user:{user['id']}" if isinstance(user, dict) and "id" in user else f"client:{client}"
+    now = time.monotonic()
+    bucket = user_request_times[key]
+    while bucket and bucket[0] < now - 60:
+        bucket.popleft()
+    if len(bucket) >= USER_ANALYSIS_PER_MINUTE:
+        wait = max(1, math.ceil(60 - (now - bucket[0])))
+        return JSONResponse(
+            {
+                "detail": f"You have started {USER_ANALYSIS_PER_MINUTE} analyses in the last minute, which is the "
+                f"limit. Please wait {wait} seconds and try again."
+            },
+            status_code=429,
+            headers={"Retry-After": str(wait)},
+        )
+    bucket.append(now)
+    return None
+
+
 @app.middleware("http")
 async def local_security(request: Request, call_next):
     """Allow only local clients and trusted hosts."""
@@ -188,13 +222,20 @@ async def local_security(request: Request, call_next):
             bucket.popleft()
         if len(bucket) >= limit:
             return JSONResponse(
-                {"detail": "Rate limit exceeded"}, status_code=429, headers={"Retry-After": "60"}
+                {
+                    "detail": "Too many requests from this computer in the last minute. Please wait a minute and try again."
+                },
+                status_code=429,
+                headers={"Retry-After": "60"},
             )
         bucket.append(now)
     if request.method != "OPTIONS" and request.url.path.startswith("/api/"):
         refused = await authorize(request)
         if refused is not None:
             return _demo_cors(request, refused)
+        limited = user_rate_limit(request, client)
+        if limited is not None:
+            return _demo_cors(request, limited)
     if settings.satquery_demo and request.method == "POST" and request.url.path in demo.REPLAYED:
         try:
             body = json.loads(await request.body() or b"{}")
@@ -230,6 +271,62 @@ async def response_security(request: Request, call_next):
         if name not in response.headers:
             response.headers[name] = value
     return response
+
+
+_FRIENDLY_FIELDS = {
+    "west": "west edge",
+    "east": "east edge",
+    "south": "south edge",
+    "north": "north edge",
+    "date_from": "start date",
+    "date_to": "end date",
+    "question": "question",
+    "width": "picture size",
+    "height": "picture size",
+    "max_cloud_cover": "cloud limit",
+}
+_FRIENDLY_TEXT = {
+    "Bounding box must satisfy west < east and south < north": "The area box is empty or flipped. Draw the area again.",
+    "date_from must be on or before date_to": "The start date is after the end date. Swap them.",
+    "Observation window cannot exceed 366 days": "Pick a date range of one year or less.",
+    "Area of interest cannot exceed 2 degrees per axis": "The area is too big: keep it under about 220 km "
+    "(2 degrees) on each side. Zoom in or pick a city instead of a whole country.",
+    "width and height must be 256, 512, or 1024": "Picture size must be 256, 512 or 1024.",
+}
+
+
+def friendly_validation(errors: list) -> list[dict]:
+    """Plain-English validation messages (never echoing the raw input back)."""
+    friendly = []
+    for error in errors:
+        message = str(error.get("msg", "")).removeprefix("Value error, ")
+        field = next((str(part) for part in reversed(error.get("loc", ())) if isinstance(part, str)), "")
+        name = _FRIENDLY_FIELDS.get(field, field.replace("_", " ") or "request")
+        kind = str(error.get("type", ""))
+        if message in _FRIENDLY_TEXT:
+            message = _FRIENDLY_TEXT[message]
+        elif kind == "missing":
+            message = f"The {name} is missing."
+        elif kind.startswith(("greater_than", "less_than")):
+            message = f"The {name} is outside the allowed range."
+        elif kind == "string_too_short":
+            message = f"The {name} is too short."
+        elif kind == "string_too_long":
+            message = f"The {name} is too long (500 characters at most)."
+        elif kind.startswith(("date", "datetime")):
+            message = f"The {name} is not a valid date (use YYYY-MM-DD)."
+        elif kind in ("float_parsing", "int_parsing", "float_type", "int_type"):
+            message = f"The {name} must be a number."
+        elif kind in ("literal_error", "enum"):
+            message = f"That {name} is not one of the supported choices."
+        friendly.append({"loc": list(error.get("loc", ())), "msg": message, "type": kind})
+    return friendly
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error(request: Request, exc: RequestValidationError):
+    """Return friendly validation messages without the raw input."""
+    return JSONResponse({"detail": friendly_validation(exc.errors())}, status_code=422)
 
 
 @app.exception_handler(Exception)
@@ -288,6 +385,50 @@ async def health():
     }
 
 
+_satellite_status: dict = {}
+
+
+@app.get("/api/satellite/status")
+async def satellite_status(client: CDSEClient = Depends(service)):
+    """Check whether the Copernicus key works (cached: 5 minutes when fine, 1 minute after a failure)."""
+    if settings.satquery_demo:
+        return {"ok": True, "state": "demo", "message": "Demo mode uses a saved satellite run."}
+    now = time.monotonic()
+    if _satellite_status and now < _satellite_status["expires"]:
+        return _satellite_status["value"]
+    try:
+        import httpx
+
+        async with httpx.AsyncClient() as http:
+            await client.token(http)
+        value = {"ok": True, "state": "ok", "message": "Copernicus satellite sign-in works."}
+    except HTTPException as exc:
+        state = {
+            cdse_messages.AUTH_NOT_CONFIGURED: "missing",
+            cdse_messages.AUTH_REJECTED: "rejected",
+        }.get(exc.detail, "unavailable")
+        value = {"ok": False, "state": state, "message": exc.detail}
+    _satellite_status.update(value=value, expires=now + (300 if value["ok"] else 60))
+    return value
+
+
+@app.get("/api/places/search")
+async def places_search(q: str):
+    """Worldwide place search (OpenStreetMap Nominatim) or "lat, lon"; boxes are trimmed to 2 degrees."""
+    return {"places": await search_place(q)}
+
+
+async def no_scene(client: CDSEClient, params, mission: str = "sentinel-2"):
+    """Raise 404 with the most likely plain reason that no picture was found."""
+    exists = False
+    if mission == "sentinel-2":
+        try:
+            exists = bool(await client.search(params.model_copy(update={"max_cloud_cover": 100})))
+        except HTTPException:
+            exists = None
+    raise HTTPException(404, no_scene_reason(params, exists, mission))
+
+
 @app.get("/docs", include_in_schema=False)
 async def docs():
     """Serve the API docs page."""
@@ -303,6 +444,7 @@ async def legacy_docs():
 @app.post("/api/satellite/search", response_model=list[Scene])
 async def search(params: SearchParams, client: CDSEClient = Depends(service)):
     """Search Sentinel-2 scenes."""
+    check_dates(params)
     return await client.search(params)
 
 
@@ -318,7 +460,7 @@ async def image(request: ImageRequest, client: CDSEClient = Depends(service)):
             else (scenes[0] if scenes else None)
         )
     if scene is None:
-        raise HTTPException(404, "No matching low-cloud Sentinel-2 L2A scene was found")
+        await no_scene(client, request)
     data, provenance = await client.image(request, scene)
     return Response(
         data,
@@ -408,6 +550,7 @@ def bbox_area_km2(bbox: list[float]) -> float:
 async def analyze_question(request: SpectralAnalysisRequest, client: CDSEClient = Depends(service)):
     """Answer a spectral question about a Sentinel-2 scene."""
     question_id = optical_question_id(request.question, request.question_id, request.analysis_index)
+    check_dates(request)
     scene = client.cached_scene(request.scene_id, request)
     if scene is None:
         scenes = await client.search(request)
@@ -417,7 +560,7 @@ async def analyze_question(request: SpectralAnalysisRequest, client: CDSEClient 
             else (scenes[0] if scenes else None)
         )
     if scene is None:
-        raise HTTPException(404, "No matching low-cloud Sentinel-2 L2A scene was found")
+        await no_scene(client, request)
     if question_id in INDEX_ONLY:
         index = OPTICAL_QUESTIONS[question_id].index
         intent, index, target_threshold, label = route_question(request.question, index)
@@ -448,6 +591,8 @@ async def analyze_question(request: SpectralAnalysisRequest, client: CDSEClient 
 @app.post("/api/analysis/change", response_model=ChangeAnalysisResponse)
 async def analyze_change(request: ChangeRequest, client: CDSEClient = Depends(service)):
     """Compare a spectral index between two dates."""
+    check_dates(request.search_params("before"))
+    check_dates(request.search_params("after"))
     before_scenes, after_scenes = await asyncio.gather(
         client.search(request.search_params("before")), client.search(request.search_params("after"))
     )
@@ -565,10 +710,37 @@ async def infrastructure_features(
         await asyncio.gather(job, watcher, return_exceptions=True)
 
 
+async def sar_dry_land(client: CDSEClient, request, vv, vh, mask) -> dict | None:
+    """Check dark radar pixels against a same-period cloud-free optical picture (None when there is none)."""
+    try:
+        scenes = await client.search(
+            request.model_copy(update={"max_cloud_cover": min(request.max_cloud_cover, 30)})
+        )
+        if not scenes:
+            return None
+        bands, clear, _ = await client.band_data(request, scenes[0])
+    except (HTTPException, AttributeError, TypeError, ValueError):
+        return None
+    if getattr(clear, "shape", None) != mask.shape:
+        return None
+    both = mask & clear
+    if both.sum() < 0.5 * mask.sum():
+        return None  # optical picture too cloudy over this area to judge
+
+    def nd(a, b):
+        total = a + b
+        return np.where(total != 0, (a - b) / np.where(total != 0, total, 1), 0.0)
+
+    mndwi = nd(bands["B03"], bands["B11"])
+    bsi = nd(bands["B11"] + bands["B04"], bands["B08"] + bands["B02"])
+    return dry_land_check(vv[both], vh[both], mndwi[both], bsi[both])
+
+
 @app.post("/api/analysis/sar", response_model=SarAnalysisResponse)
 async def analyze_sar(request: SarAnalysisRequest, client: CDSEClient = Depends(service)):
     """Analyse Sentinel-1 radar backscatter for an area (see sar_questions for the supported questions)."""
     target = sar_target(request.question, request.analysis_index, request.question_id)
+    check_dates(request, "sentinel-1")
     scenes = await client.search_sar(request)
     scene = (
         next((item for item in scenes if item.id == request.scene_id), None)
@@ -576,13 +748,19 @@ async def analyze_sar(request: SarAnalysisRequest, client: CDSEClient = Depends(
         else (scenes[0] if scenes else None)
     )
     if scene is None:
-        raise HTTPException(404, "No matching dual-polarization Sentinel-1 GRD scene was found")
+        await no_scene(client, request, "sentinel-1")
     vv, vh, mask, provenance = await client.sar_data(request, scene)
     valid_vv = vv[mask]
     valid_vh = vh[mask]
     if valid_vv.size == 0:
         raise HTTPException(422, "No valid Sentinel-1 pixels were available")
     intent, answer, fractions = sar_measure(target, valid_vv, valid_vh)
+    check = (
+        await sar_dry_land(client, request, vv, vh, mask)
+        if target in ("surface_water", "open_water")
+        else None
+    )
+    answer, target_share = apply_dry_land_check(target, answer, fractions, check)
     statistics = SarStatistics(
         mean_vv_db=round(float(np.mean(valid_vv)), 3),
         mean_vh_db=round(float(np.mean(valid_vh)), 3),
@@ -590,7 +768,7 @@ async def analyze_sar(request: SarAnalysisRequest, client: CDSEClient = Depends(
         low_backscatter_fraction=round(fractions["surface_water"], 4),
         strong_backscatter_fraction=round(fractions["rough_surface"], 4),
         valid_fraction=round(float(mask.mean()), 4),
-        target_fraction=round(fractions[target], 4),
+        target_fraction=round(target_share, 4),
         target_label=SAR_LABELS[target],
     )
     return SarAnalysisResponse(
@@ -650,7 +828,7 @@ async def sar_image(request: ImageRequest, client: CDSEClient = Depends(service)
             else (scenes[0] if scenes else None)
         )
     if scene is None:
-        raise HTTPException(404, "No matching dual-polarization Sentinel-1 GRD scene was found")
+        await no_scene(client, request, "sentinel-1")
     data, provenance = await client.sar_image(request, scene)
     return Response(
         data,
@@ -898,7 +1076,7 @@ async def analyze_landcover(request: ImageRequest, client: CDSEClient = Depends(
             else (scenes[0] if scenes else None)
         )
     if scene is None:
-        raise HTTPException(404, "No matching low-cloud Sentinel-2 L2A scene was found")
+        await no_scene(client, request)
     if scene.collection != "sentinel-2-l2a":
         raise HTTPException(422, "Land-cover analysis requires an optical Sentinel-2 scene.")
     rgb_request = ImageRequest(
