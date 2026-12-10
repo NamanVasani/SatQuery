@@ -1,0 +1,56 @@
+/* Farm health and Flood check pages. Text stays 16px or larger. */
+.farm-flood-page { font-size: 16px; }
+.farm-flood-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+.farm-flood-page h3 { margin: 22px 0 10px; font-size: 18px; font-weight: 600; }
+.farm-flood-page .module-note { font-size: 16px; }
+.box-picker { display: grid; gap: 12px; margin-bottom: 14px; }
+.box-picker-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin-bottom: 4px; }
+.box-picker-row label { display: grid; gap: 4px; font-size: 16px; color: #203c5e; }
+.box-picker-row select,
+.box-picker-row input { min-height: 42px; padding: 6px 10px; font-size: 16px; border: 1px solid #c7d5e6; border-radius: 8px; background: #fff; }
+.box-coords input { width: 190px; }
+.secondary-button { display: inline-flex; align-items: center; gap: 6px; min-height: 42px; padding: 6px 14px; font-size: 16px; border: 1px solid #246bfe; color: #246bfe; background: #fff; border-radius: 8px; cursor: pointer; }
+.secondary-button[aria-pressed="true"] { background: #246bfe; color: #fff; }
+.secondary-button:disabled { opacity: 0.5; cursor: default; }
+.leaflet-root.field-map,
+.field-map.map-loading { position: relative !important; height: 380px; border-radius: 10px; overflow: hidden; border: 1px solid #d8e3f0; }
+.pixelated-overlay { image-rendering: pixelated; }
+.map-legend { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 0 0 14px; font-size: 16px; color: #203c5e; }
+.map-legend i { display: inline-block; width: 16px; height: 16px; border-radius: 4px; margin-right: 6px; vertical-align: -2px; border: 1px solid #0002; }
+.stat-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
+.stat-tile { display: grid; gap: 2px; padding: 12px 14px; background: #fff; border: 1px solid #d8e3f0; border-radius: 10px; }
+.stat-tile span, .stat-tile small { font-size: 16px; color: #61758f; }
+.stat-tile strong { font-size: 28px; font-weight: 650; color: #0f2440; }
+.score-good { border-left: 5px solid #15803d; }
+.score-fair { border-left: 5px solid #d97706; }
+.score-low { border-left: 5px solid #dc2626; }
+.season-chart { margin: 0; background: #fff; border: 1px solid #d8e3f0; border-radius: 10px; padding: 12px; }
+.season-chart svg { width: 100%; height: auto; display: block; }
+.chart-legend { display: flex; flex-wrap: wrap; gap: 16px; font-size: 16px; color: #203c5e; }
+.chart-legend svg { width: 28px; display: inline-block; margin-right: 6px; }
+.chart-axis { font-size: 16px; fill: #61758f; }
+.chart-gap { font-size: 16px; fill: #94a3b8; }
+.chart-label { font-size: 16px; fill: #0f2440; font-weight: 600; }
+.chart-tooltip { margin: 8px 0 0; font-size: 16px; color: #203c5e; }
+.advice-list, .caveat-list { margin: 0; padding-left: 22px; display: grid; gap: 8px; font-size: 16px; line-height: 1.6; }
+.caveat-list { color: #61758f; }
+.data-table { margin-top: 14px; font-size: 16px; }
+.data-table summary { cursor: pointer; color: #246bfe; }
+.data-table table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+.data-table th, .data-table td { text-align: left; padding: 6px 8px; border-bottom: 1px solid #d8e3f0; }
+.flood-answer { font-size: 18px; line-height: 1.6; padding: 12px 14px; border-radius: 10px; background: #ecfdf5; border: 1px solid #a7f3d0; margin: 0 0 14px; }
+.flood-answer.is-flooded { background: #ecfeff; border-color: #06b6d4; font-weight: 600; }
+.scene-dates { display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; font-size: 16px; margin: 0 0 14px; }
+.scene-dates dt { color: #61758f; }
+.scene-dates dd { margin: 0; }
+@media (max-width: 1100px) {
+  .farm-flood-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 560px) {
+  .stat-row { grid-template-columns: minmax(0, 1fr); }
+  .leaflet-root.field-map, .field-map.map-loading { height: 300px; }
+  .box-coords input { width: 100%; }
+  .box-coords { flex: 1 1 100%; }
+}
+.farm-flood-page .run-button,
+.farm-flood-page .page-heading > p { font-size: 16px; }
