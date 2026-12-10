@@ -1,0 +1,506 @@
+"""Crop-type classifier for Indian farmland (rabi season), trained on AgriFieldNet field labels.
+
+Imagery comes from the free AWS Open Data Sentinel-2 L2A COGs found through the Element84
+Earth Search STAC API (no key, no Copernicus processing quota). The same feature code is used
+for training (backend/eval/crop_type/) and for the API, so training and serving cannot drift.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import math
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
+from datetime import date, datetime, timedelta
+from functools import lru_cache
+from pathlib import Path
+
+import numpy as np
+
+EARTH_SEARCH_URL = "https://earth-search.aws.element84.com/v1/search"
+COLLECTION = "sentinel-2-l2a"
+MODEL_DIR = Path(__file__).resolve().parents[1] / "models" / "crop_type"
+MODEL_PATH = MODEL_DIR / "model.txt"
+META_PATH = MODEL_DIR / "model_card.json"
+
+# Rabi season: 1 November of the previous year to 30 April of the season year.
+SEASON_START = (11, 1)
+SEASON_DAYS = 181
+GRID_STEP = 10
+GRID = np.arange(0, SEASON_DAYS, GRID_STEP)  # 19 points, day-of-season
+SCENE_BIN_DAYS = 20  # keep the clearest scene in each 20-day window
+MAX_SCENE_CLOUD = 60
+# All reads are at 20 m: red from the COG's 2x overview, narrow NIR (B8A), SWIR (B11), scene classes.
+# One 20 m tile covers ~20 km, so many fields share one download (important on slow links).
+BANDS = ("red", "nir08", "swir16", "scl")
+CLEAR_SCL = (4, 5, 6)  # vegetation, bare soil, water
+MIN_CLEAR_OBS = 4
+
+CLASSES = ("wheat", "mustard", "sugarcane", "rice", "maize", "other_crop", "fallow")
+CLASS_LABELS = {
+    "wheat": "Wheat",
+    "mustard": "Mustard",
+    "sugarcane": "Sugarcane",
+    "rice": "Rice",
+    "maize": "Maize",
+    "other_crop": "Other crop (lentil, gram, pea, potato, garlic, coriander, berseem)",
+    "fallow": "No crop / fallow",
+}
+# AgriFieldNet raster label value -> our class.
+AGRIFIELDNET_MAP = {
+    1: "wheat",
+    2: "mustard",
+    3: "other_crop",
+    4: "fallow",
+    5: "other_crop",
+    6: "sugarcane",
+    8: "other_crop",
+    9: "maize",
+    13: "other_crop",
+    14: "other_crop",
+    15: "other_crop",
+    16: "other_crop",
+    36: "rice",
+}
+
+CAVEATS = [
+    "Trained on AgriFieldNet (CC-BY-4.0) ground labels from the 2021-22 rabi (winter) season in "
+    "Uttar Pradesh, Bihar, Odisha and Rajasthan. Other states, years and the kharif (monsoon) "
+    "season are outside the training data.",
+    "Cotton is not in any free Indian label set we could use, so the model cannot say 'cotton'. "
+    "Kharif crops (rice, cotton, most maize) are judged only from their rabi-season signal.",
+    "Prediction uses one 20 m x 20 m Sentinel-2 pixel at the point you pick. "
+    "Fields smaller than that, mixed fields and field edges are often wrong.",
+    "Cloudy seasons leave gaps in the curve; with fewer than 4 clear dates no prediction is made.",
+    "Probabilities are the model's scores, not calibrated certainty. Check the measured accuracy "
+    "per class on this page before trusting a label.",
+]
+
+
+def season_window(season_year: int) -> tuple[date, date]:
+    """Return the first and last day of the rabi season that ends in season_year."""
+    start = date(season_year - 1, *SEASON_START)
+    return start, start + timedelta(days=SEASON_DAYS - 1)
+
+
+def latest_complete_season(today: date | None = None) -> int:
+    """Return the most recent season year whose season has ended."""
+    today = today or date.today()
+    _, end = season_window(today.year)
+    return today.year if today > end else today.year - 1
+
+
+# ---------------------------------------------------------------- scene search
+
+
+def _point_in_ring(lon: float, lat: float, ring: list) -> bool:
+    inside = False
+    for (x1, y1), (x2, y2) in zip(ring, ring[1:] + ring[:1]):
+        if (y1 > lat) != (y2 > lat) and lon < (x2 - x1) * (lat - y1) / (y2 - y1) + x1:
+            inside = not inside
+    return inside
+
+
+def covers(geometry: dict, lon: float, lat: float) -> bool:
+    """True when a GeoJSON Polygon/MultiPolygon contains the point (outer rings only)."""
+    if geometry.get("type") == "Polygon":
+        polys = [geometry["coordinates"]]
+    elif geometry.get("type") == "MultiPolygon":
+        polys = geometry["coordinates"]
+    else:
+        return False
+    return any(_point_in_ring(lon, lat, [tuple(p[:2]) for p in poly[0]]) for poly in polys)
+
+
+def search_items(client, bbox: list[float], season_year: int) -> list[dict]:
+    """Search Earth Search for all season scenes touching bbox (paginates)."""
+    start, end = season_window(season_year)
+    body = {
+        "collections": [COLLECTION],
+        "bbox": bbox,
+        "datetime": f"{start.isoformat()}T00:00:00Z/{end.isoformat()}T23:59:59Z",
+        "limit": 200,
+        "query": {"eo:cloud_cover": {"lt": MAX_SCENE_CLOUD}},
+    }
+    items: list[dict] = []
+    url, payload = EARTH_SEARCH_URL, body
+    for _ in range(20):
+        response = client.post(url, json=payload, timeout=60)
+        response.raise_for_status()
+        page = response.json()
+        items += page.get("features", [])
+        nxt = next((link for link in page.get("links", []) if link.get("rel") == "next"), None)
+        if not nxt:
+            break
+        url, payload = nxt["href"], nxt.get("body") or body
+    return items
+
+
+def select_scenes(items: list[dict], lon: float, lat: float, season_year: int) -> list[dict]:
+    """Pick the clearest scene per 15-day window from the single MGRS tile with most cover.
+
+    Using one tile keeps the pixel grid fixed across dates.
+    """
+    start, _ = season_window(season_year)
+    usable = [i for i in items if covers(i.get("geometry", {}), lon, lat)]
+    if not usable:
+        return []
+    tiles: dict[str, list[dict]] = {}
+    for item in usable:
+        tiles.setdefault(item["properties"].get("grid:code", item["id"][4:9]), []).append(item)
+    best_tile = max(tiles.values(), key=len)
+    chosen: dict[int, dict] = {}
+    for item in best_tile:
+        when = datetime.fromisoformat(item["properties"]["datetime"].replace("Z", "+00:00")).date()
+        day = (when - start).days
+        if not 0 <= day < SEASON_DAYS:
+            continue
+        slot = day // SCENE_BIN_DAYS
+        cloud = item["properties"].get("eo:cloud_cover", 100)
+        if slot not in chosen or cloud < chosen[slot]["properties"].get("eo:cloud_cover", 100):
+            chosen[slot] = item
+    return [chosen[k] for k in sorted(chosen)]
+
+
+# ---------------------------------------------------------------- pixel reading
+
+
+def _scale_offset(item: dict, band: str) -> tuple[float, float]:
+    """Scale and offset that turn a COG value into surface reflectance.
+
+    Earth Search lists offset -0.1 for processing baseline 04.00+, but when it has already removed
+    that offset from the pixel values (earthsearch:boa_offset_applied = true) it must not be applied
+    again. Applying it twice makes red reflectance negative and breaks NDVI.
+    """
+    meta = (item["assets"][band].get("raster:bands") or [{}])[0]
+    scale, offset = float(meta.get("scale", 0.0001)), float(meta.get("offset", 0.0))
+    if item.get("properties", {}).get("earthsearch:boa_offset_applied") is True:
+        offset = 0.0
+    return scale, offset
+
+
+GDAL_ENV = dict(
+    GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR",
+    CPL_VSIL_CURL_ALLOWED_EXTENSIONS=".tif",
+    GDAL_HTTP_MAX_RETRY=3,
+    GDAL_HTTP_RETRY_DELAY=1,
+    VSI_CACHE="TRUE",
+    GDAL_CACHEMAX=256,
+)
+
+
+def read_points(item: dict, points: list[tuple[float, float]]) -> np.ndarray:
+    """Read red, NIR (B8A) and SWIR (B11) reflectance of the 20 m pixel at each lon/lat.
+
+    Returns an array (n_points, 3) with NaN where the pixel is cloudy, shadowed or outside the scene.
+    """
+    import rasterio
+    from rasterio.warp import transform
+    from rasterio.windows import Window
+
+    out = np.full((len(points), 3), np.nan, dtype="float32")
+    with rasterio.Env(**GDAL_ENV):
+        handles = {
+            b: rasterio.open(item["assets"][b]["href"], **({"overview_level": 0} if b == "red" else {}))
+            for b in BANDS
+        }
+        try:
+            scl_ds = handles["scl"]
+            xs, ys = transform("EPSG:4326", scl_ds.crs, [p[0] for p in points], [p[1] for p in points])
+            for k, (x, y) in enumerate(zip(xs, ys)):
+                row, col = scl_ds.index(x, y)
+                if not (0 <= row < scl_ds.height and 0 <= col < scl_ds.width):
+                    continue
+                win = Window(col, row, 1, 1)
+                if int(scl_ds.read(1, window=win)[0, 0]) not in CLEAR_SCL:
+                    continue
+                values = []
+                for band in ("red", "nir08", "swir16"):
+                    ds = handles[band]
+                    r, c = (row, col) if ds.shape == scl_ds.shape else ds.index(x, y)
+                    dn = float(ds.read(1, window=Window(c, r, 1, 1))[0, 0])
+                    scale, offset = _scale_offset(item, band)
+                    values.append(dn * scale + offset if dn > 0 else np.nan)
+                out[k] = values
+        finally:
+            for handle in handles.values():
+                handle.close()
+    return out
+
+
+def item_day(item: dict, season_year: int) -> int:
+    """Day of season (0 = 1 November) of a STAC item."""
+    start, _ = season_window(season_year)
+    when = datetime.fromisoformat(item["properties"]["datetime"].replace("Z", "+00:00")).date()
+    return (when - start).days
+
+
+# ---------------------------------------------------------------- features
+
+
+def indices(obs: np.ndarray) -> dict[str, np.ndarray]:
+    """NDVI, EVI2 and NDMI (Gao's NDWI from NIR and SWIR) from red/nir/swir16 rows."""
+    # L2A reflectance can dip slightly below zero over dark targets; clip so indices stay in range.
+    clipped = np.clip(obs, 0.001, None)
+    red, nir, swir = clipped[:, 0], clipped[:, 1], clipped[:, 2]
+    with np.errstate(divide="ignore", invalid="ignore"):
+        ndvi = (nir - red) / (nir + red)
+        evi2 = 2.5 * (nir - red) / (nir + 2.4 * red + 1.0)
+        ndmi = (nir - swir) / (nir + swir)
+    return {"ndvi": ndvi, "evi2": evi2, "ndmi": ndmi}
+
+
+def _interp(days: np.ndarray, values: np.ndarray) -> np.ndarray:
+    ok = np.isfinite(values)
+    return np.interp(GRID, days[ok], values[ok])
+
+
+def _crossing(curve: np.ndarray, level: float, peak: int, rising: bool) -> float:
+    rng = range(0, peak + 1) if rising else range(peak, len(curve))
+    for i in rng:
+        if (curve[i] >= level) if rising else (curve[i] <= level):
+            return float(GRID[i])
+    return float(GRID[peak] if rising else GRID[-1])
+
+
+FEATURE_NAMES: list[str] = (
+    [f"ndvi_d{d:03d}" for d in GRID]
+    + [f"evi2_d{d:03d}" for d in GRID]
+    + [f"ndmi_d{d:03d}" for d in GRID]
+    + [
+        "ndvi_max",
+        "ndvi_min",
+        "ndvi_mean",
+        "ndvi_std",
+        "ndvi_amplitude",
+        "ndvi_peak_day",
+        "green_up_day",
+        "senescence_day",
+        "season_length",
+        "ndvi_area",
+        "ndmi_mean",
+        "ndmi_max",
+        "red_median",
+        "nir_median",
+        "swir16_median",
+        "clear_obs",
+    ]
+)
+SIMPLE_FEATURES = ["ndvi_max", "ndvi_min", "ndvi_mean", "ndvi_std", "ndmi_mean", "red_median", "nir_median"]
+
+
+def build_features(days: np.ndarray, obs: np.ndarray) -> tuple[np.ndarray, dict] | None:
+    """Turn one spot's dated observations into the model's feature vector.
+
+    Returns None if there are fewer than MIN_CLEAR_OBS clear dates.
+    """
+    days = np.asarray(days, dtype=float)
+    obs = np.asarray(obs, dtype="float32")
+    ok = np.isfinite(obs).all(axis=1)
+    if ok.sum() < MIN_CLEAR_OBS:
+        return None
+    days, obs = days[ok], obs[ok]
+    order = np.argsort(days)
+    days, obs = days[order], obs[order]
+    idx = indices(obs)
+    curves = {k: _interp(days, v) for k, v in idx.items()}
+    ndvi = curves["ndvi"]
+    peak = int(np.argmax(ndvi))
+    lo, hi = float(ndvi.min()), float(ndvi.max())
+    half = lo + 0.5 * (hi - lo)
+    green_up = _crossing(ndvi, half, peak, True)
+    senescence = _crossing(ndvi, half, peak, False)
+    extra = [
+        hi,
+        lo,
+        float(ndvi.mean()),
+        float(ndvi.std()),
+        hi - lo,
+        float(GRID[peak]),
+        green_up,
+        senescence,
+        senescence - green_up,
+        float(np.trapezoid(np.clip(ndvi, 0, None), GRID) / GRID[-1]),
+        float(curves["ndmi"].mean()),
+        float(curves["ndmi"].max()),
+        float(np.median(obs[:, 0])),
+        float(np.median(obs[:, 1])),
+        float(np.median(obs[:, 2])),
+        float(len(days)),
+    ]
+    vector = np.concatenate([curves["ndvi"], curves["evi2"], curves["ndmi"], np.array(extra)]).astype(
+        "float32"
+    )
+    info = {
+        "ndvi_curve": [round(float(v), 4) for v in ndvi],
+        "observations": [
+            {"day": int(d), "ndvi": round(float(v), 4)} for d, v in zip(days, idx["ndvi"]) if np.isfinite(v)
+        ],
+        "phenology": {
+            "green_up_day": green_up,
+            "peak_day": float(GRID[peak]),
+            "senescence_day": senescence,
+            "peak_ndvi": round(hi, 4),
+        },
+    }
+    return vector, info
+
+
+# ---------------------------------------------------------------- model
+
+
+class ModelMissing(RuntimeError):
+    """The trained model file is not available or failed its checksum."""
+
+
+@lru_cache(maxsize=1)
+def load_model():
+    """Load the LightGBM booster and its model card (checked against the stored SHA-256)."""
+    if not MODEL_PATH.is_file() or not META_PATH.is_file():
+        raise ModelMissing("The crop-type model files are missing (backend/models/crop_type).")
+    card = json.loads(META_PATH.read_text())
+    digest = hashlib.sha256(MODEL_PATH.read_bytes()).hexdigest()
+    if digest != card.get("model_sha256"):
+        raise ModelMissing("The crop-type model failed its integrity check.")
+    import lightgbm as lgb
+
+    booster = lgb.Booster(model_str=MODEL_PATH.read_text())
+    return booster, card
+
+
+def predict_vector(vector: np.ndarray) -> list[tuple[str, float]]:
+    """Return (class, probability) sorted from most to least likely."""
+    booster, card = load_model()
+    probs = booster.predict(vector.reshape(1, -1), num_threads=1)[0]
+    classes = card["classes"]
+    return sorted(zip(classes, (float(p) for p in probs)), key=lambda kv: -kv[1])
+
+
+# ---------------------------------------------------------------- inference with cache
+
+_cache_lock = threading.Lock()
+_cache: dict[tuple, tuple[float, dict]] = {}
+CACHE_SECONDS = 7 * 24 * 3600
+CACHE_DIR: Path | None = None  # set by the app to persist results between restarts
+
+
+def _cache_key(lon: float, lat: float, season_year: int) -> tuple:
+    return (round(lon, 4), round(lat, 4), int(season_year))
+
+
+def _disk_path(key: tuple) -> Path | None:
+    if CACHE_DIR is None:
+        return None
+    name = hashlib.sha256(json.dumps(key).encode()).hexdigest()[:24]
+    return CACHE_DIR / f"crop-{name}.json"
+
+
+def cached(key: tuple) -> dict | None:
+    """Return a stored result for key if it is fresh."""
+    with _cache_lock:
+        hit = _cache.get(key)
+    if hit and time.time() - hit[0] < CACHE_SECONDS:
+        return hit[1]
+    path = _disk_path(key)
+    if path and path.is_file() and time.time() - path.stat().st_mtime < CACHE_SECONDS:
+        result = json.loads(path.read_text())
+        with _cache_lock:
+            _cache[key] = (path.stat().st_mtime, result)
+        return result
+    return None
+
+
+def store(key: tuple, result: dict) -> None:
+    """Remember a result in memory and, if configured, on disk."""
+    with _cache_lock:
+        _cache[key] = (time.time(), result)
+        if len(_cache) > 512:
+            _cache.pop(next(iter(_cache)))
+    path = _disk_path(key)
+    if path:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(result))
+
+
+def fetch_series(
+    client, lon: float, lat: float, season_year: int
+) -> tuple[np.ndarray, np.ndarray, list[dict]]:
+    """Find and read the season's Sentinel-2 observations at one spot."""
+    pad = 0.01
+    items = search_items(client, [lon - pad, lat - pad, lon + pad, lat + pad], season_year)
+    scenes = select_scenes(items, lon, lat, season_year)
+    if not scenes:
+        return np.zeros(0), np.zeros((0, 3)), []
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        rows = list(pool.map(lambda it: read_points(it, [(lon, lat)])[0], scenes))
+    days = np.array([item_day(it, season_year) for it in scenes], dtype=float)
+    used = [
+        {
+            "id": it["id"],
+            "date": it["properties"]["datetime"][:10],
+            "cloud_cover": round(float(it["properties"].get("eo:cloud_cover", 0)), 1),
+            "clear_at_point": bool(np.isfinite(row).all()),
+        }
+        for it, row in zip(scenes, rows)
+    ]
+    return days, np.vstack(rows), used
+
+
+def in_india(lon: float, lat: float) -> bool:
+    """Rough bounding box for India (the model is only meant for Indian farmland)."""
+    return 68.0 <= lon <= 97.5 and 6.5 <= lat <= 37.5
+
+
+def classify_point(client, lon: float, lat: float, season_year: int) -> dict:
+    """Full pipeline: cache -> Earth Search -> features -> model. Raises ValueError for bad input."""
+    if not (math.isfinite(lon) and math.isfinite(lat)) or not in_india(lon, lat):
+        raise ValueError("Pick a point inside India.")
+    if season_year < 2019 or season_year > latest_complete_season():
+        raise ValueError(f"Season year must be between 2019 and {latest_complete_season()}.")
+    key = _cache_key(lon, lat, season_year)
+    hit = cached(key)
+    if hit is not None:
+        return {**hit, "cached": True}
+    booster, card = load_model()
+    days, obs, used = fetch_series(client, lon, lat, season_year)
+    start, end = season_window(season_year)
+    base = {
+        "lon": key[0],
+        "lat": key[1],
+        "season_year": season_year,
+        "season": f"Rabi {season_year - 1}-{str(season_year)[2:]} ({start.isoformat()} to {end.isoformat()})",
+        "imagery_source": "Sentinel-2 L2A COGs, AWS Open Data via Element84 Earth Search STAC",
+        "scenes": used,
+        "caveats": CAVEATS,
+        "model_version": card.get("version"),
+    }
+    built = build_features(days, obs) if len(days) else None
+    if built is None:
+        clear = int(np.isfinite(obs).all(axis=1).sum()) if len(days) else 0
+        result = {
+            **base,
+            "status": "insufficient_data",
+            "message": f"Only {clear} clear Sentinel-2 dates at this spot this season "
+            f"(need {MIN_CLEAR_OBS}). No prediction made.",
+        }
+    else:
+        vector, info = built
+        ranked = predict_vector(vector)
+        top, confidence = ranked[0]
+        result = {
+            **base,
+            "status": "ok",
+            "prediction": top,
+            "prediction_label": CLASS_LABELS[top],
+            "confidence": round(confidence, 4),
+            "low_confidence": confidence < 0.5,
+            "probabilities": [
+                {"class": c, "label": CLASS_LABELS[c], "probability": round(p, 4)} for c, p in ranked
+            ],
+            "curve_days": [int(d) for d in GRID],
+            **info,
+        }
+    store(key, result)
+    return {**result, "cached": False}

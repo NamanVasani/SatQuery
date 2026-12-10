@@ -1,4 +1,4 @@
-import { Bot, FileDown, Layers3, Radio, Satellite, ScanSearch, Upload } from "lucide-react";
+import { Bot, FileDown, Layers3, Radio, Satellite, ScanSearch, Upload, Wheat } from "lucide-react";
 
 export const MODULES = [
   {
@@ -30,6 +30,12 @@ export const MODULES = [
     title: "Land Cover",
     description: "Estimate how much of an area is water, trees, built-up or other land.",
     icon: ScanSearch,
+  },
+  {
+    href: "/crop-type",
+    title: "Crop type",
+    description: "Our own model says which crop is growing in an Indian field, with confidence and its greenness curve.",
+    icon: Wheat,
   },
   {
     href: "/uploads",
