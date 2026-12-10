@@ -41,6 +41,8 @@ from fastapi.exceptions import RequestValidationError
 from . import accounts, demo
 from .account_routes import MAX_REPORT_BYTES, router as account_router
 from .request_limits import UploadBodyLimit
+from .watch_routes import router as watch_router
+from . import watch
 from .assistant import QuestionInterpreter, QuestionPlan, QuestionRequest
 from .cdse import CDSEClient
 from .config import Settings, get_settings
@@ -341,6 +343,7 @@ async def unexpected_error(request: Request, exc: Exception):
 
 
 app.include_router(account_router)
+app.include_router(watch_router)
 accounts.seed_admin_from_env()
 
 
@@ -410,6 +413,40 @@ async def satellite_status(client: CDSEClient = Depends(service)):
         value = {"ok": False, "state": state, "message": exc.detail}
     _satellite_status.update(value=value, expires=now + (300 if value["ok"] else 60))
     return value
+
+
+def _cdse_client() -> CDSEClient:
+    """The shared Copernicus client (also used by the background place watcher)."""
+    if not hasattr(app.state, "cdse"):
+        app.state.cdse = CDSEClient(settings)
+    return app.state.cdse
+
+
+app.state.watch_client = _cdse_client
+
+
+async def _satellite_ok() -> bool:
+    """Reuse the cached key check: the watcher skips its run while the key is broken."""
+    return bool((await satellite_status(_cdse_client())).get("ok"))
+
+
+async def _start_watcher() -> None:
+    """Hourly background check of watched places (off in demo mode or with SATQUERY_WATCH=0)."""
+    import os
+
+    if settings.satquery_demo or os.environ.get("SATQUERY_WATCH", "1") == "0":
+        return
+    app.state.watcher = asyncio.create_task(watch.scheduler(_cdse_client, _satellite_ok))
+
+
+async def _stop_watcher() -> None:
+    task = getattr(app.state, "watcher", None)
+    if task is not None:
+        task.cancel()
+
+
+app.router.on_startup.append(_start_watcher)
+app.router.on_shutdown.append(_stop_watcher)
 
 
 @app.get("/api/places/search")

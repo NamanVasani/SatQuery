@@ -7,6 +7,7 @@ import { API_URL, apiFetch } from "@/lib/api";
 import { MODULES } from "@/lib/modules";
 import { useSatQuery } from "@/components/satquery-provider";
 import { useAuth } from "@/components/auth-provider";
+import NotificationsBell from "@/components/notifications-bell";
 
 export default function ModuleShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
@@ -56,6 +57,7 @@ export default function ModuleShell({ children }: { children: ReactNode }) {
         </output>
         {user && !demoMode && (
           <div className="account-menu">
+            <NotificationsBell />
             <span title={user.email}>{user.email}</span>
             <button type="button" onClick={() => void signOut()} disabled={busy}>
               <LogOut size={16} /> Sign out

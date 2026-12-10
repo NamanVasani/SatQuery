@@ -2,6 +2,7 @@
 import { useId, useMemo } from 'react';
 import { ChevronDown, Search } from 'lucide-react';
 import { useSatQuery } from '@/components/satquery-provider';
+import UseMyLocation from '@/components/use-my-location';
 export default function PlacePicker() {
   const listId = useId();
   const {
@@ -70,6 +71,7 @@ export default function PlacePicker() {
         </datalist>
         <ChevronDown size={15} />
       </label>
+      <UseMyLocation />
       {selectedOption && (
         <label className="refine-place">
           <span>{refineKind === 'state' ? 'State / union territory' : 'City'} in {selectedOption.countryName}</span>
