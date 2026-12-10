@@ -81,6 +81,7 @@ def mapped_features(payload, provider_url):
     allowed = (
         "name",
         "name:en",
+        "int_name",
         "building",
         "building:levels",
         "height",

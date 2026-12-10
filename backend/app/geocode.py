@@ -55,6 +55,45 @@ def parse_coordinates(text: str) -> dict | None:
     return {"label": f"{lat:.4f}, {lon:.4f}", "kind": "coordinates", **place}
 
 
+_NON_LATIN = re.compile(r"[^\u0000-\u024f\u1e00-\u1eff\u2000-\u206f]")
+ADDRESS_PARTS = ("city", "town", "village", "county", "state_district", "state", "region", "country")
+
+
+def is_latin(text: str) -> bool:
+    """True when text uses Latin letters only (English names, with accents allowed)."""
+    return not _NON_LATIN.search(text)
+
+
+def english_name(item: dict) -> str:
+    """The place's own name in English: name:en, then int_name, then the (Latin) name."""
+    names = item.get("namedetails") or {}
+    for key in ("name:en", "int_name", "name"):
+        value = str(names.get(key) or "").strip()
+        if value and is_latin(value):
+            return value
+    value = str(item.get("name") or "").strip()
+    return value if is_latin(value) else ""
+
+
+def english_label(item: dict) -> str:
+    """Readable English label: the place name plus its state/country, dropping any non-Latin parts.
+
+    Nominatim is asked for English (accept-language=en), but parts without an English name in
+    OpenStreetMap still come back in the local script (Urdu, Arabic, Persian, Bengali…).
+    """
+    display = [part.strip() for part in str(item.get("display_name", "")).split(",") if part.strip()]
+    if all(is_latin(part) for part in display):
+        return ", ".join(display)
+    parts = [english_name(item)]
+    address = item.get("address") or {}
+    for key in ADDRESS_PARTS:
+        value = str(address.get(key) or "").strip()
+        if value and is_latin(value) and value not in parts:
+            parts.append(value)
+    label = ", ".join(part for part in parts if part)
+    return label or ", ".join(part for part in display if is_latin(part)) or "Unnamed place"
+
+
 def _parse(items: list) -> list[dict]:
     places = []
     for item in items[:5]:
@@ -66,7 +105,7 @@ def _parse(items: list) -> list[dict]:
         kind = str(item.get("addresstype") or item.get("type") or "place").replace("_", " ")
         places.append(
             {
-                "label": str(item.get("display_name", ""))[:200],
+                "label": english_label(item)[:200],
                 "kind": kind,
                 **_box(lat, lon, south, north, west, east),
             }
@@ -100,7 +139,15 @@ async def search_place(query: str, transport: httpx.AsyncBaseTransport | None = 
                 timeout=10, headers={"User-Agent": USER_AGENT}, transport=transport
             ) as client:
                 response = await client.get(
-                    NOMINATIM_URL, params={"q": text, "format": "jsonv2", "limit": 5, "accept-language": "en"}
+                    NOMINATIM_URL,
+                    params={
+                        "q": text,
+                        "format": "jsonv2",
+                        "limit": 5,
+                        "accept-language": "en",
+                        "namedetails": 1,
+                        "addressdetails": 1,
+                    },
                 )
         except httpx.HTTPError as exc:
             raise HTTPException(

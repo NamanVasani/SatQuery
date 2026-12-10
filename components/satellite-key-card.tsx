@@ -84,7 +84,7 @@ export default function SatelliteKeyCard() {
           <div><dt>Key in use</dt><dd>{status.client_id_hint || "none"} ({status.source === "admin" ? "saved on this page" : "server settings file"})</dd></div>
           <div><dt>Last worked</dt><dd>{when(status.last_success)}</dd></div>
           {status.last_failure && <div><dt>Last failure</dt><dd>{when(status.last_failure)} ({status.last_failure_state})</dd></div>}
-          <div><dt>This month</dt><dd>{status.processing_calls ?? 0} satellite processing requests ({status.processing_refused ?? 0} refused) · last picture made {when(status.last_processing_ok)}. SatQuery does not read the remaining allowance; check it in the Copernicus Sentinel Hub dashboard.</dd></div>
+          <div><dt>This month</dt><dd>Satellite processing requests: {status.processing_calls ?? 0} ({status.processing_refused ?? 0} refused) · last picture made {when(status.last_processing_ok)}. SatQuery does not read the remaining allowance; check it in the Copernicus Sentinel Hub dashboard.</dd></div>
           <div><dt>Expires</dt><dd>{status.expires_on ? `${status.expires_on}${status.expires_in_days != null ? ` (${status.expires_in_days} days)` : ""}` : "not set"}</dd></div>
         </dl>
       )}

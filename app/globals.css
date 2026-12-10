@@ -2966,3 +2966,7 @@ html, body { font-size: 16px; line-height: 1.5; }
 .key-small, .key-notice { grid-column: 1 / -1; font-size: 15px; color: #475d78; margin: 0; }
 .key-notice { color: #157347; }
 @media (max-width: 600px) { .key-facts div { grid-template-columns: 1fr; gap: 0; } }
+/* Image errors sit on the dark picture frame: keep the text readable. */
+.image-failure { color: #e8eef7; text-align: center; font-size: 16px; line-height: 1.5; gap: 12px; }
+.image-failure button { color: #9cc2ff; text-decoration: underline; min-height: 44px; }
+.run-timer { margin-left: 8px; font-weight: 500; opacity: .9; }

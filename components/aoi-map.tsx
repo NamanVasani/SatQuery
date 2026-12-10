@@ -455,7 +455,7 @@ function DetailedInfrastructure({
       onEachFeature={(feature, layer) => {
         const properties: FeatureProperties = feature.properties ?? {};
         const title = String(
-          properties.name || properties["name:en"] || properties.category || "Mapped feature",
+          properties["name:en"] || properties.int_name || properties.name || properties.category || "Mapped feature",
         );
         const tooltip = document.createElement("span");
         tooltip.textContent = title;
@@ -545,9 +545,11 @@ export default function AOIMap({
       <ResizeSync />
       {showTiles ? (
         <TileLayer
-          url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+          // Esri World Street Map labels places in English everywhere (the standard OpenStreetMap
+          // tiles show local scripts, e.g. Urdu in Pakistan and Arabic in the Gulf).
+          url="https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}"
           maxZoom={19}
-          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'
+          attribution='Tiles &copy; Esri &mdash; Source: Esri, HERE, Garmin, &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> and the GIS user community'
         />
       ) : (
         <WorldLayers />

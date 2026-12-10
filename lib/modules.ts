@@ -22,7 +22,7 @@ export const MODULES = [
   {
     href: "/radar",
     title: "SAR Radar",
-    description: "Use Sentinel-1 radar to find surface water, vegetation-like signals and rough surfaces, even through clouds.",
+    description: "Use Sentinel-1 radar, even through clouds: water, vegetation and rough surfaces; changes between two dates (floods, forest loss, construction, crops, landslides); ships and oil-like patches at sea.",
     icon: Radio,
   },
   {
