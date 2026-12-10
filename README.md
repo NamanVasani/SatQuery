@@ -210,6 +210,43 @@ set `SATQUERY_SECRET_KEY` as a secret, otherwise saving keys from the page stays
 off and you update `CDSE_CLIENT_ID` / `CDSE_CLIENT_SECRET` there instead. If an
 expiry date is set, every page shows a reminder banner from 14 days before it.
 
+## Backup imagery providers (when Copernicus processing is used up)
+
+Copernicus Sentinel Hub has a monthly free processing allowance. When it is used up (or the key
+fails, or Sentinel Hub is down / times out), SatQuery reads **the same Copernicus Sentinel data**
+from free public archives instead, automatically:
+
+| Order | Provider | Data | Account |
+| --- | --- | --- | --- |
+| 1 | Copernicus Data Space (Sentinel Hub) | Sentinel-2 L2A, Sentinel-1 GRD (gamma0 terrain) | your key |
+| 2 | Microsoft Planetary Computer | `sentinel-2-l2a`, `sentinel-1-rtc` | none (anonymous SAS token) |
+| 3 | Element84 Earth Search (AWS Open Data) | `sentinel-2-l2a` COGs (optical only) | none |
+
+How it works (`backend/app/providers.py`): only the selected box is read from the Cloud-Optimised
+GeoTIFFs (HTTP range requests; an overview when the output is coarser than 10 m), reprojected onto
+the exact WGS84 grid Sentinel Hub would return, and mosaicked the same way — optical:
+least-cloudy scene first, only clear pixels (scene classes 4–7), radar: most recent first. The
+question logic, thresholds, pictures and answers are unchanged. Every result says which provider
+answered ("Imagery via Microsoft Planetary Computer (Copernicus Sentinel data)"), also in saved
+reports and the PDF. Downloaded windows are cached in memory, so the picture and the analysis of one
+run share downloads. The status banner says analyses still work via the backup provider.
+
+**Radar thresholds.** Sentinel Hub is asked for `GAMMA0_TERRAIN` backscatter orthorectified with
+the Copernicus 30 m DEM; Planetary Computer `sentinel-1-rtc` is also radiometrically
+terrain-corrected gamma0 (linear power, Copernicus DEM GLO-30). Both are converted with
+`10·log10` to dB, so the existing dB thresholds apply unchanged; live comparisons are in the PR
+that added this feature.
+
+**Admin → Imagery providers** lets an admin change the order or force one provider.
+
+**Sharp, zoomable pictures.** Result pictures are rendered at native 10 m resolution from the COG
+archives (up to 4096 px a side). Click a picture to open it on the map at its real place: zoom in
+until single 10 m pixels show (drawn as sharp squares, not blurred), with the highlight layer on top
+(toggle + opacity slider).
+
+Terms: Copernicus Sentinel data are free and open (attribution "Contains modified Copernicus
+Sentinel data"); Planetary Computer and Earth Search are free public mirrors of that data.
+
 ## Good to know
 
 - **Picture sharpness:** each picture is 512 or 1024 pixels wide, whatever the area. The settings show the detail you get ("about N m per pixel"). Sentinel-2's sharpest is 10 m, so for crisp streets and fields choose 1024 and an area up to about 10 km across. Click any picture for full screen with zoom (buttons or mouse wheel).

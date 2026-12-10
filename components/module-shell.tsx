@@ -17,18 +17,20 @@ export default function ModuleShell({ children }: { children: ReactNode }) {
   // Tell people up front when the Copernicus key is broken, instead of failing every analysis.
   const [serviceProblem, setServiceProblem] = useState("");
   const [serviceWarningOnly, setServiceWarningOnly] = useState(false);
+  const [backupProvider, setBackupProvider] = useState("");
   const signedIn = Boolean(user);
   useEffect(() => {
     // Only once signed in: before that the API answers "Please sign in" (a console error for nothing).
     if (!signedIn) return;
     let active = true;
     apiFetch(`${API_URL}/api/satellite/status`)
-      .then((response) => (response.ok ? (response.json() as Promise<{ ok?: boolean; message?: unknown; warning?: unknown; backup_active?: boolean }>) : null))
+      .then((response) => (response.ok ? (response.json() as Promise<{ ok?: boolean; message?: unknown; warning?: unknown; backup_active?: boolean; backup_provider?: string }>) : null))
       .then((body) => {
         if (!active || !body) return;
         if (body.ok === false && typeof body.message === "string") {
           // Copernicus is out but the backup provider keeps analyses working: a notice, not an error.
           setServiceWarningOnly(Boolean(body.backup_active));
+          setBackupProvider(body.backup_active && typeof body.backup_provider === "string" ? body.backup_provider : "");
           setServiceProblem(body.message);
         }
         else if (typeof body.warning === "string") {
@@ -84,7 +86,9 @@ export default function ModuleShell({ children }: { children: ReactNode }) {
             <summary>
               <AlertTriangle size={18} aria-hidden="true" />
               <span>
-                {serviceWarningOnly ? (
+                {backupProvider ? (
+                  <><b>Analyses still work via the backup provider.</b> Copernicus is unavailable, so imagery comes from {backupProvider} (same Copernicus Sentinel data).</>
+                ) : serviceWarningOnly ? (
                   <><b>Satellite key reminder.</b> Everything works today.</>
                 ) : (
                   <><b>Satellite analyses are paused.</b> Saved reports, uploads and the map still work.</>
