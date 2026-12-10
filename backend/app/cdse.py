@@ -227,6 +227,43 @@ def fill_window(request, scene, days: int):
     return min(start, day), max(end, day + timedelta(days=1))
 
 
+QUOTA_USED = (
+    "The monthly satellite processing allowance of SatQuery's free Copernicus account is used up, so new "
+    "satellite pictures cannot be made right now. It renews on {reset}. Saved reports, uploads and the map still "
+    "work; an admin can also add a key from another Copernicus account on the Admin page."
+)
+RATE_LIMITED = (
+    "The satellite service is busy with too many requests from SatQuery. Please wait a minute and try again."
+)
+PROCESSING_FAILED = (
+    "The satellite service could not make this picture (error {code}). Please try again in a few minutes; if it "
+    "keeps happening, try a smaller area or other dates."
+)
+
+
+def quota_reset_date(today: datetime | None = None) -> str:
+    """First day of next month (UTC): Copernicus free processing allowances renew monthly."""
+    now = today or datetime.now(timezone.utc)
+    first = datetime(now.year + (now.month == 12), now.month % 12 + 1, 1, tzinfo=timezone.utc)
+    return first.strftime("%d %B %Y").lstrip("0")
+
+
+def processing_outcome(response: httpx.Response) -> None:
+    """Record a processing call and turn provider errors into plain messages (never raw provider text)."""
+    if not response.is_error:
+        key_store.record_processing(True)
+        return
+    if response.status_code in (402, 403):
+        # Sign-in still works but processing is refused: the account's processing units/requests are used up.
+        key_store.record_processing(False, "quota")
+        raise HTTPException(503, QUOTA_USED.format(reset=quota_reset_date()))
+    if response.status_code == 429:
+        key_store.record_processing(False, "rate")
+        raise HTTPException(503, RATE_LIMITED)
+    key_store.record_processing(False, "error")
+    raise HTTPException(502, PROCESSING_FAILED.format(code=response.status_code))
+
+
 class CDSEClient:
     """Client for Copernicus Data Space search and image processing."""
 
@@ -521,8 +558,7 @@ class CDSEClient:
                 response = await self._authorized_process(client, body)
         except httpx.HTTPError as exc:
             raise HTTPException(504, PROCESSING_TIMEOUT) from exc
-        if response.is_error:
-            raise HTTPException(502, f"Sentinel Hub image processing failed ({response.status_code})")
+        processing_outcome(response)
         return unpack_processing(response, media_type, "sentinel-2-l2a", start, end, "leastCC")
 
     async def index_data(
@@ -659,6 +695,5 @@ class CDSEClient:
                 response = await self._authorized_process(client, body)
         except httpx.HTTPError as exc:
             raise HTTPException(504, PROCESSING_TIMEOUT) from exc
-        if response.is_error:
-            raise HTTPException(502, f"Sentinel-1 processing failed ({response.status_code})")
+        processing_outcome(response)
         return unpack_processing(response, media_type, "sentinel-1-grd", start, end, "mostRecent")

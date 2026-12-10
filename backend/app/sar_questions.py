@@ -236,18 +236,53 @@ def dry_land_check(vv: np.ndarray, vh: np.ndarray, mndwi: np.ndarray, bsi: np.nd
     }
 
 
+def vegetation_check(vv: np.ndarray, vh: np.ndarray, ndvi: np.ndarray) -> dict[str, float]:
+    """Split vegetation-like radar pixels with a same-area optical picture: NDVI below 0.2 is not plants
+    (rough rock and gravel give the same VH, e.g. 40% "vegetation" over the Sahara)."""
+    radar = (vh >= VEGETATION_VH_DB[0]) & (vh <= VEGETATION_VH_DB[1]) & (vv < VEGETATION_VV_MAX_DB)
+    return {
+        "kind": "vegetation",
+        "radar": float(np.mean(radar)),
+        "not_plants": float(np.mean(radar & (ndvi < 0.20))),
+        "checked": float(np.mean(radar & (ndvi >= 0.20))),
+    }
+
+
 def apply_dry_land_check(
     target: SarTarget, answer: str, fractions: dict, check: dict | None
 ) -> tuple[str, float]:
     """Rewrite a water answer with the dry-ground check; return (answer, share to report as the target)."""
+    if target == "vegetation":
+        if check is None:
+            answer += (
+                " Not cross-checked: no cloud-free optical picture of the same weeks was available, and rough rock "
+                "or gravel can give the same radar signal as plants."
+            )
+            return answer, fractions[target]
+        share = check["checked"]
+        if check["not_plants"] > 0.005:
+            answer = (
+                f"{LABELS[target]} covers {share * 100:.1f}% of valid pixels after an optical check. Radar alone "
+                f"showed {check['radar'] * 100:.1f}%, but a same-period optical picture shows "
+                f"{check['not_plants'] * 100:.1f}% of the area has no plants (NDVI below 0.2: rock, gravel or bare "
+                "ground), so that part is not counted."
+            )
+        else:
+            answer += " A same-period optical picture confirms plants on these pixels."
+        return answer, share
     if target not in ("surface_water", "open_water"):
         return answer, fractions[target]
     if check is None:
         if fractions["surface_water"] >= LARGE_DARK_SHARE:
             answer += (
-                " Caution: a large dark share like this can also be dry sand, desert or smooth bare ground, "
-                "which looks the same to radar. No cloud-free optical picture was available to check, so do not "
-                "call this a flood without looking at the picture."
+                " Caution: a large dark share like this can also be dry sand, desert, smooth bare ground or radar "
+                "shadow behind mountains, which look the same to radar. No cloud-free optical picture was available "
+                "to check, so do not call this a flood without looking at the picture."
+            )
+        elif fractions["surface_water"] >= 0.05:
+            answer += (
+                " Not cross-checked: no cloud-free optical picture of the same weeks was available, so dark sand, "
+                "smooth ground or mountain shadow may be counted as water."
             )
         return answer, fractions[target]
     share = check["water_checked"] if target == "surface_water" else check["open_water_checked"]

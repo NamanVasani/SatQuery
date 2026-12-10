@@ -139,6 +139,40 @@ def record(ok: bool, state: str = "ok") -> None:
         pass  # the health record must never break a satellite request
 
 
+def record_processing(ok: bool, state: str = "ok") -> None:
+    """Count this month's processing calls and remember when processing was last refused for quota."""
+    try:
+        with _lock:
+            status = read_status()
+            now = datetime.now(timezone.utc)
+            month = now.strftime("%Y-%m")
+            if status.get("processing_month") != month:
+                status.update(processing_month=month, processing_calls=0, processing_refused=0)
+                status.pop("quota_blocked_at", None)
+            status["processing_calls"] = int(status.get("processing_calls", 0)) + 1
+            if ok:
+                status["last_processing_ok"] = now.isoformat()
+                status.pop("quota_blocked_at", None)
+            else:
+                status["processing_refused"] = int(status.get("processing_refused", 0)) + 1
+                status["last_processing_error"] = state
+                if state == "quota":
+                    status["quota_blocked_at"] = now.isoformat()
+            _write(STATUS_NAME, json.dumps(status))
+            _cache.pop("status", None)
+    except Exception:
+        pass
+
+
+def quota_blocked(status: dict, now: datetime | None = None) -> bool:
+    """True when processing was refused for quota this month and has not worked since."""
+    blocked = status.get("quota_blocked_at")
+    if not blocked:
+        return False
+    now = now or datetime.now(timezone.utc)
+    return blocked[:7] == now.strftime("%Y-%m")
+
+
 def expiry_warning(status: dict, today: date | None = None) -> tuple[int | None, str | None]:
     """(days left, reminder text) when an expiry date is set and is 14 days away or less."""
     raw = status.get("expires_on")

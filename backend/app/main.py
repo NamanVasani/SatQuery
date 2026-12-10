@@ -34,6 +34,7 @@ from .optical_questions import QUESTIONS as OPTICAL_QUESTIONS
 from .optical_questions import limitations as optical_limitations
 from .sar_questions import LABELS as SAR_LABELS
 from .sar_questions import apply_dry_land_check, dry_land_check, sar_limitations, sar_measure, sar_target
+from .sar_questions import vegetation_check
 from . import cdse as cdse_messages
 from . import sar_change
 from . import key_store
@@ -403,6 +404,10 @@ def _key_details(value: dict) -> dict:
     return {
         **value,
         "last_success": record.get("last_success"),
+        "last_processing_ok": record.get("last_processing_ok"),
+        "processing_month": record.get("processing_month"),
+        "processing_calls": record.get("processing_calls", 0),
+        "processing_refused": record.get("processing_refused", 0),
         "expires_on": record.get("expires_on"),
         "expires_in_days": days,
         "warning": warning,
@@ -432,7 +437,16 @@ async def satellite_status(client: CDSEClient = Depends(service)):
                 message += " Saved reports stay available on the Reports page."
             value = {"ok": False, "state": state, "message": message}
         _satellite_status.update(value=value, expires=now + (300 if value["ok"] else 60))
-    return await run_in_threadpool(_key_details, _satellite_status["value"])
+    value = _satellite_status["value"]
+    record = await run_in_threadpool(key_store.read_status)
+    if value.get("ok") and key_store.quota_blocked(record):
+        # Sign-in works but Copernicus refused the last processing call for quota.
+        value = {
+            "ok": False,
+            "state": "quota",
+            "message": cdse_messages.QUOTA_USED.format(reset=cdse_messages.quota_reset_date()),
+        }
+    return await run_in_threadpool(_key_details, value)
 
 
 class KeyUpdate(BaseModel):
@@ -664,6 +678,14 @@ async def analyze_question(request: SpectralAnalysisRequest, client: CDSEClient 
         statistics.target_label = OPTICAL_QUESTIONS[question_id].target_label
         percent = statistics.target_fraction * 100
         answer = f"{label} is {percent:.1f}% of valid pixels in the selected area. The {index.upper()} mean is {statistics.mean:.3f}."
+        if index == "ndwi":
+            loose = float(np.mean(values[mask] > 0)) if mask.any() else 0.0
+            if loose >= statistics.target_fraction + 0.10:
+                # Turbid or green lake water often has NDWI between 0 and 0.2 (Lake Victoria: 0.07).
+                answer += (
+                    f" Note: {loose * 100:.1f}% has NDWI above 0, which often means muddy or algae-green water that "
+                    "this stricter test misses. Try the 'open water' question for a second reading."
+                )
     else:
         intent = OPTICAL_QUESTIONS[question_id].intent
         bands, mask, provenance = await client.band_data(request, scene)
@@ -805,7 +827,7 @@ async def infrastructure_features(
         await asyncio.gather(job, watcher, return_exceptions=True)
 
 
-async def sar_dry_land(client: CDSEClient, request, vv, vh, mask) -> dict | None:
+async def sar_dry_land(client: CDSEClient, request, vv, vh, mask, vegetation: bool = False) -> dict | None:
     """Check dark radar pixels against a same-period cloud-free optical picture (None when there is none)."""
     try:
         scenes = await client.search(
@@ -826,6 +848,9 @@ async def sar_dry_land(client: CDSEClient, request, vv, vh, mask) -> dict | None
         total = a + b
         return np.where(total != 0, (a - b) / np.where(total != 0, total, 1), 0.0)
 
+    if vegetation:
+        ndvi = nd(bands["B08"], bands["B04"])
+        return vegetation_check(vv[both], vh[both], ndvi[both])
     mndwi = nd(bands["B03"], bands["B11"])
     bsi = nd(bands["B11"] + bands["B04"], bands["B08"] + bands["B02"])
     return dry_land_check(vv[both], vh[both], mndwi[both], bsi[both])
@@ -855,11 +880,14 @@ async def analyze_sar(request: SarAnalysisRequest, client: CDSEClient = Depends(
         return sea_response(request, target, scene, provenance, vv, vh, mask)
     intent, answer, fractions = sar_measure(target, valid_vv, valid_vh)
     check = (
-        await sar_dry_land(client, request, vv, vh, mask)
-        if target in ("surface_water", "open_water")
+        await sar_dry_land(client, request, vv, vh, mask, vegetation=target == "vegetation")
+        if target in ("surface_water", "open_water", "vegetation")
         else None
     )
     answer, target_share = apply_dry_land_check(target, answer, fractions, check)
+    confidence = float(mask.mean())
+    if check is None and target in ("surface_water", "open_water") and fractions["surface_water"] >= 0.05:
+        confidence *= 0.5  # not cross-checked: dark sand, radar shadow or smooth ground may be counted
     statistics = SarStatistics(
         mean_vv_db=round(float(np.mean(valid_vv)), 3),
         mean_vh_db=round(float(np.mean(valid_vh)), 3),
@@ -874,7 +902,7 @@ async def analyze_sar(request: SarAnalysisRequest, client: CDSEClient = Depends(
         intent=intent,
         question_id=target,
         answer=answer,
-        confidence=round(float(mask.mean()), 3),
+        confidence=round(confidence, 3),
         scene=scene,
         provenance=provenance,
         statistics=statistics,

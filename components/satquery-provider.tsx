@@ -15,6 +15,11 @@ const MODULE_NAMES: Record<string, string> = { current: "Optical Analysis", chan
 const INDEX_LABELS = { ndvi: "Vegetation", ndwi: "Surface water", ndbi: "Built-up", mndwi: "Open water", ndmi: "Leaf moisture", bsi: "Bare soil" } as const;
 const round = (value: number) => Math.round(value * 100) / 100;
 
+function isoDay(offsetDays: number) {
+  const day = new Date(Date.now() + offsetDays * 86_400_000);
+  return day.toISOString().slice(0, 10);
+}
+
 type ImageSlot = "image" | "before" | "after" | "evidence" | "beforeEvidence" | "afterEvidence";
 type BBox = [number, number, number, number];
 type ProcessingProvenance = {
@@ -222,8 +227,9 @@ function useWorkspaceState() {
   const [queryPlan, setQueryPlan] = useState<QueryPlan | null>(null);
   const [question, setQuestion] = useState("Identify the dense built-up area in this region.");
   const [status, setStatus] = useState<"ready" | "searching" | "complete" | "error">("ready");
-  const [dateFrom, setDateFrom] = useState("2025-01-01");
-  const [dateTo, setDateTo] = useState("2025-03-31");
+  // Default to the most recent 90 days (enough for two radar dates and cloud-free optical pictures).
+  const [dateFrom, setDateFrom] = useState(() => isoDay(-90));
+  const [dateTo, setDateTo] = useState(() => isoDay(0));
   const [scene, setScene] = useState<Scene | null>(null);
   const [analysis, setAnalysis] = useState<SpectralAnalysis | null>(null);
   const [beforeYear, setBeforeYear] = useState("2017");
