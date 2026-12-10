@@ -1,0 +1,52 @@
+"use client";
+import { ImageOverlay, MapContainer, Rectangle, TileLayer, useMap, useMapEvents } from "react-leaflet";
+import type { LatLngBoundsExpression } from "leaflet";
+import { useEffect } from "react";
+import "leaflet/dist/leaflet.css";
+
+type Box = [number, number, number, number];
+const toBounds = (b: Box): LatLngBoundsExpression => [
+  [b[1], b[0]],
+  [b[3], b[2]],
+];
+
+function ClickToPick({ onPick }: { onPick: (lon: number, lat: number) => void }) {
+  useMapEvents({ click: (event) => onPick(event.latlng.lng, event.latlng.lat) });
+  return null;
+}
+
+function FitTo({ box }: { box: Box }) {
+  const map = useMap();
+  const [w, s, e, n] = box;
+  useEffect(() => {
+    map.fitBounds(toBounds([w, s, e, n]), { padding: [24, 24] });
+  }, [map, w, s, e, n]);
+  return null;
+}
+
+export default function FloodRiskMap({
+  region,
+  area,
+  overlay,
+  onPick,
+}: {
+  region: Box;
+  area: Box;
+  overlay: { url: string; bounds: Box } | null;
+  onPick: (lon: number, lat: number) => void;
+}) {
+  return (
+    <MapContainer className="flood-map" center={[(region[1] + region[3]) / 2, (region[0] + region[2]) / 2]} zoom={7} scrollWheelZoom>
+      <TileLayer
+        url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+        maxZoom={18}
+        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'
+      />
+      <FitTo box={[area[0] - (area[2] - area[0]), area[1] - (area[3] - area[1]), area[2] + (area[2] - area[0]), area[3] + (area[3] - area[1])]} />
+      <Rectangle bounds={toBounds(region)} pathOptions={{ color: "#475569", weight: 1, dashArray: "6 6", fill: false }} />
+      {overlay && <ImageOverlay url={overlay.url} bounds={toBounds(overlay.bounds)} className="flood-overlay" />}
+      <Rectangle bounds={toBounds(area)} pathOptions={{ color: "#1d4ed8", weight: 3, fill: false }} />
+      <ClickToPick onPick={onPick} />
+    </MapContainer>
+  );
+}

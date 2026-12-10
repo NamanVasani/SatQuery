@@ -18,6 +18,7 @@ SatQuery AI fetches live **Sentinel-2** (optical) and **Sentinel-1** (radar) dat
 | **Historical Change** | Compare two years side by side. Shows gain and loss in km². |
 | **SAR Radar** | Sentinel-1 radar, which sees through clouds and at night. Useful for water and built-up signals. Can be paired with optical data. |
 | **DL Land Cover** | A deep-learning model that maps water, trees, built-up and other land. |
+| **Flood risk** | A gradient-boosting model trained on 2000–2018 satellite flood maps: risk map, % high-risk land and top reasons for four India sample regions. Statistical risk, not a forecast. See [the model card](backend/ml/flood_risk/MODEL_CARD.md). |
 | **GeoTIFF Uploads** | Analyse your own image: ask questions, get a caption, compare two images. |
 | **Reports & Evidence** | Every run is saved automatically in your browser. Reopen it, download it as JSON, or delete it. |
 

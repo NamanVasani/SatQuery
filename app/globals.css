@@ -2941,3 +2941,35 @@ html, body { font-size: 16px; line-height: 1.5; }
 .auth-card > .module-note { margin-top: 16px; font-size: 15.5px; }
 .auth-brand .brand-mark { width: 44px; height: 44px; }
 @media (max-width: 760px) { .auth-card { padding: 24px 20px; } }
+
+/* Flood risk page */
+.flood-page { font-size: 16px; }
+.flood-warning { display: flex; gap: 12px; align-items: flex-start; padding: 14px 18px; border-radius: 12px; background: #fff7ed; border: 1px solid #fdba74; color: #7c2d12; font-size: 16.5px; line-height: 1.5; }
+.flood-warning svg { flex: none; margin-top: 2px; }
+.flood-layout { display: grid; grid-template-columns: minmax(280px, 340px) 1fr; gap: 18px; align-items: stretch; }
+.flood-controls { display: flex; flex-direction: column; gap: 14px; }
+.flood-field { display: flex; flex-direction: column; gap: 6px; font-size: 16px; font-weight: 600; color: #22324a; }
+.flood-field select { font-size: 16px; min-height: 46px; padding: 0 10px; border-radius: 10px; border: 1px solid #c8d3e1; background: #fff; }
+.flood-legend { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; font-size: 16px; }
+.flood-swatch { display: inline-block; width: 18px; height: 18px; border-radius: 4px; vertical-align: -3px; margin-right: 6px; }
+.flood-swatch.high { background: rgb(220 38 38); }
+.flood-swatch.medium { background: rgb(245 159 0); }
+.flood-swatch.low { background: rgb(46 160 67 / 0.55); }
+.flood-map-wrap { position: relative; min-height: 520px; border-radius: 14px; overflow: hidden; border: 1px solid #d5dde8; }
+.flood-map { height: 100%; min-height: 520px; width: 100%; }
+.flood-overlay { image-rendering: pixelated; }
+.flood-busy { position: absolute; top: 12px; right: 12px; z-index: 500; background: #fff; padding: 8px 14px; border-radius: 10px; font-size: 16px; box-shadow: 0 2px 8px rgb(0 0 0 / 0.15); }
+.flood-results { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 18px; }
+.flood-results h2 { font-size: 20px; }
+.flood-results li, .flood-results p { font-size: 16px; line-height: 1.55; }
+.flood-results ol, .flood-results ul { padding-left: 20px; display: grid; gap: 8px; }
+.flood-answer.high { border-top: 5px solid rgb(220 38 38); }
+.flood-answer.medium { border-top: 5px solid rgb(245 159 0); }
+.flood-answer.low { border-top: 5px solid rgb(46 160 67); }
+.flood-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 12px 0; }
+.flood-stats div { display: flex; flex-direction: column; background: #f5f8fc; border-radius: 10px; padding: 10px 12px; }
+.flood-stats b { font-size: 26px; color: #0f1f36; }
+.flood-stats span { font-size: 16px; color: #4f6582; }
+.flood-up { color: #b91c1c; font-weight: 600; }
+.flood-down { color: #15803d; font-weight: 600; }
+@media (max-width: 860px) { .flood-layout { grid-template-columns: 1fr; } .flood-map-wrap, .flood-map { min-height: 420px; } }

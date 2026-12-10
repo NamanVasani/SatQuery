@@ -1,4 +1,4 @@
-import { Bot, FileDown, Layers3, Radio, Satellite, ScanSearch, Upload } from "lucide-react";
+import { Bot, FileDown, Layers3, Radio, Satellite, ScanSearch, Upload, Waves } from "lucide-react";
 
 export const MODULES = [
   {
@@ -30,6 +30,12 @@ export const MODULES = [
     title: "Land Cover",
     description: "Estimate how much of an area is water, trees, built-up or other land.",
     icon: ScanSearch,
+  },
+  {
+    href: "/flood-risk",
+    title: "Flood risk",
+    description: "See how likely an area is to flood in a heavy monsoon, from past flood maps (India sample regions).",
+    icon: Waves,
   },
   {
     href: "/uploads",
