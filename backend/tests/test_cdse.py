@@ -111,8 +111,14 @@ def test_processing_request_fetches_raster_and_used_tile_metadata_together(sar):
         scene=Scene(id='catalogue-reference',datetime=START,cloud_cover=2,bbox=params.bbox,collection='sentinel-1-grd' if sar else 'sentinel-2-l2a')
         return await (client.sar_image(params,scene) if sar else client.image(params,scene))
     real_client=httpx.AsyncClient
-    with patch('app.cdse.httpx.AsyncClient',side_effect=lambda **kwargs:real_client(transport=httpx.MockTransport(reply),**kwargs)):
+    with patch('app.cdse.httpx.AsyncClient',side_effect=lambda **kwargs:real_client(transport=httpx.MockTransport(reply),**kwargs)), \
+            patch('app.cdse.unpack_processing',side_effect=lambda r,*a:unpack_processing(r,'image/png',*a[1:])), \
+            patch('app.cdse.enhance_true_color',side_effect=lambda d:d):
         data,provenance=asyncio.run(run())
+    if not sar:
+        processing=calls[0]['input']['data'][0]['processing']
+        assert processing=={'upsampling':'BICUBIC','downsampling':'BICUBIC'}
+        assert calls[0]['output']['responses'][0]['format']['type']=='image/tiff'
     assert len(calls)==1 and data==PNG and provenance.sources[0].id==42
 
 

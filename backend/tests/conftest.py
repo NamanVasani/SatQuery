@@ -18,13 +18,16 @@ def isolate_accounts(monkeypatch, tmp_path):
         from pydantic import SecretStr
         monkeypatch.setattr(main.settings, 'database_url', SecretStr(POSTGRES_URL))
         with accounts.connect() as db:
-            db.execute('TRUNCATE users, sessions, reports, report_images RESTART IDENTITY CASCADE')
+            db.execute('TRUNCATE users, sessions, reports, report_images, app_settings RESTART IDENTITY CASCADE')
     else:
         monkeypatch.setattr(main.settings, 'database_url', None)
     accounts._failures.clear()
     main.request_times.clear()
     main.user_request_times.clear()
     main._satellite_status.clear()
+    from app import key_store
+    key_store.clear_cache()
+    monkeypatch.setenv('SATQUERY_SECRET_KEY', 'test-only-encryption-passphrase')
 
 
 @pytest.fixture(autouse=True)

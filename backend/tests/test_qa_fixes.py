@@ -57,7 +57,7 @@ def test_status_endpoint_reports_rejected_key():
         body = TestClient(main.app).get("/api/satellite/status").json()
     finally:
         main.app.dependency_overrides.pop(main.service)
-    assert body == {"ok": False, "state": "rejected", "message": cdse.AUTH_REJECTED}
+    assert body["ok"] is False and body["state"] == "rejected" and body["message"].startswith(cdse.AUTH_REJECTED)
 
 
 # --- 2. radar: dry sand is not a flood --------------------------------------------------------

@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/components/auth-provider";
 import { API_URL, apiError, apiFetch } from "@/lib/api";
+import SatelliteKeyCard from "@/components/satellite-key-card";
 
 type Row = { id: number; email: string; is_admin: boolean; created_at: string; reports: number };
 
@@ -45,8 +46,9 @@ export default function AdminPage() {
       <header className="page-heading">
         <p>ADMIN</p>
         <h1>Users</h1>
-        <span>Everyone with an account and how many reports they have saved.</span>
+        <span>Everyone with an account and how many reports they have saved, and the satellite key.</span>
       </header>
+      <SatelliteKeyCard />
       <section className="module-card">
         {error && (
           <p className="api-error" role="alert">

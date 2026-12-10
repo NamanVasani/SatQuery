@@ -16,7 +16,7 @@ SatQuery AI fetches live **Sentinel-2** (optical) and **Sentinel-1** (radar) dat
 | **AI Query** | Ask in plain English, for example "Has vegetation decreased in Ahmedabad since 2019?". Strict rules plus a local AI model pick the right tool, then the app runs it. |
 | **Optical Analysis** | Measure vegetation (NDVI), water (NDWI) or built-up surfaces (NDBI) from Sentinel-2. |
 | **Historical Change** | Compare two years side by side. Shows gain and loss in km². |
-| **SAR Radar** | Sentinel-1 radar, which sees through clouds and at night. Useful for water and built-up signals. Can be paired with optical data. |
+| **SAR Radar** | Sentinel-1 radar, which sees through clouds and at night. One date: water / flood signal, calm water, vegetation-like signal, rough surfaces, ships or boats, oil-slick-like calm patches at sea. Two dates (FROM vs TO): flood extent change, forest loss, new construction, crop growth / harvest, ground surface change. Each answer has a %, a findings map and an honest caveat. |
 | **DL Land Cover** | A deep-learning model that maps water, trees, built-up and other land. |
 | **GeoTIFF Uploads** | Analyse your own image: ask questions, get a caption, compare two images. |
 | **Reports & Evidence** | Every run is saved automatically in your browser. Reopen it, download it as JSON, or delete it. |
@@ -186,7 +186,33 @@ Optional extras:
 
 Ports are fixed: frontend **3000**, API **8004**, Ollama **11434**. The API listens only on your own computer.
 
+## When the Copernicus key fails or expires
+
+The app does not go dead: a banner explains that satellite runs are paused, while
+saved reports, uploads, the map and demo mode keep working.
+
+**Admin → Copernicus satellite key** shows whether the key works, which key is in use
+(last 4 characters only), when it last worked, the last failure and its expiry date.
+To replace a key without editing files or restarting:
+
+1. At dataspace.copernicus.eu open the Sentinel Hub dashboard → User settings →
+   OAuth clients and create a new client. Copy the id and secret (shown once) and
+   note the expiry date.
+2. On the Admin page paste the client id and secret, optionally the expiry date, and
+   press **Test and save key**. SatQuery signs in to Copernicus with it first and only
+   saves a key that works; it is used for the next request.
+
+The secret is encrypted (Fernet) before it is stored in the database, is never sent
+to a browser and is never logged. The encryption passphrase comes from
+`SATQUERY_SECRET_KEY` (set it to any long random text; on a local install a file
+`backend/data/.satquery_secret` is generated if it is missing). Hosted deploys must
+set `SATQUERY_SECRET_KEY` as a secret, otherwise saving keys from the page stays
+off and you update `CDSE_CLIENT_ID` / `CDSE_CLIENT_SECRET` there instead. If an
+expiry date is set, every page shows a reminder banner from 14 days before it.
+
 ## Good to know
+
+- **Picture sharpness:** each picture is 512 or 1024 pixels wide, whatever the area. The settings show the detail you get ("about N m per pixel"). Sentinel-2's sharpest is 10 m, so for crisp streets and fields choose 1024 and an area up to about 10 km across. Click any picture for full screen with zoom (buttons or mouse wheel).
 
 - **Area size:** one analysis covers at most **2° × 2° (~220 km)**. That limit comes from satellite processing. Small countries and states are analysed in full. For large ones (like India), pick a state or city, or draw an area.
 - **Dates:** a search window can be at most 366 days. Longer ranges automatically use the most recent 366 days, and the app tells you.

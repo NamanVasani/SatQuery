@@ -17,25 +17,29 @@ from rasterio.io import MemoryFile
 from rasterio.transform import from_bounds
 from .config import Settings
 from .models import ImageRequest, ProcessingProvenance, Scene, SearchParams
+from . import key_store
+from .imagery import enhance_true_color, sharpen_png
 from .performance import count_processing_call, count_auth_retry
 
 # Plain-English messages for satellite sign-in problems (shown to users as-is).
 AUTH_NOT_CONFIGURED = (
-    "Satellite data is not set up yet: the Copernicus key is missing. An admin needs to add it to the "
-    "server settings."
+    "Satellite data is not set up yet: the Copernicus key is missing. An admin needs to add it on the "
+    "Admin page (or in the server settings)."
 )
 AUTH_REJECTED = (
     "Satellite service sign-in failed: Copernicus rejected SatQuery's key (it may have expired or been "
-    "deleted). An admin needs to create a new Copernicus key and update the server settings."
+    "deleted). An admin needs to create a new Copernicus key and save it on the Admin page."
 )
 AUTH_UNAVAILABLE = (
     "The Copernicus satellite sign-in service is not answering right now. Please try again in a few minutes."
 )
 AUTH_BAD_REPLY = "The Copernicus satellite sign-in service sent an unexpected reply. Please try again later."
 
+# True colour as 16-bit surface reflectance (x10000); imagery.enhance_true_color
+# stretches each picture to its own contrast range (a fixed gain washed out deserts).
 EVALSCRIPT = """//VERSION=3
-function setup(){return {input:[\"B04\",\"B03\",\"B02\",\"SCL\",\"dataMask\"],output:{bands:4,sampleType:\"AUTO\"}}}
-function evaluatePixel(s){let g=3.0;return [Math.min(1,Math.pow(Math.max(0,s.B04*g),0.85)),Math.min(1,Math.pow(Math.max(0,s.B03*g),0.85)),Math.min(1,Math.pow(Math.max(0,s.B02*g),0.85)),s.dataMask]}
+function setup(){return {input:[\"B04\",\"B03\",\"B02\",\"SCL\",\"dataMask\"],output:{bands:4,sampleType:\"UINT16\"}}}
+function evaluatePixel(s){return [Math.min(65535,Math.max(0,s.B04*10000)),Math.min(65535,Math.max(0,s.B03*10000)),Math.min(65535,Math.max(0,s.B02*10000)),s.dataMask]}
 """
 
 INDEX_EVALSCRIPTS = {
@@ -68,15 +72,15 @@ function evaluatePixel(s){return [s.B02,s.B03,s.B04,s.B08,s.B11,s.dataMask]}
 VISUAL_EVALSCRIPTS = {
     "ndvi": """//VERSION=3
 function setup(){return {input:["B08","B04","B03","B02","SCL","dataMask"],output:{bands:4,sampleType:"AUTO"}}}
-function evaluatePixel(s){let d=s.B08+s.B04;if(d===0)return [0,0,0,0];let i=(s.B08-s.B04)/d,g=3.0;if(i>0.30){let t=Math.min(1,Math.max(0,(i-0.30)/0.55));return [Math.max(0,0.35*(1-t)),Math.min(1,0.75+0.25*t),Math.max(0,0.12*(1-t)),s.dataMask];}let r=Math.min(1,Math.pow(Math.max(0,s.B04*g),0.85)*0.55),gr=Math.min(1,Math.pow(Math.max(0,s.B03*g),0.85)*0.55),b=Math.min(1,Math.pow(Math.max(0,s.B02*g),0.85)*0.55);return [r,gr,b,s.dataMask]}
+function evaluatePixel(s){let d=s.B08+s.B04;if(d===0)return [0,0,0,0];let i=(s.B08-s.B04)/d,g=3.0;if(i>0.30){let t=Math.min(1,Math.max(0,(i-0.30)/0.55));return [Math.max(0,0.35*(1-t)),Math.min(1,0.75+0.25*t),Math.max(0,0.12*(1-t)),s.dataMask];}let r=Math.min(1,Math.pow(Math.max(0,s.B04*g),0.85)*0.8),gr=Math.min(1,Math.pow(Math.max(0,s.B03*g),0.85)*0.8),b=Math.min(1,Math.pow(Math.max(0,s.B02*g),0.85)*0.8);return [r,gr,b,s.dataMask]}
 """,
     "ndwi": """//VERSION=3
 function setup(){return {input:["B03","B08","B04","B02","SCL","dataMask"],output:{bands:4,sampleType:"AUTO"}}}
-function evaluatePixel(s){let d=s.B03+s.B08;if(d===0)return [0,0,0,0];let i=(s.B03-s.B08)/d,g=3.0;if(i>0.20){let t=Math.min(1,Math.max(0,(i-0.20)/0.50));return [Math.max(0,0.05*(1-t)),Math.min(1,0.45+0.35*t),Math.min(1,0.85+0.15*t),s.dataMask];}let r=Math.min(1,Math.pow(Math.max(0,s.B04*g),0.85)*0.55),gr=Math.min(1,Math.pow(Math.max(0,s.B03*g),0.85)*0.55),b=Math.min(1,Math.pow(Math.max(0,s.B02*g),0.85)*0.55);return [r,gr,b,s.dataMask]}
+function evaluatePixel(s){let d=s.B03+s.B08;if(d===0)return [0,0,0,0];let i=(s.B03-s.B08)/d,g=3.0;if(i>0.20){let t=Math.min(1,Math.max(0,(i-0.20)/0.50));return [Math.max(0,0.05*(1-t)),Math.min(1,0.45+0.35*t),Math.min(1,0.85+0.15*t),s.dataMask];}let r=Math.min(1,Math.pow(Math.max(0,s.B04*g),0.85)*0.8),gr=Math.min(1,Math.pow(Math.max(0,s.B03*g),0.85)*0.8),b=Math.min(1,Math.pow(Math.max(0,s.B02*g),0.85)*0.8);return [r,gr,b,s.dataMask]}
 """,
     "ndbi": """//VERSION=3
 function setup(){return {input:["B11","B08","B04","B03","B02","SCL","dataMask"],output:{bands:4,sampleType:"AUTO"}}}
-function evaluatePixel(s){let d=s.B11+s.B08;if(d===0)return [0,0,0,0];let i=(s.B11-s.B08)/d,g=3.0;if(i>0.10){let t=Math.min(1,Math.max(0,(i-0.10)/0.50));return [Math.min(1,0.92+0.08*t),Math.max(0,0.52*(1-t*0.5)),Math.max(0,0.10*(1-t)),s.dataMask];}let r=Math.min(1,Math.pow(Math.max(0,s.B04*g),0.85)*0.55),gr=Math.min(1,Math.pow(Math.max(0,s.B03*g),0.85)*0.55),b=Math.min(1,Math.pow(Math.max(0,s.B02*g),0.85)*0.55);return [r,gr,b,s.dataMask]}
+function evaluatePixel(s){let d=s.B11+s.B08;if(d===0)return [0,0,0,0];let i=(s.B11-s.B08)/d,g=3.0;if(i>0.10){let t=Math.min(1,Math.max(0,(i-0.10)/0.50));return [Math.min(1,0.92+0.08*t),Math.max(0,0.52*(1-t*0.5)),Math.max(0,0.10*(1-t)),s.dataMask];}let r=Math.min(1,Math.pow(Math.max(0,s.B04*g),0.85)*0.8),gr=Math.min(1,Math.pow(Math.max(0,s.B03*g),0.85)*0.8),b=Math.min(1,Math.pow(Math.max(0,s.B02*g),0.85)*0.8);return [r,gr,b,s.dataMask]}
 """,
 }
 
@@ -195,6 +199,15 @@ def unpack_processing(response: httpx.Response, media_type: str, collection: str
 
 
 RATE_LIMIT_DELAYS = (3.0, 6.0)
+# Days either side of the chosen scene used to fill cloud and swath gaps. 30 made Sentinel Hub
+# read so many tiles that large areas timed out; 15 still fills normal 5-day revisits.
+OPTICAL_FILL_DAYS = 15
+OPTICAL_TIMEOUT = 150
+SAR_TIMEOUT = 180
+PROCESSING_TIMEOUT = (
+    "The satellite service took too long to build this picture. Try a smaller area, a shorter date range or "
+    "the 512 size, then run again."
+)
 
 
 def fill_window(request, scene, days: int):
@@ -256,48 +269,75 @@ class CDSEClient:
         async with self._lock:
             if self._token and time.monotonic() < self._expires_at - 30:
                 return self._token
-            if not self.settings.cdse_client_id or not self.settings.cdse_client_secret:
+            client_id, client_secret = self.credentials()
+            if not client_id or not client_secret:
+                key_store.record(False, "missing")
                 raise HTTPException(503, AUTH_NOT_CONFIGURED)
-            for attempt in range(2):
-                try:
-                    response = await client.post(
-                        self.settings.token_url,
-                        data={
-                            "grant_type": "client_credentials",
-                            "client_id": self.settings.cdse_client_id,
-                            "client_secret": self.settings.cdse_client_secret.get_secret_value(),
-                        },
-                        timeout=10,
-                    )
-                    if response.status_code in (502, 503, 504) and attempt == 0:
-                        await asyncio.sleep(0.25)
-                        continue
-                    break
-                except httpx.HTTPError as exc:
-                    if attempt == 0:
-                        await asyncio.sleep(0.25)
-                        continue
-                    raise HTTPException(502, AUTH_UNAVAILABLE) from exc
-            if response.status_code in (502, 503, 504):
-                raise HTTPException(502, AUTH_UNAVAILABLE)
-            if response.is_error:
-                raise HTTPException(502, AUTH_REJECTED)
             try:
-                payload = response.json()
-                token = payload["access_token"]
-                lifetime = float(payload.get("expires_in", 600))
-                if (
-                    not isinstance(token, str)
-                    or not token.strip()
-                    or not math.isfinite(lifetime)
-                    or lifetime <= 0
-                ):
-                    raise ValueError("Invalid token or expiry")
-            except (ValueError, KeyError, TypeError, AttributeError) as exc:
-                raise HTTPException(502, AUTH_BAD_REPLY) from exc
+                token, lifetime = await self.fetch_token(client, client_id, client_secret)
+            except HTTPException as exc:
+                key_store.record(False, "rejected" if exc.detail == AUTH_REJECTED else "unavailable")
+                raise
+            key_store.record(True)
             self._token = token
             self._expires_at = time.monotonic() + lifetime
             return self._token
+
+    def credentials(self) -> tuple[str, str]:
+        """The key saved from the Admin page if any, else the .env settings (secret as plain text, never logged)."""
+        stored = key_store.stored_credentials()
+        if stored:
+            return stored
+        secret = self.settings.cdse_client_secret
+        return self.settings.cdse_client_id, secret.get_secret_value() if secret else ""
+
+    def forget_token(self) -> None:
+        """Drop the cached sign-in so the next request uses the newest key."""
+        self._token = None
+        self._expires_at = 0.0
+
+    async def fetch_token(
+        self, client: httpx.AsyncClient, client_id: str, client_secret: str
+    ) -> tuple[str, float]:
+        """Sign in to Copernicus with one key; returns (access token, lifetime seconds)."""
+        for attempt in range(2):
+            try:
+                response = await client.post(
+                    self.settings.token_url,
+                    data={
+                        "grant_type": "client_credentials",
+                        "client_id": client_id,
+                        "client_secret": client_secret,
+                    },
+                    timeout=10,
+                )
+                if response.status_code in (502, 503, 504) and attempt == 0:
+                    await asyncio.sleep(0.25)
+                    continue
+                break
+            except httpx.HTTPError as exc:
+                if attempt == 0:
+                    await asyncio.sleep(0.25)
+                    continue
+                raise HTTPException(502, AUTH_UNAVAILABLE) from exc
+        if response.status_code in (502, 503, 504):
+            raise HTTPException(502, AUTH_UNAVAILABLE)
+        if response.is_error:
+            raise HTTPException(502, AUTH_REJECTED)
+        try:
+            payload = response.json()
+            token = payload["access_token"]
+            lifetime = float(payload.get("expires_in", 600))
+            if (
+                not isinstance(token, str)
+                or not token.strip()
+                or not math.isfinite(lifetime)
+                or lifetime <= 0
+            ):
+                raise ValueError("Invalid token or expiry")
+        except (ValueError, KeyError, TypeError, AttributeError) as exc:
+            raise HTTPException(502, AUTH_BAD_REPLY) from exc
+        return token, lifetime
 
     def _catalogue_scenes(self, response: httpx.Response, collection: str) -> list[Scene]:
         try:
@@ -321,6 +361,9 @@ class CDSEClient:
                     cloud_cover=props.get("eo:cloud_cover", 100) if collection == "sentinel-2-l2a" else 0,
                     bbox=item["bbox"],
                     collection=item.get("collection", collection),
+                    relative_orbit=props.get("sat:relative_orbit")
+                    if collection == "sentinel-1-grd"
+                    else None,
                 )
                 if scene.collection != collection:
                     raise ValueError("Unexpected collection")
@@ -371,6 +414,7 @@ class CDSEClient:
                     "properties.datetime",
                     "properties.sar:instrument_mode",
                     "properties.sar:polarizations",
+                    "properties.sat:relative_orbit",
                 ]
             },
         }
@@ -386,7 +430,15 @@ class CDSEClient:
     async def image(self, request: ImageRequest, scene: Scene) -> tuple[bytes, ProcessingProvenance]:
         """Render a PNG image of a scene in the requested style."""
         evalscript = EVALSCRIPT if request.render == "true_color" else VISUAL_EVALSCRIPTS[request.render]
-        return await self._process(request, scene, evalscript, "image/png")
+        true_color = request.render == "true_color"
+        data, provenance = await self._process(
+            request, scene, evalscript, "image/tiff" if true_color else "image/png", picture=True
+        )
+        try:
+            data = enhance_true_color(data) if true_color else sharpen_png(data)
+        except Exception as exc:
+            raise HTTPException(502, "Sentinel Hub returned a picture that could not be read") from exc
+        return data, provenance
 
     async def _authorized_process(self, client: httpx.AsyncClient, body: dict) -> httpx.Response:
         token = await self.token(client)
@@ -428,28 +480,31 @@ class CDSEClient:
         return response
 
     async def _process(
-        self, request: ImageRequest, scene: Scene, evalscript: str, media_type: str
+        self, request: ImageRequest, scene: Scene, evalscript: str, media_type: str, picture: bool = False
     ) -> tuple[bytes, ProcessingProvenance]:
-        start, end = fill_window(request, scene, 30)
+        start, end = fill_window(request, scene, OPTICAL_FILL_DAYS)
+        data_source = {
+            "type": "sentinel-2-l2a",
+            "dataFilter": {
+                "timeRange": {
+                    "from": start.isoformat().replace("+00:00", "Z"),
+                    "to": end.isoformat().replace("+00:00", "Z"),
+                },
+                "maxCloudCoverage": request.max_cloud_cover,
+                "mosaickingOrder": "leastCC",
+            },
+        }
+        if picture:
+            # Pictures only: smooth resampling instead of the blocky, aliased nearest-neighbour
+            # default. Analysis rasters keep nearest so measured values are never blended.
+            data_source["processing"] = {"upsampling": "BICUBIC", "downsampling": "BICUBIC"}
         body = {
             "input": {
                 "bounds": {
                     "bbox": request.bbox,
                     "properties": {"crs": "http://www.opengis.net/def/crs/OGC/1.3/CRS84"},
                 },
-                "data": [
-                    {
-                        "type": "sentinel-2-l2a",
-                        "dataFilter": {
-                            "timeRange": {
-                                "from": start.isoformat().replace("+00:00", "Z"),
-                                "to": end.isoformat().replace("+00:00", "Z"),
-                            },
-                            "maxCloudCoverage": request.max_cloud_cover,
-                            "mosaickingOrder": "leastCC",
-                        },
-                    }
-                ],
+                "data": [data_source],
             },
             "output": {
                 "width": request.width,
@@ -462,10 +517,10 @@ class CDSEClient:
             "evalscript": with_provenance(evalscript),
         }
         try:
-            async with httpx.AsyncClient(timeout=90) as client:
+            async with httpx.AsyncClient(timeout=OPTICAL_TIMEOUT) as client:
                 response = await self._authorized_process(client, body)
         except httpx.HTTPError as exc:
-            raise HTTPException(502, "Sentinel Hub image processing timed out") from exc
+            raise HTTPException(504, PROCESSING_TIMEOUT) from exc
         if response.is_error:
             raise HTTPException(502, f"Sentinel Hub image processing failed ({response.status_code})")
         return unpack_processing(response, media_type, "sentinel-2-l2a", start, end, "leastCC")
@@ -580,6 +635,11 @@ class CDSEClient:
                             "orthorectify": "true",
                             "backCoeff": "GAMMA0_TERRAIN",
                             "demInstance": "COPERNICUS_30",
+                            **(
+                                {"upsampling": "BILINEAR", "downsampling": "BILINEAR"}
+                                if media_type == "image/png"
+                                else {}
+                            ),
                         },
                     }
                 ],
@@ -595,10 +655,10 @@ class CDSEClient:
             "evalscript": with_provenance(evalscript),
         }
         try:
-            async with httpx.AsyncClient(timeout=120) as client:
+            async with httpx.AsyncClient(timeout=SAR_TIMEOUT) as client:
                 response = await self._authorized_process(client, body)
         except httpx.HTTPError as exc:
-            raise HTTPException(502, "Sentinel-1 processing timed out") from exc
+            raise HTTPException(504, PROCESSING_TIMEOUT) from exc
         if response.is_error:
             raise HTTPException(502, f"Sentinel-1 processing failed ({response.status_code})")
         return unpack_processing(response, media_type, "sentinel-1-grd", start, end, "mostRecent")

@@ -142,8 +142,12 @@ type InfrastructureHistory = {
   limitations: string[];
 };
 type SarAnalysis = {
-  intent: "surface_water" | "infrastructure" | "general_backscatter" | "open_water" | "vegetation";
+  intent: "surface_water" | "infrastructure" | "general_backscatter" | "open_water" | "vegetation" | "radar_change" | "sea";
   question_id?: SarQuestionId;
+  before_scene?: Scene | null;
+  map_png?: string | null;
+  map_legend?: Array<{ label: string; color: string }>;
+  extra?: Record<string, number>;
   answer: string;
   confidence: number;
   confidence_kind: "data_quality";
@@ -491,7 +495,8 @@ function useWorkspaceState() {
         const response = await apiFetch(`${API_URL}${endpoint}`, {
           method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify(body),
-          signal: AbortSignal.timeout(60_000),
+          // The server may wait up to 150 s for Copernicus to build a large picture.
+          signal: AbortSignal.timeout(180_000),
         });
         if (!response.ok) throw new Error(`Image could not be loaded (${response.status})`);
         const source = imageProvenance(response);
@@ -907,6 +912,7 @@ function useWorkspaceState() {
       });
       setCompletedAt(new Date().toISOString());
       setStatus("complete");
+      if (result.map_png) setImages(current => ({ ...current, evidence: result.map_png ?? undefined }));
       loadImage("image", "Radar", "/api/satellite/sar-image", { ...requestBody, scene_id: result.scene.id });
     } catch (cause) {
       setError(failureMessage(cause, "SAR analysis failed"));
@@ -1092,7 +1098,11 @@ function useWorkspaceState() {
     } else if (sarAnalysis) {
       const stats = sarAnalysis.statistics;
       answer = sarAnalysis.answer;
-      details = [`Radar image date: ${sarAnalysis.scene.datetime.slice(0, 10)} · clear pixels ${(stats.valid_fraction * 100).toFixed(1)}%`];
+      details = [
+        sarAnalysis.before_scene
+          ? `Radar dates compared: ${sarAnalysis.before_scene.datetime.slice(0, 10)} → ${sarAnalysis.scene.datetime.slice(0, 10)} · valid pixels ${(stats.valid_fraction * 100).toFixed(1)}%`
+          : `Radar image date: ${sarAnalysis.scene.datetime.slice(0, 10)} · clear pixels ${(stats.valid_fraction * 100).toFixed(1)}%`,
+      ];
       limitations = plainLimitations(sarAnalysis.limitations);
       credits = [COPERNICUS("Sentinel-1", year(sarAnalysis.scene.datetime))];
       charts = [...(stats.target_label && stats.target_fraction != null ? [{ title: stats.target_label, unit: "%", bars: [
@@ -1103,7 +1113,7 @@ function useWorkspaceState() {
         { label: "Bright (rough)", value: round(stats.strong_backscatter_fraction * 100) },
         { label: "In between", value: round(Math.max(0, 1 - stats.low_backscatter_fraction - stats.strong_backscatter_fraction) * 100) },
       ] }];
-      Object.assign(slotNames, { image: "Radar image" });
+      Object.assign(slotNames, sarAnalysis.map_png ? { image: "Radar image", evidence: "Radar findings" } : { image: "Radar image" });
     } else if (landcoverAnalysis) {
       answer = landcoverAnalysis.answer;
       limitations = plainLimitations(landcoverAnalysis.limitations);
@@ -1129,7 +1139,7 @@ function useWorkspaceState() {
       credits,
       charts,
       images: pictures,
-      data: { query: resultQuery, scene, completed_at: completedAt, analysis, change: changeAnalysis, sar: sarAnalysis, landcover: landcoverAnalysis ? { ...landcoverAnalysis, preview_png: undefined, mask_png: undefined } : null, history: infrastructureHistory },
+      data: { query: resultQuery, scene, completed_at: completedAt, analysis, change: changeAnalysis, sar: sarAnalysis ? { ...sarAnalysis, map_png: undefined } : null, landcover: landcoverAnalysis ? { ...landcoverAnalysis, preview_png: undefined, mask_png: undefined } : null, history: infrastructureHistory },
     };
   }
   return {

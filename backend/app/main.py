@@ -35,6 +35,14 @@ from .optical_questions import limitations as optical_limitations
 from .sar_questions import LABELS as SAR_LABELS
 from .sar_questions import apply_dry_land_check, dry_land_check, sar_limitations, sar_measure, sar_target
 from . import cdse as cdse_messages
+from . import sar_change
+from . import key_store
+from .account_routes import _admin as admin_only
+from pydantic import BaseModel, Field
+from typing import Optional
+from datetime import date
+from .imagery import metres_per_pixel
+from datetime import timedelta
 from .geocode import search_place
 from .scene_reasons import check_dates, no_scene_reason
 from fastapi.exceptions import RequestValidationError
@@ -388,28 +396,115 @@ async def health():
 _satellite_status: dict = {}
 
 
+def _key_details(value: dict) -> dict:
+    """Add the non-secret key health record (last success, expiry reminder) to a status reply."""
+    record = key_store.read_status()
+    days, warning = key_store.expiry_warning(record)
+    return {
+        **value,
+        "last_success": record.get("last_success"),
+        "expires_on": record.get("expires_on"),
+        "expires_in_days": days,
+        "warning": warning,
+    }
+
+
 @app.get("/api/satellite/status")
 async def satellite_status(client: CDSEClient = Depends(service)):
     """Check whether the Copernicus key works (cached: 5 minutes when fine, 1 minute after a failure)."""
     if settings.satquery_demo:
         return {"ok": True, "state": "demo", "message": "Demo mode uses a saved satellite run."}
     now = time.monotonic()
-    if _satellite_status and now < _satellite_status["expires"]:
-        return _satellite_status["value"]
-    try:
-        import httpx
+    if not (_satellite_status and now < _satellite_status["expires"]):
+        try:
+            import httpx
 
-        async with httpx.AsyncClient() as http:
-            await client.token(http)
-        value = {"ok": True, "state": "ok", "message": "Copernicus satellite sign-in works."}
-    except HTTPException as exc:
-        state = {
-            cdse_messages.AUTH_NOT_CONFIGURED: "missing",
-            cdse_messages.AUTH_REJECTED: "rejected",
-        }.get(exc.detail, "unavailable")
-        value = {"ok": False, "state": state, "message": exc.detail}
-    _satellite_status.update(value=value, expires=now + (300 if value["ok"] else 60))
-    return value
+            async with httpx.AsyncClient() as http:
+                await client.token(http)
+            value = {"ok": True, "state": "ok", "message": "Copernicus satellite sign-in works."}
+        except HTTPException as exc:
+            state = {
+                cdse_messages.AUTH_NOT_CONFIGURED: "missing",
+                cdse_messages.AUTH_REJECTED: "rejected",
+            }.get(exc.detail, "unavailable")
+            message = exc.detail
+            if state != "unavailable":
+                message += " Saved reports stay available on the Reports page."
+            value = {"ok": False, "state": state, "message": message}
+        _satellite_status.update(value=value, expires=now + (300 if value["ok"] else 60))
+    return await run_in_threadpool(_key_details, _satellite_status["value"])
+
+
+class KeyUpdate(BaseModel):
+    """Admin: a new Copernicus key (client id + secret) and optional expiry date."""
+
+    client_id: str = Field(min_length=3, max_length=200)
+    client_secret: str = Field(min_length=8, max_length=500)
+    expires_on: Optional[date] = None
+
+    def __repr__(self) -> str:  # never show the secret in logs or tracebacks
+        return f"KeyUpdate(client_id=…{self.client_id[-4:]}, client_secret=***)"
+
+    __str__ = __repr__
+
+
+class KeyExpiry(BaseModel):
+    expires_on: Optional[date] = None
+
+
+@app.get("/api/admin/satellite-key")
+async def admin_key_status(request: Request, client: CDSEClient = Depends(service)):
+    """Admin: Copernicus key health (never the secret itself)."""
+    admin_only(request)
+    status = await satellite_status(client)
+    client_id, _ = client.credentials()
+    record = await run_in_threadpool(key_store.read_status)
+    return {
+        **status,
+        "client_id_hint": key_store.mask_id(client_id),
+        "source": "admin" if await run_in_threadpool(key_store.stored_credentials) else "server settings",
+        "last_failure": record.get("last_failure"),
+        "last_failure_state": record.get("last_failure_state"),
+        "updated_at": record.get("updated_at"),
+        "updates_enabled": await run_in_threadpool(key_store.updates_enabled),
+    }
+
+
+@app.put("/api/admin/satellite-key")
+async def admin_key_update(update: KeyUpdate, request: Request, client: CDSEClient = Depends(service)):
+    """Admin: test a new Copernicus key with Copernicus, then save it encrypted and use it at once."""
+    admin_only(request)
+    if not await run_in_threadpool(key_store.updates_enabled):
+        raise HTTPException(
+            409,
+            "Key updates from this page are switched off because SATQUERY_SECRET_KEY is not set on the server. "
+            "Set it (any long random text) in the hosting secrets and restart once.",
+        )
+    import httpx
+
+    client_id, client_secret = update.client_id.strip(), update.client_secret.strip()
+    async with httpx.AsyncClient() as http:
+        try:
+            await client.fetch_token(http, client_id, client_secret)
+        except HTTPException as exc:
+            raise HTTPException(
+                400,
+                "Copernicus did not accept this key, so it was not saved. Check the client id and secret "
+                "(copy them again from the Copernicus dashboard). "
+                + ("" if exc.detail == cdse_messages.AUTH_REJECTED else exc.detail),
+            ) from None
+    await run_in_threadpool(key_store.save_credentials, client_id, client_secret, update.expires_on)
+    client.forget_token()
+    _satellite_status.clear()
+    return await admin_key_status(request, client)
+
+
+@app.put("/api/admin/satellite-key/expiry")
+async def admin_key_expiry(update: KeyExpiry, request: Request, client: CDSEClient = Depends(service)):
+    """Admin: set or clear the date the current key expires (for the 14-day reminder)."""
+    admin_only(request)
+    await run_in_threadpool(key_store.set_expiry, update.expires_on)
+    return await admin_key_status(request, client)
 
 
 @app.get("/api/places/search")
@@ -741,6 +836,8 @@ async def analyze_sar(request: SarAnalysisRequest, client: CDSEClient = Depends(
     """Analyse Sentinel-1 radar backscatter for an area (see sar_questions for the supported questions)."""
     target = sar_target(request.question, request.analysis_index, request.question_id)
     check_dates(request, "sentinel-1")
+    if target in sar_change.TWO_DATE:
+        return await analyze_sar_change(request, client, target)
     scenes = await client.search_sar(request)
     scene = (
         next((item for item in scenes if item.id == request.scene_id), None)
@@ -754,6 +851,8 @@ async def analyze_sar(request: SarAnalysisRequest, client: CDSEClient = Depends(
     valid_vh = vh[mask]
     if valid_vv.size == 0:
         raise HTTPException(422, "No valid Sentinel-1 pixels were available")
+    if target in sar_change.SEA:
+        return sea_response(request, target, scene, provenance, vv, vh, mask)
     intent, answer, fractions = sar_measure(target, valid_vv, valid_vh)
     check = (
         await sar_dry_land(client, request, vv, vh, mask)
@@ -780,6 +879,106 @@ async def analyze_sar(request: SarAnalysisRequest, client: CDSEClient = Depends(
         provenance=provenance,
         statistics=statistics,
         limitations=sar_limitations(target),
+    )
+
+
+MIN_CHANGE_DAYS = 12
+
+
+def sar_statistics(vv, vh, mask, target, share) -> SarStatistics:
+    valid_vv, valid_vh = vv[mask], vh[mask]
+    return SarStatistics(
+        mean_vv_db=round(float(np.mean(valid_vv)), 3),
+        mean_vh_db=round(float(np.mean(valid_vh)), 3),
+        mean_vv_vh_difference_db=round(float(np.mean(valid_vv - valid_vh)), 3),
+        low_backscatter_fraction=round(float(np.mean(valid_vv < -17)), 4),
+        strong_backscatter_fraction=round(float(np.mean(valid_vv > -8)), 4),
+        valid_fraction=round(float(mask.mean()), 4),
+        target_fraction=round(float(share), 4),
+        target_label=SAR_LABELS[target],
+    )
+
+
+def sea_response(request, target, scene, provenance, vv, vh, mask) -> SarAnalysisResponse:
+    """One-date sea questions: ships/boats and calm oil-like patches."""
+    masks = sar_change.sea_masks(vv, mask)
+    answer, share, extra = sar_change.sea_answer(
+        target, masks, mask, metres_per_pixel(request.bbox, request.width)
+    )
+    picture, legend = sar_change.findings_png(vv, mask, masks, target)
+    return SarAnalysisResponse(
+        intent="sea",
+        question_id=target,
+        answer=answer,
+        confidence=round(float(mask.mean()), 3),
+        scene=scene,
+        provenance=provenance,
+        statistics=sar_statistics(vv, vh, mask, target, share),
+        limitations=sar_limitations(target),
+        map_png=picture,
+        map_legend=legend,
+        extra={key: round(float(value), 4) for key, value in extra.items()},
+    )
+
+
+async def analyze_sar_change(request, client: CDSEClient, target: str) -> SarAnalysisResponse:
+    """Compare a radar picture near the start of the dates with one near the end."""
+    span = (request.date_to - request.date_from).days
+    if span < MIN_CHANGE_DAYS * 2:
+        raise HTTPException(
+            422,
+            f"This radar question compares two dates, so the dates must be at least {MIN_CHANGE_DAYS * 2} days apart "
+            f"(yours are {span} days). Set FROM to before the event and TO to after it.",
+        )
+    window = timedelta(days=MIN_CHANGE_DAYS)
+    early = request.model_copy(update={"date_to": request.date_from + window})
+    late = request.model_copy(update={"date_from": request.date_to - window})
+    before_scenes, after_scenes = await asyncio.gather(client.search_sar(early), client.search_sar(late))
+    if not before_scenes or not after_scenes:
+        missing = "start" if not before_scenes else "end"
+        raise HTTPException(
+            404,
+            f"No Sentinel-1 radar picture was found in the first/last {MIN_CHANGE_DAYS} days near the {missing} of "
+            "your dates. Move FROM or TO by a couple of weeks and try again.",
+        )
+    after = after_scenes[0]
+    same_track = [
+        s for s in before_scenes if after.relative_orbit and s.relative_orbit == after.relative_orbit
+    ]
+    before = (same_track or before_scenes)[0]
+    (vv0, vh0, mask0, _), (vv1, vh1, mask1, provenance) = await asyncio.gather(
+        client.sar_data(early, before), client.sar_data(late, after)
+    )
+    mask = mask0 & mask1
+    if mask.sum() == 0:
+        raise HTTPException(
+            422, "The two radar pictures do not overlap with valid pixels here. Try other dates."
+        )
+    masks = sar_change.change_masks(vv0, vh0, vv1, vh1, mask)
+    answer, share, extra = sar_change.change_answer(
+        target, masks, before.datetime.strftime("%d %b %Y"), after.datetime.strftime("%d %b %Y")
+    )
+    limitations = sar_limitations(target)
+    if not same_track:
+        limitations.insert(
+            0,
+            "The two radar pictures were taken from different orbit tracks (different viewing angles), which adds "
+            "false change on slopes and buildings.",
+        )
+    picture, legend = sar_change.findings_png(vv1, mask, masks, target)
+    return SarAnalysisResponse(
+        intent="radar_change",
+        question_id=target,
+        answer=answer,
+        confidence=round(float(mask.mean()), 3),
+        scene=after,
+        before_scene=before,
+        provenance=provenance,
+        statistics=sar_statistics(vv1, vh1, mask, target, share),
+        limitations=limitations,
+        map_png=picture,
+        map_legend=legend,
+        extra={key: round(float(value), 4) for key, value in extra.items()},
     )
 
 

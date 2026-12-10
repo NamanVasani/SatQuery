@@ -13,6 +13,7 @@ import type { AnalysisMode } from '@/lib/modules';
 import {
   OPTICAL_QUESTIONS,
   SAR_QUESTIONS,
+  SAR_TWO_DATE,
   type OpticalQuestionId,
   type SarQuestionId,
 } from '@/lib/questions';
@@ -118,6 +119,12 @@ export default function AnalysisWorkspace({ mode }: { mode: AnalysisMode }) {
               onChange={setSarQuestion}
               disabled={status === 'searching'}
             />
+          )}
+          {mode === 'sar' && SAR_TWO_DATE.includes(sarQuestion) && (
+            <p className="module-info-note" role="note">
+              This question compares the radar picture nearest your FROM date with the one nearest your TO date.
+              Set FROM before the event and TO after it, at least 24 days apart.
+            </p>
           )}
           <Button
             className="run-button"

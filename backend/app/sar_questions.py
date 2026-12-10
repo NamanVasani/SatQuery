@@ -23,6 +23,9 @@ from typing import Literal
 import numpy as np
 from fastapi import HTTPException
 
+from .sar_change import LABELS as CHANGE_LABELS
+from .sar_change import LIMITATIONS as CHANGE_LIMITATIONS
+
 LOW_VV_DB = -17.0
 STRONG_VV_DB = -8.0
 OPEN_WATER_VH_DB = -24.0
@@ -30,14 +33,33 @@ VEGETATION_VH_DB = (-18.0, -12.0)
 VEGETATION_VV_MAX_DB = -6.0
 VERY_BRIGHT_VV_DB = -3.0
 
-SarTarget = Literal["surface_water", "open_water", "vegetation", "rough_surface"]
+SarTarget = Literal[
+    "surface_water",
+    "open_water",
+    "vegetation",
+    "rough_surface",
+    "flood_change",
+    "forest_loss",
+    "new_construction",
+    "crop_activity",
+    "surface_change",
+    "ships",
+    "dark_slick",
+]
 LABELS: dict[str, str] = {
     "surface_water": "Possible surface water or flood",
     "open_water": "Calm open water",
     "vegetation": "Vegetation-like radar signal",
     "rough_surface": "Rough or bright surfaces",
+    **CHANGE_LABELS,
 }
 INTENTS = {
+    **{
+        name: "radar_change"
+        for name in ("flood_change", "forest_loss", "new_construction", "crop_activity", "surface_change")
+    },
+    "ships": "sea",
+    "dark_slick": "sea",
     "surface_water": "surface_water",
     "open_water": "open_water",
     "vegetation": "vegetation",
@@ -45,9 +67,45 @@ INTENTS = {
 }
 
 UNSUPPORTED_SAR = (
-    "Radar can answer four questions here: surface water / flood signal, calm open water, vegetation-like "
-    "radar signal, or rough surfaces (buildings, rocks, rough ground). For leaf moisture, bare soil or "
-    "built-up share use Optical Analysis; for comparisons between years use Historical Change."
+    "Radar can answer: surface water / flood signal, calm open water, vegetation-like signal, rough surfaces; "
+    "between your start and end dates: flood extent change, forest loss, new construction, crop field activity, "
+    "ground surface change; and at sea: ships or boats, oil-slick-like calm patches. Soil moisture and crop "
+    "types cannot be measured honestly from radar alone. For leaf moisture, bare soil or built-up share use "
+    "Optical Analysis."
+)
+
+# Checked before the single-date words (they contain words such as "change" and "count").
+_NEW_QUESTIONS = (
+    ("dark_slick", re.compile(r"\b(oil\w*|slicks?|spills?)\b")),
+    ("ships", re.compile(r"\b(ships?|boats?|vessels?|shipping|tankers?)\b")),
+    (
+        "forest_loss",
+        re.compile(r"\b(deforest\w*|forest\s+loss|tree\s+loss|clear[- ]?cut\w*|logging|felling)\b"),
+    ),
+    (
+        "new_construction",
+        re.compile(
+            r"\b(new\s+(construction|buildings?|structures?)|construction\s+change|urban\s+(growth|change|expansion))\b"
+        ),
+    ),
+    (
+        "crop_activity",
+        re.compile(
+            r"\b(harvest\w*|plough\w*|plow\w*|crop\s+(activity|growth|change)|sowing|field\s+activity)\b"
+        ),
+    ),
+    (
+        "surface_change",
+        re.compile(
+            r"\b(landslides?|mudslides?|earthworks?|surface\s+change|ground\s+change|quarry\w*|mining)\b"
+        ),
+    ),
+    (
+        "flood_change",
+        re.compile(
+            r"\b(flood\w*\s+(extent\s+)?change|change\w*\s+in\s+(flood|water)\w*|flood\w*\s+(spread|grow|extent)\w*|water\s+extent\s+change)\b"
+        ),
+    ),
 )
 
 _OPEN = re.compile(r"\b(open\s+water|calm\s+water|both\s+polari[sz]ations?)\b")
@@ -75,6 +133,9 @@ def sar_target(question: str, analysis_index: str | None = None, question_id: st
             raise HTTPException(422, UNSUPPORTED_SAR)
         return question_id  # type: ignore[return-value]
     text = question.casefold()
+    for name, pattern in _NEW_QUESTIONS:
+        if pattern.search(text):
+            return name  # type: ignore[return-value]
     if _OTHER.search(text):
         raise HTTPException(422, UNSUPPORTED_SAR)
     found = [
@@ -204,6 +265,8 @@ def apply_dry_land_check(
 
 def sar_limitations(target: SarTarget) -> list[str]:
     """Plain limitation lines for a radar question."""
+    if target in CHANGE_LIMITATIONS:
+        return [CHANGE_LIMITATIONS[target], "Check conclusions against optical imagery when you can."]
     first = {
         "surface_water": "Radar brightness is not an object label: smooth roads, runways, wet soil, dry sand, "
         "slopes and radar speckle can look like water. When a cloud-free optical picture of the same weeks exists, "

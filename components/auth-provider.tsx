@@ -28,7 +28,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [offline, setOffline] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
-  const accept = useCallback((payload: { user: User; csrf_token: string; demo: boolean }) => {
+  const accept = useCallback((payload: { user: User | null; csrf_token: string; demo: boolean }) => {
     setCsrfToken(payload.csrf_token);
     setDemoReports(payload.demo);
     setDemo(payload.demo);

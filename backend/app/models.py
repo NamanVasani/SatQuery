@@ -48,6 +48,8 @@ class Scene(BaseModel):
     cloud_cover: float = Field(ge=0, le=100)
     bbox: list[float] = Field(min_length=4, max_length=4)
     collection: str = "sentinel-2-l2a"
+    # Sentinel-1 orbit track (same track = same viewing angle, needed for fair radar change).
+    relative_orbit: Optional[int] = None
 
     @model_validator(mode="after")
     def validate_bbox(self):
@@ -116,7 +118,19 @@ AnalysisIndex = Literal["ndvi", "ndwi", "ndbi", "mndwi", "ndmi", "bsi"]
 OpticalQuestionId = Literal[
     "vegetation", "dense_vegetation", "leaf_moisture", "surface_water", "open_water", "built_up", "bare_soil"
 ]
-SarQuestionId = Literal["surface_water", "open_water", "vegetation", "rough_surface"]
+SarQuestionId = Literal[
+    "surface_water",
+    "open_water",
+    "vegetation",
+    "rough_surface",
+    "flood_change",
+    "forest_loss",
+    "new_construction",
+    "crop_activity",
+    "surface_change",
+    "ships",
+    "dark_slick",
+]
 
 
 class SpectralAnalysisRequest(ImageRequest):
@@ -356,8 +370,22 @@ class SarStatistics(BaseModel):
 class SarAnalysisResponse(BaseModel):
     """Answer and statistics for a radar analysis."""
 
-    intent: Literal["surface_water", "infrastructure", "general_backscatter", "open_water", "vegetation"]
+    intent: Literal[
+        "surface_water",
+        "infrastructure",
+        "general_backscatter",
+        "open_water",
+        "vegetation",
+        "radar_change",
+        "sea",
+    ]
     question_id: Optional[SarQuestionId] = None
+    # Two-date questions: the earlier radar picture that was compared with `scene`.
+    before_scene: Optional[Scene] = None
+    # Findings painted on the radar picture (data URL) and its legend.
+    map_png: Optional[str] = None
+    map_legend: list[dict] = Field(default_factory=list)
+    extra: dict[str, float] = Field(default_factory=dict)
     answer: str
     confidence: float
     confidence_kind: str = "data_quality"

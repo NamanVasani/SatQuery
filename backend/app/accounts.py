@@ -246,6 +246,11 @@ def _create_schema(connection: sqlite3.Connection) -> None:
             FOREIGN KEY (user_id, report_id) REFERENCES reports(user_id, id) ON DELETE CASCADE
         );
         CREATE INDEX IF NOT EXISTS reports_by_user ON reports(user_id, created_at);
+        CREATE TABLE IF NOT EXISTS app_settings (
+            name TEXT PRIMARY KEY,
+            value TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
         """
     )
 
@@ -288,6 +293,11 @@ CREATE TABLE IF NOT EXISTS report_images (
     FOREIGN KEY (user_id, report_id) REFERENCES reports(user_id, id) ON DELETE CASCADE
 );
 CREATE INDEX IF NOT EXISTS reports_by_user ON reports(user_id, created_at);
+CREATE TABLE IF NOT EXISTS app_settings (
+    name TEXT PRIMARY KEY,
+    value TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
 """
 
 
