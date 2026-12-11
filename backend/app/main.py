@@ -41,7 +41,6 @@ from . import cdse as cdse_messages
 from . import sar_change
 from . import key_store
 from .account_routes import _admin as admin_only
-from pydantic import BaseModel, Field
 from typing import Optional
 from datetime import date
 from .imagery import metres_per_pixel
