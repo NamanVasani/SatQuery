@@ -49,3 +49,18 @@ export function visibleBBoxes([west, south, east, north]: BBox): BBox[] {
         [-180, south, east - 360, north],
       ];
 }
+
+/** Search key for a place name: lower case, accents removed ("Reykjavík" and "reykjavik" match). */
+export function placeKey(text: string): string {
+  return text.normalize("NFD").replace(/\p{M}/gu, "").replace(/ø/gi, "o").replace(/æ/gi, "ae").replace(/ð/gi, "d").replace(/ł/gi, "l").trim().toLocaleLowerCase();
+}
+
+/** Built-in places whose label matches the typed text, ignoring case and accents ("reykjavik, iceland"). */
+export function matchPlaces<T extends { label: string }>(options: T[], typed: string, keep: (option: T) => boolean = () => true): T[] {
+  const key = placeKey(typed);
+  return options.filter((option) => {
+    if (!keep(option)) return false;
+    const full = placeKey(option.label);
+    return full === key || full.replace(/ — (country|state\/province|city)$/, "") === key;
+  });
+}

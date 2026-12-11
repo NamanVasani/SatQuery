@@ -3118,6 +3118,7 @@ html, body { font-size: 16px; line-height: 1.5; }
 .crop-table { border-collapse: collapse; width: 100%; font-size: 16px; }
 .crop-table th, .crop-table td { text-align: left; padding: 8px; border-bottom: 1px solid var(--border); }
 .crop-caveats li { margin-bottom: 6px; }
+.crop-untested { color: #b42318; font-style: normal; font-weight: 600; }
 /* Flood risk page */
 .flood-page { font-size: 16px; }
 .flood-warning { display: flex; gap: 12px; align-items: flex-start; padding: 14px 18px; border-radius: 12px; background: #fff7ed; border: 1px solid #fdba74; color: #7c2d12; font-size: 16.5px; line-height: 1.5; }

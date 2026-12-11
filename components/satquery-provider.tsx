@@ -2,7 +2,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { geometryBBox } from "@/lib/geography";
+import { geometryBBox, matchPlaces } from "@/lib/geography";
 import type { CountryGeometry } from "@/lib/country-shape";
 import { locationKey, readLocations, writeLocations } from "@/lib/module-location";
 import { API_URL, apiError, apiFetch } from "@/lib/api";
@@ -425,13 +425,7 @@ function useWorkspaceState() {
   }
   function resolvePlace(label: string, countryOnly = false) {
     if (status === "searching") return false;
-    const normalized = label.trim().toLocaleLowerCase();
-    const matches = placeOptions.filter((option) => {
-      if (countryOnly && option.kind !== "country") return false;
-      const full = option.label.toLocaleLowerCase();
-      const plain = full.replace(/ — (country|state\/province|city)$/, "");
-      return full === normalized || plain === normalized;
-    });
+    const matches = matchPlaces(placeOptions, label, (option) => !countryOnly || option.kind === "country");
     if (matches.length > 1) {
       setLocationError("Multiple locations match. Choose a full country, state/province, or city label from the list.");
       return false;

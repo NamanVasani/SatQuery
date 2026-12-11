@@ -67,7 +67,7 @@ export default function ObservationSettings({ mode }: { mode: AnalysisMode }) {
               value={beforeYear}
               onChange={(event) => setBeforeYear(event.target.value)}
             >
-              {Array.from({ length: 10 }, (_, index) =>
+              {Array.from({ length: new Date().getFullYear() - 2016 }, (_, index) =>
                 String(2017 + index),
               ).map((year) => (
                 <option key={year} value={year}>
@@ -82,7 +82,7 @@ export default function ObservationSettings({ mode }: { mode: AnalysisMode }) {
               value={afterYear}
               onChange={(event) => setAfterYear(event.target.value)}
             >
-              {Array.from({ length: 10 }, (_, index) =>
+              {Array.from({ length: new Date().getFullYear() - 2016 }, (_, index) =>
                 String(2017 + index),
               ).map((year) => (
                 <option key={year} value={year}>
