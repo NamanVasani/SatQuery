@@ -104,7 +104,7 @@ def verify(page, output, engine):
     def tile(route):
         tiles.append(route.request.url)
         route.fulfill(content_type="image/png", body=PNG)
-    page.route("**/tile.openstreetmap.org/**", tile)
+    page.route("**/tile.openstreetmap.de/**", tile)
     page.goto(args.url)
     expect(page.get_by_role("heading", name="Explore our Earth.")).to_be_visible()
     assert not page.get_by_role("navigation", name="Project modules").locator('a[href="/explore"]').count(), "Earth is still a separate module"

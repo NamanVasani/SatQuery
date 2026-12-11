@@ -1,6 +1,7 @@
 """Readable PDF export of one saved analysis (title, question, answer, images, graphs, credits)."""
 
 import io
+import re
 from pathlib import Path
 from datetime import datetime
 
@@ -13,8 +14,14 @@ MUTED = (100, 116, 139)
 BAR_COLOURS = [(36, 107, 254), (16, 185, 129), (245, 158, 11), (239, 68, 68), (14, 165, 233), (132, 204, 22)]
 FONTS = Path(__file__).resolve().parent / "fonts"
 # DejaVu Sans covers Latin, Greek, Cyrillic and most symbols (check marks, arrows, degrees);
-# Noto Sans Devanagari is the fallback for Hindi, Marathi and other Devanagari text.
+# Noto Sans Devanagari, Arabic (also Urdu and Persian) and Bengali are fallbacks for local place names.
 FONT = "DejaVu"
+FALLBACKS = (  # (family, regular file, bold file)
+    ("NotoDevanagari", "NotoSansDevanagari-Regular.ttf", "NotoSansDevanagari-Regular.ttf"),
+    ("NotoArabic", "NotoSansArabic-Regular.ttf", "NotoSansArabic-Bold.ttf"),
+    ("NotoBengali", "NotoSansBengali-Regular.ttf", "NotoSansBengali-Regular.ttf"),
+)
+_LOCAL_PART = re.compile(r" \(([^()]*)\)")
 
 
 _GLYPHS: set[int] | None = None
@@ -27,26 +34,32 @@ def _glyphs() -> set[int]:
         from fontTools.ttLib import TTFont
 
         _GLYPHS = set()
-        for name in ("DejaVuSans.ttf", "DejaVuSans-Bold.ttf", "NotoSansDevanagari-Regular.ttf"):
+        for name in ("DejaVuSans.ttf", "DejaVuSans-Bold.ttf", *(f for _, f, _ in FALLBACKS)):
             _GLYPHS |= set(TTFont(str(FONTS / name)).getBestCmap())
     return _GLYPHS
 
 
 def _text(value: object) -> str:
-    """Text for the PDF. Characters the bundled fonts cannot draw (e.g. Chinese, Japanese, Arabic) become
-    a visible box instead of silently disappearing, so the reader knows something was there."""
-    text = str(value)
+    """Text for the PDF. A bracketed local name the fonts cannot draw (e.g. "Tokyo (東京都)") is left out,
+    since the English name is already there. Other undrawable characters become a visible box instead of
+    silently disappearing, so the reader knows something was there."""
     glyphs = _glyphs()
-    return "".join(c if c.isspace() or ord(c) in glyphs or ord(c) < 32 else "\u25a1" for c in text)
+
+    def drawable(text: str) -> bool:
+        return all(c.isspace() or ord(c) in glyphs or ord(c) < 32 for c in text)
+
+    text = _LOCAL_PART.sub(lambda m: m.group(0) if drawable(m.group(1)) else "", str(value))
+    return "".join(c if drawable(c) else "\u25a1" for c in text)
 
 
 def _setup_fonts(pdf: FPDF) -> None:
     pdf.add_font(FONT, "", str(FONTS / "DejaVuSans.ttf"))
     pdf.add_font(FONT, "B", str(FONTS / "DejaVuSans-Bold.ttf"))
-    pdf.add_font("NotoDevanagari", "", str(FONTS / "NotoSansDevanagari-Regular.ttf"))
-    pdf.add_font("NotoDevanagari", "B", str(FONTS / "NotoSansDevanagari-Regular.ttf"))
-    pdf.set_fallback_fonts(["NotoDevanagari"], exact_match=False)
-    try:  # joins Devanagari letters and vowel signs correctly when uharfbuzz is installed
+    for family, regular, bold in FALLBACKS:
+        pdf.add_font(family, "", str(FONTS / regular))
+        pdf.add_font(family, "B", str(FONTS / bold))
+    pdf.set_fallback_fonts([family for family, _, _ in FALLBACKS], exact_match=False)
+    try:  # joins Arabic/Devanagari letters and orders right-to-left text when uharfbuzz is installed
         pdf.set_text_shaping(True)
     except Exception:  # noqa: BLE001 - shaping is optional; letters still render without it
         pass

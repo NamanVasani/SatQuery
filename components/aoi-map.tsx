@@ -459,7 +459,7 @@ function DetailedInfrastructure({
       onEachFeature={(feature, layer) => {
         const properties: FeatureProperties = feature.properties ?? {};
         const title = String(
-          properties["name:en"] || properties.int_name || properties.name || properties.category || "Mapped feature",
+          properties.display_name || properties["name:en"] || properties.int_name || properties.name || properties.category || "Mapped feature",
         );
         const tooltip = document.createElement("span");
         tooltip.textContent = title;
@@ -471,7 +471,7 @@ function DetailedInfrastructure({
         popup.appendChild(heading);
         const details = document.createElement("dl");
         Object.entries(properties).forEach(([key, value]) => {
-          if (key === "name" || key === "osm_id" || value == null) return;
+          if (key === "name" || key === "display_name" || key === "osm_id" || value == null) return;
           const label = document.createElement("dt");
           const content = document.createElement("dd");
           label.textContent = key.replace(/[:_]/g, " ");
@@ -549,11 +549,12 @@ export default function AOIMap({
       <ResizeSync />
       {showTiles ? (
         <TileLayer
-          // Esri World Street Map labels places in English everywhere (the standard OpenStreetMap
-          // tiles show local scripts, e.g. Urdu in Pakistan and Arabic in the Gulf).
-          url="https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}"
+          // openstreetmap.de tiles label places and roads in Latin (English) script together with the
+          // local script, e.g. "Al Wasl / الوصل" in Dubai. Esri and the standard OpenStreetMap tiles
+          // showed many road names in Arabic or Urdu only. Free, no API key.
+          url="https://tile.openstreetmap.de/{z}/{x}/{y}.png"
           maxZoom={19}
-          attribution='Tiles &copy; Esri &mdash; Source: Esri, HERE, Garmin, &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> and the GIS user community'
+          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, labels in English and local script by <a href="https://www.openstreetmap.de">openstreetmap.de</a>'
         />
       ) : (
         <WorldLayers />

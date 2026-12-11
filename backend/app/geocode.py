@@ -12,6 +12,8 @@ from collections import OrderedDict
 import httpx
 from fastapi import HTTPException
 
+from .names import bilingual, english_from_tags, is_latin, transliterate
+
 NOMINATIM_URL = "https://nominatim.openstreetmap.org/search"
 USER_AGENT = "SatQuery/1.0"
 MAX_SIDE_DEG = 2.0  # satellite processing limit per axis
@@ -55,43 +57,50 @@ def parse_coordinates(text: str) -> dict | None:
     return {"label": f"{lat:.4f}, {lon:.4f}", "kind": "coordinates", **place}
 
 
-_NON_LATIN = re.compile(r"[^\u0000-\u024f\u1e00-\u1eff\u2000-\u206f]")
 ADDRESS_PARTS = ("city", "town", "village", "county", "state_district", "state", "region", "country")
 
 
-def is_latin(text: str) -> bool:
-    """True when text uses Latin letters only (English names, with accents allowed)."""
-    return not _NON_LATIN.search(text)
-
-
 def english_name(item: dict) -> str:
-    """The place's own name in English: name:en, then int_name, then the (Latin) name."""
+    """The place's own name in English: name:en, then int_name, then the (Latin) name, then a transliteration."""
     names = item.get("namedetails") or {}
-    for key in ("name:en", "int_name", "name"):
-        value = str(names.get(key) or "").strip()
-        if value and is_latin(value):
-            return value
+    found = english_from_tags(names)
+    if found:
+        return found
     value = str(item.get("name") or "").strip()
-    return value if is_latin(value) else ""
+    return value if is_latin(value) else transliterate(value)
+
+
+def local_name(item: dict) -> str:
+    """The place's name as written locally (may be Arabic, Urdu, Cyrillic, Chinese...)."""
+    names = item.get("namedetails") or {}
+    return str(names.get("name") or item.get("name") or "").strip()
 
 
 def english_label(item: dict) -> str:
-    """Readable English label: the place name plus its state/country, dropping any non-Latin parts.
+    """Readable label, English first: "Karachi (کراچی), Sindh, Pakistan".
 
     Nominatim is asked for English (accept-language=en), but parts without an English name in
-    OpenStreetMap still come back in the local script (Urdu, Arabic, Persian, Bengali…).
+    OpenStreetMap still come back in the local script. The place name keeps its local spelling in
+    brackets; other parts use English, or a transliteration with the local spelling when none exists.
     """
+    first = bilingual(english_name(item), local_name(item))
     display = [part.strip() for part in str(item.get("display_name", "")).split(",") if part.strip()]
-    if all(is_latin(part) for part in display):
-        return ", ".join(display)
-    parts = [english_name(item)]
+    if display and all(is_latin(part) for part in display):
+        return ", ".join([first or display[0], *display[1:]])
+    parts = [first]
+    seen = {english_name(item).casefold(), local_name(item).casefold()}
     address = item.get("address") or {}
     for key in ADDRESS_PARTS:
         value = str(address.get(key) or "").strip()
-        if value and is_latin(value) and value not in parts:
-            parts.append(value)
+        if not value or value.casefold() in seen:
+            continue
+        shown = value if is_latin(value) else bilingual("", value)
+        english = shown.split(" (")[0].casefold()
+        if shown and english not in seen:
+            parts.append(shown)
+            seen.add(english)
     label = ", ".join(part for part in parts if part)
-    return label or ", ".join(part for part in display if is_latin(part)) or "Unnamed place"
+    return label or ", ".join(bilingual("", part) for part in display) or "Unnamed place"
 
 
 def _parse(items: list) -> list[dict]:
