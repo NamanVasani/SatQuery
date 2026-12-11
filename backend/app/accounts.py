@@ -500,7 +500,7 @@ def end_session(token: str | None) -> None:
 # ---- Reports -------------------------------------------------------------
 
 DATA_URL = re.compile(r"data:(image/(?:png|jpeg));base64,([A-Za-z0-9+/=\s]+)\Z")
-MAX_IMAGE_BYTES = 8 * 1024 * 1024
+MAX_IMAGE_BYTES = 24 * 1024 * 1024  # a Full HD 1920x1920 PNG is about 10-12 MB
 
 
 def decode_image(data_url: str) -> tuple[str, bytes]:

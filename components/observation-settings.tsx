@@ -18,8 +18,6 @@ export default function ObservationSettings({ mode }: { mode: AnalysisMode }) {
     setChangeIndex,
     cloud,
     setCloud,
-    resolution,
-    setResolution,
     bbox,
   } = useSatQuery();
   // Ground size of one picture pixel. Sentinel-2's sharpest detail is 10 m, so a big box
@@ -27,7 +25,7 @@ export default function ObservationSettings({ mode }: { mode: AnalysisMode }) {
   const [west, south, east] = bbox;
   const widthM = Math.abs(east - west) * 111320 * Math.cos((((south + bbox[3]) / 2) * Math.PI) / 180);
   const metresPerPixel = (size: number) => Math.max(1, Math.round(widthM / size));
-  const detail = metresPerPixel(Number(resolution) || 1080);
+  const detail = metresPerPixel(1920);
   return (
     <fieldset
       className="observation-settings"
@@ -127,30 +125,10 @@ export default function ObservationSettings({ mode }: { mode: AnalysisMode }) {
         </>
       )}
       {mode === 'landcover' ? null : (
-        <div className="output-settings">
-          <p>Image output size</p>
-          <div className="resolution-toggle">
-            {['512', '1080', '1920'].map((s) => (
-              <button
-                key={s}
-                type="button"
-                aria-pressed={resolution === s}
-                className={resolution === s ? 'active' : ''}
-                onClick={() => setResolution(s)}
-              >
-                {s === '1080' ? 'HD 1080' : s === '1920' ? 'Full HD 1920' : 'Fast 512'}
-              </button>
-            ))}
-          </div>
-          <p className="detail-hint" aria-live="polite">
-            About {detail} m per pixel
-            {detail <= 10
-              ? ' (as sharp as Sentinel-2 gets, 10 m).'
-              : resolution !== '1920' && metresPerPixel(1920) < detail
-                ? ` · Full HD 1920 gives about ${metresPerPixel(1920)} m. For more detail, choose Full HD or draw a smaller box.`
-                : ' · For more detail, draw a smaller box (Sentinel-2 can show 10 m).'}
-          </p>
-        </div>
+        <p className="detail-hint" aria-live="polite">
+          Full HD picture · about {detail} m per pixel
+          {detail <= 10 ? ' (full Sentinel-2 detail).' : ' · draw a smaller box for more ground detail.'}
+        </p>
       )}
     </fieldset>
   );

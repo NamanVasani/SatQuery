@@ -321,7 +321,7 @@ _FRIENDLY_TEXT = {
     "Observation window cannot exceed 366 days": "Pick a date range of one year or less.",
     "Area of interest cannot exceed 2 degrees per axis": "The area is too big: keep it under about 220 km "
     "(2 degrees) on each side. Zoom in or pick a city instead of a whole country.",
-    "width and height must be 256, 512, 1024, 1080 or 1920": "Picture size must be 512, 1080 (HD) or 1920 (Full HD).",
+    "width and height must be 256, 512, 1024, 1080 or 1920": "Picture size must be 1920 (Full HD).",
 }
 
 
@@ -1481,7 +1481,7 @@ async def analyze_landcover(request: ImageRequest, client: CDSEClient = Depends(
     if scene.collection != "sentinel-2-l2a":
         raise HTTPException(422, "Land-cover analysis requires an optical Sentinel-2 scene.")
     rgb_request = ImageRequest(
-        **{**request.model_dump(), "width": 1080, "height": 1080, "render": "true_color"}
+        **{**request.model_dump(), "width": 1920, "height": 1920, "render": "true_color"}
     )
     data, provenance = await client.multispectral_data(rgb_request, scene)
     async with landcover_jobs:
