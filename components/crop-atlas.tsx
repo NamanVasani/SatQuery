@@ -25,6 +25,17 @@ type Result = {
   sources: Record<string, Source>;
   caveats: string[];
   fine?: FineMap | null;
+  trend?: Trend | null;
+};
+type Trend = {
+  rows: { year: number; area_ha: number | null; production_t: number | null; yield_t_ha: number | null }[];
+  first_year: number;
+  last_year: number;
+  area_change_percent: number | null;
+  production_change_percent: number | null;
+  yield_change_percent: number | null;
+  fao_items: string[];
+  source: string;
 };
 type FineMap = {
   png: string;
@@ -49,6 +60,57 @@ async function getJson<T>(url: string, init?: RequestInit): Promise<T> {
   return body as T;
 }
 
+const signed = (v: number | null) => (v === null ? "not known" : `${v > 0 ? "+" : ""}${v.toFixed(1)}%`);
+
+function big(v: number) {
+  if (v >= 1e9) return `${(v / 1e9).toFixed(1)} billion`;
+  if (v >= 1e6) return `${(v / 1e6).toFixed(1)} million`;
+  if (v >= 1e3) return `${(v / 1e3).toFixed(0)} thousand`;
+  return fmt(v);
+}
+
+/** Simple yearly line chart (real FAOSTAT values only; missing years leave a gap). */
+function TrendLine({ title, unit, points, color }: { title: string; unit: string; points: { year: number; v: number | null }[]; color: string }) {
+  const known = points.filter((p) => p.v !== null) as { year: number; v: number }[];
+  if (known.length < 2) return null;
+  const W = 560, H = 200, P = 8;
+  const y0 = points[0].year, y1 = points[points.length - 1].year;
+  const max = Math.max(...known.map((p) => p.v)) * 1.08;
+  const x = (year: number) => P + ((year - y0) / Math.max(1, y1 - y0)) * (W - 2 * P);
+  const y = (v: number) => P + (1 - v / max) * (H - 2 * P);
+  let d = "";
+  let pen = false;
+  for (const p of points) {
+    if (p.v === null) { pen = false; continue; }
+    d += `${pen ? "L" : "M"}${x(p.year).toFixed(1)},${y(p.v).toFixed(1)} `;
+    pen = true;
+  }
+  const top = known.reduce((a, b) => (b.v > a.v ? b : a));
+  const first = known[0], last = known[known.length - 1];
+  // Text is plain HTML (not inside the SVG) so it stays 16px on phones.
+  return (
+    <figure className="atlas-trend-chart">
+      <figcaption>{title}</figcaption>
+      <p className="atlas-trend-values">
+        {first.year}: {big(first.v)} {unit} · {last.year}: {big(last.v)} {unit} · highest {big(top.v)} ({top.year})
+      </p>
+      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-label={`${title} per year, ${first.year} to ${last.year}`}>
+        <line x1={P} y1={H - P} x2={W - P} y2={H - P} stroke="#94a3b8" />
+        <line x1={P} y1={y(top.v)} x2={W - P} y2={y(top.v)} stroke="#cbd5e1" strokeDasharray="4 4" />
+        <path d={d} fill="none" stroke={color} strokeWidth="3" vectorEffect="non-scaling-stroke" />
+      </svg>
+      <div className="atlas-trend-years" aria-hidden="true">
+        <span>{y0}</span>
+        <span>{Math.round((y0 + y1) / 2)}</span>
+        <span>{y1}</span>
+      </div>
+      <p className="atlas-note">Line starts at zero at the bottom; the dashed line marks the highest year.</p>
+    </figure>
+  );
+}
+
+const COMPARE_MAX = 4;
+
 function StatusBadge({ status }: { status: Region["status"] }) {
   return (
     <span className={`atlas-badge atlas-${status}`}>
@@ -69,6 +131,8 @@ export default function CropAtlas() {
   const [level, setLevel] = useState<"adm1" | "adm2">("adm2");
   const [shapes, setShapes] = useState<Record<string, Shape[]>>({});
   const [showAll, setShowAll] = useState(false);
+  const [compare, setCompare] = useState<number[]>([]);
+  const [compareLevel, setCompareLevel] = useState<"adm1" | "adm2">("adm1");
 
   useEffect(() => {
     getJson<{ crops: Crop[]; countries: Country[] }>(`${API_URL}/api/crop-atlas/options`)
@@ -102,6 +166,9 @@ export default function CropAtlas() {
       setLevel(lvl);
       setResult(body);
       setShowAll(false);
+      setCompareLevel("adm1");
+      // Start the comparison with the two biggest growers, so it is useful straight away.
+      setCompare(body.states.slice(0, 2).map((s) => s.id));
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -134,6 +201,10 @@ export default function CropAtlas() {
     [result],
   );
   const selectedCrop = crops.find((c) => c.key === crop);
+  const comparePool = useMemo(() => (result ? (compareLevel === "adm2" ? result.districts : result.states) : []), [result, compareLevel]);
+  const ranked = useMemo(() => new Map(comparePool.map((r, i) => [r.id, i + 1])), [comparePool]);
+  const compared = compare.map((id) => comparePool.find((r) => r.id === id)).filter(Boolean) as Region[];
+  const compareMax = Math.max(1, ...compared.map((r) => r.area_ha));
 
   return (
     <div className="atlas">
@@ -327,6 +398,95 @@ export default function CropAtlas() {
                     : `Show all ${grownDistricts.length} growing districts${suitableDistricts.length ? ` and ${suitableDistricts.length} suitable districts` : ""}`}
                 </button>
               )}
+            </section>
+          )}
+
+
+          <section className="module-card atlas-compare">
+            <h2>Compare {compareLevel === "adm2" ? "districts" : unitName.toLowerCase() + "s"} side by side</h2>
+            <div className="atlas-compare-controls">
+              {result.country.has_districts && (
+                <fieldset className="atlas-level" aria-label="Compare level">
+                  <button type="button" className={compareLevel === "adm1" ? "active" : ""} onClick={() => { setCompareLevel("adm1"); setCompare(result.states.slice(0, 2).map((s) => s.id)); }}>States</button>
+                  <button type="button" className={compareLevel === "adm2" ? "active" : ""} onClick={() => { setCompareLevel("adm2"); setCompare(result.districts.slice(0, 2).map((s) => s.id)); }}>Districts</button>
+                </fieldset>
+              )}
+              <label className="atlas-field">
+                Add to comparison (up to {COMPARE_MAX})
+                <select
+                  value=""
+                  disabled={compare.length >= COMPARE_MAX}
+                  onChange={(e) => { const id = Number(e.target.value); if (id && !compare.includes(id)) setCompare([...compare, id]); }}
+                  aria-label="Add a region to the comparison"
+                >
+                  <option value="">Choose…</option>
+                  {[...comparePool].sort((a, b) => a.name.localeCompare(b.name)).filter((r) => !compare.includes(r.id)).map((r) => (
+                    <option key={r.id} value={r.id}>{r.name}{"state" in r && r.state ? `, ${r.state}` : ""}</option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            {compared.length === 0 ? (
+              <p>Pick two or more places to compare.</p>
+            ) : (
+              <div className="atlas-compare-scroll">
+                <table className="crop-table atlas-compare-table">
+                  <thead>
+                    <tr>
+                      <th>Measure</th>
+                      {compared.map((r) => (
+                        <th key={r.id}>
+                          {r.name}
+                          <button type="button" className="atlas-remove" aria-label={`Remove ${r.name}`} onClick={() => setCompare(compare.filter((id) => id !== r.id))}>×</button>
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr><td>Area grown (ha, ~2020)</td>{compared.map((r) => (
+                      <td key={r.id}>
+                        {fmt(r.area_ha)}
+                        <span className="atlas-bar" aria-hidden="true"><i style={{ width: `${(r.area_ha / compareMax) * 100}%` }} /></span>
+                      </td>))}</tr>
+                    <tr><td>Rank in {result.country.name}</td>{compared.map((r) => <td key={r.id}>{ranked.get(r.id)} of {comparePool.length}</td>)}</tr>
+                    <tr><td>Share of the country&apos;s {result.crop.label.toLowerCase()} area</td>{compared.map((r) => <td key={r.id}>{(r.share * 100).toFixed(1)}%</td>)}</tr>
+                    <tr><td>Share of the land under this crop</td>{compared.map((r) => <td key={r.id}>{(r.density * 100).toFixed(1)}%</td>)}</tr>
+                    {result.crop.has_suitability && (
+                      <tr><td>Land rated suitable (no irrigation)</td>{compared.map((r) => <td key={r.id}>{r.suitable_share == null ? "-" : `${Math.round(r.suitable_share * 100)}%`}</td>)}</tr>
+                    )}
+                    {result.crop.has_production && compareLevel === "adm1" && (
+                      <tr><td>Production (t, 2010)</td>{compared.map((r) => <td key={r.id}>{r.production_t == null ? "-" : fmt(r.production_t)}</td>)}</tr>
+                    )}
+                    <tr><td>Status</td>{compared.map((r) => <td key={r.id}><StatusBadge status={r.status} /></td>)}</tr>
+                  </tbody>
+                </table>
+              </div>
+            )}
+            <p className="atlas-note">
+              Numbers are for one point in time (area about 2020, production 2010). Free yearly numbers per state or district
+              are not available as open data, so this comparison has no year-by-year trend.
+            </p>
+          </section>
+
+          {result.trend ? (
+            <section className="module-card atlas-trend">
+              <h2>Trend across years: {result.crop.label} in all of {result.country.name}</h2>
+              <p className="atlas-summary-text">
+                From {result.trend.first_year} to {result.trend.last_year}: area {signed(result.trend.area_change_percent)},
+                production {signed(result.trend.production_change_percent)}, yield per hectare {signed(result.trend.yield_change_percent)}.
+              </p>
+              <div className="atlas-trend-grid">
+                <TrendLine title="Area harvested" unit="hectares" color="#15803d" points={result.trend.rows.map((r) => ({ year: r.year, v: r.area_ha }))} />
+                <TrendLine title="Production" unit="tonnes" color="#1d4ed8" points={result.trend.rows.map((r) => ({ year: r.year, v: r.production_t }))} />
+              </div>
+              <p className="atlas-note">
+                Whole-country totals reported to FAO ({result.trend.fao_items.join(", ")}). {result.trend.source} Gaps mean FAO has no number for that year.
+              </p>
+            </section>
+          ) : (
+            <section className="module-card atlas-trend">
+              <h2>Trend across years</h2>
+              <p>FAOSTAT has no yearly numbers for {result.crop.label.toLowerCase()} in {result.country.name}, so no trend is shown.</p>
             </section>
           )}
 

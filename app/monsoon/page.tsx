@@ -16,6 +16,7 @@ const BoxMap = dynamic(() => import("@/components/box-map"), {
 type Props = {
   id: string;
   name: string;
+  label?: string;
   state: string;
   week: string | null;
   flooded_km2: number | null;
@@ -36,6 +37,7 @@ type Latest = {
   sample_values: boolean;
   source: string;
   caveats: string[];
+  running: { done: number; total: number; reused: number; checking: string[]; started_at: string | null } | null;
 };
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -75,6 +77,12 @@ export default function MonsoonPage() {
   useEffect(() => {
     void load();
   }, []);
+  // While a run is going, refresh every 10 seconds so finished districts appear one by one.
+  useEffect(() => {
+    if (!data?.running) return;
+    const timer = window.setTimeout(() => void load(), 10_000);
+    return () => window.clearTimeout(timer);
+  }, [data]);
 
   async function runNow() {
     setAdminNote("Starting…");
@@ -94,7 +102,7 @@ export default function MonsoonPage() {
           id: p.id,
           bbox: [ring[0][0], ring[0][1], ring[2][0], ring[2][1]],
           color: colorFor(p.flooded_percent),
-          label: `${p.name}, ${p.state}`,
+          label: `${p.label || p.name}, ${p.state}`,
           detail:
             p.flooded_percent === null
               ? "No check stored yet"
@@ -137,6 +145,14 @@ export default function MonsoonPage() {
             <p className="planet-banner" style={{ background: "#eff6ff", borderColor: "#93c5fd", color: "#1e3a8a" }}>
               {stateText(data)}
             </p>
+            {data.running && (
+              <p className="planet-progress-note" aria-live="polite">
+                A check is running now: {data.running.done} of {data.running.total} districts done
+                {data.running.reused ? ` (${data.running.reused} reused from earlier this week, instant)` : ""}.
+                {data.running.checking.length ? ` Checking ${data.running.checking.join(" and ")}.` : ""} Each district
+                takes 1 to 5 minutes; this page updates by itself.
+              </p>
+            )}
             <p className="planet-meta">
               <span>Last updated: {data.last_updated ? new Date(data.last_updated).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : "no check stored yet"}</span>
               <span>Weekly budget: {data.weekly_budget} district checks</span>
@@ -171,7 +187,7 @@ export default function MonsoonPage() {
                   <tr key={p.id}>
                     <td>
                       <i className="planet-swatch" style={{ background: colorFor(p.flooded_percent) }} />
-                      {p.name}, {p.state}
+                      {p.label || p.name}, {p.state}
                     </td>
                     <td className="num">{p.flooded_km2 === null ? "–" : p.flooded_km2.toFixed(1)}</td>
                     <td className="num">{p.flooded_percent === null ? "–" : `${p.flooded_percent.toFixed(1)}%`}</td>

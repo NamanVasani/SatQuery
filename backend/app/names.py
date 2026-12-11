@@ -55,3 +55,54 @@ def english_from_tags(tags: dict) -> str:
 def label_from_tags(tags: dict) -> str:
     """ "English (local)" from OpenStreetMap tags, or "" when the feature has no name."""
     return bilingual(english_from_tags(tags), str(tags.get("name") or ""))
+
+
+# ----------------------------------------------------------------------------- built-in local names
+# Trusted local-script names for the built-in city and country lists (GeoNames, CC BY 4.0), written by
+# backend/scripts/build_local_names.py. Places without one keep their English name only.
+_LOCAL_FILE = __import__("pathlib").Path(__file__).with_name("local_names.json")
+_LOCAL: dict | None = None
+LOCAL_NAMES_CREDIT = "Local-script place names: GeoNames (geonames.org), CC BY 4.0."
+
+
+def _local_data() -> dict:
+    global _LOCAL
+    if _LOCAL is None:
+        import json
+
+        try:
+            _LOCAL = json.loads(_LOCAL_FILE.read_text(encoding="utf-8"))
+        except (OSError, ValueError):  # pragma: no cover - names are optional
+            _LOCAL = {"cities": [], "countries": {}}
+    return _LOCAL
+
+
+def city_local_name(lat: float, lon: float, english: str = "", max_km: float = 10.0) -> str:
+    """Local-script name of the built-in city at (lat, lon), or "".
+
+    A city with the same English name within 40 km wins; otherwise the nearest one within max_km
+    (a tight limit, so a neighbouring town's name is never borrowed)."""
+    import math
+
+    def km(clat: float, clon: float) -> float:
+        dlat = math.radians(clat - lat)
+        dlon = math.radians(clon - lon) * math.cos(math.radians((clat + lat) / 2))
+        return 6371.0 * math.hypot(dlat, dlon)
+
+    want = english.strip().casefold()
+    named = [(km(c[2], c[3]), c[4]) for c in _local_data()["cities"] if want and c[0].casefold() == want]
+    named = [item for item in named if item[0] <= 40]
+    if named:
+        return min(named)[1]
+    near = [(km(c[2], c[3]), c[4]) for c in _local_data()["cities"]]
+    near = [item for item in near if item[0] <= max_km]
+    return min(near)[1] if near else ""
+
+
+def country_local_name(english: str) -> str:
+    return _local_data()["countries"].get(english, "")
+
+
+def city_label(english: str, lat: float, lon: float) -> str:
+    """ "Ahmedabad (અમદાવાદ)" for a built-in city, or just the English name."""
+    return bilingual(english, city_local_name(lat, lon, english))

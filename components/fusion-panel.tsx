@@ -27,7 +27,7 @@ export default function FusionPanel() {
         void saveExtraReport({ module: "SAR Radar · Optical and radar water check", question: "Do the optical and radar images both show water?",
           answer: payload.answer, limitations: plainLimitations(payload.limitations),
           details: [`Images taken ${payload.acquisition_gap_hours.toFixed(1)} hours apart`],
-          credits: ["Contains modified Copernicus Sentinel-1 and Sentinel-2 data, via the Copernicus Data Space Ecosystem.", "Place names and borders: Natural Earth (public domain)."] }).catch(() => undefined);
+          credits: ["Contains modified Copernicus Sentinel-1 and Sentinel-2 data, via the Copernicus Data Space Ecosystem.", "Place names and borders: Natural Earth (public domain). Local-script place names: GeoNames (geonames.org), CC BY 4.0."] }).catch(() => undefined);
       } catch (cause) { setError(cause instanceof Error ? cause.message : "Joint analysis failed"); }
       finally { active.current = null; setBusy(false); }
     }}>{busy ? "Checking…" : "Check water with both"}</button>

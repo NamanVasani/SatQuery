@@ -9,6 +9,7 @@ import { geometryBBox } from "@/lib/geography";
 import { WORLD_VIEW } from "@/lib/country-shape";
 import { savedRegion } from "@/lib/module-location";
 import { API_URL, apiFetch } from "@/lib/api";
+import { englishOnly } from "@/lib/local-names";
 
 const FieldMap = dynamic(() => import("@/components/field-map"), {
   ssr: false,
@@ -151,7 +152,9 @@ export default function BoxPicker({
     setBox(next);
   };
   const chooseCountry = (text: string) => {
-    const match = countries.find((option) => clean(option.label).toLocaleLowerCase() === text.trim().toLocaleLowerCase());
+    const typed = text.trim().toLocaleLowerCase();
+    // "India" and "India (भारत)" both pick India.
+    const match = countries.find((option) => [clean(option.label), englishOnly(clean(option.label))].some((name) => name.toLocaleLowerCase() === typed));
     if (!match) {
       if (text.trim()) setProblem("Pick a country from the list.");
       return;

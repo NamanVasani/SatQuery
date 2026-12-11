@@ -91,3 +91,7 @@ INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
 DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
+
+Also covers NotoSansGujarati, NotoSansTamil, NotoSansTelugu, NotoSansKannada, NotoSansMalayalam,
+NotoSansGurmukhi and NotoSansOriya (Copyright 2022 The Noto Project Authors, SIL Open Font License 1.1),
+from https://github.com/notofonts.
