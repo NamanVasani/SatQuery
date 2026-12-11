@@ -666,7 +666,7 @@ export default function EvidencePanel({
             : 'Choose an area and run an analysis, or upload an RGB GeoTIFF.'}
         </span>
         {mode === 'landcover' && !uploaded && status === 'searching' && landcoverReference && (
-          <div className="answer-card verified worldcover-early" role="status">
+          <div className="answer-card verified worldcover-early" aria-live="polite">
             <p>Official answer ready · our latest-date model is still working</p>
             <h2>
               Official ESA WorldCover {landcoverReference.year}:{' '}

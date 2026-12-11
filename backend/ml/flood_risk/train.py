@@ -24,6 +24,7 @@ from sklearn.metrics import average_precision_score, brier_score_loss, roc_auc_s
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
+from .features import add_broad_relief
 from .config import (
     BLOCK_DEG,
     CELL_DEG,
@@ -59,6 +60,7 @@ def load():
     for rid, region in enumerate(REGIONS):
         z = np.load(FEATURE_DIR / f"{region}.npz")
         X, valid, label = z["X"], z["valid"], z["label"]
+        X, names = add_broad_relief(X, list(z["features"]))
         t = z["transform"]
         h, w = valid.shape
         rr, cc = np.nonzero(valid)
@@ -77,7 +79,7 @@ def load():
                 shape=(h, w),
                 transform=t,
                 flood_events=z["flood_events"],
-                features=list(z["features"]),
+                features=names,
                 n_events=len(z["events"]),
             )
         )
