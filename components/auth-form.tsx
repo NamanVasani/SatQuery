@@ -19,7 +19,7 @@ export default function AuthForm({ mode }: { mode: "login" | "signup" }) {
   const login = mode === "login";
   return (
     <section className="module-card auth-card">
-      <p className="panel-eyebrow">{login ? "WELCOME BACK" : "CREATE YOUR ACCOUNT"}</p>
+      <p className="panel-eyebrow">{login ? "Welcome back" : "Create your account"}</p>
       <h1>{login ? "Sign in" : "Sign up"}</h1>
       <form
         method="post"

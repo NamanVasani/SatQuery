@@ -83,7 +83,7 @@ export default function AnalysisWorkspace({ mode }: { mode: AnalysisMode }) {
   return (
     <section className="module-page">
       <header className="page-heading">
-        <p>SATELLITE ANALYSIS</p>
+        <p>Satellite analysis</p>
         <h1>{moduleInfo.title}</h1>
         <span>{moduleInfo.description}</span>
       </header>

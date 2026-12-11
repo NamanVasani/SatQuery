@@ -46,7 +46,7 @@
 .reportHero { display: flex; gap: 28px; align-items: center; flex-wrap: wrap; background: linear-gradient(135deg, #f7faff, #eef4ff); }
 .heroText { flex: 1 1 320px; }
 .heroText h2 { font-size: 30px; margin: 0; }
-.kicker { margin: 0; font-size: 16px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--primary); }
+.kicker { margin: 0; font-size: 16px; font-weight: 700; letter-spacing: 0.02em; color: var(--primary); }
 .heroYears { font-size: 18px; margin: 2px 0 10px; color: #4b5f78; }
 .scoreRing { --c: #2563eb; width: 168px; height: 168px; flex: none; border-radius: 50%; display: grid; place-content: center; text-align: center;
   background: radial-gradient(closest-side, #fff 78%, transparent 79%), conic-gradient(var(--c) calc(var(--score) * 1%), #dde5f0 0); }

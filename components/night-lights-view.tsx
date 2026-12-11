@@ -110,7 +110,7 @@ export default function NightLightsView() {
   return (
     <section className={`module-page ${styles.page}`}>
       <header className="page-heading">
-        <p>NIGHT LIGHTS</p>
+        <p>Night lights</p>
         <h1>Night-lights economy view</h1>
         <span>
           How bright an area is at night, year by year, from NASA&apos;s Black Marble satellite product. Brighter usually

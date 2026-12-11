@@ -619,12 +619,12 @@ export default function EvidencePanel({
         <i />
         <span>
           {landcoverAnalysis
-            ? 'LAND-COVER ESTIMATE'
+            ? 'Land-cover estimate'
             : changeAnalysis
-              ? 'CHANGE RESULT'
+              ? 'Change result'
               : sarAnalysis
-                ? 'RADAR RESULT'
-                : 'SATELLITE RESULT'}
+                ? 'Radar result'
+                : 'Satellite result'}
         </span>
         <b>
           {changeAnalysis
@@ -666,7 +666,7 @@ export default function EvidencePanel({
               key={evidenceImageUrl} src={evidenceImageUrl} slot="evidence"
               alt="Estimated land-cover classes; listed below"
             />
-            <div className="image-caption">LAND-COVER CLASSES</div>
+            <div className="image-caption">Land-cover classes</div>
           </div>
         </div>
       ) : changeAnalysis ? (
@@ -731,7 +731,7 @@ export default function EvidencePanel({
             <div className="result-image">
               <EvidenceImage key={evidenceImageUrl} src={evidenceImageUrl} slot="evidence" bbox={areaBox} alt="Radar findings map" />
               <div className="image-caption">
-                {sarAnalysis.before_scene ? `CHANGE ${sarAnalysis.before_scene.datetime.slice(0, 10)} → ${sarAnalysis.scene.datetime.slice(0, 10)}` : 'RADAR FINDINGS'}
+                {sarAnalysis.before_scene ? `CHANGE ${sarAnalysis.before_scene.datetime.slice(0, 10)} → ${sarAnalysis.scene.datetime.slice(0, 10)}` : 'Radar findings'}
               </div>
               <ul className="highlight-legend" aria-label="Colour key">
                 {(sarAnalysis.map_legend ?? []).map((item) => (
@@ -750,7 +750,7 @@ export default function EvidencePanel({
                 overlay={isHighlightIndex(analysis.statistics.index) ? { src: evidenceImageUrl, label: `${INDEX_NAMES[analysis.statistics.index].toLowerCase()} highlight` } : undefined}
                 alt="Natural-colour satellite image"
               />
-            <div className="image-caption">NATURAL COLOUR</div>
+            <div className="image-caption">Natural colour</div>
           </div>
           {isHighlightIndex(analysis.statistics.index) && (
             <div className="result-image">
@@ -767,13 +767,13 @@ export default function EvidencePanel({
         </div>
       ) : (
         <div className="result-image single-image">
-          <div className="image-caption">NO IMAGE</div>
+          <div className="image-caption">No image</div>
         </div>
       ))}
       {landcoverAnalysis ? (
         <>
           <div className="answer-card verified">
-            <p>LAND-COVER ESTIMATE</p>
+            <p>Land-cover estimate</p>
             <h2>{landcoverAnalysis.answer}</h2>
             <span>
               Clear pixels used: {(landcoverAnalysis.valid_fraction * 100).toFixed(1)}%.
@@ -826,7 +826,7 @@ export default function EvidencePanel({
       ) : sarAnalysis ? (
         <>
           <div className="answer-card verified">
-            <p>RADAR RESULT</p>
+            <p>Radar result</p>
             <h2>{sarAnalysis.answer}</h2>
             <span>
               Average radar brightness {sarAnalysis.statistics.mean_vv_db.toFixed(2)} dB (VV) ·{' '}
@@ -862,7 +862,7 @@ export default function EvidencePanel({
         </>
       ) : (
         <div className="answer-card simulated">
-          <p>NO RESULT</p>
+          <p>No result</p>
           <h2>Pick a question above, then run the analysis.</h2>
         </div>
       )}
