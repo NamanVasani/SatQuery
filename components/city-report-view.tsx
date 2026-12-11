@@ -134,7 +134,7 @@ function shareText(report: CityReport) {
   const lines = [
     `${report.city} city report card ${report.year_a} → ${report.year_b}: ${report.score}/100 (grade ${report.grade})`,
     ...METRIC_ROWS.map((row) => `${row.label}: ${a[row.key] ?? "n/a"}${a[row.key] === null ? "" : row.unit} → ${b[row.key] ?? "n/a"}${b[row.key] === null ? "" : row.unit} (${signed(change[row.delta], row.unit === "%" ? " pts" : row.unit)})`),
-    `Night lights: ${signed(report.night_lights.change_pct, "%")}`,
+    report.night_lights.source === "sample" ? "Night lights: not available (only sample data)" : `Night lights: ${signed(report.night_lights.change_pct, "%")}`,
     "Made with SatQuery AI (Landsat, NASA Black Marble).",
   ];
   return lines.join("\n");
@@ -192,7 +192,7 @@ function CityResult({ report }: { report: CityReport }) {
           })}
           <div className={`${styles.metricCard} ${styles.tone_neutral}`}>
             <span className={styles.metricLabel}>Night lights</span>
-            <b className={styles.metricDelta}>{signed(lights.change_pct, "%")}</b>
+            <b className={styles.metricDelta}>{lights.source === "sample" ? "Not available" : signed(lights.change_pct, "%")}</b>
             <span>{lights.note ?? (lights.source === "sample" ? "sample data, not real" : "NASA Black Marble")}</span>
             <small>brightness at night (activity, electricity)</small>
           </div>
