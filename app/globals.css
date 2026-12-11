@@ -2853,7 +2853,10 @@ button {
 .highlight-legend .highlight-legend-dim { background: linear-gradient(90deg, #3a3a34, #8c8a7c); }
 
 /* Satellite key problem banner */
-.service-banner { display: block; margin: 0; padding: 8px 22px; background: #fff5f5; color: #9b1c1c; border-bottom: 1px solid #fcd5d5; font-size: 15px; }
+.service-banner { display: block; margin: 0; padding: 8px 22px; background: #fff5f5; color: #9b1c1c; border-bottom: 1px solid #fcd5d5; font-size: 16px; }
+/* Backup provider working / key reminder: calm information, not an error (red stays for "nothing works"). */
+.service-banner.service-banner-info { background: #eff6ff; color: #1e3a8a; border-bottom-color: #bfdbfe; }
+.service-banner.service-banner-info summary > svg { color: #2563eb; }
 .service-banner details > summary { display: flex; align-items: center; gap: 10px; min-height: 30px; cursor: pointer; list-style: none; }
 .service-banner details > summary::-webkit-details-marker { display: none; }
 .service-banner summary > svg { flex: none; color: #dc2626; }
@@ -2861,7 +2864,7 @@ button {
 .service-banner-toggle { flex: none; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 .service-banner details[open] .service-banner-toggle::after { content: " ▴"; }
 .service-banner details:not([open]) .service-banner-toggle::after { content: " ▾"; }
-.service-banner details > p { margin: 6px 0 4px 28px; color: #7f1d1d; line-height: 1.55; max-width: 980px; }
+.service-banner details > p { margin: 6px 0 4px 28px; color: inherit; line-height: 1.55; max-width: 980px; }
 
 /* ---- Comfortable "zoomed-in" polish (larger type, 44px+ controls, calmer labels) ---- */
 :root { --muted-foreground: #4f6582; }
@@ -3190,3 +3193,37 @@ small.module-note,
 .module-page .single-image {
   max-width: 640px;
 }
+
+/* Land cover: pixels without clear satellite data are transparent; show them as grey stripes, never black. */
+.result-image.nodata-hatch,
+.result-image.nodata-hatch img,
+.nodata-swatch {
+  background-color: #d9dee5;
+  background-image: repeating-linear-gradient(45deg, #b4bcc8 0 4px, transparent 4px 12px);
+}
+.nodata-note {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 16px;
+  margin: 10px 0 0;
+}
+.nodata-swatch {
+  flex: none;
+  width: 28px;
+  height: 20px;
+  border: 1px solid #8a94a3;
+  border-radius: 4px;
+}
+.module-page .comparison-images .image-caption {
+  font-size: 16px;
+}
+
+/* Admin: provider order buttons look like buttons. */
+.provider-order .order-button { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 6px 14px; font-size: 16px; font-weight: 600; color: #1d4ed8; background: #fff; border: 1px solid #93b4f5; border-radius: 8px; cursor: pointer; }
+.provider-order .order-button:hover:not(:disabled) { background: #eff6ff; border-color: #2563eb; }
+.provider-order .order-button:focus-visible { outline: 3px solid #2563eb; outline-offset: 2px; }
+.provider-order .order-button:disabled { color: #94a3b8; border-color: #e2e8f0; background: #f8fafc; cursor: not-allowed; }
+.expiry-input-empty { color: transparent; }
+.expiry-input-empty:focus { color: inherit; }
+.field-help { display: block; font-size: 16px; color: #4f6582; font-weight: 400; margin-top: 4px; }

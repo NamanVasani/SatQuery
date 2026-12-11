@@ -1,4 +1,5 @@
 "use client";
+import { ArrowDown, ArrowUp } from "lucide-react";
 import { useEffect, useState } from "react";
 import { API_URL, apiError, apiFetch } from "@/lib/api";
 
@@ -70,8 +71,8 @@ export default function ImageryProvidersCard() {
             {settings.order.map((name, index) => (
               <li key={name}>
                 <span>{settings.labels[name] ?? name}</span>
-                <button type="button" disabled={busy || index === 0} onClick={() => move(index, -1)} aria-label={`Move ${settings.labels[name]} up`}>Up</button>
-                <button type="button" disabled={busy || index === settings.order.length - 1} onClick={() => move(index, 1)} aria-label={`Move ${settings.labels[name]} down`}>Down</button>
+                <button type="button" disabled={busy || index === 0} onClick={() => move(index, -1)} aria-label={`Move ${settings.labels[name]} up`} className="order-button"><ArrowUp size={18} aria-hidden="true" /> Move up</button>
+                <button type="button" disabled={busy || index === settings.order.length - 1} onClick={() => move(index, 1)} aria-label={`Move ${settings.labels[name]} down`} className="order-button"><ArrowDown size={18} aria-hidden="true" /> Move down</button>
               </li>
             ))}
           </ol>

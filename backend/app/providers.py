@@ -60,7 +60,18 @@ ES_STAC = "https://earth-search.aws.element84.com/v1"
 SETTINGS_NAME = "imagery_providers"
 # Largest side of a native-resolution picture (10 m pixels); bigger boxes are shown coarser.
 NATIVE_MAX_SIDE = 4096
-MAX_OPTICAL_ITEMS = 8
+# Scenes actually downloaded for one optical mosaic. Scenes whose footprint misses every still-empty
+# pixel are skipped without a download, so this only counts useful reads.
+MAX_OPTICAL_ITEMS = 16
+# Scenes asked from the catalogue: a 60 x 80 km box touches 4-6 Sentinel-2 tiles, each seen every
+# 2-5 days, so 20 scenes sorted by cloud could all come from the same few tiles (a whole tile stayed
+# empty and showed as a black/white block on the land-cover page).
+OPTICAL_SEARCH_LIMIT = 100
+# Second pass for gaps: look this many days either side of the main date (inside the user's dates).
+GAP_FILL_DAYS = 120
+GAP_STOP_FRACTION = 0.002
+# Gap filling stops starting new downloads after this many seconds (provider timeout is BACKUP_TIMEOUT).
+GAP_FILL_SECONDS = 110
 MAX_SAR_ITEMS = 6
 # Sentinel-2 scene classes treated as clear (same as the Copernicus evalscripts).
 CLEAR_SCL = (4, 5, 6, 7)
@@ -398,14 +409,53 @@ def mosaic_optical(
     """Least-cloudy-first mosaic of clear (SCL 4-7) pixels; returns ({band: reflectance}, mask, sources)."""
     out = {b: np.full((height, width), np.nan, dtype="float32") for b in bands}
     filled = np.zeros((height, width), dtype=bool)
-    sources = []
+    sources: list[dict] = []
+    fill_optical(items, provider, bands, bbox, width, height, resampling, out, filled, sources)
+    return out, filled, sources
+
+
+def footprint_mask(item: dict, bbox, width: int, height: int) -> np.ndarray | None:
+    """Pixels of the request grid inside the scene footprint (None when the item has no geometry)."""
+    from rasterio.features import rasterize
+
+    geometry = item.get("geometry")
+    if not geometry or geometry.get("type") not in ("Polygon", "MultiPolygon"):
+        return None
+    try:
+        return rasterize(
+            [(geometry, 1)],
+            out_shape=(height, width),
+            transform=from_bounds(*bbox, width, height),
+            fill=0,
+            all_touched=True,
+            dtype="uint8",
+        ).astype(bool)
+    except Exception:
+        return None
+
+
+def fill_optical(
+    items, provider, bands, bbox, width, height, resampling, out, filled, sources, stop_fraction: float = 0.0,
+    deadline: float | None = None,
+) -> None:
+    """Fill still-empty pixels of `out` from clear pixels of `items` (best first), in place.
+
+    Stops when at most `stop_fraction` of the box is still empty (a few cloud specks are not worth
+    another full scene download; they are shown as "no data" stripes)."""
     keys = S2_ASSETS[provider]
-    for item in items[:MAX_OPTICAL_ITEMS]:
-        if filled.all():
+    reads = 0
+    for item in items:
+        if (~filled).mean() <= stop_fraction or reads >= MAX_OPTICAL_ITEMS:
             break
+        if deadline is not None and time.monotonic() > deadline:
+            break  # keep well inside the provider timeout; what is left shows as "no data"
         assets = item["assets"]
         if any(keys[b] not in assets for b in (*bands, "SCL")):
             continue
+        footprint = footprint_mask(item, bbox, width, height)
+        if footprint is not None and not (footprint & ~filled).any():
+            continue  # this scene cannot fill any gap: do not download it
+        reads += 1
         scl = read_window(_sign(assets[keys["SCL"]]["href"], provider, "sentinel-2-l2a"), bbox, width, height)
         if scl is None:
             continue
@@ -436,7 +486,6 @@ def mosaic_optical(
             out[b][valid] = np.maximum(values[b][valid], 0)
         filled |= valid
         sources.append(_source(item, provider))
-    return out, filled, sources
 
 
 # Bands each picture needs (natural colour underlies every highlight map).
@@ -862,11 +911,31 @@ class ProviderClient(CDSEClient):
     def _optical_backup(
         self, provider, request: ImageRequest, scene: Scene, bands, width, height, resampling="nearest"
     ):
+        started = time.monotonic()
         start, end = fill_window(request, scene, OPTICAL_FILL_DAYS)
-        items = optical_items(provider, request.bbox, start, end, request.max_cloud_cover)
+        items = optical_items(
+            provider, request.bbox, start, end, request.max_cloud_cover, OPTICAL_SEARCH_LIMIT
+        )
         values, mask, sources = mosaic_optical(
             items, provider, bands, request.bbox, width, height, resampling
         )
+        if (~mask).mean() > GAP_STOP_FRACTION:
+            # Gaps left (a tile with no clear look near the main date): fill them from the other
+            # dates the user allowed, so the whole box is covered. Every date used is in provenance.
+            wide_start, wide_end = fill_window(request, scene, GAP_FILL_DAYS)
+            if (wide_start, wide_end) != (start, end):
+                more = optical_items(
+                    provider, request.bbox, wide_start, wide_end, request.max_cloud_cover, OPTICAL_SEARCH_LIMIT
+                )
+                seen = {item["id"] for item in items}
+                more = [item for item in more if item["id"] not in seen]
+                before = len(sources)
+                fill_optical(
+                    more, provider, bands, request.bbox, width, height, resampling, values, mask, sources,
+                    stop_fraction=GAP_STOP_FRACTION, deadline=started + GAP_FILL_SECONDS,
+                )
+                if len(sources) > before:
+                    start, end = min(start, wide_start), max(end, wide_end)
         if not sources:
             raise HTTPException(422, NO_PIXELS)
         prefetch_picture_bands(items, provider, sources, request.bbox, width)

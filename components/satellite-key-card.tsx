@@ -122,7 +122,11 @@ export default function SatelliteKeyCard() {
           </label>
           <label>
             Expiry date (optional)
-            <input type="date" value={expires} onChange={(e) => setExpires(e.target.value)} />
+            <input type="date" value={expires} onChange={(e) => setExpires(e.target.value)}
+              className={expires ? undefined : "expiry-input-empty"} aria-describedby="expiry-help" />
+            <span id="expiry-help" className="field-help">
+              {expires ? `Key ends on ${expires}.` : "No end date set. Leave empty if the key has no end date."}
+            </span>
           </label>
           <div className="key-actions">
             <button type="submit" disabled={busy}>{busy ? "Testing key…" : "Test and save key"}</button>

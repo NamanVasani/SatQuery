@@ -142,3 +142,26 @@ def test_never_touches_copernicus(monkeypatch):
     monkeypatch.setattr(cdse.CDSEClient, "__init__", boom)
     report = nl.analyse((72.5, 22.9, 72.8, 23.2), 2020, 2021, source=nl.SampleSource())
     assert report["series"]
+
+
+def test_status_offers_free_real_night_map_without_token():
+    """No token: a real NASA Black Marble map (GIBS, no key) must still be offered for the map."""
+    from fastapi.testclient import TestClient
+
+    from app.main import app
+
+    body = TestClient(app).get("/api/nightlights/status").json()
+    free = body["free_map"]
+    assert free["template"].startswith("https://gibs.earthdata.nasa.gov/")
+    assert "VIIRS_Black_Marble" in free["template"]
+    for part in ("{year}", "{z}", "{y}", "{x}"):
+        assert part in free["template"]
+    assert free["years"] == [2012, 2016] and free["max_native_zoom"] == 8
+
+
+def test_report_carries_free_map_and_box(tmp_path):
+    from app import nightlights
+
+    report = nightlights.analyse((72.4, 22.9, 72.8, 23.2), 2015, 2016, source=nightlights.SampleSource())
+    assert report["sample"] is True and report["bbox"] == [72.4, 22.9, 72.8, 23.2]
+    assert report["free_map"] == nightlights.FREE_MAP
