@@ -1,0 +1,198 @@
+{
+ "v2": {
+  "overall_accuracy": 0.5744,
+  "macro_f1": 0.3749,
+  "macro_f1_tested_classes": 0.4249,
+  "per_class": {
+   "wheat": {
+    "precision": 0.6687,
+    "recall": 0.772,
+    "f1": 0.7166,
+    "support": 421,
+    "tested": true
+   },
+   "mustard": {
+    "precision": 0.5455,
+    "recall": 0.4355,
+    "f1": 0.4843,
+    "support": 248,
+    "tested": true
+   },
+   "sugarcane": {
+    "precision": 0.4286,
+    "recall": 0.1622,
+    "f1": 0.2353,
+    "support": 37,
+    "tested": true
+   },
+   "rice": {
+    "precision": 0.0,
+    "recall": 0.0,
+    "f1": 0.0,
+    "support": 0,
+    "tested": false
+   },
+   "maize": {
+    "precision": 0.3333,
+    "recall": 1.0,
+    "f1": 0.5,
+    "support": 6,
+    "tested": false
+   },
+   "other_crop": {
+    "precision": 0.3103,
+    "recall": 0.1023,
+    "f1": 0.1538,
+    "support": 88,
+    "tested": true
+   },
+   "fallow": {
+    "precision": 0.4813,
+    "recall": 0.6,
+    "f1": 0.5342,
+    "support": 215,
+    "tested": true
+   }
+  }
+ },
+ "v4_radar": {
+  "overall_accuracy": 0.6167,
+  "macro_f1": 0.5022,
+  "macro_f1_tested_classes": 0.5212,
+  "per_class": {
+   "wheat": {
+    "precision": 0.6988,
+    "recall": 0.81,
+    "f1": 0.7503,
+    "support": 421,
+    "tested": true
+   },
+   "mustard": {
+    "precision": 0.5404,
+    "recall": 0.5927,
+    "f1": 0.5654,
+    "support": 248,
+    "tested": true
+   },
+   "sugarcane": {
+    "precision": 0.3846,
+    "recall": 0.5405,
+    "f1": 0.4494,
+    "support": 37,
+    "tested": true
+   },
+   "rice": {
+    "precision": 0.0,
+    "recall": 0.0,
+    "f1": 0.0,
+    "support": 0,
+    "tested": false
+   },
+   "maize": {
+    "precision": 1.0,
+    "recall": 0.8333,
+    "f1": 0.9091,
+    "support": 6,
+    "tested": false
+   },
+   "other_crop": {
+    "precision": 0.3111,
+    "recall": 0.3182,
+    "f1": 0.3146,
+    "support": 88,
+    "tested": true
+   },
+   "fallow": {
+    "precision": 0.787,
+    "recall": 0.3953,
+    "f1": 0.5263,
+    "support": 215,
+    "tested": true
+   }
+  }
+ },
+ "fields_with_radar": 4012,
+ "majority": {
+  "overall_accuracy": 0.4148,
+  "macro_f1": 0.0838,
+  "macro_f1_tested_classes": 0.1173,
+  "per_class": {
+   "wheat": {
+    "precision": 0.4148,
+    "recall": 1.0,
+    "f1": 0.5864,
+    "support": 421,
+    "tested": true
+   },
+   "mustard": {
+    "precision": 0.0,
+    "recall": 0.0,
+    "f1": 0.0,
+    "support": 248,
+    "tested": true
+   },
+   "sugarcane": {
+    "precision": 0.0,
+    "recall": 0.0,
+    "f1": 0.0,
+    "support": 37,
+    "tested": true
+   },
+   "rice": {
+    "precision": 0.0,
+    "recall": 0.0,
+    "f1": 0.0,
+    "support": 0,
+    "tested": false
+   },
+   "maize": {
+    "precision": 0.0,
+    "recall": 0.0,
+    "f1": 0.0,
+    "support": 6,
+    "tested": false
+   },
+   "other_crop": {
+    "precision": 0.0,
+    "recall": 0.0,
+    "f1": 0.0,
+    "support": 88,
+    "tested": true
+   },
+   "fallow": {
+    "precision": 0.0,
+    "recall": 0.0,
+    "f1": 0.0,
+    "support": 215,
+    "tested": true
+   }
+  }
+ },
+ "bootstrap": {
+  "macro_f1_diff_95ci": [
+   0.0093,
+   0.1659
+  ],
+  "accuracy_diff_95ci": [
+   -0.0136,
+   0.0784
+  ],
+  "resamples": 2000,
+  "unit": "20 km test block"
+ },
+ "cv": {
+  "random_forest_balanced": {
+   "overall_accuracy": 0.6814,
+   "macro_f1": 0.4767
+  },
+  "extra_trees_balanced": {
+   "overall_accuracy": 0.6974,
+   "macro_f1": 0.4521
+  },
+  "lightgbm_sqrt_weights": {
+   "overall_accuracy": 0.6837,
+   "macro_f1": 0.4543
+  }
+ },
+ "chosen": "random_forest_balanced"
+}
