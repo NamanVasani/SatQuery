@@ -1,0 +1,81 @@
+"""Sentinel-2 land-cover classifier trained on ESA WorldCover 2021 (four app classes).
+
+Why this exists: the earlier compact U-Net (48 Dynamic World scenes) called dusty city trees,
+dry fields and bare soil "built-up" (Delhi 98.7 %, Ludhiana 99.3 %, Nairobi ~91 %). This model is
+a gradient-boosted classifier over spectral indices (NDVI, NDBI, MNDWI, BSI ...) plus their local
+neighbourhood (about 85 m and 250 m), trained on 2021 WorldCover labels from cities and farms in
+many countries and checked on held-out places (see backend/eval/landcover/results.json).
+
+ESA WorldCover 2021 (c) ESA WorldCover project / Contains modified Copernicus Sentinel data, CC BY 4.0.
+"""
+
+import hashlib
+import json
+from functools import lru_cache
+from pathlib import Path
+
+import numpy as np
+
+MODEL_DIR = Path(__file__).resolve().parents[1] / "models" / "landcover_s2"
+MODEL_PATH = MODEL_DIR / "model.txt"
+CARD_PATH = MODEL_DIR / "model_card.json"
+CLASSES = ("other_land", "artificial_surface", "woody_vegetation", "water")
+BAND_ORDER = ("B02", "B03", "B04", "B08", "B11", "B12")
+
+
+def _ratio(a, b):
+    return np.divide(a - b, a + b, out=np.zeros_like(a), where=np.abs(a + b) > 1e-6)
+
+
+def _box_mean(x, size):
+    """Mean over a size x size window (edges use the available pixels)."""
+    from scipy.ndimage import uniform_filter
+
+    return uniform_filter(x, size=size, mode="nearest")
+
+
+def feature_stack(reflectance: np.ndarray, clear: np.ndarray) -> np.ndarray:
+    """Per-pixel features (n_features, H, W) from six reflectance bands and the clear mask."""
+    refl = np.clip(np.nan_to_num(reflectance.astype("float32")), 0, 1)
+    blue, green, red, nir, swir1, swir2 = refl
+    ndvi = _ratio(nir, red)
+    ndwi = _ratio(green, nir)
+    mndwi = _ratio(green, swir1)
+    ndbi = _ratio(swir1, nir)
+    bsi = _ratio(swir1 + red, nir + blue)
+    swir_ratio = np.divide(swir2, swir1, out=np.zeros_like(swir1), where=swir1 > 1e-4)
+    bright = refl.mean(0)
+    base = [*refl, ndvi, ndwi, mndwi, ndbi, bsi, swir_ratio, bright]
+    # Fill cloudy pixels with the clear-area mean so neighbourhood features are not dragged to zero.
+    weight = clear.astype("float32")
+    context = []
+    for layer in (ndvi, ndbi, mndwi, bright):
+        for size in (3, 9):
+            w = _box_mean(weight, size)
+            mean = np.divide(_box_mean(layer * weight, size), w, out=np.zeros_like(layer), where=w > 1e-3)
+            sq = np.divide(_box_mean(layer * layer * weight, size), w, out=np.zeros_like(layer), where=w > 1e-3)
+            context += [mean, np.sqrt(np.maximum(sq - mean * mean, 0))]
+    return np.stack(base + context).astype("float32")
+
+
+@lru_cache(maxsize=1)
+def load():
+    """Load the booster once and verify it against its model card."""
+    import lightgbm
+
+    card = json.loads(CARD_PATH.read_text())
+    text = MODEL_PATH.read_bytes()
+    if hashlib.sha256(text).hexdigest() != card["model_sha256"]:
+        raise ValueError("land-cover model hash mismatch")
+    booster = lightgbm.Booster(model_str=text.decode())
+    return booster, card
+
+
+def predict(reflectance: np.ndarray, clear: np.ndarray) -> np.ndarray:
+    """Class index (0-3) for every pixel; probabilities are smoothed over 3 x 3 before argmax."""
+    booster, _ = load()
+    features = feature_stack(reflectance, clear)
+    n, h, w = features.shape
+    probs = booster.predict(features.reshape(n, -1).T, num_threads=2).T.reshape(len(CLASSES), h, w)
+    probs = np.stack([_box_mean(p.astype("float32"), 3) for p in probs])
+    return probs.argmax(0).astype("uint8")

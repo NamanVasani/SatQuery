@@ -1,0 +1,333 @@
+{
+ "per_box": {
+  "berlin-a": {
+   "place": "berlin",
+   "country": "Germany",
+   "reference_built_up": 0.5802837473170471,
+   "old_built_up": 0.9808920317412253,
+   "old_accuracy": 0.5978954962015621,
+   "new_built_up": 0.6310171619924655,
+   "new_accuracy": 0.8062974804734465
+  },
+  "delhi-a": {
+   "place": "delhi",
+   "country": "India",
+   "reference_built_up": 0.5116343902876805,
+   "old_built_up": 0.9971930816144936,
+   "old_accuracy": 0.5143038269563457,
+   "new_built_up": 0.6255418116271343,
+   "new_accuracy": 0.7317044295845379
+  },
+  "delhi-b": {
+   "place": "delhi",
+   "country": "India",
+   "reference_built_up": 0.5110893249511719,
+   "old_built_up": 0.8448066711425781,
+   "old_accuracy": 0.5456008911132812,
+   "new_built_up": 0.2933616638183594,
+   "new_accuracy": 0.71270751953125
+  },
+  "dubai-a": {
+   "place": "dubai",
+   "country": "UAE",
+   "reference_built_up": 0.3439795768439612,
+   "old_built_up": 0.5725707708884318,
+   "old_accuracy": 0.7629542560485846,
+   "new_built_up": 0.3080309041042218,
+   "new_accuracy": 0.7486531491820942
+  },
+  "dubai-b": {
+   "place": "dubai",
+   "country": "UAE",
+   "reference_built_up": 0.4613965383385852,
+   "old_built_up": 0.6487418367812943,
+   "old_accuracy": 0.7825318536785861,
+   "new_built_up": 0.5428688861487875,
+   "new_accuracy": 0.8104215189295337
+  },
+  "goiania_farm-a": {
+   "place": "goiania_farm",
+   "country": "Brazil",
+   "reference_built_up": 0.008595243557390839,
+   "old_built_up": 7.647013841095052e-06,
+   "old_accuracy": 0.8699778236598609,
+   "new_built_up": 0.004553796742372104,
+   "new_accuracy": 0.7265045499732354
+  },
+  "goiania_farm-b": {
+   "place": "goiania_farm",
+   "country": "Brazil",
+   "reference_built_up": 0.008600546855580413,
+   "old_built_up": 0.0,
+   "old_accuracy": 0.7867530927933613,
+   "new_built_up": 0.003204650184515956,
+   "new_accuracy": 0.7610967704927436
+  },
+  "kenya_farm-a": {
+   "place": "kenya_farm",
+   "country": "Kenya",
+   "reference_built_up": 0.24115013454579196,
+   "old_built_up": 0.5313050941820544,
+   "old_accuracy": 0.5461863227243203,
+   "new_built_up": 0.27082753394574866,
+   "new_accuracy": 0.7957262379759364
+  },
+  "kenya_farm-b": {
+   "place": "kenya_farm",
+   "country": "Kenya",
+   "reference_built_up": 0.2507228622457608,
+   "old_built_up": 0.5241937147076172,
+   "old_accuracy": 0.598369074282603,
+   "new_built_up": 0.3012716600876922,
+   "new_accuracy": 0.7393818651289603
+  },
+  "ludhiana-a": {
+   "place": "ludhiana",
+   "country": "India",
+   "reference_built_up": 0.7542401712505495,
+   "old_built_up": 0.9672942030924485,
+   "old_accuracy": 0.7767588539974389,
+   "new_built_up": 0.896007339309264,
+   "new_accuracy": 0.8345864949064429
+  },
+  "ludhiana-b": {
+   "place": "ludhiana",
+   "country": "India",
+   "reference_built_up": 0.7657665237712608,
+   "old_built_up": 0.0,
+   "old_accuracy": 0.00493052254283707,
+   "new_built_up": 0.8158079620366592,
+   "new_accuracy": 0.6715859707281776
+  },
+  "madrid-a": {
+   "place": "madrid",
+   "country": "Spain",
+   "reference_built_up": 0.6457817772778403,
+   "old_built_up": 0.9230096237970253,
+   "old_accuracy": 0.6710619505895097,
+   "new_built_up": 0.6047660709078032,
+   "new_accuracy": 0.7882223055451402
+  },
+  "madrid-b": {
+   "place": "madrid",
+   "country": "Spain",
+   "reference_built_up": 0.6717919948708555,
+   "old_built_up": 0.9296917933687489,
+   "old_accuracy": 0.717278805642059,
+   "new_built_up": 0.7185954387250412,
+   "new_accuracy": 0.8201021249313061
+  },
+  "mumbai-a": {
+   "place": "mumbai",
+   "country": "India",
+   "reference_built_up": 0.5292898749817729,
+   "old_built_up": 0.8646940545352684,
+   "old_accuracy": 0.62607347602858,
+   "new_built_up": 0.746709541753325,
+   "new_accuracy": 0.7341693463595829
+  },
+  "mumbai-b": {
+   "place": "mumbai",
+   "country": "India",
+   "reference_built_up": 0.5312170822899344,
+   "old_built_up": 0.8028699420069529,
+   "old_accuracy": 0.7146919577572936,
+   "new_built_up": 0.5492014862888694,
+   "new_accuracy": 0.8207192989902342
+  },
+  "nairobi-a": {
+   "place": "nairobi",
+   "country": "Kenya",
+   "reference_built_up": 0.5196422943586512,
+   "old_built_up": 0.7829301922470848,
+   "old_accuracy": 0.6260557831705011,
+   "new_built_up": 0.46807043807122595,
+   "new_accuracy": 0.820832020170186
+  },
+  "nairobi-b": {
+   "place": "nairobi",
+   "country": "Kenya",
+   "reference_built_up": 0.5183247086508725,
+   "old_built_up": 0.7487643545808869,
+   "old_accuracy": 0.6752023284707412,
+   "new_built_up": 0.5471674014096227,
+   "new_accuracy": 0.8407265633769019
+  },
+  "punjab_farm-a": {
+   "place": "punjab_farm",
+   "country": "India",
+   "reference_built_up": 0.0342559814453125,
+   "old_built_up": 0.0,
+   "old_accuracy": 0.060466766357421875,
+   "new_built_up": 0.0410614013671875,
+   "new_accuracy": 0.9652099609375
+  },
+  "punjab_farm-b": {
+   "place": "punjab_farm",
+   "country": "India",
+   "reference_built_up": 0.026913229896048614,
+   "old_built_up": 0.7372219994447701,
+   "old_accuracy": 0.04346602301119714,
+   "new_built_up": 0.25003855763595423,
+   "new_accuracy": 0.05783259816774114
+  },
+  "sao_paulo-a": {
+   "place": "sao_paulo",
+   "country": "Brazil",
+   "reference_built_up": 0.8939939826845261,
+   "old_built_up": 0.9759223690982815,
+   "old_accuracy": 0.9115270507203622,
+   "new_built_up": 0.8438971114375023,
+   "new_accuracy": 0.9077358909016349
+  },
+  "sao_paulo-b": {
+   "place": "sao_paulo",
+   "country": "Brazil",
+   "reference_built_up": 0.8968637816087419,
+   "old_built_up": 0.994970215787605,
+   "old_accuracy": 0.9011558641366524,
+   "new_built_up": 0.9112509369205886,
+   "new_accuracy": 0.9426091759043749
+  },
+  "ukraine_farm-a": {
+   "place": "ukraine_farm",
+   "country": "Ukraine",
+   "reference_built_up": 0.20369292458931573,
+   "old_built_up": 0.43281916957702754,
+   "old_accuracy": 0.4990137110335015,
+   "new_built_up": 0.2390780623463976,
+   "new_accuracy": 0.7369559242012677
+  },
+  "ukraine_farm-b": {
+   "place": "ukraine_farm",
+   "country": "Ukraine",
+   "reference_built_up": 0.16627816979500945,
+   "old_built_up": 0.5057505080633846,
+   "old_accuracy": 0.48725202206963975,
+   "new_built_up": 0.13308318660975754,
+   "new_accuracy": 0.7918682701403568
+  }
+ },
+ "pooled": {
+  "old": {
+   "pixels": 5670639,
+   "pixel_accuracy": 0.5937939269278119,
+   "precision": {
+    "other_land": 0.715,
+    "artificial_surface": 0.6192,
+    "woody_vegetation": 0.399,
+    "water": 0.5564
+   },
+   "recall": {
+    "other_land": 0.2827,
+    "artificial_surface": 0.9097,
+    "woody_vegetation": 0.2398,
+    "water": 0.937
+   },
+   "iou": {
+    "other_land": 0.254,
+    "artificial_surface": 0.5833,
+    "woody_vegetation": 0.1761,
+    "water": 0.5364
+   },
+   "true_share": {
+    "other_land": 0.2774,
+    "artificial_surface": 0.4372,
+    "woody_vegetation": 0.2148,
+    "water": 0.0706
+   },
+   "pred_share": {
+    "other_land": 0.1097,
+    "artificial_surface": 0.6423,
+    "woody_vegetation": 0.1291,
+    "water": 0.1189
+   },
+   "confusion": [
+    [
+     444636,
+     615899,
+     429990,
+     82525
+    ],
+    [
+     23854,
+     2255211,
+     9635,
+     190326
+    ],
+    [
+     150092,
+     749557,
+     292054,
+     26352
+    ],
+    [
+     3324,
+     21552,
+     342,
+     375290
+    ]
+   ]
+  },
+  "new": {
+   "pixels": 5670639,
+   "pixel_accuracy": 0.7629078486569151,
+   "precision": {
+    "other_land": 0.8131,
+    "artificial_surface": 0.8291,
+    "woody_vegetation": 0.5818,
+    "water": 0.8099
+   },
+   "recall": {
+    "other_land": 0.585,
+    "artificial_surface": 0.8871,
+    "woody_vegetation": 0.6723,
+    "water": 0.9685
+   },
+   "iou": {
+    "other_land": 0.5156,
+    "artificial_surface": 0.75,
+    "woody_vegetation": 0.4532,
+    "water": 0.7891
+   },
+   "true_share": {
+    "other_land": 0.2774,
+    "artificial_surface": 0.4372,
+    "woody_vegetation": 0.2148,
+    "water": 0.0706
+   },
+   "pred_share": {
+    "other_land": 0.1996,
+    "artificial_surface": 0.4677,
+    "woody_vegetation": 0.2482,
+    "water": 0.0845
+   },
+   "confusion": [
+    [
+     920224,
+     213008,
+     426668,
+     13150
+    ],
+    [
+     52999,
+     2199224,
+     158788,
+     68015
+    ],
+    [
+     157924,
+     231417,
+     818847,
+     9867
+    ],
+    [
+     646,
+     8782,
+     3200,
+     387880
+    ]
+   ]
+  }
+ }
+}
