@@ -55,6 +55,7 @@ from .monsoon import router as monsoon_router
 from .planet_chat import router as planet_router
 from .city_report import router as city_report_router
 from .nightlights import router as nightlights_router
+from .flood_risk import router as flood_risk_router
 from .request_limits import UploadBodyLimit
 from .watch_routes import router as watch_router
 from . import watch
@@ -369,6 +370,7 @@ app.include_router(planet_router)
 app.include_router(monsoon_router)
 app.include_router(nightlights_router)
 app.include_router(city_report_router)
+app.include_router(flood_risk_router)
 accounts.seed_admin_from_env()
 
 

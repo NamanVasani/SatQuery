@@ -70,6 +70,10 @@ export const MODULES = [
     title: "Crop type",
     description: "Our own model says which crop is growing in an Indian field, with confidence and its greenness curve.",
     icon: Wheat,
+    href: "/flood-risk",
+    title: "Flood risk",
+    description: "See how likely an area is to flood in a heavy monsoon, from past flood maps (India sample regions).",
+    icon: Waves,
   },
   {
     href: "/uploads",
