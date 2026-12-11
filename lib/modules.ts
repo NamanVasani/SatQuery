@@ -66,10 +66,14 @@ export const MODULES = [
     title: "City report",
     description: "Compare a city across two years: greenery, built-up, water, heat, night lights and a score.",
     icon: Building2,
+  },
+  {
     href: "/crop-type",
     title: "Crop type",
     description: "Our own model says which crop is growing in an Indian field, with confidence and its greenness curve.",
     icon: Wheat,
+  },
+  {
     href: "/flood-risk",
     title: "Flood risk",
     description: "See how likely an area is to flood in a heavy monsoon, from past flood maps (India sample regions).",
