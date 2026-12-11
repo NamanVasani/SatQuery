@@ -1,4 +1,5 @@
-"""Frozen four-class Sentinel-2 U-Net; RGB uploads keep their aerial model."""
+"""Sentinel-2 land cover (four classes). The live path uses the WorldCover-trained classifier in
+landcover_s2; the frozen U-Net below is kept only for its reproducibility tests."""
 
 import base64
 import hashlib
@@ -10,6 +11,7 @@ import numpy as np
 from fastapi import HTTPException
 from rasterio.io import MemoryFile
 
+from . import landcover_s2
 from .landcover import png_data_uri
 
 CHECKPOINT = Path(__file__).resolve().parents[1] / "validation/dynamicworld-20261107T0353Z/epoch-60.pt"
@@ -172,11 +174,14 @@ def analyze_multispectral(data):
         clear = (raster.read(7) == 1) & np.isfinite(refl).all(axis=0)
     if not clear.any():
         raise HTTPException(422, "No clear valid pixels for satellite classification.")
-    session, mean, std = onnx_model()
-    logits = session.run(None, {"input": features(refl, clear, mean, std)[None]})[0]
-    if logits.shape != (1, 4, *clear.shape) or not np.isfinite(logits).all():
-        raise HTTPException(502, "Invalid satellite model predictions.")
-    labels = logits[0].argmax(0)
+    try:
+        _, card = landcover_s2.load()
+        labels = landcover_s2.predict(refl, clear)
+    except Exception as exc:
+        raise HTTPException(
+            503,
+            "Land-cover estimates are not available on this server right now (the model files are missing or damaged). The other analyses still work.",
+        ) from exc
     counts = np.bincount(labels[clear], minlength=4)
     classes = [
         {
@@ -197,9 +202,9 @@ def analyze_multispectral(data):
         "answer": "Model-estimated land cover: "
         + ", ".join(f"{c['name']} {c['fraction']:.1%}" for c in classes)
         + ".",
-        "model": "Compact multispectral U-Net · Dynamic World",
-        "model_sha256": SHA256,
-        "model_source": "Local frozen experiment: backend/validation/dynamicworld-final-amended-20261114/protocol.json",
+        "model": "Gradient-boosted Sentinel-2 classifier · ESA WorldCover 2021 labels",
+        "model_sha256": card["model_sha256"],
+        "model_source": "backend/models/landcover_s2/model_card.json (training + held-out check: backend/eval/landcover)",
         "classes": classes,
         "valid_fraction": float(clear.mean()),
         "source_sha256": hashlib.sha256(data).hexdigest(),
@@ -207,9 +212,13 @@ def analyze_multispectral(data):
         "preview_sha256": digest(preview),
         "mask_png": mask,
         "mask_sha256": digest(mask),
-        "preprocessing": "B02,B03,B04,B08,B11,B12 reflectance clipped [0,1]; NDVI,NDWI,NDBI; frozen train mean/std; masked tenth channel. SCL classes 4,5,6,7 only.",
+        "preprocessing": "B02,B03,B04,B08,B11,B12 reflectance clipped [0,1]; NDVI, NDWI, MNDWI, NDBI, BSI, SWIR ratio, brightness and their 3x3 / 9x9 neighbourhood mean and spread; SCL classes 4,5,6,7 only; 3x3 smoothing of class probabilities.",
         "limitations": [
-            "Experimental four-class model; 48-scene frozen holdout: 74.36% pixel accuracy, 58.04% mean IoU. Artificial-surface IoU 31%; no object counts.",
-            "Live mosaics, resampling, cloud and domain differences can affect accuracy; holdout metrics are not per-image confidence.",
+            "Estimate from one Sentinel-2 look. It learnt from the ESA WorldCover 2021 map, so it repeats that map's own mistakes (ESA found about 3 in 4 of its pixels right).",
+            "On places it never learnt from, "
+            + f"{card['holdout']['pixel_accuracy']:.0%} of pixels agree with WorldCover. Of the pixels it calls built-up, "
+            + f"{card['holdout']['precision']['artificial_surface']:.0%} are built-up in WorldCover, and it finds "
+            + f"{card['holdout']['recall']['artificial_surface']:.0%} of WorldCover's built-up land.",
+            "Each pixel is about 28 m for a city box, so thin roads, single houses and small gardens mix with what is around them. Very dry fields and bare ground can still look like roofs.",
         ],
     }
