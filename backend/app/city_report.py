@@ -215,12 +215,18 @@ def fetch_year(bbox, year: int, source=None, prefer_month: int | None = None) ->
     npz, meta_path = CACHE / f"{key}.npz", CACHE / f"{key}.json"
     if npz.exists() and meta_path.exists():
         with np.load(npz) as data:
-            return {"meta": json.loads(meta_path.read_text()), **{k: data[k] for k in data.files}}
+            cached = {"meta": json.loads(meta_path.read_text()), **{k: data[k] for k in data.files}}
+        if usable_share(cached) >= MIN_USABLE_SHARE:
+            return cached
+        log.warning("Ignoring cached Landsat scene %s: mostly black or no-data", cached["meta"].get("scene"))
     source = source or LandsatSource()
     try:
-        items = (source.search(bbox, year, around=prefer_month) if prefer_month else []) or source.search(
-            bbox, year
-        )
+        items = source.search(bbox, year, around=prefer_month) if prefer_month else []
+        if prefer_month:
+            items = sorted(items, key=lambda item: abs(_month(item) - prefer_month))
+        # The whole summer is the fallback when the same-month scenes are cloudy, black or missing.
+        seen = {item.get("id") for item in items}
+        items += [item for item in source.search(bbox, year) if item.get("id") not in seen or item.get("id") is None]
     except httpx.HTTPError as exc:
         raise CityReportError(
             "The free Landsat archive (Microsoft Planetary Computer) could not be reached. Retry later."
@@ -230,23 +236,21 @@ def fetch_year(bbox, year: int, source=None, prefer_month: int | None = None) ->
             f"No clear Landsat picture of this area was found for summer {year}. Try a year or two earlier or later.",
             status=404,
         )
-    if prefer_month:
-        items = sorted(items, key=lambda item: abs(_month(item) - prefer_month))
     last_error = None
     best = None  # (clear share, item, layers)
-    for item in items[:3]:
+    for item in items[:5]:
         try:
             layers = source.read(item, bbox)
         except Exception as exc:  # noqa: BLE001 - try the next scene, then report plainly
             last_error = exc
             log.warning("Landsat read failed for %s: %s", item.get("id"), type(exc).__name__)
             continue
-        share = clear_share(layers["qa"])
+        share = usable_share(layers)  # black/no-data pixels count as unusable, not as "clear"
         if best is None or share > best[0]:
             best = (share, item, layers)
         if share >= 0.9:
             break  # clear enough; no need to read more scenes
-    if best is not None and best[0] >= 0.5:
+    if best is not None and best[0] >= MIN_USABLE_SHARE:
         share, item, layers = best
         props = item.get("properties", {})
         meta = {
@@ -268,7 +272,10 @@ def fetch_year(bbox, year: int, source=None, prefer_month: int | None = None) ->
             "The Landsat images could not be read just now. Retry in a few minutes."
         ) from last_error
     raise CityReportError(
-        f"Every Landsat picture of summer {year} is too cloudy over this city. Try another year.", 404
+        f"Every Landsat picture of summer {year} over this city is too cloudy, black or missing data "
+        f"(the best one shows real ground on only {round(best[0] * 100) if best else 0}% of the area), "
+        "so it was not scored. Try a year or two earlier or later.",
+        404,
     )
 
 
@@ -286,6 +293,31 @@ def clear_share(qa: np.ndarray) -> float:
     """Share of the city's pixels (inside the scene) that are cloud-free."""
     inside = (qa != 0) & ((qa.astype("uint16") & 1) == 0)
     return float(clear_mask(qa)[inside].mean()) if inside.any() else 0.0
+
+
+MIN_USABLE_SHARE = 0.5  # at least half of the city box must be real, cloud-free ground
+
+
+def usable_share(layers: dict) -> float:
+    """Share of the WHOLE city box that is real, cloud-free ground.
+
+    Unlike clear_share, fill/no-data pixels (outside the scene edge, missing stripes) and
+    near-black pixels (zero or broken red/green/blue values) count against the picture, so a
+    scene that is 99% black can never pass as "clear".
+    """
+    qa = layers["qa"]
+    if not qa.size:
+        return 0.0
+    good = clear_mask(qa)
+    for key in ("red", "green", "blue"):
+        band = layers.get(key)
+        if band is None:
+            return 0.0
+        band = resize(band, qa.shape)
+        good &= band > 0
+    brightest = np.maximum.reduce([reflectance(resize(layers[k], qa.shape)) for k in ("red", "green", "blue")])
+    good &= brightest > 0.01  # pure black: no light at all in any visible band
+    return float(good.mean())
 
 
 def reflectance(dn: np.ndarray) -> np.ndarray:
@@ -334,12 +366,14 @@ def percentages(masks: dict) -> dict:
     }
 
 
-def true_colour_png(layers: dict, size: int = 480) -> str:
+FULL_HD = 1920
+
+
+def true_colour_png(layers: dict, size: int = FULL_HD) -> str:
     rgb = np.dstack([reflectance(layers[k]) for k in ("red", "green", "blue")])
     rgb = np.clip(rgb / 0.3, 0, 1) ** (1 / 1.4)  # fixed stretch so both years look comparable
     img = Image.fromarray((rgb * 255).astype("uint8"))
-    scale = size / max(img.size)
-    img = img.resize((max(1, round(img.width * scale)), max(1, round(img.height * scale))), Image.BILINEAR)
+    img = img.resize((size, size), Image.BILINEAR)  # every output picture is a Full HD square
     buf = io.BytesIO()
     img.save(buf, "PNG", optimize=True)
     return base64.b64encode(buf.getvalue()).decode()
@@ -496,6 +530,15 @@ def build_report(bbox, city: str, year_a: int, year_b: int, source=None, lights_
     shape = data_b["qa"].shape
     la = {k: resize(data_a[k], shape) for k in layers if k in data_a}
     lb = {k: data_b[k] for k in layers if k in data_b}
+    for year, layers_y, data_y in ((year_a, la, data_a), (year_b, lb, data_b)):
+        usable = usable_share(layers_y)
+        if usable < MIN_USABLE_SHARE:  # last guard: a black or empty picture is never scored
+            raise CityReportError(
+                f"The {year} satellite picture ({data_y['meta'].get('date', 'unknown date')}) shows real ground on "
+                f"only {round(usable * 100)}% of this city (the rest is black, cloud or missing data), so no "
+                "score was given. Try a year or two earlier or later.",
+                status=422,
+            )
     masks_a, masks_b = classify(la), classify(lb)
     a, b = percentages(masks_a), percentages(masks_b)
     try:

@@ -186,3 +186,60 @@ def test_sample_night_lights_do_not_change_the_score():
     report = cr.build_report((72.5, 22.95, 72.7, 23.1), "Ahmedabad", 2019, 2024, RecordedLandsat(), nl.SampleSource())
     change = report["metrics"]["change"]
     assert report["score"] == cr.score({**change, "night_lights_pct": None})
+
+
+def _black(layers: dict, share: float = 0.99) -> dict:
+    """Final test bug 1: a scene whose QA looks clear but whose picture is almost all black (DN 0 / fill)."""
+    rows = int(N * share)
+    for key in ("red", "green", "blue", "nir", "swir"):
+        layers[key][:rows] = 0
+    layers["qa"][:rows] = 1  # fill
+    return layers
+
+
+def test_black_scene_is_never_scored_and_another_date_is_used():
+    class OneBlack(RecordedLandsat):
+        def search(self, bbox, year, around=None):
+            return [
+                {"id": f"LC08_BLACK_{year}", "properties": {"datetime": f"{year}-04-10T05:00:00Z"}},
+                {"id": f"LC08_GOOD_{year}", "properties": {"datetime": f"{year}-04-26T05:00:00Z"}},
+            ]
+
+        def read(self, item, bbox):
+            layers = synthetic_city("2024" in item["id"])
+            return _black(layers) if "BLACK" in item["id"] else layers
+
+    report = cr.build_report((72.75, 21.1, 72.95, 21.3), "Surat", 2016, 2024, OneBlack(), nl.SampleSource())
+    assert report["scenes"]["b"]["scene"] == "LC08_GOOD_2024"
+    assert report["scenes"]["a"]["scene"] == "LC08_GOOD_2016"
+
+
+def test_all_black_scenes_are_refused_plainly():
+    class AllBlack(RecordedLandsat):
+        def read(self, item, bbox):
+            layers = synthetic_city("2024" in item["id"])
+            return _black(layers) if "2024" in item["id"] else layers
+
+    with pytest.raises(cr.CityReportError) as err:
+        cr.build_report((72.75, 21.1, 72.95, 21.3), "Surat", 2016, 2024, AllBlack(), nl.SampleSource())
+    assert err.value.status == 404 and "black" in str(err.value) and "not scored" in str(err.value)
+
+
+def test_black_cached_scene_is_ignored(tmp_path):
+    bbox = (72.75, 21.1, 72.95, 21.3)
+    key = cr._cache_key(bbox, 2024, None)
+    cr.CACHE.mkdir(parents=True, exist_ok=True)
+    np.savez_compressed(cr.CACHE / f"{key}.npz", **_black(synthetic_city(True)))
+    (cr.CACHE / f"{key}.json").write_text('{"scene": "old-black", "date": "2024-04-10"}')
+    data = cr.fetch_year(bbox, 2024, RecordedLandsat())
+    assert data["meta"]["scene"] == "LC08_TEST_2024"
+
+
+def test_report_pictures_are_full_hd_squares():
+    import base64
+    from PIL import Image
+
+    report = cr.build_report((72.5, 22.95, 72.7, 23.1), "Ahmedabad", 2019, 2024, RecordedLandsat(), nl.SampleSource())
+    for key in ("a", "b"):
+        img = Image.open(io.BytesIO(base64.b64decode(report["images"][key])))
+        assert img.size == (1920, 1920)

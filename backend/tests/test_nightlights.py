@@ -168,3 +168,20 @@ def test_report_carries_free_map_and_box(tmp_path):
     report = nightlights.analyse((72.4, 22.9, 72.8, 23.2), 2015, 2016, source=nightlights.SampleSource())
     assert report["sample"] is True and report["bbox"] == [72.4, 22.9, 72.8, 23.2]
     assert report["free_map"] == nightlights.FREE_MAP
+
+
+def test_brightest_darkest_labels_are_unique_and_pictures_are_square():
+    """Final test bug 9: the table repeated 'north part'; pictures were 1920x1840."""
+    import base64
+    import io
+
+    from PIL import Image
+
+    report = nl.analyse((72.45, 22.9, 72.8, 23.2), 2020, 2024, place="Ahmedabad", source=nl.SampleSource())
+    names = [p["name"] for p in report["brightest"] + report["darkest"]]
+    assert len(names) == len(set(names)) == 6
+    names16 = [p["name"] for p in nl.sub_areas(np.ones((40, 37)), (72.45, 22.9, 72.8, 23.2))]
+    assert len(set(names16)) == 16 and "Far north, far west part" in names16
+    for key in ("first", "last", "growth"):
+        img = Image.open(io.BytesIO(base64.b64decode(report["maps"][key]["png"])))
+        assert img.size == (1920, 1920)
