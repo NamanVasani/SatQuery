@@ -1,0 +1,226 @@
+[
+ {
+  "key": "rice",
+  "label": "Rice (paddy)",
+  "has_suitability": true,
+  "has_production": true,
+  "note": ""
+ },
+ {
+  "key": "wheat",
+  "label": "Wheat",
+  "has_suitability": true,
+  "has_production": true,
+  "note": ""
+ },
+ {
+  "key": "maize",
+  "label": "Maize (makka)",
+  "has_suitability": true,
+  "has_production": true,
+  "note": ""
+ },
+ {
+  "key": "bajra_millets",
+  "label": "Millets: bajra, ragi & small millets",
+  "has_suitability": true,
+  "has_production": true,
+  "note": "Area data groups bajra, ragi and other small millets together. Suitability uses pearl millet (bajra)."
+ },
+ {
+  "key": "jowar",
+  "label": "Jowar (sorghum)",
+  "has_suitability": true,
+  "has_production": true,
+  "note": ""
+ },
+ {
+  "key": "barley",
+  "label": "Barley (jau)",
+  "has_suitability": true,
+  "has_production": true,
+  "note": ""
+ },
+ {
+  "key": "sugarcane",
+  "label": "Sugarcane",
+  "has_suitability": true,
+  "has_production": true,
+  "note": ""
+ },
+ {
+  "key": "cotton",
+  "label": "Cotton",
+  "has_suitability": true,
+  "has_production": true,
+  "note": ""
+ },
+ {
+  "key": "jute",
+  "label": "Jute",
+  "has_suitability": false,
+  "has_production": false,
+  "note": "No free suitability layer for jute, so only 'grown now' is shown."
+ },
+ {
+  "key": "mustard",
+  "label": "Mustard / rapeseed (sarson)",
+  "has_suitability": true,
+  "has_production": true,
+  "note": ""
+ },
+ {
+  "key": "soybean",
+  "label": "Soybean",
+  "has_suitability": true,
+  "has_production": true,
+  "note": ""
+ },
+ {
+  "key": "groundnut",
+  "label": "Groundnut (moongphali)",
+  "has_suitability": true,
+  "has_production": true,
+  "note": ""
+ },
+ {
+  "key": "sunflower",
+  "label": "Sunflower",
+  "has_suitability": true,
+  "has_production": true,
+  "note": ""
+ },
+ {
+  "key": "sesame",
+  "label": "Sesame (til)",
+  "has_suitability": false,
+  "has_production": false,
+  "note": "No free suitability layer for sesame, so only 'grown now' is shown."
+ },
+ {
+  "key": "chana",
+  "label": "Chana (chickpea / gram)",
+  "has_suitability": true,
+  "has_production": false,
+  "note": ""
+ },
+ {
+  "key": "tur",
+  "label": "Tur / arhar (pigeon pea)",
+  "has_suitability": true,
+  "has_production": false,
+  "note": ""
+ },
+ {
+  "key": "moong_urad",
+  "label": "Moong, urad & other dry beans",
+  "has_suitability": true,
+  "has_production": false,
+  "note": "FAO groups moong and urad under 'beans, dry'. Suitability uses cowpea, the closest crop GAEZ models."
+ },
+ {
+  "key": "lentil",
+  "label": "Masoor (lentil)",
+  "has_suitability": false,
+  "has_production": false,
+  "note": "No free suitability layer for lentil, so only 'grown now' is shown."
+ },
+ {
+  "key": "potato",
+  "label": "Potato (aloo)",
+  "has_suitability": true,
+  "has_production": false,
+  "note": ""
+ },
+ {
+  "key": "onion",
+  "label": "Onion (pyaz)",
+  "has_suitability": true,
+  "has_production": false,
+  "note": ""
+ },
+ {
+  "key": "tomato",
+  "label": "Tomato",
+  "has_suitability": true,
+  "has_production": false,
+  "note": ""
+ },
+ {
+  "key": "tea",
+  "label": "Tea",
+  "has_suitability": true,
+  "has_production": false,
+  "note": ""
+ },
+ {
+  "key": "coffee",
+  "label": "Coffee",
+  "has_suitability": true,
+  "has_production": false,
+  "note": ""
+ },
+ {
+  "key": "rubber",
+  "label": "Natural rubber",
+  "has_suitability": true,
+  "has_production": false,
+  "note": ""
+ },
+ {
+  "key": "coconut",
+  "label": "Coconut",
+  "has_suitability": true,
+  "has_production": false,
+  "note": ""
+ },
+ {
+  "key": "banana",
+  "label": "Banana",
+  "has_suitability": true,
+  "has_production": true,
+  "note": ""
+ },
+ {
+  "key": "mango",
+  "label": "Mango",
+  "has_suitability": false,
+  "has_production": false,
+  "note": "Area data groups mango with guava and mangosteen (FAO item). No free suitability layer for mango."
+ },
+ {
+  "key": "citrus",
+  "label": "Citrus (orange, lemon, mosambi)",
+  "has_suitability": true,
+  "has_production": false,
+  "note": ""
+ },
+ {
+  "key": "tobacco",
+  "label": "Tobacco",
+  "has_suitability": true,
+  "has_production": true,
+  "note": ""
+ },
+ {
+  "key": "cassava",
+  "label": "Cassava (tapioca)",
+  "has_suitability": true,
+  "has_production": false,
+  "note": ""
+ },
+ {
+  "key": "cocoa",
+  "label": "Cocoa",
+  "has_suitability": true,
+  "has_production": false,
+  "note": ""
+ },
+ {
+  "key": "oil_palm",
+  "label": "Oil palm",
+  "has_suitability": true,
+  "has_production": true,
+  "note": ""
+ }
+]

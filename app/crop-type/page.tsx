@@ -1,4 +1,4 @@
-import CropType from "@/components/crop-type";
+import CropTypeTabs from "@/components/crop-type-tabs";
 export default function CropTypePage() {
-  return <CropType />;
+  return <CropTypeTabs />;
 }

@@ -70,7 +70,7 @@ export const MODULES = [
   {
     href: "/crop-type",
     title: "Crop type",
-    description: "Our own model says which crop is growing in an Indian field, with confidence and its greenness curve.",
+    description: "Pick any major crop: a map of where it is grown now and where it could grow, by state and district. Plus our own model to identify the crop in an Indian field.",
     icon: Wheat,
   },
   {

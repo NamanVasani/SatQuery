@@ -59,7 +59,7 @@ function seasonDate(day: number, seasonYear: number) {
   return d.toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 }
 
-export default function CropType() {
+export default function CropType({ embedded = false }: { embedded?: boolean }) {
   const [card, setCard] = useState<ModelCard | null>(null);
   const [cardError, setCardError] = useState("");
   const [lat, setLat] = useState<number | null>(null);
@@ -125,7 +125,7 @@ export default function CropType() {
   }, [card, result, resultSeason]);
 
   return (
-    <div className="module-page crop-page">
+    <div className={embedded ? "crop-model-tab" : "module-page crop-page"}>
       <header className="page-heading">
         <p>OWN MODEL · SENTINEL-2 TIME SERIES</p>
         <h1>Crop type</h1>
