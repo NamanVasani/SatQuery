@@ -186,6 +186,12 @@ def test_field_size_limits(box):
 AREA = dict(west=72.40, south=22.90, east=72.60, north=23.10)
 
 
+@pytest.fixture(autouse=True)
+def flood_grid_512(monkeypatch):
+    """The fake radar scenes below are drawn on a 512-pixel grid; the flood maths scales with GRID."""
+    monkeypatch.setattr(fc, "GRID", 512)
+
+
 def backscatter(flood=False, desert=False, river=True, seed=1):
     """Gamma0 VV in dB: farmland about -11 dB, calm water about -21 dB, dry sand about -19 dB."""
     rng = np.random.default_rng(seed)
