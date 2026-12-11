@@ -3065,6 +3065,7 @@ html, body { font-size: 16px; line-height: 1.5; }
 .key-facts dd { margin: 0; overflow-wrap: anywhere; }
 .key-ok { color: #157347; }
 .key-bad { color: #b42318; }
+.key-warn { color: #9a5b00; }
 .key-help { margin: 12px 0; font-size: 16px; }
 .key-help summary { cursor: pointer; color: #246bfe; min-height: 44px; display: flex; align-items: center; }
 .key-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; align-items: start; }

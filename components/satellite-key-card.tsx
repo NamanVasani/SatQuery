@@ -80,7 +80,7 @@ export default function SatelliteKeyCard() {
       <h2 id="key-title">Copernicus satellite key</h2>
       {status && (
         <dl className="key-facts">
-          <div><dt>Status</dt><dd className={status.ok ? "key-ok" : "key-bad"}>{status.ok ? "Working" : "Not working"} · {status.message}</dd></div>
+          <div><dt>Status</dt><dd className={status.ok ? "key-ok" : /backup provider/i.test(status.message) ? "key-warn" : "key-bad"}>{status.ok ? "Working" : /backup provider/i.test(status.message) ? "Paused, backup source in use" : "Not working"} · {status.message}</dd></div>
           <div><dt>Key in use</dt><dd>{status.client_id_hint || "none"} ({status.source === "admin" ? "saved on this page" : "server settings file"})</dd></div>
           <div><dt>Last worked</dt><dd>{when(status.last_success)}</dd></div>
           {status.last_failure && <div><dt>Last failure</dt><dd>{when(status.last_failure)} ({status.last_failure_state})</dd></div>}
