@@ -85,7 +85,7 @@ export default function NightLightsView() {
       {status?.sample && (
         <div className={styles.banner} role="note">
           <b>Sample mode.</b> No NASA Earthdata token is set, so the numbers below are made-up sample data to show how
-          the page works. Add a free token (see docs/NIGHT_LIGHTS.md) to see real measurements.
+          the page works. An admin can add a free NASA Earthdata token to show real measurements.
         </div>
       )}
       <div className={styles.card}>

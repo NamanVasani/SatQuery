@@ -154,12 +154,16 @@ function ResizeSync() {
 function labelFeature(property: string, className: string) {
   return (feature: { properties?: FeatureProperties }, layer: Layer) => {
     const value = feature.properties?.[property];
-    if (typeof value === "string" && value)
-      layer.bindTooltip(value, {
+    if (typeof value === "string" && value) {
+      // Leaflet renders a string tooltip as HTML: pass a text node so map data can never inject markup.
+      const label = document.createElement("span");
+      label.textContent = value;
+      layer.bindTooltip(label, {
         permanent: true,
         direction: "center",
         className,
       });
+    }
   };
 }
 

@@ -61,6 +61,8 @@ def answer_scene(question, classes):
         rows = sorted(classes, key=lambda row: row["fraction"], reverse=True)
     return (
         "Model-estimated cover among valid pixels: "
-        + ", ".join(f"{row['label'].replace('_', ' ')} {row['fraction']:.1%}" for row in rows)
+        + ", ".join(
+            f"{row.get('name') or row['label'].replace('_', ' ')} {row['fraction']:.1%}" for row in rows
+        )
         + ". These are pixel estimates, not object detections."
     )

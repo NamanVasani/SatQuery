@@ -1,4 +1,4 @@
-import { Bot, Building2, CloudRain, Earth, FileDown, Layers3, MapPinned, Moon, Radio, Satellite, ScanSearch, Sprout, Upload, Waves, Wheat } from "lucide-react";
+import { ShieldAlert, Bot, Building2, CloudRain, Earth, FileDown, Layers3, MapPinned, Moon, Radio, Satellite, ScanSearch, Sprout, Upload, Waves, Wheat } from "lucide-react";
 
 export const MODULES = [
   {
@@ -77,13 +77,13 @@ export const MODULES = [
     href: "/flood-risk",
     title: "Flood risk",
     description: "See how likely an area is to flood in a heavy monsoon, from past flood maps (India sample regions).",
-    icon: Waves,
+    icon: ShieldAlert,
   },
   {
     href: "/uploads",
     title: "GeoTIFF Uploads",
     description:
-      "Analyze your own satellite or aerial image file. It stays on this computer.",
+      "Analyze your own satellite or aerial image file. It is not shared with anyone.",
     icon: Upload,
   },
   {

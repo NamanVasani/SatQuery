@@ -39,6 +39,8 @@ CLEAR_SCL = (4, 5, 6)  # vegetation, bare soil, water
 MIN_CLEAR_OBS = 4
 
 CLASSES = ("wheat", "mustard", "sugarcane", "rice", "maize", "other_crop", "fallow")
+# Below this season-peak NDVI nothing is growing at the point (no crop, and not a fallow field either).
+NO_CROP_PEAK_NDVI = 0.25
 CLASS_LABELS = {
     "wheat": "Wheat",
     "mustard": "Mustard",
@@ -484,6 +486,17 @@ def classify_point(client, lon: float, lat: float, season_year: int) -> dict:
             "status": "insufficient_data",
             "message": f"Only {clear} clear Sentinel-2 dates at this spot this season "
             f"(need {MIN_CLEAR_OBS}). No prediction made.",
+        }
+    elif built[1]["phenology"]["peak_ndvi"] < NO_CROP_PEAK_NDVI:
+        # Nothing green all season (roof, road, water, bare ground): the classifier would still pick
+        # a crop, so say plainly that this is not a growing field (deep QA P28).
+        result = {
+            **base,
+            "status": "not_vegetated",
+            "peak_ndvi": built[1]["phenology"]["peak_ndvi"],
+            "message": f"This spot never turned green this season (highest greenness NDVI "
+            f"{built[1]['phenology']['peak_ndvi']:.2f}; a growing crop reaches at least {NO_CROP_PEAK_NDVI:.2f}), so no crop is growing: "
+            "it is fallow or bare ground, or a building, road or water. To check a crop, click inside a green field.",
         }
     else:
         vector, info = built

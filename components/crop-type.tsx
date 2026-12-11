@@ -26,7 +26,7 @@ type ModelCard = {
 };
 type Probability = { class: string; label: string; probability: number };
 type Result = {
-  status: "ok" | "insufficient_data";
+  status: "ok" | "insufficient_data" | "not_vegetated";
   message?: string;
   season: string;
   prediction?: string;
@@ -64,6 +64,7 @@ export default function CropType() {
   const [cardError, setCardError] = useState("");
   const [lat, setLat] = useState<number | null>(null);
   const [lon, setLon] = useState<number | null>(null);
+  // Default to the latest complete season (set when the model card arrives), not the training season.
   const [season, setSeason] = useState<number>(2022);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -76,6 +77,7 @@ export default function CropType() {
         const body = await response.json().catch(() => null);
         if (!response.ok) throw new Error(apiError(body, "The crop-type model is not available."));
         setCard(body as ModelCard);
+        if ((body as ModelCard).latest_season) setSeason((body as ModelCard).latest_season);
       })
       .catch((err: Error) => setCardError(err.message));
   }, []);
@@ -195,9 +197,9 @@ export default function CropType() {
         <section className="module-card crop-result" aria-live="polite">
           {!result && !busy && <p>Pick a field and press “Predict crop”. The answer and its curve appear here.</p>}
           {busy && <p>Searching Earth Search for the season&apos;s images and reading the pixels at your point…</p>}
-          {result?.status === "insufficient_data" && (
+          {(result?.status === "insufficient_data" || result?.status === "not_vegetated") && (
             <>
-              <h2>No prediction</h2>
+              <h2>{result.status === "not_vegetated" ? "No crop found here" : "No prediction"}</h2>
               <p>{result.message}</p>
             </>
           )}

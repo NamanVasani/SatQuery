@@ -207,6 +207,13 @@ def _clean_box(west: float, south: float, east: float, north: float) -> tuple[fl
             "Zoom in or use “Use my location”.",
             422,
         )
+    if north > 84 or south < -84:
+        # Sentinel-2 does not image the far polar regions, so such a place would never get a picture.
+        raise WatchError(
+            "Sentinel-2 takes no pictures this close to the poles (beyond about 84° north or south). "
+            "Pick a place nearer the equator.",
+            422,
+        )
     return tuple(round(float(v), 6) for v in values)  # type: ignore[return-value]
 
 

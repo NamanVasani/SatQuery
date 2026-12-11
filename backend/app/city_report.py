@@ -513,7 +513,8 @@ def build_report(bbox, city: str, year_a: int, year_b: int, source=None, lights_
         "heat_c": delta("summer_heat_c"),
         "night_lights_pct": lights.get("change_pct"),
     }
-    points = score(diff)
+    # Made-up sample night lights (no NASA token) must never move the score: count them as "no change".
+    points = score({**diff, "night_lights_pct": None} if lights.get("source") == "sample" else diff)
     city = city or "This city"
     return {
         "city": city,

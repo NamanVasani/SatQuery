@@ -407,6 +407,8 @@ class LandcoverClass(BaseModel):
 
     id: int
     label: str
+    # Plain name for people; older saved reports only have the machine label.
+    name: Optional[str] = None
     fraction: float
     color: str
 

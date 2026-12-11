@@ -129,7 +129,7 @@ function LandcoverCharts({
   bbox,
   validFraction,
 }: {
-  classes: Array<{ id: number; label: string; fraction: number; color: string }>;
+  classes: Array<{ id: number; label: string; name?: string | null; fraction: number; color: string }>;
   bbox?: number[] | null;
   validFraction: number;
 }) {
@@ -141,13 +141,13 @@ function LandcoverCharts({
   })() : null;
 
   const pieData = classes.map((c) => ({
-    name: c.label,
+    name: c.name || c.label.replace(/_/g, ' '),
     value: Number((c.fraction * 100).toFixed(1)),
     fill: c.color,
   }));
 
   const barData = classes.map((c) => ({
-    name: c.label,
+    name: c.name || c.label.replace(/_/g, ' '),
     hectares: Number((c.fraction * (totalAreaKm2 ?? 0) * 100).toFixed(1)),
     km2: Number((c.fraction * (totalAreaKm2 ?? 0)).toFixed(2)),
     percentage: Number((c.fraction * 100).toFixed(1)),
@@ -580,6 +580,7 @@ export default function EvidencePanel({
       </div>
       {sarAnalysis && sarAnalysis.statistics.valid_fraction < .5 && <p className="model-notice" role="note">Only {(sarAnalysis.statistics.valid_fraction*100).toFixed(1)}% of this area has valid radar pixels. Dark areas in the image have no radar data; the answer only covers the rest. Try other dates for better coverage.</p>}
       {Object.entries(imageSources).map(([slot, source]) => <p className="module-note" key={`caption-${slot}`}>{slot} image taken: {[...new Set(source.sources.map(tile => tile.datetime.slice(0,10)))].join(", ")}</p>)}
+      {sarAnalysis?.before_scene && <p className="module-note">Compared with the earlier radar picture of {sarAnalysis.before_scene.datetime.slice(0, 10)}.</p>}
       {(() => {
         const used = analysis?.provenance ?? sarAnalysis?.provenance ?? changeAnalysis?.after_provenance ?? landcoverAnalysis?.provenance ?? Object.values(imageSources)[0];
         const label = used?.provider_label ?? 'Copernicus Data Space (Sentinel Hub)';
@@ -625,9 +626,7 @@ export default function EvidencePanel({
               />
             <div className="image-caption">
               BEFORE ·{' '}
-              {new Date(
-                changeAnalysis.before_scene.datetime,
-              ).toLocaleDateString()}
+              {changeAnalysis.before_scene.datetime.slice(0, 10)}
             </div>
           </div>
           <div className="result-image">
@@ -637,9 +636,7 @@ export default function EvidencePanel({
               />
             <div className="image-caption">
               AFTER ·{' '}
-              {new Date(
-                changeAnalysis.after_scene.datetime,
-              ).toLocaleDateString()}
+              {changeAnalysis.after_scene.datetime.slice(0, 10)}
             </div>
           </div>
           {(['before', 'after'] as const).map((period) => {
@@ -659,7 +656,7 @@ export default function EvidencePanel({
         </div>
         </>
       ) : sarAnalysis ? (
-        <div className={sarAnalysis.map_png ? "comparison-images" : undefined}>
+        <div className={sarAnalysis.map_png ? "comparison-images" : "single-image"}>
           <div className="result-image">
             <EvidenceImage
               key={imageUrl} src={imageUrl} slot="image" bbox={areaBox}
@@ -707,7 +704,7 @@ export default function EvidencePanel({
           )}
         </div>
       ) : (
-        <div className="result-image">
+        <div className="result-image single-image">
           <div className="image-caption">NO IMAGE</div>
         </div>
       ))}
@@ -722,7 +719,7 @@ export default function EvidencePanel({
             <ul className="landcover-legend">
               {landcoverAnalysis.classes.map((item) => (
                 <li key={item.id}>
-                  <i style={{ backgroundColor: item.color }} /> {item.label}:{' '}
+                  <i style={{ backgroundColor: item.color }} /> {item.name || item.label.replace(/_/g, ' ')}:{' '}
                   {(item.fraction * 100).toFixed(1)}%
                 </li>
               ))}

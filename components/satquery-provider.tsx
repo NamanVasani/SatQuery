@@ -73,6 +73,7 @@ type LandcoverAnalysis = {
   classes: Array<{
     id: number;
     label: string;
+    name?: string | null;
     fraction: number;
     color: string;
   }>;
@@ -980,7 +981,7 @@ function useWorkspaceState() {
     setTrace([]);
     clearResultImages();
     if (file && file.size > 50 * 1024 * 1024) {
-      setUploadResult("Rejected: file is larger than 50 MiB");
+      setUploadResult(`${file.name}: not analysed (see the reason below)`);
       setError("File is larger than 50 MiB");
       setStatus("error");
       return;
@@ -1054,7 +1055,8 @@ function useWorkspaceState() {
       const message = failureMessage(cause, "Land-cover analysis failed");
       setError(message);
       setStatus("error");
-      if (file) setUploadResult(`Rejected: ${message}`);
+      // The reason is shown once, in the red alert; the status line only names the file.
+      if (file) setUploadResult(`${file.name}: not analysed (see the reason below)`);
     }
   }
   // Save each completed run to Reports; re-save (same id) as late images arrive.
@@ -1166,7 +1168,7 @@ function useWorkspaceState() {
       answer = landcoverAnalysis.answer;
       limitations = plainLimitations(landcoverAnalysis.limitations);
       credits = uploaded ? ["Image: your uploaded file."] : [COPERNICUS("Sentinel-2", year(landcoverAnalysis.scene?.datetime), landcoverAnalysis.provenance?.provider_label)];
-      charts = [{ title: "Land-cover share", unit: "%", bars: landcoverAnalysis.classes.map((item) => ({ label: item.label.replace(/_/g, " "), value: round(item.fraction * 100) })) }];
+      charts = [{ title: "Land-cover share", unit: "%", bars: landcoverAnalysis.classes.map((item) => ({ label: item.name || item.label.replace(/_/g, " "), value: round(item.fraction * 100) })) }];
       Object.assign(slotNames, { image: "Source image", evidence: "Land-cover classes" });
     } else return null;
     if (!uploaded) credits.push(NATURAL_EARTH);

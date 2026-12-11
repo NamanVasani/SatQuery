@@ -179,3 +179,10 @@ def test_warns_when_months_differ():
 
     report = cr.build_report((72.5, 22.95, 72.7, 23.1), "Ahmedabad", 2019, 2024, Mismatch(), nl.SampleSource())
     assert any("days apart" in n and "10 Mar" in n and "10 Jun" in n for n in report["notes"])
+
+
+def test_sample_night_lights_do_not_change_the_score():
+    """Deep QA P30: made-up sample night lights moved the score (0.1 x their % change)."""
+    report = cr.build_report((72.5, 22.95, 72.7, 23.1), "Ahmedabad", 2019, 2024, RecordedLandsat(), nl.SampleSource())
+    change = report["metrics"]["change"]
+    assert report["score"] == cr.score({**change, "night_lights_pct": None})

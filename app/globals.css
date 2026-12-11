@@ -3145,3 +3145,45 @@ html, body { font-size: 16px; line-height: 1.5; }
 .flood-up { color: #b91c1c; font-weight: 600; }
 .flood-down { color: #15803d; font-weight: 600; }
 @media (max-width: 860px) { .flood-layout { grid-template-columns: 1fr; } .flood-map-wrap, .flood-map { min-height: 420px; } }
+
+/* ---- Deep QA P12: body text, field labels and buttons are at least 16px. Uppercase eyebrow captions
+   (page-heading kicker, panel eyebrows, sidebar captions, table headers) and the imagery credit stay
+   small on purpose: they are labels, not reading text. ---- */
+.modules-app .topbar .account-menu span,
+.modules-app .topbar .account-menu button,
+.module-sidebar .selected-location p,
+.earth-globe > header > p,
+.earth-controls > span,
+.module-note,
+small.module-note,
+.observation-settings .date-grid label,
+.observation-settings .cloud-row span,
+.observation-settings .cloud-row b,
+.observation-settings .output-settings p,
+.resolution-toggle button,
+.output-settings .detail-hint,
+.question-picker legend span,
+.question-card span,
+.analysis-controls > button,
+.run-button,
+.module-field,
+.key-form .key-small,
+.admin-page td button,
+.history-controls label,
+.watch-state,
+.infrastructure-history {
+  font-size: 16px !important;
+}
+
+/* ---- Deep QA P27: dialogs (zoom viewer, report viewer) sit above the sticky top bar (z-index 1000),
+   so their title and close button are never hidden behind it on phones. ---- */
+[data-slot="dialog-overlay"],
+[data-slot="dialog-content"] {
+  z-index: 1200;
+}
+
+/* ---- Deep QA P22: a single result picture is not stretched far beyond its pixels. ---- */
+.single-image,
+.module-page .single-image {
+  max-width: 640px;
+}

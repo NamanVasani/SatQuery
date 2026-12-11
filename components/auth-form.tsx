@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { useAuth } from "@/components/auth-provider";
 
 export default function AuthForm({ mode }: { mode: "login" | "signup" }) {
@@ -11,8 +11,11 @@ export default function AuthForm({ mode }: { mode: "login" | "signup" }) {
   const [error, setError] = useState("");
   // Until the page's JavaScript runs, the form must not be sendable: a native submit would put the
   // email and password into the address bar (GET query string).
-  const [ready, setReady] = useState(false);
-  useEffect(() => setReady(true), []);
+  const ready = useSyncExternalStore(
+    () => () => {},
+    () => true, // in the browser after hydration
+    () => false, // server render and hydration
+  );
   const login = mode === "login";
   return (
     <section className="module-card auth-card">

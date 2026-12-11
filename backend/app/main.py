@@ -5,6 +5,7 @@ from pathlib import Path
 from collections import defaultdict, deque
 from ipaddress import ip_address
 import math
+import re
 import time
 import json
 from typing import Literal
@@ -23,7 +24,7 @@ from .upload_change import analyze_pair
 from .satellite_model import analyze_multispectral
 from .fusion import joint_statistics
 from .upload_fusion import FusionUploadSpec, analyze_uploaded_fusion
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, Field, model_validator, ValidationError
 from .scene_question import answer_scene, class_question, caption_question
 from .caption import caption_image
 from .vqa import answer_image, validate_question as validate_vqa_question
@@ -395,9 +396,53 @@ async def plan_question(
     request: QuestionRequest, interpreter: QuestionInterpreter = Depends(interpreter_service)
 ):
     """Turn a question into an analysis plan."""
-    if request.context_index:
-        return await interpreter.plan(request.question, context_index=request.context_index)
-    return await interpreter.plan(request.question)
+    try:
+        if request.context_index:
+            return await interpreter.plan(request.question, context_index=request.context_index)
+        return await interpreter.plan(request.question)
+    except HTTPException as exc:
+        hint = page_hint(request.question) if exc.status_code == 422 and isinstance(exc.detail, str) else ""
+        if hint:
+            raise HTTPException(422, f"{exc.detail} {hint}") from exc
+        raise
+
+
+# Questions AI Query cannot plan, but another page answers: point people there (deep QA P14).
+PAGE_HINTS = (
+    (
+        re.compile(r"\b(ships?|boats?|vessels?|tankers?|oil[ -]?(spill|slick))\b", re.I),
+        "Tip: open SAR Radar and pick the ships or oil-slick question for a sea area.",
+    ),
+    (
+        re.compile(
+            r"\bflood(ed|ing|s)?\b.*\b(now|today|this week|latest|currently)\b|\bis .* flooded\b", re.I
+        ),
+        "Tip: open Flood check to compare the latest radar picture with the dry season.",
+    ),
+    (
+        re.compile(r"\b(night ?lights?|electricity|blackouts?|power cut)\b", re.I),
+        "Tip: open Night lights for brightness at night over the years.",
+    ),
+    (
+        re.compile(r"\b(crop type|which crop|what crop|wheat|mustard|sugarcane)\b", re.I),
+        "Tip: open Crop type and click a field in India.",
+    ),
+    (
+        re.compile(r"\b(flood risk|likely to flood|chance of flood)\b", re.I),
+        "Tip: open Flood risk (sample regions in India).",
+    ),
+)
+
+
+def page_hint(question: str) -> str:
+    """A pointer to the page that answers this kind of question, or an 'ask in English' tip."""
+    for pattern, hint in PAGE_HINTS:
+        if pattern.search(question):
+            return hint
+    letters = [c for c in question if c.isalpha()]
+    if letters and sum(1 for c in letters if c.isascii()) < len(letters) / 2:
+        return "Tip: AI Query understands English questions, e.g. 'How green is Delhi?'."
+    return ""
 
 
 async def infrastructure_service() -> InfrastructureClient:
@@ -1454,9 +1499,16 @@ crop_type.CACHE_DIR = Path(__file__).resolve().parents[1] / "data" / "crop_type_
 
 
 class CropTypeRequest(BaseModel):
-    lat: float = Field(ge=6.5, le=37.5)
-    lon: float = Field(ge=68.0, le=97.5)
+    lat: float
+    lon: float
     season_year: int = Field(ge=2019, le=2100)
+
+    @model_validator(mode="after")
+    def inside_india(self):
+        """The crop model is trained on Indian fields only: say so plainly (deep QA P20)."""
+        if not (6.5 <= self.lat <= 37.5 and 68.0 <= self.lon <= 97.5):
+            raise ValueError("Crop type works only for fields in India. Click a field on the map of India.")
+        return self
 
 
 @app.get("/api/crop-type/model")

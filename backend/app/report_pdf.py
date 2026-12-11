@@ -17,9 +17,27 @@ FONTS = Path(__file__).resolve().parent / "fonts"
 FONT = "DejaVu"
 
 
+_GLYPHS: set[int] | None = None
+
+
+def _glyphs() -> set[int]:
+    """Code points the bundled fonts (DejaVu Sans + Noto Sans Devanagari) can draw."""
+    global _GLYPHS
+    if _GLYPHS is None:
+        from fontTools.ttLib import TTFont
+
+        _GLYPHS = set()
+        for name in ("DejaVuSans.ttf", "DejaVuSans-Bold.ttf", "NotoSansDevanagari-Regular.ttf"):
+            _GLYPHS |= set(TTFont(str(FONTS / name)).getBestCmap())
+    return _GLYPHS
+
+
 def _text(value: object) -> str:
-    """Text for the PDF; the bundled Unicode fonts render it as typed."""
-    return str(value)
+    """Text for the PDF. Characters the bundled fonts cannot draw (e.g. Chinese, Japanese, Arabic) become
+    a visible box instead of silently disappearing, so the reader knows something was there."""
+    text = str(value)
+    glyphs = _glyphs()
+    return "".join(c if c.isspace() or ord(c) in glyphs or ord(c) < 32 else "\u25a1" for c in text)
 
 
 def _setup_fonts(pdf: FPDF) -> None:

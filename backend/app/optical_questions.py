@@ -61,7 +61,7 @@ QUESTIONS: dict[str, OpticalQuestion] = {
             0.60,
             "above",
             "Dense vegetation",
-            "Dry-season leaf fall lowers NDVI, so the same forest can look sparse in winter and dense after the monsoon.",
+            "Seasonal leaf fall (winter or the dry season) lowers NDVI, so the same forest can look sparse in one season and dense in the growing season.",
         ),
         OpticalQuestion(
             "leaf_moisture",
