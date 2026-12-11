@@ -3214,6 +3214,12 @@ small.module-note,
 .atlas-legend li { display: flex; align-items: center; gap: 8px; }
 .atlas-legend i { display: inline-block; width: 22px; height: 16px; border-radius: 3px; }
 .atlas-legend i.atlas-dot { width: 16px; height: 16px; border-radius: 50%; background: #2f9e44; border: 2px solid #0b3d1a; }
+.atlas-fine img { display: block; width: 100%; max-width: 760px; height: auto; margin: 12px auto; border-radius: 8px; border: 1px solid #d5dde6; }
+.atlas-fine .atlas-note { color: #334155; }
+.atlas-fine-legend { list-style: none; display: flex; flex-wrap: wrap; gap: 14px; padding: 0; margin: 8px 0; font-size: 16px; }
+.atlas-fine-legend li { display: flex; align-items: center; gap: 6px; }
+.atlas-fine-legend i { display: inline-block; width: 26px; height: 16px; border-radius: 3px; border: 1px solid #cbd5e1; }
+.atlas-fine-legend-title { font-weight: 600; }
 .atlas-level button { font-size: 16px; min-height: 42px; padding: 6px 16px; border: 1px solid var(--border); background: #fff; cursor: pointer; }
 .atlas-level button:first-child { border-radius: 8px 0 0 8px; }
 .atlas-level button:last-child { border-radius: 0 8px 8px 0; }

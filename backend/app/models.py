@@ -302,7 +302,8 @@ class InfrastructureYear(BaseModel):
 
     year: int
     building_count: int
-    building_area_km2: float
+    # None in the free (keyless Overpass) mode: Overpass cannot measure polygon area server-side.
+    building_area_km2: Optional[float] = None
     road_length_km: float
     shop_count: int
     amenity_count: int
@@ -315,6 +316,8 @@ class InfrastructureHistoryResponse(BaseModel):
     provider_url: str = "https://api.ohsome.org/v1"
     retrieved_at: Optional[str] = None
     attribution: str = "© OpenStreetMap contributors"
+    # "ohsome" = full mapping history (needs key); "osm_id_order" = free keyless mode.
+    method: str = "ohsome"
     records: list[InfrastructureYear]
     limitations: list[str]
 

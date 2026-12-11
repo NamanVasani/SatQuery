@@ -1,0 +1,40 @@
+{
+ "Delhi (दिल्ली)": {
+  "years": {
+   "2016": {
+    "true_osm_history": 1572,
+    "free_method": 1317
+   },
+   "2020": {
+    "true_osm_history": 1714,
+    "free_method": 1474
+   },
+   "2024": {
+    "true_osm_history": 1691,
+    "free_method": 1503
+   }
+  },
+  "growth_true_pct": 7.6,
+  "growth_free_pct": 14.1,
+  "mean_abs_count_error_pct": 13.8
+ },
+ "Nairobi": {
+  "years": {
+   "2016": {
+    "true_osm_history": 2059,
+    "free_method": 1546
+   },
+   "2020": {
+    "true_osm_history": 3760,
+    "free_method": 2846
+   },
+   "2024": {
+    "true_osm_history": 5172,
+    "free_method": 4299
+   }
+  },
+  "growth_true_pct": 151.2,
+  "growth_free_pct": 178.1,
+  "mean_abs_count_error_pct": 22.0
+ }
+}

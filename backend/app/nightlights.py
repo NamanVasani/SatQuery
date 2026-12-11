@@ -22,7 +22,8 @@ import logging
 import math
 import os
 import threading
-from datetime import date
+from datetime import date, timedelta
+from functools import lru_cache
 from pathlib import Path
 from typing import Callable, Optional
 
@@ -61,6 +62,20 @@ CAVEATS = [
     "Bright sources that are not economic (gas flares, fires, fishing boats, festivals) can raise the numbers.",
     "LED street lights look dimmer to this sensor than old orange lamps, so a switch to LEDs can look like a small drop.",
 ]
+
+
+FREE_CAVEATS = [
+    "Free mode (no NASA token): each year is the middle value of 6 days of NASA's daily Black Marble picture, "
+    "read back into numbers with NASA's colour table. Values are rounded to bins of 0.1–0.6 nW/cm²/sr, and "
+    "anything brighter than 38.2 is counted as 38.2, so the very brightest city centres can look flatter than they are.",
+    "Free-mode numbers are not checked against NASA's yearly file (that check needs the token). Use them for "
+    "trends and comparisons, not exact values.",
+]
+SOURCE_LABELS = {
+    "nasa": "Real NASA measurements (Black Marble yearly files, with token)",
+    "nasa_free": "Real NASA measurements, free mode (Black Marble daily pictures, no token)",
+    "sample": "Sample data (not real)",
+}
 
 
 class NightLightsError(RuntimeError):
@@ -307,11 +322,110 @@ class SampleSource:
         return np.clip(img * noise, 0, None)
 
 
+# ---------------------------------------------------------------- free, no-token source
+
+GIBS_WMS = "https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi"
+GIBS_LAYER = "VIIRS_SNPP_GapFilled_BRDF_Corrected_DayNightBand_Radiance"
+# Days sampled per period. The layer is NASA Black Marble's daily gap-filled, moonlight- and
+# BRDF-corrected radiance (VNP46A2 family). The yearly value is the per-pixel median of these days.
+YEAR_SAMPLE_DAYS = [(m, 15) for m in (1, 3, 5, 7, 9, 11)]
+MONTH_SAMPLE_DAYS = (5, 15, 25)
+GIBS_TOP_VALUE = 38.2  # brightest colour bin of NASA's picture: anything brighter shows as 38.2
+GIBS_FIRST_DAY = date(2012, 1, 19)
+
+
+@lru_cache(maxsize=1)
+def _grey_lookup() -> np.ndarray:
+    """256-entry table: grey level of NASA's DNB picture -> radiance (middle of its colour bin)."""
+    table = json.loads((Path(__file__).resolve().parent / "gibs_dnb_colormap.json").read_text())["grey_to_range"]
+    greys = np.array([g for g, _, _ in table])
+    mids = np.array([(lo + hi) / 2 for _, lo, hi in table])
+    return np.interp(np.arange(256), greys, mids, left=0.0)
+
+
+def decode_dnb_png(data: bytes) -> np.ndarray:
+    """Radiance (nW/cm²/sr) from one NASA GIBS DNB picture; NaN where NASA has no value."""
+    img = np.asarray(Image.open(io.BytesIO(data)).convert("RGBA"))
+    values = _grey_lookup()[img[..., 0]]
+    values[img[..., 3] == 0] = np.nan
+    return values
+
+
+class GibsSource:
+    """Real NASA measurements without a token: NASA Black Marble daily pictures from NASA GIBS.
+
+    Each picture's grey level is turned back into radiance with NASA's own colour table
+    (bins of 0.1 to 0.6 nW/cm²/sr; values above 38.2 are capped). A year is the per-pixel
+    median of 6 days (15 Jan, Mar, May, Jul, Sep, Nov); a month uses 3 days.
+    """
+
+    kind = "nasa_free"
+
+    def __init__(self, cache_dir: Path, client: httpx.Client | None = None, workers: int = 3):
+        self.cache_dir = cache_dir
+        self.client = client or httpx.Client(timeout=httpx.Timeout(30), headers={"User-Agent": "SatQuery-AI/0.1"})
+        self.workers = workers
+
+    def _day(self, day: date, bbox, width: int, height: int) -> Optional[np.ndarray]:
+        west, south, east, north = bbox
+        params = {
+            "SERVICE": "WMS", "REQUEST": "GetMap", "VERSION": "1.3.0", "LAYERS": GIBS_LAYER,
+            "CRS": "EPSG:4326", "BBOX": f"{south},{west},{north},{east}", "WIDTH": width, "HEIGHT": height,
+            "FORMAT": "image/png", "TIME": day.isoformat(), "TRANSPARENT": "TRUE",
+        }
+        for attempt in range(2):
+            try:
+                response = self.client.get(GIBS_WMS, params=params)
+            except httpx.HTTPError:
+                continue
+            if response.status_code == 200 and response.headers.get("content-type", "").startswith("image/png"):
+                grid = decode_dnb_png(response.content)
+                return grid if np.isfinite(grid).any() else None
+            if response.status_code < 500:
+                return None
+        return None
+
+    def grid(self, product: str, period, bbox) -> Optional[np.ndarray]:
+        year, month = period
+        key = hashlib.sha256(json.dumps(["gibs", product, period, [round(v, 4) for v in bbox]]).encode()).hexdigest()[:24]
+        cached = self.cache_dir / "areas" / f"{key}.npy"
+        if cached.exists():
+            return np.load(cached)
+        if month is None:
+            days = [date(year, m, d) for m, d in YEAR_SAMPLE_DAYS]
+        else:
+            days = [date(year, month, d) for d in MONTH_SAMPLE_DAYS]
+        today = date.today()
+        days = [d for d in days if GIBS_FIRST_DAY <= d < today - timedelta(days=3)]
+        # A yearly value needs most of the year: the current year is not finished yet.
+        if not days or (month is None and len(days) < 4):
+            return None
+        row0, row1, col0, col1 = grid_window(bbox)
+        height, width = row1 - row0, col1 - col0
+        snapped = (col0 / PIXELS_PER_DEGREE - 180, 90 - row1 / PIXELS_PER_DEGREE,
+                   col1 / PIXELS_PER_DEGREE - 180, 90 - row0 / PIXELS_PER_DEGREE)
+        from concurrent.futures import ThreadPoolExecutor
+
+        with ThreadPoolExecutor(self.workers) as pool:
+            grids = [g for g in pool.map(lambda d: self._day(d, snapped, width, height), days) if g is not None]
+        if len(grids) < (3 if month is None else 1):
+            return None
+        stack = np.stack(grids)
+        with np.errstate(all="ignore"):
+            out = np.nanmedian(stack, axis=0) if np.isfinite(stack).any() else stack[0]
+        if year < today.year:  # past periods never change
+            cached.parent.mkdir(parents=True, exist_ok=True)
+            np.save(cached, out)
+        return out
+
+
 def get_source(settings=None):
     settings = settings or get_settings()
     token = settings.nasa_earthdata_token.get_secret_value() if settings.nasa_earthdata_token else ""
-    if settings.nightlights_sample or not token.strip():
+    if settings.nightlights_sample:
         return SampleSource()
+    if not token.strip():
+        return GibsSource(Path(__file__).resolve().parents[1] / "data" / "cache" / "nightlights_free")
     cache = Path(__file__).resolve().parents[1] / "data" / "cache" / "nightlights"
     return BlackMarbleSource(token.strip(), cache, settings.nightlights_cache_gb)
 
@@ -392,24 +506,97 @@ def find_blackouts(series: list[dict], window: int = 3, drop: float = BLACKOUT_D
     return found
 
 
-def radiance_png(grid: np.ndarray, vmax: float | None = None, size: int = 480) -> str:
-    """Night-lights map as a base64 PNG: black (dark) to yellow-white (bright), log scale."""
-    values = np.nan_to_num(grid, nan=0.0)
-    vmax = vmax or max(float(np.nanpercentile(values, 99.5)), 1.0)
-    t = np.clip(np.log1p(values) / math.log1p(vmax), 0, 1)
-    stops = np.array([[5, 8, 25], [40, 30, 110], [200, 70, 60], [250, 180, 40], [255, 250, 220]], float)
-    pos = t * (len(stops) - 1)
+FULL_HD = 1920
+RAMP = np.array([[5, 8, 25], [40, 30, 110], [200, 70, 60], [250, 180, 40], [255, 250, 220]], float)
+LIT_THRESHOLD = 1.0  # nW/cm²/sr: brighter than this counts as "lit" ground
+
+
+def _ramp(t: np.ndarray, stops: np.ndarray) -> np.ndarray:
+    pos = np.clip(t, 0, 1) * (len(stops) - 1)
     lo = np.floor(pos).astype(int).clip(0, len(stops) - 2)
     frac = (pos - lo)[..., None]
-    rgb = stops[lo] * (1 - frac) + stops[lo + 1] * frac
-    rgb[~np.isfinite(grid)] = [70, 70, 70]
+    return stops[lo] * (1 - frac) + stops[lo + 1] * frac
+
+
+def _label(img: Image.Image, text: str) -> Image.Image:
+    """Write a large, clear label (the year) in the top-left corner of a picture."""
+    if not text:
+        return img
+    from PIL import ImageDraw, ImageFont
+
+    draw = ImageDraw.Draw(img)
+    size = max(18, img.width // 20)
+    try:
+        font = ImageFont.truetype(str(Path(__file__).resolve().parent / "fonts" / "DejaVuSans-Bold.ttf"), size)
+    except OSError:
+        font = ImageFont.load_default()
+    pad = size // 2
+    box = draw.textbbox((pad, pad), text, font=font)
+    draw.rectangle((box[0] - pad // 2, box[1] - pad // 2, box[2] + pad // 2, box[3] + pad // 2), fill=(0, 0, 0))
+    draw.text((pad, pad), text, font=font, fill=(255, 255, 255))
+    return img
+
+
+def _to_png(rgb: np.ndarray, size: int, label: str) -> str:
     img = Image.fromarray(rgb.astype("uint8"))
     scale = size / max(img.size)
-    if scale > 1:
-        img = img.resize((round(img.width * scale), round(img.height * scale)), Image.NEAREST)
+    if scale != 1:
+        img = img.resize((max(1, round(img.width * scale)), max(1, round(img.height * scale))), Image.NEAREST)
+    img = _label(img, label)
     buf = io.BytesIO()
     img.save(buf, "PNG", optimize=True)
     return base64.b64encode(buf.getvalue()).decode()
+
+
+def radiance_png(grid: np.ndarray, vmax: float | None = None, size: int = FULL_HD, label: str = "") -> str:
+    """Night-lights map as a base64 PNG (Full HD): black (dark) to yellow-white (bright), log scale."""
+    values = np.nan_to_num(grid, nan=0.0)
+    vmax = vmax or max(float(np.nanpercentile(values, 99.5)), 1.0)
+    rgb = _ramp(np.log1p(values) / math.log1p(vmax), RAMP)
+    rgb[~np.isfinite(grid)] = [70, 70, 70]
+    return _to_png(rgb, size, label)
+
+
+GROWTH_RAMP = np.array([[200, 40, 40], [235, 140, 120], [30, 30, 36], [120, 200, 130], [40, 190, 80]], float)
+
+
+CAPPED_COLOUR = [150, 160, 190]
+
+
+def growth_png(
+    first: np.ndarray, last: np.ndarray, size: int = FULL_HD, label: str = "", cap: float | None = None
+) -> tuple[str, float]:
+    """Where it got brighter (green) or dimmer (red) between two years, as a Full HD PNG.
+
+    With a cap (free mode), squares at the cap in both years are drawn blue-grey: too bright to compare.
+    """
+    diff = np.log1p(np.nan_to_num(last)) - np.log1p(np.nan_to_num(first))
+    scale = max(float(np.nanpercentile(np.abs(diff), 99)), 0.1)
+    rgb = _ramp(diff / scale / 2 + 0.5, GROWTH_RAMP)
+    if cap is not None:
+        rgb[(np.nan_to_num(first) >= cap) & (np.nan_to_num(last) >= cap)] = CAPPED_COLOUR
+    rgb[~(np.isfinite(first) & np.isfinite(last))] = [70, 70, 70]
+    return _to_png(rgb, size, label), round(float(math.expm1(scale)) * 100, 0)
+
+
+def legend(vmax: float) -> list[dict]:
+    """Colour stops of the brightness maps with their values (log scale), for the legend."""
+    out = []
+    for t in (0, 0.25, 0.5, 0.75, 1):
+        value = math.expm1(t * math.log1p(vmax))
+        r, g, b = _ramp(np.array(t), RAMP).astype(int).tolist()
+        out.append({"value": round(value, 1), "color": f"#{r:02x}{g:02x}{b:02x}"})
+    return out
+
+
+def lit_area_km2(grid: np.ndarray, bbox) -> float | None:
+    """Ground area brighter than LIT_THRESHOLD, in km²."""
+    valid = np.isfinite(grid)
+    if not valid.any():
+        return None
+    lat = (bbox[1] + bbox[3]) / 2
+    pixel_km2 = (111.32 / PIXELS_PER_DEGREE) ** 2 * math.cos(math.radians(lat))
+    return round(float((np.nan_to_num(grid) > LIT_THRESHOLD).sum() * pixel_km2), 1)
 
 
 def summary_text(
@@ -453,6 +640,16 @@ def summary_text(
     return " ".join(parts)
 
 
+def _lit_sentence(growth: dict) -> str:
+    a, b = growth.get("lit_km2_from"), growth.get("lit_km2_to")
+    if a is None or b is None or growth["from"] == growth["to"]:
+        return ""
+    return (
+        f" Lit ground (brighter than {LIT_THRESHOLD:g} {UNIT}) went from {a:,.0f} km² in {growth['from']} "
+        f"to {b:,.0f} km² in {growth['to']}."
+    )
+
+
 def analyse(
     bbox,
     start_year: int,
@@ -471,7 +668,7 @@ def analyse(
             missing.append(str(year))
             continue
         grids[year] = grid
-        series.append({"period": str(year), **stats(grid)})
+        series.append({"period": str(year), **stats(grid), "lit_km2": lit_area_km2(grid, bbox)})
     if not grids:
         raise NightLightsError(
             "NASA has no yearly night-light file for these years yet. Pick earlier years (the newest year "
@@ -496,8 +693,27 @@ def analyse(
     ranked = sorted(parts, key=lambda p: p["mean"], reverse=True)
     brightest, darkest = ranked[:3], ranked[::-1][:3]
     blackouts = find_blackouts(monthly) + find_blackouts(series, window=2)
-    vmax = max(float(np.nanpercentile(np.nan_to_num(g), 99.5)) for g in (first_grid, last_grid))
+    vmax = max(max(float(np.nanpercentile(np.nan_to_num(g), 99.5)) for g in (first_grid, last_grid)), 1.0)
     sample = getattr(source, "kind", "") == "sample"
+    free = getattr(source, "kind", "") == "nasa_free"
+    first_label, last_label = str(years[0]), str(years[-1])
+    growth_map, growth_scale = growth_png(
+        first_grid, last_grid, label=f"{first_label} → {last_label}", cap=GIBS_TOP_VALUE if free else None
+    )
+    lit_first, lit_last = series[0].get("lit_km2"), series[-1].get("lit_km2")
+    growth = {
+        "from": first_label,
+        "to": last_label,
+        "brightness_change_pct": change,
+        "lit_km2_from": lit_first,
+        "lit_km2_to": lit_last,
+        "lit_area_change_pct": pct_change(lit_first, lit_last),
+        "newly_lit_km2": lit_area_km2(
+            np.where((np.nan_to_num(first_grid) <= LIT_THRESHOLD) & np.isfinite(first_grid), last_grid, np.nan), bbox
+        ),
+        "colour_scale_pct": growth_scale,
+    }
+    capped = float(np.mean(np.nan_to_num(last_grid) >= GIBS_TOP_VALUE)) if free else 0.0
     return {
         "source": source.kind,
         "sample": sample,
@@ -514,13 +730,24 @@ def analyse(
         "darkest": darkest,
         "blackouts": blackouts,
         "maps": {
-            "first": {"period": str(years[0]), "png": radiance_png(first_grid, vmax)},
-            "last": {"period": str(years[-1]), "png": radiance_png(last_grid, vmax)},
+            "first": {"period": first_label, "png": radiance_png(first_grid, vmax, label=first_label)},
+            "last": {"period": last_label, "png": radiance_png(last_grid, vmax, label=last_label)},
+            "growth": {"period": f"{first_label} → {last_label}", "png": growth_map},
         },
-        "summary": summary_text(place, series, change, brightest, darkest, blackouts, sample),
-        "caveats": CAVEATS,
+        "legend": legend(vmax),
+        "growth": growth,
+        "lit_threshold": LIT_THRESHOLD,
+        "capped_share": round(capped, 3),
+        "source_label": SOURCE_LABELS.get(getattr(source, "kind", ""), ""),
+        "summary": summary_text(place, series, change, brightest, darkest, blackouts, sample) + _lit_sentence(growth),
+        "caveats": CAVEATS + (FREE_CAVEATS if free else []),
         "free_map": FREE_MAP,
-        "credit": "Night lights: NASA Black Marble (VNP46), LAADS DAAC, NASA Earth Science Data (free and open).",
+        "credit": (
+            "Night lights: NASA Black Marble daily gap-filled radiance (VNP46A2 family) via NASA GIBS, "
+            "free and open, no key."
+            if free
+            else "Night lights: NASA Black Marble (VNP46), LAADS DAAC, NASA Earth Science Data (free and open)."
+        ),
     }
 
 
@@ -591,7 +818,8 @@ async def nightlights_status():
     )
     return {
         "token_configured": has_token,
-        "sample": settings.nightlights_sample or not has_token,
+        "sample": settings.nightlights_sample,
+        "mode": "sample" if settings.nightlights_sample else ("nasa" if has_token else "nasa_free"),
         "first_year": FIRST_YEAR,
         "latest_year": latest_year(),
         "free_map": FREE_MAP,

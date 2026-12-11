@@ -145,7 +145,7 @@ type InfrastructureHistory = {
   records: Array<{
     year: number;
     building_count: number;
-    building_area_km2: number;
+    building_area_km2: number | null;
     road_length_km: number;
     shop_count: number;
     amenity_count: number;
@@ -953,7 +953,8 @@ function useWorkspaceState() {
           year_from: Number(before),
           year_to: Number(after),
         }),
-        signal: AbortSignal.any([historyController.signal, AbortSignal.timeout(15_000)]),
+        // The free (keyless) OpenStreetMap history route takes 20-60 s on the public Overpass server.
+        signal: AbortSignal.any([historyController.signal, AbortSignal.timeout(90_000)]),
       })
         .then(async (historyResponse) => {
           if (!historyResponse.ok) throw new Error(apiError(await historyResponse.json(), "Mapping history is unavailable for this area or period."));

@@ -24,6 +24,18 @@ type Result = {
   counts: { states_grown: number; states_suitable: number; districts_grown: number; districts_suitable: number };
   sources: Record<string, Source>;
   caveats: string[];
+  fine?: FineMap | null;
+};
+type FineMap = {
+  png: string;
+  width: number;
+  height: number;
+  cell_km: number;
+  unit: string;
+  legend: { value: number; color: string }[];
+  squares_with_crop: number;
+  approx_area_km2_with_crop: number;
+  source: string;
 };
 type Shape = { id: number; g: Geometry };
 
@@ -204,6 +216,33 @@ export default function CropAtlas() {
               cropLabel={result.crop.label}
             />
           </section>
+
+          {result.fine && (
+            <section className="module-card atlas-fine">
+              <h2>Detailed map: {result.crop.label} on {result.fine.cell_km} km squares</h2>
+              <p className="atlas-note">
+                Each small square is about {result.fine.cell_km} × {result.fine.cell_km} km, much finer than a district.
+                Darker green = more of the ground is this crop. Blank = little or none.
+              </p>
+              {/* eslint-disable-next-line @next/next/no-img-element -- data-URI picture made by the API */}
+              <img
+                src={`data:image/png;base64,${result.fine.png}`}
+                width={result.fine.width}
+                height={result.fine.height}
+                alt={`Detailed map of where ${result.crop.label} is grown in India`}
+              />
+              <ul className="atlas-fine-legend" aria-label={`Legend: ${result.fine.unit}`}>
+                <li className="atlas-fine-legend-title">Hectares of {result.crop.label.toLowerCase()} per km² of ground:</li>
+                {result.fine.legend.map((stop, i) => (
+                  <li key={stop.value}>
+                    <i style={{ background: stop.color }} aria-hidden="true" />
+                    {i === result.fine!.legend.length - 1 ? `${stop.value}+` : stop.value}
+                  </li>
+                ))}
+              </ul>
+              <p className="atlas-note">Source: {result.fine.source}</p>
+            </section>
+          )}
 
           <div className="atlas-tables">
             <section className="module-card">

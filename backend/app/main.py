@@ -111,6 +111,8 @@ app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1
 app.add_middleware(UploadBodyLimit, max_bytes=MAX_UPLOAD_BYTES + 1024 * 1024)
 request_times: dict[tuple[str, str], deque[float]] = defaultdict(deque)
 landcover_jobs = asyncio.Semaphore(1)
+# Same scene + same box = same answer: repeat land-cover requests return instantly.
+landcover_results: dict = {}
 SECURITY_HEADERS = {
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
@@ -1483,15 +1485,23 @@ async def analyze_landcover(request: ImageRequest, client: CDSEClient = Depends(
     rgb_request = ImageRequest(
         **{**request.model_dump(), "width": 1920, "height": 1920, "render": "true_color"}
     )
+    cache_key = (scene.id, tuple(round(v, 6) for v in rgb_request.bbox))
+    hit = landcover_results.get(cache_key)
+    if hit is not None:
+        return hit
     data, provenance = await client.multispectral_data(rgb_request, scene)
     async with landcover_jobs:
-        result = await run_in_threadpool(analyze_multispectral, data)
+        result = await run_in_threadpool(analyze_multispectral, data, tuple(rgb_request.bbox))
     provenance = provenance.model_copy(
         update={
             "description": "Contributing sources of six-band reflectance and clear-pixel mask. Input source_sha256 matches this provenance; preview and predicted mask have separate hashes."
         }
     )
-    return LandcoverAnalysisResponse(**result, scene=scene, provenance=provenance)
+    response = LandcoverAnalysisResponse(**result, scene=scene, provenance=provenance)
+    if len(landcover_results) >= 16:  # each result holds two Full HD PNGs: keep only a few
+        landcover_results.pop(next(iter(landcover_results)))
+    landcover_results[cache_key] = response
+    return response
 
 
 # ---------------------------------------------------------------- crop type (own model)

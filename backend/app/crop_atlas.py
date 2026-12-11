@@ -10,6 +10,8 @@ import json
 from functools import lru_cache
 from pathlib import Path
 
+import numpy as np
+
 DATA_DIR = Path(__file__).resolve().parent / "crop_atlas_data"
 
 SOURCES = {
@@ -62,6 +64,109 @@ MIN_SUITABLE_LAND_KM2 = 300  # skip tiny city territories (e.g. Chandigarh) in t
 
 class AtlasError(ValueError):
     pass
+
+
+# ---------------------------------------------------------------- fine (5.5 km) India picture
+
+FINE_SOURCE = (
+    "CROPGRIDS v1.08 harvested area on its native 0.05° grid (about 5.5 km squares), about 2020 "
+    "(Tang et al., Scientific Data 2024, CC BY 4.0). State lines: geoBoundaries / DataMeet."
+)
+# Legend stops: hectares of the crop per km² of ground (100 = every hectare is this crop).
+FINE_STOPS = [
+    (0.1, (255, 247, 188)),
+    (1, (254, 217, 118)),
+    (5, (161, 217, 155)),
+    (15, (65, 171, 93)),
+    (30, (0, 109, 44)),
+    (60, (0, 60, 30)),
+]
+FULL_HD = 1920
+
+
+@lru_cache(maxsize=1)
+def _fine():
+    path = DATA_DIR / "india_fine.npz"
+    if not path.exists():
+        return None
+    data = np.load(path)
+    return {"keys": set(data["keys"].tolist()), "window": tuple(float(v) for v in data["window"]), "data": data}
+
+
+@lru_cache(maxsize=1)
+def _india_mask(h: int, w: int, window: tuple) -> np.ndarray:
+    """True for 0.05° squares inside India's state shapes (CROPGRIDS also covers the neighbours)."""
+    from PIL import Image, ImageDraw
+
+    west, south, east, north = window
+    img = Image.new("L", (w, h), 0)
+    draw = ImageDraw.Draw(img)
+    for shape in json.loads(geometry("IND", "adm1")):
+        g = shape["g"]
+        for poly in g["coordinates"] if g["type"] == "MultiPolygon" else [g["coordinates"]]:
+            ring = [((x - west) / (east - west) * w, (north - y) / (north - south) * h) for x, y in poly[0]]
+            if len(ring) >= 3:
+                draw.polygon(ring, fill=1, outline=1)
+    return np.asarray(img, bool)
+
+
+def _fine_rgba(density: np.ndarray) -> np.ndarray:
+    values = np.array([v for v, _ in FINE_STOPS])
+    colours = np.array([c for _, c in FINE_STOPS], float)
+    t = np.interp(np.log10(np.maximum(density, 1e-6)), np.log10(values), np.arange(len(values)))
+    lo = np.floor(t).astype(int).clip(0, len(values) - 2)
+    frac = (t - lo)[..., None]
+    rgb = colours[lo] * (1 - frac) + colours[lo + 1] * frac
+    alpha = np.where(density >= FINE_STOPS[0][0], 235, 0)
+    return np.dstack([rgb, alpha]).astype("uint8")
+
+
+def fine_map(crop: str) -> dict | None:
+    """Full HD picture of where the crop is grown in India, on 5.5 km squares, with legend and bounds."""
+    import base64
+    import io
+
+    from PIL import Image, ImageDraw
+
+    fine = _fine()
+    if fine is None or crop not in fine["keys"]:
+        return None
+    density = fine["data"][crop].astype("float32") / 10
+    west, south, east, north = fine["window"]
+    h, w = density.shape
+    density = np.where(_india_mask(h, w, fine["window"]), density, 0)
+    scale = FULL_HD / max(h, w)
+    size = (round(w * scale), round(h * scale))
+    base = Image.new("RGBA", size, (246, 248, 250, 255))
+    layer = Image.fromarray(_fine_rgba(density), "RGBA").resize(size, Image.NEAREST)
+    base.alpha_composite(layer)
+    draw = ImageDraw.Draw(base)
+
+    def px(lon, lat):
+        return ((lon - west) / (east - west) * size[0], (north - lat) / (north - south) * size[1])
+
+    for shape in json.loads(geometry("IND", "adm1")):
+        g = shape["g"]
+        polys = g["coordinates"] if g["type"] == "MultiPolygon" else [g["coordinates"]]
+        for poly in polys:
+            for ring in poly:
+                draw.line([px(x, y) for x, y in ring], fill=(70, 80, 95, 255), width=2)
+    buf = io.BytesIO()
+    base.convert("RGB").save(buf, "PNG", optimize=True)
+    grown_cells = int((density >= 1).sum())
+    cell_km2 = 5.5 * 5.5
+    return {
+        "png": base64.b64encode(buf.getvalue()).decode(),
+        "width": size[0],
+        "height": size[1],
+        "bounds": [west, south, east, north],
+        "cell_km": 5.5,
+        "unit": "hectares of this crop per km² of ground",
+        "legend": [{"value": v, "color": "#%02x%02x%02x" % c} for v, c in FINE_STOPS],
+        "squares_with_crop": grown_cells,
+        "approx_area_km2_with_crop": round(grown_cells * cell_km2),
+        "source": FINE_SOURCE,
+    }
 
 
 @lru_cache(maxsize=1)
@@ -191,6 +296,8 @@ def analyse(crop: str, iso3: str) -> dict:
             "districts_grown": sum(r["status"] == "grown" for r in districts),
             "districts_suitable": sum(r["status"] == "suitable" for r in districts),
         },
-        "sources": SOURCES,
+        "sources": {**SOURCES, **({"fine_map": {"name": FINE_SOURCE, "year": "about 2020", "licence": "CC BY 4.0",
+                                                   "url": SOURCES["grown_now"]["url"]}} if iso3 == "IND" else {})},
         "caveats": CAVEATS,
+        "fine": fine_map(crop) if iso3 == "IND" else None,
     }
