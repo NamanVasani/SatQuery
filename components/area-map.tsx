@@ -73,7 +73,7 @@ export default function AreaMap() {
   return (
     <div className="box-picker area-map">
       {!countryCode ? (
-        <p className="box-step-hint">Step 1: choose the country above. The map then shows only that country.</p>
+        <p className="box-step-hint">Step 1: type a country (or any city or place) in the search box above. The map then shows only that country.</p>
       ) : (
         <p className="box-step-hint">Click inside {countryName || "the country"} to put a {SIZES.find((s) => s.metres === size)?.label} box there, or draw your own.</p>
       )}

@@ -29,3 +29,5 @@
   .planet-table th, .planet-table td { padding: 6px 4px; }
 }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+/* Icon and label on one line in the Ask the Earth button. */
+.planet-page .run-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }

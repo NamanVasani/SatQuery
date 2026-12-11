@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import BoxPicker from "@/components/box-picker";
 import type { FieldBox } from "@/components/field-map";
 import { API_URL, apiError, apiFetch } from "@/lib/api";
+import { farmTrend } from "@/lib/result-summary";
 import "@/app/farm-flood.css";
 
 type Point = {
@@ -158,6 +159,33 @@ function SeasonChart({ timeline }: { timeline: Point[] }) {
   );
 }
 
+/** 0-100 score on a coloured bar, with the trend from the first to the latest clear month. */
+function ScoreMeter({ score, label, date, timeline }: { score: number; label: string; date: string; timeline: Point[] }) {
+  const trend = farmTrend(timeline);
+  const arrow = trend?.direction === "improving" ? "▲" : trend?.direction === "declining" ? "▼" : "▶";
+  return (
+    <div className={`score-meter score-${label.toLowerCase()}`}>
+      <div className="score-meter-head">
+        <div>
+          <span>Crop health score</span>
+          <strong>{score}<small>/100</small></strong>
+          <em>{label} · latest clear picture {date}</em>
+        </div>
+        {trend && (
+          <p className={`score-trend trend-${trend.direction}`}>
+            <b>{arrow} {trend.direction === "steady" ? "Steady" : trend.direction === "improving" ? "Improving" : "Declining"}</b>
+            <span>{trend.delta > 0 ? "+" : ""}{trend.delta} points since {monthName(trend.fromMonth)}</span>
+          </p>
+        )}
+      </div>
+      <div className="score-bar" aria-hidden="true">
+        <i style={{ left: `${Math.min(100, Math.max(0, score))}%` }} />
+      </div>
+      <div className="score-bar-scale" aria-hidden="true"><span>Low (below 45)</span><span>Fair</span><span>Good (70+)</span></div>
+    </div>
+  );
+}
+
 export default function FarmHealth() {
   const [box, setBox] = useState<FieldBox | null>(null);
   const [months, setMonths] = useState(6);
@@ -257,11 +285,12 @@ export default function FarmHealth() {
             <p className="module-note">Mark your field and press “Check crop health”. The result appears here.</p>
           ) : (
             <>
+              <ScoreMeter score={result.score} label={result.score_label} date={result.latest_date} timeline={result.timeline} />
               <div className="stat-row">
-                <div className={`stat-tile score-${result.score_label.toLowerCase()}`}>
-                  <span>Health score</span>
-                  <strong>{result.score}</strong>
-                  <small>{result.score_label} · {result.latest_date}</small>
+                <div className="stat-tile">
+                  <span>Healthy</span>
+                  <strong>{pct(result.patch_shares.healthy)}</strong>
+                  <small>of the field</small>
                 </div>
                 <div className="stat-tile">
                   <span>Weak patches</span>

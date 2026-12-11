@@ -72,12 +72,19 @@ def _date(value: str) -> str:
         return _text(value or "")
 
 
+TINT = (239, 245, 255)
+
+
 class _Report(FPDF):
     def footer(self):
         self.set_y(-12)
+        self.set_draw_color(216, 227, 240)
+        self.set_line_width(0.2)
+        self.line(self.l_margin, self.get_y() - 1, self.l_margin + self.epw, self.get_y() - 1)
         self.set_font(FONT, size=8)
         self.set_text_color(*MUTED)
-        self.cell(0, 6, f"SatQuery AI report - page {self.page_no()}", align="C")
+        self.cell(self.epw / 2, 6, "SatQuery AI · satellite analysis report")
+        self.cell(self.epw / 2, 6, f"Page {self.page_no()} of {{nb}}", align="R")
 
 
 def _heading(pdf: FPDF, text: str) -> None:
@@ -97,10 +104,17 @@ def _field(pdf: FPDF, label: str, value: str) -> None:
     pdf.multi_cell(0, 6, _text(value), new_x="LMARGIN", new_y="NEXT")
 
 
+def image_caption(name: str, size: tuple[int, int]) -> str:
+    """Caption under a PDF picture: its name and real pixel size (e.g. Full HD 1920 × 1920 px)."""
+    w, h = size
+    quality = "Full HD, " if max(w, h) >= 1920 else ""
+    return f"{name} · {quality}{w} × {h} px"
+
+
 def _images(pdf: FPDF, images: list[tuple[str, str, bytes]]) -> None:
-    width = (pdf.epw - 6) / 2
     for i in range(0, len(images), 2):
         row = images[i : i + 2]
+        width = (pdf.epw - 6) / 2 if len(row) == 2 else min(pdf.epw, 130)
         sizes = []
         for _, _, data in row:
             with Image.open(io.BytesIO(data)) as picture:
@@ -109,13 +123,17 @@ def _images(pdf: FPDF, images: list[tuple[str, str, bytes]]) -> None:
         if pdf.get_y() + height + 10 > pdf.h - pdf.b_margin:
             pdf.add_page()
         top = pdf.get_y()
+        offset = (pdf.epw - width) / 2 if len(row) == 1 else 0
         for j, ((name, _, data), (w, h)) in enumerate(zip(row, sizes)):
-            x = pdf.l_margin + j * (width + 6)
+            x = pdf.l_margin + offset + j * (width + 6)
             pdf.image(io.BytesIO(data), x=x, y=top, w=width, h=width * h / w)
+            pdf.set_draw_color(203, 213, 225)
+            pdf.set_line_width(0.2)
+            pdf.rect(x, top, width, width * h / w)
             pdf.set_xy(x, top + height + 1)
             pdf.set_font(FONT, size=8)
             pdf.set_text_color(*MUTED)
-            pdf.cell(width, 4, _text(name), align="C")
+            pdf.cell(width, 4, _text(image_caption(name, (w, h))), align="C")
         pdf.set_text_color(*INK)
         pdf.set_y(top + height + 8)
 
@@ -166,21 +184,33 @@ def render_pdf(report: dict, images: list[tuple[str, str, bytes]]) -> bytes:
     pdf.set_auto_page_break(auto=True, margin=16)
     pdf.set_title(_text(f"SatQuery report - {report.get('module', '')}"))
     pdf.set_author("SatQuery AI")
+    pdf.alias_nb_pages()
     pdf.add_page()
+    # Title band.
+    pdf.set_fill_color(*BLUE)
+    pdf.rect(0, 0, pdf.w, 30, style="F")
+    pdf.set_xy(pdf.l_margin, 8)
+    pdf.set_text_color(255, 255, 255)
     pdf.set_font(FONT, "B", 18)
+    pdf.cell(0, 9, "SatQuery AI – Analysis report", new_x="LMARGIN", new_y="NEXT")
+    pdf.set_font(FONT, size=10)
+    pdf.cell(0, 6, _text(report.get("module", "")), new_x="LMARGIN", new_y="NEXT")
     pdf.set_text_color(*INK)
-    pdf.cell(0, 10, "SatQuery AI – Analysis report", new_x="LMARGIN", new_y="NEXT")
-    pdf.set_draw_color(*BLUE)
-    pdf.set_line_width(0.6)
-    pdf.line(pdf.l_margin, pdf.get_y(), pdf.l_margin + pdf.epw, pdf.get_y())
-    pdf.ln(3)
+    pdf.set_y(36)
     _field(pdf, "Module", report.get("module", ""))
     _field(pdf, "Question", report.get("question", ""))
     _field(pdf, "Date", _date(report.get("created_at", "")))
     _field(pdf, "Area", report.get("area", ""))
     _heading(pdf, "Answer")
     pdf.set_font(FONT, size=11)
-    pdf.multi_cell(0, 6, _text(report.get("answer", "")), new_x="LMARGIN", new_y="NEXT")
+    pdf.set_fill_color(*TINT)
+    pdf.set_draw_color(*BLUE)
+    top = pdf.get_y()
+    pdf.set_x(pdf.l_margin + 3)
+    pdf.multi_cell(pdf.epw - 3, 6.5, _text(report.get("answer", "")), fill=True, align="L", padding=(2.5, 3, 2.5, 3), new_x="LMARGIN", new_y="NEXT")
+    pdf.set_line_width(1.2)
+    pdf.line(pdf.l_margin + 0.6, top, pdf.l_margin + 0.6, pdf.get_y())
+    pdf.ln(2)
     for line in report.get("details", []):
         pdf.set_font(FONT, size=9)
         pdf.set_text_color(*MUTED)

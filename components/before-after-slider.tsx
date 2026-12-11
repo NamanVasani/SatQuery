@@ -1,5 +1,5 @@
 'use client';
-import { useRef, useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { Maximize2 } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 
@@ -9,6 +9,7 @@ type Props = {
   beforeDate: string;
   afterDate: string;
 };
+type Highlight = { beforeSrc: string; afterSrc: string; label: string };
 
 export function clampPercent(value: number) {
   return Math.min(100, Math.max(0, Math.round(value * 10) / 10));
@@ -75,17 +76,29 @@ function Comparison({ beforeSrc, afterSrc, beforeDate, afterDate, large = false 
   );
 }
 
-export default function BeforeAfterSlider(props: Props) {
+/** `highlight`: optional coloured pictures of the same box (e.g. vegetation highlight), switchable in the slider. */
+export default function BeforeAfterSlider({ highlight, legend, ...base }: Props & { highlight?: Highlight; legend?: ReactNode }) {
   const [open, setOpen] = useState(false);
+  const [layer, setLayer] = useState<'natural' | 'highlight'>('natural');
+  const props: Props = layer === 'highlight' && highlight ? { ...base, beforeSrc: highlight.beforeSrc, afterSrc: highlight.afterSrc } : base;
+  const toggle = highlight ? (
+    <fieldset className="before-after-layers">
+      <legend className="sr-only">Picture type</legend>
+      <button type="button" aria-pressed={layer === 'natural'} onClick={() => setLayer('natural')}>Natural colour</button>
+      <button type="button" aria-pressed={layer === 'highlight'} onClick={() => setLayer('highlight')}>{highlight.label}</button>
+    </fieldset>
+  ) : null;
   return (
     <section className="before-after-card" aria-label="Before and after comparison">
       <div className="before-after-head">
         <h3>Before ↔ After</h3>
+        {toggle}
         <button type="button" onClick={() => setOpen(true)}>
           <Maximize2 size={16} aria-hidden="true" /> Full screen
         </button>
       </div>
       <Comparison {...props} />
+      {layer === 'highlight' && legend}
       <p className="module-note">Drag the divider, or focus it and use the arrow keys (Shift for bigger steps).</p>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="image-lightbox before-after-dialog">
@@ -93,7 +106,9 @@ export default function BeforeAfterSlider(props: Props) {
             Before ({props.beforeDate}) ↔ After ({props.afterDate})
           </DialogTitle>
           <DialogDescription>Drag the divider or use the arrow keys to compare the two images.</DialogDescription>
+          {toggle}
           {open && <Comparison {...props} large />}
+          {layer === 'highlight' && legend}
         </DialogContent>
       </Dialog>
     </section>

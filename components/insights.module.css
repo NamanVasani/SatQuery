@@ -37,3 +37,27 @@
 .score span { font-size: 20px; }
 .details summary { cursor: pointer; font-size: 16px; font-weight: 600; margin-top: 10px; }
 @media (max-width: 640px) { .card { padding: 14px; } .score b { font-size: 44px; } }
+/* City report card (additive). */
+.reportHero { display: flex; gap: 28px; align-items: center; flex-wrap: wrap; background: linear-gradient(135deg, #f7faff, #eef4ff); }
+.heroText { flex: 1 1 320px; }
+.heroText h2 { font-size: 30px; margin: 0; }
+.kicker { margin: 0; font-size: 16px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--primary); }
+.heroYears { font-size: 18px; margin: 2px 0 10px; color: #4b5f78; }
+.scoreRing { --c: #2563eb; width: 168px; height: 168px; flex: none; border-radius: 50%; display: grid; place-content: center; text-align: center;
+  background: radial-gradient(closest-side, #fff 78%, transparent 79%), conic-gradient(var(--c) calc(var(--score) * 1%), #dde5f0 0); }
+.scoreRing b { font-size: 52px; line-height: 1; color: #0f2440; }
+.scoreRing span { font-size: 16px; color: #4b5f78; }
+.scoreRing.tone_good { --c: #16a34a; }
+.scoreRing.tone_fair { --c: #f59e0b; }
+.scoreRing.tone_low { --c: #dc2626; }
+.metricGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+.metricCard { display: grid; gap: 4px; padding: 14px 16px; border: 1px solid var(--border); border-left: 5px solid #94a3b8; border-radius: 10px; background: #fff; }
+.metricCard span, .metricCard small { font-size: 16px; color: #4b5f78; }
+.metricLabel { font-weight: 700; color: #0f2440 !important; }
+.metricDelta { font-size: 28px; color: #0f2440; }
+.metricCard.tone_good { border-left-color: #16a34a; }
+.metricCard.tone_good .metricDelta { color: #15803d; }
+.metricCard.tone_bad { border-left-color: #dc2626; }
+.metricCard.tone_bad .metricDelta { color: #b91c1c; }
+.metricCard.tone_neutral { border-left-color: #2563eb; }
+@media (max-width: 640px) { .scoreRing { width: 132px; height: 132px; } .scoreRing b { font-size: 40px; } .heroText h2 { font-size: 24px; } }

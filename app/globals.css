@@ -3258,3 +3258,65 @@ small.module-note,
 .expiry-input-empty { color: transparent; }
 .expiry-input-empty:focus { color: inherit; }
 .field-help { display: block; font-size: 16px; color: #4f6582; font-weight: 400; margin-top: 4px; }
+
+/* ---- UI modules BEST pass (additive) ---- */
+/* Page kickers: one readable size on every page (was 13px on some pages, 16px mono on others). */
+.page-heading > p { font: 700 16px var(--font-geist-sans, inherit); letter-spacing: 0.08em; }
+/* Charts: readable titles, values and chips. */
+.chart-section-header h3 { font-size: 18px; }
+.chart-section-header span, .chart-card-title, .metric-chip, .kpi-card-label { font-size: 16px; }
+.kpi-card-value { font-size: 22px; }
+.recharts-legend-item-text, .recharts-tooltip-wrapper { font-size: 15px; }
+/* Result at a glance (Optical, Change). */
+.result-glance { display: grid; gap: 12px; padding: 18px 20px; margin: 14px 0; border: 1px solid #cfe0f7; border-radius: 14px; background: linear-gradient(135deg, #f7faff, #eef5ff); }
+.glance-figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+.glance-figure { display: grid; gap: 2px; padding: 12px 14px; border-radius: 10px; background: #fff; border: 1px solid #dbe6f5; }
+.glance-figure strong { font-size: 28px; line-height: 1.15; color: #0f2440; font-variant-numeric: tabular-nums; }
+.glance-figure.primary strong { font-size: 40px; color: #1d4ed8; }
+.glance-figure.gain strong { color: #15803d; }
+.glance-figure.loss strong { color: #b91c1c; }
+.glance-figure span { font-size: 16px; color: #4f6582; line-height: 1.4; }
+.glance-meter { height: 12px; border-radius: 999px; background: #dde5f0; overflow: hidden; }
+.glance-meter i { display: block; height: 100%; border-radius: 999px; }
+.glance-meaning { margin: 0; font-size: 17px; line-height: 1.5; color: #1e3a5f; }
+/* Before/after picture type switch. */
+.before-after-head { flex-wrap: wrap; }
+.before-after-layers { display: inline-flex; border: 1px solid #c9d8ee; border-radius: 10px; overflow: hidden; margin-left: auto; }
+.before-after-head .before-after-layers button, .before-after-layers button { border: 0; border-radius: 0; background: #fff; color: #203c5e; font-size: 16px; padding: 8px 14px; min-height: 40px; cursor: pointer; }
+.before-after-layers button[aria-pressed="true"] { background: #246bfe; color: #fff; }
+.before-after-dialog .before-after-layers { margin: 0 0 10px; }
+/* My places: alerts list. */
+.watched-checked { margin: 2px 0 6px; font-size: 16px; color: #61758f; }
+.watch-alerts { margin-top: 22px; }
+.watch-alerts-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.watch-alerts-head h2 { display: flex; align-items: center; gap: 8px; }
+.watch-alerts-head button { font-size: 16px; padding: 8px 14px; border: 1px solid #c9d8ee; border-radius: 8px; background: #fff; color: #1d4ed8; cursor: pointer; }
+.watch-unread { font-size: 15px; font-weight: 700; padding: 2px 10px; border-radius: 999px; background: #246bfe; color: #fff; }
+.watch-alert-list { list-style: none; padding: 0; margin: 10px 0 0; display: grid; gap: 10px; }
+.watch-alert { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: start; padding: 14px 16px; border: 1px solid #dbe6f5; border-radius: 12px; background: #fff; }
+.watch-alert.unread { border-left: 5px solid #246bfe; background: #f7faff; }
+.watch-alert.alert-rise > svg { color: #15803d; }
+.watch-alert.alert-drop > svg { color: #b91c1c; }
+.watch-alert > svg { color: #1d4ed8; margin-top: 2px; }
+.watch-alert div { display: grid; gap: 2px; }
+.watch-alert b { font-size: 17px; }
+.watch-alert span, .watch-alert p, .watch-alert small { font-size: 16px; color: #4f6582; margin: 0; }
+.watch-alert button { font-size: 16px; padding: 8px 12px; border: 1px solid #c9d8ee; border-radius: 8px; background: #fff; color: #1d4ed8; cursor: pointer; white-space: nowrap; }
+@media (max-width: 640px) {
+  .watch-alert { grid-template-columns: auto 1fr; }
+  .watch-alert button { grid-column: 1 / -1; }
+  .glance-figure.primary strong { font-size: 34px; }
+}
+.module-page .run-button { font-size: 16px; }
+/* Result header and picture captions: readable, plain font. */
+.module-page .result-status, .module-page .result-status b { font: 700 16px var(--font-geist-sans, inherit); letter-spacing: 0.02em; }
+.module-page .comparison-images .image-caption, .module-page .image-caption { font-size: 15px; }
+.result-legend-row { grid-column: 1 / -1; }
+.highlight-legend { font-size: 16px; color: #33475f; gap: 6px; margin-top: 10px; }
+.highlight-legend i { width: 28px; height: 14px; border-radius: 4px; flex: none; }
+/* Dialogs: the theme never defined --popover, so every dialog (zoom viewer, full-screen slider) was see-through. */
+[data-slot="dialog-content"] { background: #ffffff; color: #0f2440; }
+[data-slot="dialog-overlay"] { background: rgba(8, 15, 30, 0.62); }
+[data-slot="dialog-content"] [data-slot="dialog-title"] { font-size: 20px; }
+[data-slot="dialog-content"] [data-slot="dialog-description"], .lightbox-controls, .lightbox-controls a, .lightbox-controls button, .lightbox-controls label { font-size: 16px; }
+.before-after-layers { padding: 0; min-width: 0; }
