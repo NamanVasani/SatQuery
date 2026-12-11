@@ -2796,7 +2796,7 @@ button {
 }
 .analysis-workspace.stacked > .analysis-controls {
   display: grid;
-  grid-template-columns: minmax(260px, 340px) minmax(0, 1fr);
+  grid-template-columns: minmax(380px, 1fr) minmax(0, 1fr);
   column-gap: 28px;
   align-items: start;
 }
