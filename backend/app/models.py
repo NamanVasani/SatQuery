@@ -92,7 +92,7 @@ class ImageRequest(SearchParams):
     width: int = Field(default=512)
     height: int = Field(default=512)
     scene_id: Optional[str] = None
-    render: Literal["true_color", "ndvi", "ndwi", "ndbi"] = "true_color"
+    render: Literal["true_color", "ndvi", "ndwi", "ndbi", "ndmi", "mndwi", "bsi"] = "true_color"
     # Pictures only: render at native 10 m resolution (up to 4096 px a side) from the COG archives.
     native: bool = False
 

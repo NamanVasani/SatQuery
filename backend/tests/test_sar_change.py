@@ -149,3 +149,19 @@ def test_two_date_api_compares_start_and_end_windows():
         assert short.status_code == 422 and "at least 24 days" in short.json()["detail"]
     finally:
         app.dependency_overrides.pop(service, None)
+
+
+def test_coastline_and_piers_are_not_counted_as_ships():
+    """Deep QA P09: Mumbai harbour counted 205 'ships' because shoreline/pier pixels passed the test."""
+    big = 160
+    sea = np.full((big, big), -18.0)
+    sea[:, :70] = -6.0  # land (city) on the left
+    rng = np.random.default_rng(3)
+    vv = sea + rng.normal(0, 1.0, sea.shape)
+    for y in range(5, big, 9):  # bright pier/dock pixels sticking out of the shore
+        vv[y : y + 2, 70:73] = 4.0
+    for y, x in ((30, 120), (80, 140), (130, 115)):  # three real boats far offshore
+        vv[y : y + 2, x : x + 3] = 3.0
+    valid = np.ones_like(vv, dtype=bool)
+    _, _, extra = sea_answer("ships", sea_masks(vv, valid), valid, 10.0)
+    assert extra["object_count"] == 3

@@ -48,7 +48,7 @@ from datetime import timedelta
 from .geocode import search_place
 from .scene_reasons import check_dates, no_scene_reason
 from fastapi.exceptions import RequestValidationError
-from . import accounts, demo
+from . import accounts, demo, quota_guard
 from .account_routes import MAX_REPORT_BYTES, router as account_router
 from .monsoon import router as monsoon_router
 from .planet_chat import router as planet_router
@@ -215,7 +215,11 @@ async def local_security(request: Request, call_next):
             return JSONResponse({"detail": "This report is too large to save"}, status_code=413)
     if request.method != "OPTIONS" and request.url.path.startswith("/api/"):
         group = (
-            "auth"
+            # Every page load asks "who am I?": keep it out of the strict sign-in bucket so
+            # browsing quickly never looks like a password-guessing attack.
+            "session"
+            if request.url.path in ("/api/auth/me", "/api/auth/logout")
+            else "auth"
             if request.url.path.startswith("/api/auth/")
             else "reports"
             if request.url.path.startswith(("/api/reports", "/api/admin/"))
@@ -231,6 +235,7 @@ async def local_security(request: Request, call_next):
         )
         limit = {
             "auth": 30,
+            "session": 600,
             "reports": 600,
             "upload": 60,
             "image": 300,
@@ -459,12 +464,18 @@ async def satellite_status(client: CDSEClient = Depends(service)):
         _satellite_status.update(value=value, expires=now + (300 if value["ok"] else 60))
     value = _satellite_status["value"]
     record = await run_in_threadpool(key_store.read_status)
-    if value.get("ok") and key_store.quota_blocked(record):
-        # Sign-in works but Copernicus refused the last processing call for quota.
+    known_block = quota_guard.blocked_until()
+    if value.get("ok") and (key_store.quota_blocked(record) or known_block):
+        # Sign-in works but Copernicus refused the last processing call for quota, or the operator
+        # configured SATELLITE_QUOTA_BLOCKED_UNTIL (sign-in still works while processing is refused).
+        reset = (
+            known_block.strftime("%d %B %Y").lstrip("0") if known_block else cdse_messages.quota_reset_date()
+        )
         value = {
             "ok": False,
             "state": "quota",
-            "message": cdse_messages.QUOTA_USED.format(reset=cdse_messages.quota_reset_date()),
+            "message": cdse_messages.QUOTA_USED.format(reset=reset),
+            "quota_blocked_until": known_block.isoformat() if known_block else None,
         }
     value = await run_in_threadpool(_with_backup, value)
     return await run_in_threadpool(_key_details, value)
@@ -485,10 +496,13 @@ def _with_backup(value: dict) -> dict:
     label = providers.PROVIDER_LABELS[settings["force"] or backups[0]]
     reason = value.get("message", "")
     if value.get("state") == "quota":
-        reason = (
-            "The free Copernicus processing allowance is used up; it renews on "
-            f"{cdse_messages.quota_reset_date()}."
+        until = value.get("quota_blocked_until")
+        renews = (
+            date.fromisoformat(until).strftime("%d %B %Y").lstrip("0")
+            if until
+            else cdse_messages.quota_reset_date()
         )
+        reason = f"The free Copernicus processing allowance is used up; it renews on {renews}."
     # ok stays False (Copernicus itself is not working); backup_active tells the page analyses still run.
     return {
         **value,
@@ -596,9 +610,13 @@ async def admin_key_expiry(update: KeyExpiry, request: Request, client: CDSEClie
 
 
 def _cdse_client() -> CDSEClient:
-    """The shared Copernicus client (also used by the background place watcher)."""
+    """The shared satellite client (also used by the background place watcher).
+
+    Same object as ``service()``: Copernicus with the automatic backup providers. Building a
+    plain CDSEClient here would silently switch off the backups for the whole app whenever the
+    watcher or a place check happened to create the client first."""
     if not hasattr(app.state, "cdse"):
-        app.state.cdse = CDSEClient(settings)
+        app.state.cdse = ProviderClient(settings)
     return app.state.cdse
 
 
@@ -607,7 +625,8 @@ app.state.watch_client = _cdse_client
 
 async def _satellite_ok() -> bool:
     """Reuse the cached key check: the watcher skips its run while the key is broken."""
-    return bool((await satellite_status(_cdse_client())).get("ok"))
+    status = await satellite_status(_cdse_client())
+    return bool(status.get("ok") or status.get("backup_active"))
 
 
 async def _start_watcher() -> None:

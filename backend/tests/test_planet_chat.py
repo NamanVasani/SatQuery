@@ -9,7 +9,7 @@ import pytest
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
-from app import main, planet_chat, quota_guard
+from app import main, planet_chat, providers, quota_guard
 from app.planet_chat import PlanetPlanner, run_job, sample_analyser
 
 YEAR = date.today().year
@@ -172,6 +172,7 @@ def test_quota_refusal_stops_keeps_measured_and_refunds(monkeypatch):
 
 
 def test_known_quota_block_runs_nothing(monkeypatch):
+    monkeypatch.setattr(providers, "backup_available", lambda: False)  # Copernicus forced, no backups
     monkeypatch.setattr(main.settings, "satellite_quota_blocked_until", "2999-01-01")
 
     async def never(place, plan):
@@ -182,6 +183,23 @@ def test_known_quota_block_runs_nothing(monkeypatch):
     asyncio.run(run_job(job, plan, never, "user:3"))
     assert job["status"] == "stopped" and "2999-01-01" in job["message"]
     assert all(r["status"] == "skipped" for r in job["places"])
+
+
+def test_known_quota_block_still_runs_through_backup_provider(monkeypatch):
+    """Deep QA P07: Ask the Earth must not pause while a backup imagery provider can measure the places."""
+    monkeypatch.setattr(providers, "backup_available", lambda: True)
+    monkeypatch.setattr(main.settings, "satellite_quota_blocked_until", "2999-01-01")
+    seen = []
+
+    async def measure(place, plan):
+        seen.append(place)
+        return await planet_chat.sample_analyser(place, plan)  # a different function, so the quota guard applies
+
+    plan = _plan()
+    job = _job(plan)
+    asyncio.run(run_job(job, plan, measure, "user:4"))
+    assert seen and "2999-01-01" not in (job.get("message") or "")
+    assert planet_chat.budget_status("user:4")["quota_blocked_until"] is None
 
 
 def test_endpoint_flow_and_owner_isolation(monkeypatch):

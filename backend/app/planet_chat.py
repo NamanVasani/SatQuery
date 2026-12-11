@@ -332,7 +332,7 @@ def budget_status(user_key: str, today: date | None = None) -> dict:
     settings = get_settings()
     day = (today or datetime.now(timezone.utc).date()).isoformat()
     mine, total = _usage(day, user_key)
-    until = quota_guard.blocked_until()
+    until = quota_guard.processing_blocked_until()
     return {
         "max_places_per_question": settings.planet_max_places,
         "your_places_left_today": max(0, settings.planet_user_daily_places - mine),
@@ -461,7 +461,7 @@ async def run_job(job: dict, plan: PlanetPlan, analyser: Analyser, user_key: str
     job["status"] = "running"
     places = job["places"]
     # Sample values never call Copernicus, so a quota block does not apply to them.
-    until = None if analyser is sample_analyser else quota_guard.blocked_until()
+    until = None if analyser is sample_analyser else quota_guard.processing_blocked_until()
     granted = 0 if until else await run_in_threadpool(reserve, user_key, len(places))
     if until:
         job["message"] = quota_guard.message(until)

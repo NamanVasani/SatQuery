@@ -332,7 +332,10 @@ async def fetch_field(client, request: FarmHealthRequest, scene) -> tuple[np.nda
         scene_id=scene.id,
         render="ndvi",
     )
-    data, _ = await client._process(image_request, scene, FARM_EVALSCRIPT, "image/tiff")
+    if hasattr(client, "farm_indices"):  # Copernicus with automatic backup providers
+        data = await client.farm_indices(image_request, scene, FARM_EVALSCRIPT)
+    else:
+        data, _ = await client._process(image_request, scene, FARM_EVALSCRIPT, "image/tiff")
     try:
         with MemoryFile(data) as memory, memory.open() as dataset:
             if dataset.shape != (height, width) or dataset.count != 3:
@@ -341,7 +344,9 @@ async def fetch_field(client, request: FarmHealthRequest, scene) -> tuple[np.nda
             ndmi = dataset.read(2).astype("float32", copy=False)
             mask = dataset.read(3) == 1
     except Exception as exc:
-        raise HTTPException(502, "Sentinel Hub returned an invalid field raster") from exc
+        raise HTTPException(
+            502, "The satellite service returned an unreadable field picture. Please try again."
+        ) from exc
     mask &= np.isfinite(ndvi) & np.isfinite(ndmi)
     return ndvi, ndmi, mask
 

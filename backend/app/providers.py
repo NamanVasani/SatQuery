@@ -142,6 +142,46 @@ def copernicus_quota_recent() -> bool:
     return age < QUOTA_RETRY_SECONDS
 
 
+def copernicus_usable() -> bool:
+    """False when Copernicus processing is known to be refused or the admin forced a backup provider."""
+    from . import quota_guard
+
+    force = read_settings()["force"]
+    if force in (PLANETARY, EARTH_SEARCH):
+        return False
+    if force == COPERNICUS:
+        return True
+    return not copernicus_quota_recent() and quota_guard.blocked_until() is None
+
+
+def backup_available() -> bool:
+    """True when at least one backup provider may serve requests (admin did not force Copernicus)."""
+    settings = read_settings()
+    if settings["force"]:
+        return settings["force"] != COPERNICUS
+    return any(p != COPERNICUS for p in settings["order"])
+
+
+def dem_heights(bbox, width: int, height: int) -> np.ndarray | None:
+    """Copernicus GLO-30 heights (metres) on the request grid from Planetary Computer; None on any problem."""
+    try:
+        items = _stac_search(PC_STAC, {"collections": ["cop-dem-glo-30"], "bbox": list(bbox), "limit": 8})
+        out = np.full((height, width), np.nan, dtype="float32")
+        for item in items:
+            asset = item.get("assets", {}).get("data")
+            if not asset:
+                continue
+            values = read_window(
+                f"{asset['href']}?{SAS.get('cop-dem-glo-30')}", bbox, width, height, "bilinear"
+            )
+            if values is not None:
+                out = np.where(np.isnan(out), values, out)
+        return out if np.isfinite(out).any() else None
+    except Exception as exc:  # the terrain check is optional
+        log.warning("DEM backup failed: %s: %s", type(exc).__name__, str(exc)[:200])
+        return None
+
+
 def falls_back(exc: HTTPException) -> bool:
     """Copernicus failures worth trying another provider for (not user mistakes like bad input)."""
     return exc.status_code in (401, 403, 429, 500, 502, 503, 504)
@@ -405,6 +445,9 @@ PICTURE_BANDS = {
     "ndvi": ("B02", "B03", "B04", "B08"),
     "ndwi": ("B02", "B03", "B04", "B08"),
     "ndbi": ("B02", "B03", "B04", "B08", "B11"),
+    "ndmi": ("B02", "B03", "B04", "B08", "B11"),
+    "mndwi": ("B02", "B03", "B04", "B08", "B11"),
+    "bsi": ("B02", "B03", "B04", "B08", "B11"),
 }
 
 
@@ -506,9 +549,47 @@ def _natural(b04, b03, b02):
     return [np.minimum(1, np.power(np.maximum(0, x * g), 0.85) * 0.8) for x in (b04, b03, b02)]
 
 
+# Highlight colours for the newer optical questions: (index threshold, span, colour at the threshold,
+# colour at threshold + span). Kept identical to cdse.VISUAL_EVALSCRIPTS.
+EXTRA_HIGHLIGHTS = {
+    "ndmi": (0.0, 0.3, (0.95, 0.76, 0.0), (0.70, 0.35, 0.0)),  # dry plants: yellow to brown
+    "mndwi": (0.0, 0.5, (0.10, 0.55, 1.0), (0.0, 0.90, 1.0)),  # open water: blue to cyan
+    "bsi": (0.10, 0.3, (0.85, 0.63, 0.40), (0.63, 0.26, 0.11)),  # bare soil: tan to red-brown
+}
+
+
+def _ratio(num: np.ndarray, den: np.ndarray) -> np.ndarray:
+    with np.errstate(divide="ignore", invalid="ignore"):
+        return np.where(den == 0, 0, num / den)
+
+
+def extra_highlight_rgba(render: str, b: dict, mask: np.ndarray) -> np.ndarray:
+    """Leaf moisture (NDMI < 0 among vegetation), open water (MNDWI > 0), bare soil (BSI > 0.1, NDVI < 0.2)."""
+    ndvi = _ratio(b["B08"] - b["B04"], b["B08"] + b["B04"])
+    if render == "ndmi":
+        value = -_ratio(b["B08"] - b["B11"], b["B08"] + b["B11"])  # drier = larger
+        hit = (ndvi > 0.3) & (value > 0)
+    elif render == "mndwi":
+        value = _ratio(b["B03"] - b["B11"], b["B03"] + b["B11"])
+        hit = value > 0
+    else:
+        value = _ratio(
+            (b["B11"] + b["B04"]) - (b["B08"] + b["B02"]), (b["B11"] + b["B04"]) + (b["B08"] + b["B02"])
+        )
+        hit = (value > 0.10) & (ndvi < 0.2)
+    cut, span, low, high = EXTRA_HIGHLIGHTS[render]
+    t = np.clip((value - cut) / span, 0, 1)
+    natural = _natural(b["B04"], b["B03"], b["B02"])
+    channels = [np.where(hit, low[i] + (high[i] - low[i]) * t, natural[i]) for i in range(3)]
+    alpha = mask & ((b["B08"] + b["B04"]) != 0)  # no-data pixels stay transparent, like the evalscripts
+    return np.stack([*channels, alpha.astype("float32")], axis=-1)
+
+
 def highlight_rgba(render: str, bands: dict, mask: np.ndarray) -> np.ndarray:
     """numpy port of cdse.VISUAL_EVALSCRIPTS (same thresholds and colours)."""
     b = {k: np.nan_to_num(v) for k, v in bands.items()}
+    if render in EXTRA_HIGHLIGHTS:
+        return extra_highlight_rgba(render, b, mask)
     if render == "ndvi":
         num, den, cut, span = b["B08"] - b["B04"], b["B08"] + b["B04"], 0.30, 0.55
         colours = lambda t: (
@@ -595,9 +676,54 @@ def optical_items(
             "limit": limit,
         },
     )
-    return sorted(
-        items, key=lambda i: (i["properties"].get("eo:cloud_cover", 100), i["properties"]["datetime"])
-    )
+    return rank_optical_items(items, bbox)
+
+
+def _rings(geometry: dict | None) -> list[list]:
+    if not geometry:
+        return []
+    if geometry.get("type") == "Polygon":
+        return [geometry["coordinates"][0]]
+    if geometry.get("type") == "MultiPolygon":
+        return [polygon[0] for polygon in geometry["coordinates"]]
+    return []
+
+
+def _inside(x: float, y: float, ring: list) -> bool:
+    """Ray-casting point-in-polygon test (lon/lat degrees)."""
+    hit = False
+    for (x1, y1), (x2, y2) in zip(ring, ring[1:] + ring[:1]):
+        if (y1 > y) != (y2 > y) and x < (x2 - x1) * (y - y1) / ((y2 - y1) or 1e-12) + x1:
+            hit = not hit
+    return hit
+
+
+def covers_box(item: dict, bbox) -> bool:
+    """True when the scene footprint contains the whole box (corners and centre)."""
+    west, south, east, north = bbox
+    points = [
+        (west, south),
+        (west, north),
+        (east, south),
+        (east, north),
+        ((west + east) / 2, (south + north) / 2),
+    ]
+    rings = _rings(item.get("geometry"))
+    return bool(rings) and all(any(_inside(x, y, ring) for ring in rings) for x, y in points)
+
+
+def rank_optical_items(items: list[dict], bbox) -> list[dict]:
+    """Within each 10% cloud band: scenes covering the whole box first (no seams), then least cloudy, then newest.
+
+    Copernicus sorts the same way (cloud ascending, newest first); ranking only by tile cloud % made a
+    partial tile win and another date fill the rest, which showed as a visible seam."""
+
+    def key(item: dict):
+        stamp = datetime.fromisoformat(item["properties"]["datetime"].replace("Z", "+00:00")).timestamp()
+        cloud = item["properties"].get("eo:cloud_cover", 100)
+        return (int(cloud // 10), not covers_box(item, bbox), cloud, -stamp)
+
+    return sorted(items, key=key)
 
 
 def sar_items(bbox, start: datetime, end: datetime, limit: int = 20) -> list[dict]:
@@ -853,6 +979,26 @@ class ProviderClient(CDSEClient):
         async def copernicus():
             data, provenance = await CDSEClient.multispectral_data(self, request, scene)
             return data, label_provenance(provenance, COPERNICUS)
+
+        result, _ = await self._run(True, copernicus, backup)
+        return result
+
+    async def farm_indices(self, request: ImageRequest, scene: Scene, evalscript: str) -> bytes:
+        """Farm health raster (NDVI, NDMI, clear mask as a 3-band float GeoTIFF) with backup providers."""
+
+        def backup(provider):
+            values, mask, _, _, _ = self._optical_backup(
+                provider, request, scene, ("B04", "B08", "B11"), request.width, request.height
+            )
+            b04, b08, b11 = (np.nan_to_num(values[b]) for b in ("B04", "B08", "B11"))
+            with np.errstate(divide="ignore", invalid="ignore"):
+                ndvi = np.where(b08 + b04 == 0, 0, (b08 - b04) / (b08 + b04))
+                ndmi = np.where(b08 + b11 == 0, 0, (b08 - b11) / (b08 + b11))
+            return _tiff(np.stack([ndvi, ndmi, mask.astype("float32")]), request.bbox, "float32")
+
+        async def copernicus():
+            data, _ = await CDSEClient._process(self, request, scene, evalscript, "image/tiff")
+            return data
 
         result, _ = await self._run(True, copernicus, backup)
         return result

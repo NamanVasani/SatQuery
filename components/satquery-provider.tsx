@@ -814,7 +814,7 @@ function useWorkspaceState() {
       setStatus("complete");
       const imageBody = { ...searchBody, width: Number(resolution), height: Number(resolution), scene_id: selected.id };
       loadImage("image", "Natural-colour", "/api/satellite/image", imageBody);
-      // Only the original three indexes have a highlight map layer.
+      // Every optical question has a highlight map layer (NDVI, NDWI, NDBI, NDMI, MNDWI, BSI).
       if (isHighlightIndex(verified.statistics.index))
         loadImage("evidence", `${INDEX_LABELS[verified.statistics.index]} highlight`, "/api/satellite/image", { ...imageBody, render: verified.statistics.index });
     } catch (cause) {

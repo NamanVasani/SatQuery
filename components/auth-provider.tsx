@@ -44,6 +44,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (!active) return;
         setOffline(false);
         if (response.ok) accept(await response.json());
+        // A busy or restarting server is not "signed out": keep the page and show the offline note.
+        else if (response.status === 429 || response.status >= 500) setOffline(true);
         else setUser(null);
       })
       .catch(() => {

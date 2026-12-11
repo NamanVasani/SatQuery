@@ -31,10 +31,13 @@ type BBox4 = [number, number, number, number];
 
 const INDEX_NAMES = { ndvi: 'Vegetation', ndwi: 'Surface water', ndbi: 'Built-up', mndwi: 'Open water', ndmi: 'Leaf moisture', bsi: 'Bare soil' } as const;
 // Colour key for the highlight pictures (matches the Copernicus evalscripts in backend/app/cdse.py).
-const HIGHLIGHT_KEY: Record<'ndvi' | 'ndwi' | 'ndbi', { from: string; to: string; label: string }> = {
+const HIGHLIGHT_KEY: Record<'ndvi' | 'ndwi' | 'ndbi' | 'ndmi' | 'mndwi' | 'bsi', { from: string; to: string; label: string }> = {
   ndvi: { from: '#59bf1f', to: '#00ff00', label: 'Vegetation (NDVI above 0.3): light to bright green = more plants' },
   ndwi: { from: '#0d73d9', to: '#00ccff', label: 'Water (NDWI above 0.2): darker to brighter blue = clearer water' },
   ndbi: { from: '#eb8519', to: '#ff4200', label: 'Built-up signal (NDBI above 0.1): orange to red-orange = stronger. Bare sand can also show here' },
+  ndmi: { from: '#f2c200', to: '#b35900', label: 'Dry plants (vegetation with NDMI below 0): yellow to brown = drier' },
+  mndwi: { from: '#1a8cff', to: '#00e5ff', label: 'Open water (MNDWI above 0): blue to cyan = clearer water' },
+  bsi: { from: '#d9a066', to: '#a0421c', label: 'Bare soil (BSI above 0.1, NDVI below 0.2): tan to red-brown = barer' },
 };
 
 export function HighlightLegend({ index }: { index: string }) {

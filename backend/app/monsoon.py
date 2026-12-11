@@ -28,7 +28,7 @@ from typing import Awaitable, Callable
 from fastapi import APIRouter, HTTPException, Request
 from starlette.concurrency import run_in_threadpool
 
-from . import accounts, feature_db, quota_guard
+from . import accounts, feature_db, providers, quota_guard
 from .config import get_settings
 
 log = logging.getLogger("satquery.monsoon")
@@ -220,7 +220,7 @@ async def run_monsoon(
     if _running.locked():
         raise HTTPException(409, "A monsoon run is already in progress.")
     async with _running:
-        until = quota_guard.blocked_until(today)
+        until = quota_guard.processing_blocked_until(today)
         has_key = bool(settings.cdse_client_id and settings.cdse_client_secret)
         used = await run_in_threadpool(checks_used_this_week, run["week"])
         left = max(0, settings.monsoon_max_checks_per_week - used)
@@ -228,11 +228,11 @@ async def run_monsoon(
         if checker is None:
             skip = (
                 "skipped_no_flood_logic",
-                "The radar flood logic (flood_check, PR #13) is not installed yet.",
+                "The radar flood check is not available on this server yet.",
             )
         elif not is_sample and until:
             skip = ("skipped_quota", quota_guard.message(until))
-        elif not is_sample and not has_key:
+        elif not is_sample and not has_key and not providers.backup_available():
             skip = (
                 "skipped_no_key",
                 "No Copernicus key is configured, so no radar pictures can be processed.",
@@ -383,7 +383,7 @@ def latest_view(today: date | None = None) -> dict:
             }
         )
     settings = get_settings()
-    until = quota_guard.blocked_until(today)
+    until = quota_guard.processing_blocked_until(today)
     if not in_season(today):
         state = "off_season"
     elif not settings.monsoon_scheduler:

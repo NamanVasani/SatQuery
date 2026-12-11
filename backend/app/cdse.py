@@ -82,6 +82,21 @@ function evaluatePixel(s){let d=s.B03+s.B08;if(d===0)return [0,0,0,0];let i=(s.B
 function setup(){return {input:["B11","B08","B04","B03","B02","SCL","dataMask"],output:{bands:4,sampleType:"AUTO"}}}
 function evaluatePixel(s){let d=s.B11+s.B08;if(d===0)return [0,0,0,0];let i=(s.B11-s.B08)/d,g=3.0;if(i>0.10){let t=Math.min(1,Math.max(0,(i-0.10)/0.50));return [Math.min(1,0.92+0.08*t),Math.max(0,0.52*(1-t*0.5)),Math.max(0,0.10*(1-t)),s.dataMask];}let r=Math.min(1,Math.pow(Math.max(0,s.B04*g),0.85)*0.8),gr=Math.min(1,Math.pow(Math.max(0,s.B03*g),0.85)*0.8),b=Math.min(1,Math.pow(Math.max(0,s.B02*g),0.85)*0.8);return [r,gr,b,s.dataMask]}
 """,
+    "ndmi": """//VERSION=3
+function setup(){return {input:["B11","B08","B04","B03","B02","SCL","dataMask"],output:{bands:4,sampleType:"AUTO"}}}
+function rt(a,b){return b===0?0:a/b}
+function evaluatePixel(s){if(s.B08+s.B04===0)return [0,0,0,0];let nd=rt(s.B08-s.B04,s.B08+s.B04);let v=-rt(s.B08-s.B11,s.B08+s.B11),hit=nd>0.3&&v>0;if(hit){let t=Math.min(1,Math.max(0,(v-(0.0))/0.3));return [0.95+(-0.25)*t,0.76+(-0.41)*t,0.0+(0.00)*t,s.dataMask];}let g=3.0,r=Math.min(1,Math.pow(Math.max(0,s.B04*g),0.85)*0.8),gr=Math.min(1,Math.pow(Math.max(0,s.B03*g),0.85)*0.8),b=Math.min(1,Math.pow(Math.max(0,s.B02*g),0.85)*0.8);return [r,gr,b,s.dataMask]}
+""",
+    "mndwi": """//VERSION=3
+function setup(){return {input:["B11","B08","B04","B03","B02","SCL","dataMask"],output:{bands:4,sampleType:"AUTO"}}}
+function rt(a,b){return b===0?0:a/b}
+function evaluatePixel(s){if(s.B08+s.B04===0)return [0,0,0,0];let nd=rt(s.B08-s.B04,s.B08+s.B04);let v=rt(s.B03-s.B11,s.B03+s.B11),hit=v>0;if(hit){let t=Math.min(1,Math.max(0,(v-(0.0))/0.5));return [0.1+(-0.10)*t,0.55+(0.35)*t,1.0+(0.00)*t,s.dataMask];}let g=3.0,r=Math.min(1,Math.pow(Math.max(0,s.B04*g),0.85)*0.8),gr=Math.min(1,Math.pow(Math.max(0,s.B03*g),0.85)*0.8),b=Math.min(1,Math.pow(Math.max(0,s.B02*g),0.85)*0.8);return [r,gr,b,s.dataMask]}
+""",
+    "bsi": """//VERSION=3
+function setup(){return {input:["B11","B08","B04","B03","B02","SCL","dataMask"],output:{bands:4,sampleType:"AUTO"}}}
+function rt(a,b){return b===0?0:a/b}
+function evaluatePixel(s){if(s.B08+s.B04===0)return [0,0,0,0];let nd=rt(s.B08-s.B04,s.B08+s.B04);let v=rt((s.B11+s.B04)-(s.B08+s.B02),(s.B11+s.B04)+(s.B08+s.B02)),hit=v>0.10&&nd<0.2;if(hit){let t=Math.min(1,Math.max(0,(v-(0.1))/0.3));return [0.85+(-0.22)*t,0.63+(-0.37)*t,0.4+(-0.29)*t,s.dataMask];}let g=3.0,r=Math.min(1,Math.pow(Math.max(0,s.B04*g),0.85)*0.8),gr=Math.min(1,Math.pow(Math.max(0,s.B03*g),0.85)*0.8),b=Math.min(1,Math.pow(Math.max(0,s.B02*g),0.85)*0.8);return [r,gr,b,s.dataMask]}
+""",
 }
 
 SAR_EVALSCRIPT = """//VERSION=3

@@ -55,8 +55,8 @@ export const SAR_QUESTIONS: ReadonlyArray<QuestionCard<SarQuestionId>> = [
   { id: 'dark_slick', label: 'Are there oil-slick-like calm patches at sea?', description: 'Patches 4 dB+ darker than windy sea around them. A lead to check, never proof of oil.' },
 ];
 
-// Map layer for an optical index; the newer indexes have none.
-export const HIGHLIGHT_INDEXES = ['ndvi', 'ndwi', 'ndbi'] as const;
+// Map layer for an optical index (every optical question has one).
+export const HIGHLIGHT_INDEXES = ['ndvi', 'ndwi', 'ndbi', 'ndmi', 'mndwi', 'bsi'] as const;
 export type HighlightIndex = (typeof HIGHLIGHT_INDEXES)[number];
 export const isHighlightIndex = (index: string): index is HighlightIndex =>
   (HIGHLIGHT_INDEXES as readonly string[]).includes(index);

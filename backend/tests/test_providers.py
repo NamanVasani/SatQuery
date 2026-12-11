@@ -254,3 +254,68 @@ def test_earth_search_offset_not_applied_twice():
     assert providers._band_scaling(asset, {"earthsearch:boa_offset_applied": True}) == (0.0001, 0.0)
     assert providers._band_scaling(asset, {}) == (0.0001, -0.1)
     assert providers._band_scaling({}, {"s2:processing_baseline": "05.11"}) == (0.0001, -0.1)
+
+
+def _item(name, cloud, when, bbox_poly):
+    w, s, e, n = bbox_poly
+    return {
+        "id": name,
+        "geometry": {"type": "Polygon", "coordinates": [[[w, s], [e, s], [e, n], [w, n], [w, s]]]},
+        "properties": {"eo:cloud_cover": cloud, "datetime": when},
+    }
+
+
+def test_backup_ranking_prefers_full_cover_then_newest():
+    """Deep QA P08: no partial-tile seams and no stale pictures when clearer-or-equal newer scenes exist."""
+    box = (67.0, 24.8, 67.1, 24.9)
+    partial = _item("partial", 0.0, "2026-09-01T05:00:00Z", (66.5, 24.0, 67.05, 25.5))
+    old_full = _item("old", 0.0, "2026-09-10T05:00:00Z", (66.5, 24.0, 67.5, 25.5))
+    new_full = _item("new", 0.0, "2026-12-01T05:00:00Z", (66.5, 24.0, 67.5, 25.5))
+    cloudy_full = _item("cloudy", 35.0, "2026-12-05T05:00:00Z", (66.5, 24.0, 67.5, 25.5))
+    ranked = providers.rank_optical_items([partial, cloudy_full, old_full, new_full], box)
+    assert [i["id"] for i in ranked] == ["new", "old", "partial", "cloudy"]
+    assert providers.covers_box(new_full, box) and not providers.covers_box(partial, box)
+
+
+def test_new_optical_questions_have_highlight_pictures():
+    """Deep QA P10: leaf moisture, open water and bare soil answers showed no highlight map."""
+    from app import cdse
+    from app.models import ImageRequest
+
+    shape = (4, 4)
+    bands = {b: np.full(shape, 0.1, dtype="float32") for b in ("B02", "B03", "B04", "B08", "B11")}
+    bands["B03"][0, 0], bands["B11"][0, 0], bands["B08"][0, 0] = 0.3, 0.02, 0.05  # open water pixel
+    bands["B11"][1, 1], bands["B04"][1, 1], bands["B08"][1, 1] = 0.4, 0.3, 0.2  # bare soil pixel
+    bands["B08"][2, 2], bands["B04"][2, 2], bands["B11"][2, 2] = 0.4, 0.05, 0.5  # dry plant pixel
+    mask = np.ones(shape, dtype=bool)
+    for render, pixel in (("mndwi", (0, 0)), ("bsi", (1, 1)), ("ndmi", (2, 2))):
+        assert render in cdse.VISUAL_EVALSCRIPTS and render in providers.PICTURE_BANDS
+        ImageRequest(west=0, south=0, east=0.1, north=0.1, date_from="2026-01-01", date_to="2026-01-31", render=render)
+        rgba = providers.highlight_rgba(render, bands, mask)
+        _, _, low, high = providers.EXTRA_HIGHLIGHTS[render]
+        assert rgba.shape == (*shape, 4)
+        colour = rgba[pixel][:3]
+        assert all(min(a, b) - 1e-6 <= c <= max(a, b) + 1e-6 for c, a, b in zip(colour, low, high)), render
+        assert not np.allclose(rgba[3, 3][:3], rgba[pixel][:3]), render  # plain pixel stays natural
+
+
+def test_configured_quota_block_shows_on_status_not_working(monkeypatch):
+    """Deep QA P11: with SATELLITE_QUOTA_BLOCKED_UNTIL set, Admin showed green 'Working' although processing is refused."""
+    from fastapi.testclient import TestClient
+
+    from app import main
+
+    class SignInOK:
+        async def token(self, http):
+            return "token"
+
+    monkeypatch.setattr(main.settings, "satellite_quota_blocked_until", "2999-01-01")
+    main.app.dependency_overrides[main.service] = lambda: SignInOK()
+    main._satellite_status.clear()
+    try:
+        body = TestClient(main.app).get("/api/satellite/status").json()
+    finally:
+        main.app.dependency_overrides.pop(main.service, None)
+        main._satellite_status.clear()
+    assert body["ok"] is False and body["state"] == "quota"
+    assert "1 January 2999" in body["message"] and body["backup_active"] is True

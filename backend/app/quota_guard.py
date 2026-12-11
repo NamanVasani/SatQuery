@@ -51,6 +51,17 @@ def blocked_until(today: date | None = None) -> date | None:
     return max(future) if future else None
 
 
+def processing_blocked_until(today: date | None = None) -> date | None:
+    """Like blocked_until(), but None while a backup imagery provider can do the work instead.
+
+    Copernicus refusing processing only stops features when the admin forced Copernicus (no backups)."""
+    from . import providers
+
+    if providers.backup_available():
+        return None
+    return blocked_until(today)
+
+
 def trip(today: date | None = None) -> date:
     """Remember a quota refusal until the start of next month."""
     global _tripped_until

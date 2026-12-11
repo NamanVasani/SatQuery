@@ -7,7 +7,7 @@ import pytest
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
-from app import accounts, main, monsoon, quota_guard
+from app import accounts, main, monsoon, providers, quota_guard
 
 JULY = date(2026, 7, 15)
 N = len(monsoon.load_districts()["districts"])
@@ -71,6 +71,8 @@ def test_weekly_budget_is_strict(monkeypatch):
 
 def test_known_quota_block_and_missing_key_and_missing_logic(monkeypatch):
     check, calls = counter()
+    # Copernicus only (admin forced it): a known quota block and a missing key stop the run.
+    monkeypatch.setattr(providers, "backup_available", lambda: False)
     monkeypatch.setattr(main.settings, "satellite_quota_blocked_until", "2027-01-01")
     assert asyncio.run(monsoon.run_monsoon("admin", checker=check, today=JULY))["status"] == "skipped_quota"
     monkeypatch.setattr(main.settings, "satellite_quota_blocked_until", "")
@@ -80,6 +82,17 @@ def test_known_quota_block_and_missing_key_and_missing_logic(monkeypatch):
     monkeypatch.setattr(monsoon, "flood_logic_checker", lambda: None)
     assert asyncio.run(monsoon.run_monsoon("admin", today=JULY))["status"] == "skipped_no_flood_logic"
     assert calls == []
+
+
+def test_quota_block_does_not_stop_run_while_backup_provider_works(monkeypatch):
+    """Deep QA P07: with Planetary Computer / Earth Search available, a Copernicus quota block is no reason to skip."""
+    check, calls = counter()
+    monkeypatch.setattr(providers, "backup_available", lambda: True)
+    monkeypatch.setattr(main.settings, "satellite_quota_blocked_until", "2027-01-01")
+    monkeypatch.setattr(main.settings, "cdse_client_id", "")
+    run = asyncio.run(monsoon.run_monsoon("admin", checker=check, today=JULY))
+    assert run["status"] not in {"skipped_quota", "skipped_no_key"} and calls
+    assert monsoon.latest_view(JULY)["quota_blocked_until"] is None
 
 
 def test_quota_refusal_mid_run_stops_and_keeps_done(monkeypatch):
