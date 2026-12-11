@@ -519,6 +519,7 @@ def analyse(
         },
         "summary": summary_text(place, series, change, brightest, darkest, blackouts, sample),
         "caveats": CAVEATS,
+        "free_map": FREE_MAP,
         "credit": "Night lights: NASA Black Marble (VNP46), LAADS DAAC, NASA Earth Science Data (free and open).",
     }
 
@@ -566,6 +567,19 @@ class NightLightsRequest(BaseModel):
         return value
 
 
+# Free real night-lights picture with no key: NASA GIBS map tiles of the Black Marble composite.
+# It is a picture (colours), not measured radiance, so the numbers still need the Earthdata token.
+GIBS_BLACK_MARBLE = (
+    "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_Black_Marble/default/"
+    "{year}-01-01/GoogleMapsCompatible_Level8/{z}/{y}/{x}.png"
+)
+FREE_MAP = {
+    "template": GIBS_BLACK_MARBLE,
+    "years": [2012, 2016],
+    "max_native_zoom": 8,
+    "credit": "Night-lights picture: NASA Black Marble via NASA GIBS (free, no key)",
+}
+
 router = APIRouter()
 
 
@@ -580,6 +594,7 @@ async def nightlights_status():
         "sample": settings.nightlights_sample or not has_token,
         "first_year": FIRST_YEAR,
         "latest_year": latest_year(),
+        "free_map": FREE_MAP,
     }
 
 

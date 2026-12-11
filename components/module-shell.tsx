@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { AlertTriangle, Home, LogOut, Satellite, ShieldCheck } from "lucide-react";
+import { AlertTriangle, Home, Info, LogOut, Satellite, ShieldCheck } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { API_URL, apiFetch } from "@/lib/api";
 import { MODULES } from "@/lib/modules";
@@ -81,13 +81,13 @@ export default function ModuleShell({ children }: { children: ReactNode }) {
         )}
       </header>
       {serviceProblem && (
-        <div className="service-banner" role="alert">
+        <div className={`service-banner${serviceWarningOnly ? " service-banner-info" : ""}`} role={serviceWarningOnly ? "status" : "alert"}>
           <details>
             <summary>
-              <AlertTriangle size={18} aria-hidden="true" />
+              {serviceWarningOnly ? <Info size={18} aria-hidden="true" /> : <AlertTriangle size={18} aria-hidden="true" />}
               <span>
                 {backupProvider ? (
-                  <><b>Analyses still work via the backup provider.</b> Copernicus is unavailable, so imagery comes from {backupProvider} (same Copernicus Sentinel data).</>
+                  <><b>Running on the backup satellite source: analyses work normally.</b> Pictures come from {backupProvider} (the same free Copernicus Sentinel data).</>
                 ) : serviceWarningOnly ? (
                   <><b>Satellite key reminder.</b> Everything works today.</>
                 ) : (

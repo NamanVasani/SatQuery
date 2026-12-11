@@ -594,14 +594,14 @@ export default function EvidencePanel({
       </fieldset>
       {view !== 'graphs' && (landcoverAnalysis && imageUrl && evidenceImageUrl ? (
         <div className="comparison-images">
-          <div className="result-image">
+          <div className="result-image nodata-hatch">
             <EvidenceImage
               key={imageUrl} src={imageUrl} slot="image"
               alt={uploaded ? "Your uploaded image" : "Natural-colour satellite image"}
             />
             <div className="image-caption">IMAGE</div>
           </div>
-          <div className="result-image">
+          <div className="result-image nodata-hatch">
             <EvidenceImage
               key={evidenceImageUrl} src={evidenceImageUrl} slot="evidence"
               alt="Estimated land-cover classes; listed below"
@@ -716,6 +716,12 @@ export default function EvidencePanel({
             <span>
               Clear pixels used: {(landcoverAnalysis.valid_fraction * 100).toFixed(1)}%.
             </span>
+            {landcoverAnalysis.valid_fraction < 0.995 && (
+              <p className="nodata-note" role="note">
+                <span className="nodata-swatch" aria-hidden="true" />
+                Striped grey = no satellite data here (only clouds or no clear picture on your dates). These parts are left out of the percentages. Pick a longer date range to fill them.
+              </p>
+            )}
             <ul className="landcover-legend">
               {landcoverAnalysis.classes.map((item) => (
                 <li key={item.id}>

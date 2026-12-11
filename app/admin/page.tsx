@@ -46,12 +46,14 @@ export default function AdminPage() {
     <section className="module-page admin-page">
       <header className="page-heading">
         <p>ADMIN</p>
-        <h1>Users</h1>
-        <span>Everyone with an account and how many reports they have saved, and the satellite key.</span>
+        <h1>Admin</h1>
+        <span>Satellite key, imagery providers and user accounts.</span>
       </header>
       <SatelliteKeyCard />
       <ImageryProvidersCard />
-      <section className="module-card">
+      <section className="module-card" aria-labelledby="users-title">
+        <h2 id="users-title">Users</h2>
+        <p>Everyone with an account and how many reports they have saved.</p>
         {error && (
           <p className="api-error" role="alert">
             {error}
