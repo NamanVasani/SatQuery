@@ -5,6 +5,10 @@ from typing import Literal, Optional, Union
 from pydantic import AwareDatetime, BaseModel, Field, model_validator
 
 
+
+# Output picture sizes in pixels (square). 1080 = HD default, 1920 = Full HD.
+ALLOWED_SIZES = (256, 512, 1024, 1080, 1920)
+
 class SearchParams(BaseModel):
     """Area and date range for a scene search."""
 
@@ -89,8 +93,8 @@ class ProcessingProvenance(BaseModel):
 class ImageRequest(SearchParams):
     """Request to render or analyse a scene image."""
 
-    width: int = Field(default=512)
-    height: int = Field(default=512)
+    width: int = Field(default=1080)
+    height: int = Field(default=1080)
     scene_id: Optional[str] = None
     render: Literal["true_color", "ndvi", "ndwi", "ndbi", "ndmi", "mndwi", "bsi"] = "true_color"
     # Pictures only: render at native 10 m resolution (up to 4096 px a side) from the COG archives.
@@ -99,8 +103,8 @@ class ImageRequest(SearchParams):
     @model_validator(mode="after")
     def validate_size(self):
         """Only allow supported image sizes."""
-        if self.width not in (256, 512, 1024) or self.height not in (256, 512, 1024):
-            raise ValueError("width and height must be 256, 512, or 1024")
+        if self.width not in ALLOWED_SIZES or self.height not in ALLOWED_SIZES:
+            raise ValueError("width and height must be 256, 512, 1024, 1080 or 1920")
         return self
 
 
@@ -203,8 +207,8 @@ class ChangeRequest(BaseModel):
     max_cloud_cover: float = Field(default=30, ge=0, le=100)
     index: SpectralIndex = "ndbi"
     threshold: float = Field(default=0.12, ge=0.01, le=0.5)
-    width: int = Field(default=512)
-    height: int = Field(default=512)
+    width: int = Field(default=1080)
+    height: int = Field(default=1080)
 
     @model_validator(mode="after")
     def validate_change_request(self):
@@ -219,8 +223,8 @@ class ChangeRequest(BaseModel):
             raise ValueError("Each observation window cannot exceed 366 days")
         if self.before_to >= self.after_from:
             raise ValueError("The before period must end before the after period starts")
-        if self.width not in (256, 512, 1024) or self.height not in (256, 512, 1024):
-            raise ValueError("Change analysis dimensions must be 256, 512, or 1024")
+        if self.width not in ALLOWED_SIZES or self.height not in ALLOWED_SIZES:
+            raise ValueError("width and height must be 256, 512, 1024, 1080 or 1920")
         return self
 
     @property

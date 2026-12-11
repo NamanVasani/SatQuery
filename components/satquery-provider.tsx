@@ -273,7 +273,7 @@ function useWorkspaceState() {
   const [showGlobe, setShowGlobe] = useState(true);
   const [mapAccessApproved, setMapAccessApproved] = useState(false);
   const [cloud, setCloud] = useState([18]);
-  const [resolution, setResolution] = useState("512");
+  const [resolution, setResolution] = useState("1080");
   const [queryPlan, setQueryPlan] = useState<QueryPlan | null>(null);
   const [question, setQuestion] = useState("Identify the dense built-up area in this region.");
   const [status, setStatus] = useState<"ready" | "searching" | "complete" | "error">("ready");
@@ -903,8 +903,8 @@ function useWorkspaceState() {
       max_cloud_cover: cloud[0],
       index,
       threshold: 0.12,
-      width: Number(resolution) || 512,
-      height: Number(resolution) || 512,
+      width: Number(resolution) || 1080,
+      height: Number(resolution) || 1080,
     };
     try {
       const analysisStarted = performance.now();
@@ -986,8 +986,8 @@ function useWorkspaceState() {
       north: bbox[3],
       ...observationWindow(),
       max_cloud_cover: cloud[0],
-      width: Number(resolution) || 512,
-      height: Number(resolution) || 512,
+      width: Number(resolution) || 1080,
+      height: Number(resolution) || 1080,
       question: asked,
       analysis_index: analysisIndex,
       question_id: questionId,
@@ -1050,8 +1050,8 @@ function useWorkspaceState() {
       north: bbox[3],
       ...observationWindow(),
       max_cloud_cover: cloud[0],
-      width: 512,
-      height: 512,
+      width: 1080,
+      height: 1080,
     };
     const form = new FormData();
     if (file) form.append("file", file);
@@ -1081,7 +1081,7 @@ function useWorkspaceState() {
               filename: file.name,
               question: `What land cover is in ${file.name}?`,
               sha256: payload.source_sha256,
-              analysis_resolution: 512,
+              analysis_resolution: 1080,
             }
           : {
               bbox,

@@ -119,7 +119,7 @@ def test_satellite_analysis_uses_multispectral_and_preserves_scene(monkeypatch):
             return source
         async def multispectral_data(self, request, scene):
             assert request.render == "true_color"
-            assert request.width == request.height == 512
+            assert request.width == request.height == 1080
             assert scene == source
             return rgb_tiff(), ProcessingProvenance(collection=scene.collection, time_from=scene.datetime, time_to=scene.datetime, mosaicking_order="fixture", sources=[], raster_sha256="a"*64)
     monkeypatch.setattr(main, "analyze_multispectral", lambda data: {"answer":"fixture", "model":"multispectral", "model_sha256":"a"*64, "model_source":"fixture", "classes":[], "valid_fraction":1, "source_sha256":"a"*64, "preview_png":"fixture", "mask_png":"fixture", "preview_sha256":"a"*64, "mask_sha256":"a"*64, "preprocessing":"fixture", "limitations":[]})

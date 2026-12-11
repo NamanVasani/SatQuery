@@ -28,3 +28,13 @@ def test_history_year_dropdowns_are_not_a_fixed_list():
     src = (Path(__file__).resolve().parents[2] / "components" / "observation-settings.tsx").read_text()
     assert "length: 10 }" not in src
     assert src.count("new Date().getFullYear() - 2016") == 2
+
+
+def test_hd_picture_sizes_allowed_and_default():
+    from app.models import ALLOWED_SIZES, ImageRequest
+    assert 1080 in ALLOWED_SIZES and 1920 in ALLOWED_SIZES
+    req = ImageRequest(**BOX, date_from="2026-01-01", date_to="2026-02-01")
+    assert (req.width, req.height) == (1080, 1080)
+    ImageRequest(**BOX, date_from="2026-01-01", date_to="2026-02-01", width=1920, height=1920)
+    with pytest.raises(ValidationError):
+        ImageRequest(**BOX, date_from="2026-01-01", date_to="2026-02-01", width=4000, height=4000)
