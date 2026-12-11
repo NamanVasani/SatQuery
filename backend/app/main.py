@@ -20,6 +20,7 @@ from rasterio.io import MemoryFile
 from starlette.concurrency import run_in_threadpool
 from .landcover import analyze_rgb
 from . import crop_type
+from . import crop_atlas
 from .upload_change import analyze_pair
 from .satellite_model import analyze_multispectral
 from .fusion import joint_statistics
@@ -1509,6 +1510,36 @@ class CropTypeRequest(BaseModel):
         if not (6.5 <= self.lat <= 37.5 and 68.0 <= self.lon <= 97.5):
             raise ValueError("Crop type works only for fields in India. Click a field on the map of India.")
         return self
+
+
+class CropAtlasRequest(BaseModel):
+    crop: str = Field(min_length=1, max_length=40, pattern=r"^[a-z_]+$")
+    country: str = Field(default="IND", min_length=3, max_length=3, pattern=r"^[A-Za-z]{3}$")
+
+
+@app.get("/api/crop-atlas/options")
+async def crop_atlas_options():
+    """Crops and countries for the "where is it grown" dropdowns (offline data, no quota)."""
+    return {"crops": crop_atlas.crop_list(), "countries": crop_atlas.country_list(), "sources": crop_atlas.SOURCES}
+
+
+@app.post("/api/crop-atlas/analyse")
+async def crop_atlas_analyse(request: CropAtlasRequest):
+    """Where a crop is grown now and where it could grow, by state and district."""
+    try:
+        return crop_atlas.analyse(request.crop, request.country)
+    except crop_atlas.AtlasError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+@app.get("/api/crop-atlas/geo/{iso3}/{level}")
+async def crop_atlas_geo(iso3: str, level: Literal["adm1", "adm2"]):
+    """Simplified boundaries: a list of {id, g: GeoJSON geometry}."""
+    try:
+        body = crop_atlas.geometry(iso3.upper(), level)
+    except crop_atlas.AtlasError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    return Response(body, media_type="application/json", headers={"Cache-Control": "private, max-age=86400"})
 
 
 @app.get("/api/crop-type/model")
