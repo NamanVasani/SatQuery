@@ -1,4 +1,4 @@
-import { Bot, CloudRain, Earth, FileDown, Layers3, MapPinned, Radio, Satellite, ScanSearch, Sprout, Upload, Waves } from "lucide-react";
+import { Bot, Building2, CloudRain, Earth, FileDown, Layers3, MapPinned, Moon, Radio, Satellite, ScanSearch, Sprout, Upload, Waves } from "lucide-react";
 
 export const MODULES = [
   {
@@ -54,6 +54,18 @@ export const MODULES = [
     title: "Land Cover",
     description: "Estimate how much of an area is water, trees, built-up or other land.",
     icon: ScanSearch,
+  },
+  {
+    href: "/night-lights",
+    title: "Night lights",
+    description: "See how bright an area is at night over the years, and spot blackouts (NASA Black Marble).",
+    icon: Moon,
+  },
+  {
+    href: "/city-report",
+    title: "City report",
+    description: "Compare a city across two years: greenery, built-up, water, heat, night lights and a score.",
+    icon: Building2,
   },
   {
     href: "/uploads",

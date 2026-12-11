@@ -51,6 +51,12 @@ class Settings(BaseSettings):
     monsoon_months: str = "6,7,8,9"
     monsoon_scheduler: bool = True
     monsoon_max_checks_per_week: int = 16
+    # Night lights (NASA Black Marble). A free NASA Earthdata download token; see docs/NIGHT_LIGHTS.md.
+    nasa_earthdata_token: Optional[SecretStr] = None
+    # NIGHTLIGHTS_SAMPLE=1 shows clearly labelled sample data instead of downloading from NASA.
+    nightlights_sample: bool = False
+    # Disk space for cached NASA tiles (gigabytes); oldest tiles are removed first.
+    nightlights_cache_gb: float = 4.0
     model_config = SettingsConfigDict(env_file=(".env", "API_KEY.env"), extra="ignore")
 
     @field_validator("ollama_url")
