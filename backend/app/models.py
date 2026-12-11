@@ -271,8 +271,8 @@ class InfrastructureHistoryRequest(BaseModel):
     south: float = Field(ge=-90, le=90)
     east: float = Field(ge=-180, le=180)
     north: float = Field(ge=-90, le=90)
-    year_from: int = Field(default=2017, ge=2008, le=2026)
-    year_to: int = Field(default=2026, ge=2008, le=2026)
+    year_from: int = Field(default=2017, ge=2008)
+    year_to: int = Field(default_factory=lambda: date.today().year, ge=2008)
 
     @model_validator(mode="after")
     def validate_history_request(self):
@@ -283,6 +283,8 @@ class InfrastructureHistoryRequest(BaseModel):
             raise ValueError("Infrastructure history is limited to 0.25 degrees per axis")
         if self.year_from > self.year_to:
             raise ValueError("year_from must not be later than year_to")
+        if self.year_to > date.today().year:
+            raise ValueError(f"year_to cannot be later than this year ({date.today().year})")
         return self
 
     @property
