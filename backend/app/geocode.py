@@ -12,12 +12,14 @@ from collections import OrderedDict
 import httpx
 from fastapi import HTTPException
 
-from .names import bilingual, english_from_tags, is_latin, transliterate
+from .names import bilingual, city_local_name, english_from_tags, is_latin, transliterate
 
 NOMINATIM_URL = "https://nominatim.openstreetmap.org/search"
 USER_AGENT = "SatQuery/1.0"
 MAX_SIDE_DEG = 2.0  # satellite processing limit per axis
 MIN_SIDE_DEG = 0.05  # about 5 km, so a farm or a point still gets a useful box
+CITY_SIDE_DEG = 0.4  # a city search gets a city-sized box (~40 km), not its whole district or emirate
+CITY_KINDS = {"city", "town", "village", "suburb", "municipality", "hamlet", "neighbourhood", "quarter", "borough", "city district"}
 POINT_SIDE_DEG = 0.1  # box around a typed coordinate (about 11 km)
 CACHE_SIZE = 512
 
@@ -27,18 +29,20 @@ _last_call = 0.0
 _COORD = re.compile(r"^\s*(-?\d{1,2}(?:\.\d+)?)\s*[, ]\s*(-?\d{1,3}(?:\.\d+)?)\s*$")
 
 
-def _box(lat: float, lon: float, south: float, north: float, west: float, east: float) -> dict:
-    """Clamp a box to the processing limit around its centre and keep it at least MIN_SIDE_DEG wide."""
-    half_h = min(max(north - south, MIN_SIDE_DEG), MAX_SIDE_DEG) / 2
-    half_w = min(max(east - west, MIN_SIDE_DEG), MAX_SIDE_DEG) / 2
-    centre_lat = (south + north) / 2 if north - south <= MAX_SIDE_DEG else lat
-    centre_lon = (west + east) / 2 if east - west <= MAX_SIDE_DEG else lon
+def _box(
+    lat: float, lon: float, south: float, north: float, west: float, east: float, max_side: float = MAX_SIDE_DEG
+) -> dict:
+    """Clamp a box to max_side around its centre and keep it at least MIN_SIDE_DEG wide."""
+    half_h = min(max(north - south, MIN_SIDE_DEG), max_side) / 2
+    half_w = min(max(east - west, MIN_SIDE_DEG), max_side) / 2
+    centre_lat = (south + north) / 2 if north - south <= max_side else lat
+    centre_lon = (west + east) / 2 if east - west <= max_side else lon
     s, n = max(-90.0, centre_lat - half_h), min(90.0, centre_lat + half_h)
     w, e = max(-180.0, centre_lon - half_w), min(180.0, centre_lon + half_w)
     return {
         "bbox": [round(w, 5), round(s, 5), round(e, 5), round(n, 5)],
         "center": [round(lat, 5), round(lon, 5)],
-        "trimmed": (north - south) > MAX_SIDE_DEG or (east - west) > MAX_SIDE_DEG,
+        "trimmed": (north - south) > max_side or (east - west) > max_side,
     }
 
 
@@ -70,10 +74,35 @@ def english_name(item: dict) -> str:
     return value if is_latin(value) else transliterate(value)
 
 
+# Official language of each Indian state; OpenStreetMap's plain "name" there is usually English.
+INDIA_STATE_LANGUAGE = {
+    "Gujarat": "gu", "Maharashtra": "mr", "Tamil Nadu": "ta", "Puducherry": "ta", "Karnataka": "kn",
+    "Kerala": "ml", "Andhra Pradesh": "te", "Telangana": "te", "West Bengal": "bn", "Odisha": "or",
+    "Punjab": "pa", "Assam": "as", "Jammu and Kashmir": "ur", "Goa": "kok",
+}  # fmt: skip
+
+
 def local_name(item: dict) -> str:
-    """The place's name as written locally (may be Arabic, Urdu, Cyrillic, Chinese...)."""
+    """The place's name as written locally (may be Arabic, Urdu, Gujarati, Cyrillic, Chinese...).
+
+    Where OpenStreetMap's own name is already English (most of India), the state's language tag
+    (name:gu, name:hi...) or the built-in GeoNames city name is used instead."""
     names = item.get("namedetails") or {}
-    return str(names.get("name") or item.get("name") or "").strip()
+    value = str(names.get("name") or item.get("name") or "").strip()
+    if not value or not is_latin(value):
+        return value
+    address = item.get("address") or {}
+    if str(address.get("country_code") or "").lower() == "in":
+        lang = INDIA_STATE_LANGUAGE.get(str(address.get("state") or ""), "hi")
+        for key in (f"name:{lang}", "name:hi"):
+            other = str(names.get(key) or "").strip()
+            if other and not is_latin(other):
+                return other
+    try:
+        found = city_local_name(float(item["lat"]), float(item["lon"]), english_name(item), max_km=0)
+    except (KeyError, TypeError, ValueError):
+        found = ""
+    return found or value
 
 
 def english_label(item: dict) -> str:
@@ -112,11 +141,13 @@ def _parse(items: list) -> list[dict]:
         except (KeyError, TypeError, ValueError):
             continue
         kind = str(item.get("addresstype") or item.get("type") or "place").replace("_", " ")
+        # A city (or an emirate named after its city, like Dubai) gets a city-sized box around its centre.
+        city_like = kind in CITY_KINDS or bool(city_local_name(lat, lon, english_name(item), max_km=0))
         places.append(
             {
                 "label": english_label(item)[:200],
                 "kind": kind,
-                **_box(lat, lon, south, north, west, east),
+                **_box(lat, lon, south, north, west, east, CITY_SIDE_DEG if city_like else MAX_SIDE_DEG),
             }
         )
     return places

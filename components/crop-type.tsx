@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { API_URL, apiError, apiFetch } from "@/lib/api";
+import { phenologyText } from "@/lib/result-summary";
 
 const CropMap = dynamic(() => import("@/components/crop-map"), {
   ssr: false,
@@ -251,9 +252,14 @@ export default function CropType({ embedded = false }: { embedded?: boolean }) {
               </ul>
               {result.phenology && (
                 <p>
-                  Green-up {seasonDate(result.phenology.green_up_day, resultSeason)}, peak{" "}
-                  {seasonDate(result.phenology.peak_day, resultSeason)} (NDVI {result.phenology.peak_ndvi.toFixed(2)}),
-                  harvest / dry-down {seasonDate(result.phenology.senescence_day, resultSeason)}. Clear dates used:{" "}
+                  {phenologyText(
+                    seasonDate(result.phenology.green_up_day, resultSeason),
+                    seasonDate(result.phenology.peak_day, resultSeason),
+                    seasonDate(result.phenology.senescence_day, resultSeason),
+                    result.phenology.green_up_day,
+                    result.phenology.peak_day,
+                  )}{" "}
+                  Peak greenness (NDVI) {result.phenology.peak_ndvi.toFixed(2)}. Clear dates used:{" "}
                   {result.observations?.length} of {result.scenes.length} scenes{result.cached ? " (cached result)" : ""}.
                 </p>
               )}

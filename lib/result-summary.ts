@@ -122,3 +122,23 @@ export function cityChangeTone(metric: "greenery_pp" | "built_pp" | "water_pp" |
   if (badWhenUp) return delta > 0 ? "bad" : "good";
   return "neutral"; // more buildings or lights = growth, not good or bad by itself
 }
+
+/** A plain message for a failed scene search: the server's own reason, never "Scene search failed (422):". */
+export function sceneSearchError(status: number, detail: string): string {
+  const reason = detail.trim().replace(/^Value error,\s*/i, "");
+  if (reason) return /[.!?]$/.test(reason) ? reason : `${reason}.`;
+  if (status === 422) return "Those dates or that area cannot be searched. Check the dates (not in the future) and the box, then try again.";
+  return "The satellite picture search did not answer. Try again in a minute.";
+}
+
+/** Shown when no pictures exist because the whole box is open sea (no country under any corner or the centre). */
+export const OPEN_SEA_MESSAGE =
+  "This box is in the open sea, far from land. Sentinel-2 does not take land pictures out here, so there is nothing to analyse. Move the box onto land or the coast.";
+
+/** Crop calendar sentence that never says "Green-up 19 Feb, peak 19 Feb". */
+export function phenologyText(greenUp: string, peak: string, dryDown: string, greenUpDay: number, peakDay: number): string {
+  const harvest = dryDown && dryDown !== peak ? `, harvest / dry-down ${dryDown}` : "";
+  if (!greenUp || Math.abs(peakDay - greenUpDay) < 8)
+    return `The crop was already green at the first clear date; greenest around ${peak}${harvest}.`;
+  return `Green-up ${greenUp}, peak ${peak}${harvest}.`;
+}

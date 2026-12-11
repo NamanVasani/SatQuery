@@ -1,7 +1,7 @@
 "use client";
 import { useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import { LocateFixed, Search } from "lucide-react";
+import { Search } from "lucide-react";
 import EarthGlobe from "@/components/earth-globe";
 import { API_URL, useSatQuery } from "@/components/satquery-provider";
 const AOIMap = dynamic(() => import("@/components/aoi-map"), {
@@ -142,12 +142,9 @@ export default function ExploreMap() {
           >
             ← Earth globe
           </button>
-          <div className="map-title">
-            <p>Worldwide area of interest</p>
+          {/* Small label only: big info boxes covered much of the map. */}
+          <div className="map-title" title="Click anywhere on the map to move the area">
             <strong>{place || "Custom area"}</strong>
-            <span>
-              <LocateFixed size={13} /> Click anywhere to redefine
-            </span>
           </div>
           <div className="map-legend">
             <span>
@@ -186,22 +183,6 @@ export default function ExploreMap() {
             </div>
           )}
         </>
-      )}
-      {!showGlobe && (
-        <div className="map-metadata">
-          <div>
-            <small>Collection</small>
-            <b>Sentinel-2 L2A</b>
-          </div>
-          <div>
-            <small>CRS</small>
-            <b>EPSG:4326</b>
-          </div>
-          <div>
-            <small>Coverage</small>
-            <b>Sentinel-2 · 56°S–84°N</b>
-          </div>
-        </div>
       )}
     </section>
   );

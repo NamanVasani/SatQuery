@@ -7,7 +7,7 @@ import { useSatQuery } from "@/components/satquery-provider";
 import { boxAround, boxSizeText } from "@/components/box-picker";
 import type { FieldBox } from "@/components/field-map";
 import { geometryBBox } from "@/lib/geography";
-import { WORLD_VIEW, findCountry } from "@/lib/country-shape";
+import { WORLD_VIEW, boxOutsideCountry, findCountry } from "@/lib/country-shape";
 import "@/app/farm-flood.css";
 
 const FieldMap = dynamic(() => import("@/components/field-map"), {
@@ -32,7 +32,7 @@ const MAX_DEGREES = 2;
  * chosen size there; "Draw" marks two corners. Each page keeps its own country (provider memory).
  */
 export default function AreaMap() {
-  const { bbox, setBbox, setPlace, setHasSelectedLocation, hasSelectedLocation, selectedOption, placeOptions, countryShapes, status } =
+  const { bbox, setBbox, setPlace, setHasSelectedLocation, hasSelectedLocation, selectedOption, placeOptions, countryShapes, status, describeBBox } =
     useSatQuery();
   const busy = status === "searching";
   const [size, setSize] = useState(10_000);
@@ -62,12 +62,16 @@ export default function AreaMap() {
       setProblem("That box is bigger than the 2° (~220 km) satellite limit. Draw a smaller one.");
       return;
     }
+    const outside = boxOutsideCountry(next, shape, countryName);
+    if (outside) {
+      setProblem(outside);
+      return;
+    }
     setProblem("");
     setBbox(next);
     setHasSelectedLocation(true);
-    const lat = ((next[1] + next[3]) / 2).toFixed(3);
-    const lon = ((next[0] + next[2]) / 2).toFixed(3);
-    setPlace(`Area at ${lat}, ${lon}${countryName ? `, ${countryName}` : ""}`);
+    // "Ahmedabad (અમદાવાદ), Gujarat, India", or "Area 12 km from Surat (સુરત), Gujarat, India".
+    setPlace(describeBBox(next).label);
   };
 
   return (

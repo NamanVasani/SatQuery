@@ -32,9 +32,12 @@ export function locationProblem(error: { code: number } | null): string {
  * stored if you save the box as a watched place.
  */
 export default function UseMyLocation() {
-  const { selectBox, status } = useSatQuery();
+  const { selectBox, status, bbox } = useSatQuery();
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState('');
+  const [note, setNote] = useState({ text: '', box: '' });
+  // A message belongs to the box it was written for: once another place is picked or saved, it goes away.
+  const setMessage = (text: string, box: readonly number[] = bbox) => setNote({ text, box: box.join(',') });
+  const message = note.box === bbox.join(',') ? note.text : '';
   const locate = () => {
     if (typeof navigator === 'undefined' || !navigator.geolocation) {
       setMessage('This browser cannot share a location. Search for a place instead.');
@@ -50,8 +53,12 @@ export default function UseMyLocation() {
       (position) => {
         setBusy(false);
         const { latitude, longitude } = position.coords;
-        selectBox('My location', boxAround(latitude, longitude));
-        setMessage('Selected a box of about 4 km × 4 km around you. Your location is not saved unless you watch this place.');
+        const mine = boxAround(latitude, longitude);
+        selectBox('My location', mine);
+        setMessage(
+          'Selected a box of about 4 km × 4 km around you. Your location is not saved unless you watch this place.',
+          mine,
+        );
       },
       (error) => {
         setBusy(false);

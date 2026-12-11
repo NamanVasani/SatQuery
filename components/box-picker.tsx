@@ -6,7 +6,7 @@ import { Crosshair, MapPin, PencilLine, Search } from "lucide-react";
 import { useSatQuery } from "@/components/satquery-provider";
 import type { FieldBox } from "@/components/field-map";
 import { geometryBBox } from "@/lib/geography";
-import { WORLD_VIEW } from "@/lib/country-shape";
+import { WORLD_VIEW, boxOutsideCountry } from "@/lib/country-shape";
 import { savedRegion } from "@/lib/module-location";
 import { API_URL, apiFetch } from "@/lib/api";
 import { englishOnly } from "@/lib/local-names";
@@ -82,6 +82,7 @@ export default function BoxPicker({
     [placeOptions, countryCode],
   );
   const shape = countryCode ? (countryShapes[countryCode] ?? null) : null;
+  const countryName = countryOption ? clean(countryOption.label) : "";
   const countryBounds = useMemo(
     () => (shape ? (geometryBBox(shape.coordinates) as FieldBox | null) : null) ?? (countryOption?.viewBounds as FieldBox | undefined) ?? null,
     [shape, countryOption],
@@ -148,6 +149,11 @@ export default function BoxPicker({
       setProblem(`That box is too big for a ${noun} check. Draw a smaller one.`);
       return;
     }
+    const outside = boxOutsideCountry(next, shape, countryName);
+    if (outside) {
+      setProblem(outside);
+      return;
+    }
     setProblem("");
     setBox(next);
   };
@@ -178,7 +184,6 @@ export default function BoxPicker({
     }
     accept(boxAround(lon, lat, size));
   };
-  const countryName = countryOption ? clean(countryOption.label) : "";
   return (
     <div className="box-picker">
       <div className="box-picker-row">
