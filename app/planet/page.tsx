@@ -38,6 +38,7 @@ type Job = {
   summary: string;
   message: string;
   sample_values: boolean;
+  question?: string;
 };
 type Budget = { your_places_left_today: number; your_daily_places: number; max_places_per_question: number; quota_blocked_until: string | null };
 
@@ -110,6 +111,7 @@ export default function PlanetPage() {
       .then((payload) => {
         if (payload?.job) {
           setJob(payload.job);
+          if (payload.job.question) setQuestion(payload.job.question);
           poll(payload.job.id);
         }
       })

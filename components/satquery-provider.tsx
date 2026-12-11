@@ -13,7 +13,7 @@ import { plainLimitations } from "@/lib/plain-text";
 import { withLocal } from "@/lib/local-names";
 import { OPEN_SEA_MESSAGE, sceneSearchError } from "@/lib/result-summary";
 import { isHighlightIndex, type OpticalQuestionId, type SarQuestionId } from "@/lib/questions";
-import { buildModuleReport } from "@/lib/module-report";
+import { buildModuleReport, reportArea } from "@/lib/module-report";
 import { COPERNICUS, NATURAL_EARTH, OSM, blobToDataUrl, fullHdPicture, newReportId, saveReport, toDataUrl, type ReportChart, type ReportInput } from "@/lib/reports";
 
 const MODULE_NAMES: Record<string, string> = { current: "Optical Analysis", change: "Historical Change", sar: "SAR Radar", landcover: "Land Cover" };
@@ -1192,7 +1192,7 @@ function useWorkspaceState() {
       newReportId(),
       await buildModuleReport(
         {
-          area: uploaded ? "Uploaded file" : `${named && !described.near.includes(named) ? `${named} — ` : ""}${described.label || described.near || `centred at ${described.centre}`} (${described.size})`,
+          area: uploaded ? "Uploaded file" : reportArea(named, described.label || described.near || `centred at ${described.centre}`, described.size),
           credits: uploaded ? ["Image: your uploaded file."] : [COPERNICUS("Sentinel-2", ""), NATURAL_EARTH],
           ...rest,
         },
@@ -1210,7 +1210,7 @@ function useWorkspaceState() {
     const area = uploaded
       ? `Uploaded file: ${text(resultQuery.filename) || "GeoTIFF"}`
       : described
-        ? `${place && !described.near.includes(place) ? `${place} — ` : ""}${described.near || `centred at ${described.centre}`} (${described.size})`
+        ? reportArea(place, described.label || described.near || `centred at ${described.centre}`, described.size)
         : place || "Selected area";
     const year = (value?: string) => (value ? value.slice(0, 4) : "");
     const page = uploaded ? "GeoTIFF Upload" : MODULE_NAMES[mode] ?? "Analysis";

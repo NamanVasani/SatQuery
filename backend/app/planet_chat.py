@@ -830,6 +830,7 @@ async def ask_the_earth(body: PlanetQuestion, request: Request):
         "owner": user_key,
         "created_at": time.time(),
         "status": "queued",
+        "question": redact_question(body.question, get_settings())[0][:500],
         "plan": plan.model_dump(),
         "sample_values": analyser is sample_analyser,
         "message": "",

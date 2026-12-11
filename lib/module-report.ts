@@ -13,13 +13,30 @@ export type ModuleReport = Pick<ReportInput, "module" | "question" | "area" | "a
     images?: Record<string, string | undefined | null>;
   };
 
+/** Make a picture name the server accepts (ASCII letters, numbers, simple punctuation, max 60). */
+export function safeImageName(name: string, index: number): string {
+  const cleaned = name
+    .replace(/[^A-Za-z0-9 _().,:'-]/g, " ")
+    .replace(/\(\s*\)/g, " ")
+    .replace(/\s+/g, " ")
+    .replace(/\s+([,.:)])/g, "$1")
+    .trim()
+    .slice(0, 60)
+    .trim();
+  return cleaned || `Picture ${index + 1}`;
+}
+
 /** Build the saved-report body for one of the single-page modules (Farm health, Flood check, ...). */
 export async function buildModuleReport(input: ModuleReport, picture: (source: string) => Promise<string>): Promise<ReportInput> {
   const images: Record<string, string> = {};
+  let index = 0;
   for (const [name, source] of Object.entries(input.images ?? {})) {
     if (!source) continue;
+    let key = safeImageName(name, index);
+    while (key in images) key = `${key.slice(0, 56)} ${++index}`;
+    index += 1;
     try {
-      images[name] = await picture(source);
+      images[key] = await picture(source);
     } catch {
       // A picture that cannot be read is left out; the text is still saved.
     }
@@ -39,4 +56,11 @@ export async function buildModuleReport(input: ModuleReport, picture: (source: s
     credits: (input.credits ?? []).filter(Boolean).slice(0, 8),
     images: Object.fromEntries(Object.entries(images).slice(0, 12)),
   };
+}
+
+/** Saved-report area text: the searched name is only added when the description does not already name that place. */
+export function reportArea(named: string, description: string, size: string): string {
+  const head = named.split(",")[0].trim();
+  const repeated = !named || description.includes(named) || (head.length > 0 && description.includes(head));
+  return `${repeated ? "" : `${named} — `}${description} (${size})`;
 }

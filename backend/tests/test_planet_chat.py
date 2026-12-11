@@ -260,6 +260,7 @@ def test_running_job_can_be_resumed_and_cancelled(monkeypatch):
         job_id = client.post("/api/planet/ask", json=question).json()["id"]
         current = client.get("/api/planet/current").json()["job"]
         assert current and current["id"] == job_id  # a reloaded page finds it again
+        assert current["question"] == question["question"]  # and can show the question that is running
         refused = client.post("/api/planet/ask", json=question)
         assert refused.status_code == 429 and "cancel" in refused.json()["detail"]
         cancelled = client.post(f"/api/planet/jobs/{job_id}/cancel")

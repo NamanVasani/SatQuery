@@ -57,7 +57,7 @@ export default function CityReportView() {
         details: made.notes,
         limitations: made.caveats,
         credits: [...made.credits, NATURAL_EARTH],
-        images: { [`${made.city} ${made.year_a}`]: made.images.a, [`${made.city} ${made.year_b}`]: made.images.b },
+        images: { [`Before ${made.year_a}`]: made.images.a, [`After ${made.year_b}`]: made.images.b },
       }).catch(() => setError("The result is shown, but it could not be saved to Reports."));
     } catch (err) {
       setError(err instanceof Error ? err.message : "The city report could not be made.");
