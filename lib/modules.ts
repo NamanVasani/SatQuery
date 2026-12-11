@@ -1,4 +1,4 @@
-import { Bot, Building2, CloudRain, Earth, FileDown, Layers3, MapPinned, Moon, Radio, Satellite, ScanSearch, Sprout, Upload, Waves } from "lucide-react";
+import { Bot, Building2, CloudRain, Earth, FileDown, Layers3, MapPinned, Moon, Radio, Satellite, ScanSearch, Sprout, Upload, Waves, Wheat } from "lucide-react";
 
 export const MODULES = [
   {
@@ -66,6 +66,10 @@ export const MODULES = [
     title: "City report",
     description: "Compare a city across two years: greenery, built-up, water, heat, night lights and a score.",
     icon: Building2,
+    href: "/crop-type",
+    title: "Crop type",
+    description: "Our own model says which crop is growing in an Indian field, with confidence and its greenness curve.",
+    icon: Wheat,
   },
   {
     href: "/uploads",

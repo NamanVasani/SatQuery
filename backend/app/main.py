@@ -8,6 +8,7 @@ import math
 import time
 import json
 from typing import Literal
+import httpx
 import numpy as np
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
@@ -17,11 +18,12 @@ from rasterio.errors import RasterioIOError
 from rasterio.io import MemoryFile
 from starlette.concurrency import run_in_threadpool
 from .landcover import analyze_rgb
+from . import crop_type
 from .upload_change import analyze_pair
 from .satellite_model import analyze_multispectral
 from .fusion import joint_statistics
 from .upload_fusion import FusionUploadSpec, analyze_uploaded_fusion
-from pydantic import ValidationError
+from pydantic import BaseModel, Field, ValidationError
 from .scene_question import answer_scene, class_question, caption_question
 from .caption import caption_image
 from .vqa import answer_image, validate_question as validate_vqa_question
@@ -1423,3 +1425,47 @@ async def analyze_landcover(request: ImageRequest, client: CDSEClient = Depends(
         }
     )
     return LandcoverAnalysisResponse(**result, scene=scene, provenance=provenance)
+
+
+# ---------------------------------------------------------------- crop type (own model)
+
+crop_jobs = asyncio.Semaphore(2)
+crop_type.CACHE_DIR = Path(__file__).resolve().parents[1] / "data" / "crop_type_cache"
+
+
+class CropTypeRequest(BaseModel):
+    lat: float = Field(ge=6.5, le=37.5)
+    lon: float = Field(ge=68.0, le=97.5)
+    season_year: int = Field(ge=2019, le=2100)
+
+
+@app.get("/api/crop-type/model")
+async def crop_type_model():
+    """Model card: classes, measured accuracy, typical NDVI curves and caveats."""
+    try:
+        _, card = crop_type.load_model()
+    except crop_type.ModelMissing as exc:
+        raise HTTPException(503, str(exc)) from exc
+    public = {k: v for k, v in card.items() if k not in {"feature_names", "lightgbm_params"}}
+    return {**public, "latest_season": crop_type.latest_complete_season(), "caveats": crop_type.CAVEATS}
+
+
+@app.post("/api/crop-type/classify")
+async def crop_type_classify(request: CropTypeRequest):
+    """Predict the rabi-season crop at a point from Earth Search Sentinel-2 (no Copernicus quota)."""
+
+    def run():
+        with httpx.Client() as client:
+            return crop_type.classify_point(client, request.lon, request.lat, request.season_year)
+
+    try:
+        async with crop_jobs:
+            return await run_in_threadpool(run)
+    except crop_type.ModelMissing as exc:
+        raise HTTPException(503, str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    except (httpx.HTTPError, RasterioIOError) as exc:
+        raise HTTPException(
+            502, "Could not reach the free Sentinel-2 archive (Earth Search). Try again."
+        ) from exc

@@ -3089,3 +3089,28 @@ html, body { font-size: 16px; line-height: 1.5; }
 .provider-order { display: grid; gap: 6px; padding-left: 20px; margin: 8px 0; }
 .provider-order li span { display: inline-block; min-width: 300px; }
 .provider-order button { margin-left: 8px; }
+/* Crop type page */
+.crop-page { overflow-y: auto; height: 100%; font-size: 16px; }
+.crop-layout { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 20px; }
+@media (max-width: 900px) { .crop-layout { grid-template-columns: 1fr; } }
+.crop-page .module-card { padding: 20px; border: 1px solid var(--border); border-radius: 12px; background: var(--card); margin-bottom: 20px; }
+.crop-map { height: 380px; width: 100%; border-radius: 10px; }
+.crop-form { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 14px; align-items: end; }
+.crop-form .run-button { grid-column: 1 / -1; min-height: 48px; font-size: 16px; }
+.crop-form input, .crop-form select { font-size: 16px; min-height: 44px; width: 100%; }
+.crop-examples { margin-top: 14px; }
+.crop-examples div { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.crop-examples button { font-size: 16px; min-height: 44px; padding: 6px 14px; border: 1px solid var(--border); border-radius: 8px; background: #fff; cursor: pointer; }
+.crop-error, .crop-warning { color: #b42318; font-weight: 600; }
+.crop-result h2 { font-size: 28px; margin: 4px 0 12px; }
+.crop-confidence { font-size: 18px; color: var(--muted-foreground); font-weight: 500; }
+.crop-season { color: var(--muted-foreground); margin: 0; }
+.crop-probs { list-style: none; padding: 0; margin: 0 0 12px; }
+.crop-probs li { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) 70px; gap: 10px; align-items: center; padding: 5px 0; }
+.crop-probs li span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.crop-bar { height: 14px; background: #e9eef5; border-radius: 7px; overflow: hidden; }
+.crop-bar i { display: block; height: 100%; }
+.crop-chart-box { height: 380px; }
+.crop-table { border-collapse: collapse; width: 100%; font-size: 16px; }
+.crop-table th, .crop-table td { text-align: left; padding: 8px; border-bottom: 1px solid var(--border); }
+.crop-caveats li { margin-bottom: 6px; }
