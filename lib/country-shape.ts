@@ -44,3 +44,12 @@ export function maskRings(geometry: CountryGeometry): [number, number][][] {
 export function borderRings(geometry: CountryGeometry): [number, number][][] {
   return polygons(geometry).map(([outer]) => outer.map(([lon, lat]) => [lat, lon] as [number, number]));
 }
+
+/** West, south, east, north of a view that fits the whole Earth (used before a country is chosen). */
+export const WORLD_VIEW: [number, number, number, number] = [-170, -58, 170, 78];
+
+/** ISO3 code of the country that contains the point, or "" (used after typing "lat, lon"). */
+export function findCountry(lon: number, lat: number, shapes: Record<string, CountryGeometry>): string {
+  for (const [code, geometry] of Object.entries(shapes)) if (pointInCountry(lon, lat, geometry)) return code;
+  return "";
+}

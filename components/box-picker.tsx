@@ -6,6 +6,8 @@ import { Crosshair, MapPin, PencilLine, Search } from "lucide-react";
 import { useSatQuery } from "@/components/satquery-provider";
 import type { FieldBox } from "@/components/field-map";
 import { geometryBBox } from "@/lib/geography";
+import { WORLD_VIEW } from "@/lib/country-shape";
+import { savedRegion } from "@/lib/module-location";
 import { API_URL, apiFetch } from "@/lib/api";
 
 const FieldMap = dynamic(() => import("@/components/field-map"), {
@@ -103,7 +105,15 @@ export default function BoxPicker({
     };
   }, [needApiRegions, countryCode, apiRegions]);
   const extraRegions = needApiRegions && apiRegions?.code === countryCode ? apiRegions.regions : [];
-  const pickedRegion = regionPick?.code === countryCode ? regionPick : null;
+  const countryLabel = countryOption ? clean(countryOption.label) : "";
+  // A state picked this visit, or (after a reload) the one saved in this page's place text.
+  const pickedRegion =
+    regionPick?.code === countryCode
+      ? regionPick
+      : (() => {
+          const saved = savedRegion(extraRegions, place, countryLabel);
+          return saved ? { code: countryCode, ...saved } : null;
+        })();
   const regionView =
     selectedOption && selectedOption.kind !== "country" ? (selectedOption.viewBounds as FieldBox) : (pickedRegion?.bbox ?? null);
 
@@ -249,7 +259,8 @@ export default function BoxPicker({
       <FieldMap
         key={countryCode || "world"}
         box={box}
-        start={box ?? countryBounds ?? boxAround(centre[0], centre[1], Math.max(size * 4, 2000))}
+        // Before a country is chosen: the whole Earth, not a zoomed-in sample farm.
+        start={box ?? countryBounds ?? (countryCode ? boxAround(centre[0], centre[1], Math.max(size * 4, 2000)) : WORLD_VIEW)}
         drawing={drawing}
         onBox={(next) => {
           setDrawing(false);

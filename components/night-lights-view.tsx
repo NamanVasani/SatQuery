@@ -100,7 +100,7 @@ export default function NightLightsView() {
       )}
       <div className={styles.card}>
         <h2>Choose area and years</h2>
-        <PlacePicker />
+        <PlacePicker map />
         <div className={styles.row}>
           <label className={styles.field}>
             From year

@@ -108,6 +108,7 @@ export default function FieldMap({
   view = null,
   onPoint,
   onOutside,
+  fitToBox = true,
 }: {
   box: FieldBox | null;
   start: FieldBox;
@@ -122,6 +123,8 @@ export default function FieldMap({
   view?: FieldBox | null;
   onPoint?: (lon: number, lat: number) => void;
   onOutside?: () => void;
+  /** Zoom to the box whenever it changes (off when the box is only a country's sample box). */
+  fitToBox?: boolean;
 }) {
   return (
     <MapContainer
@@ -192,7 +195,7 @@ export default function FieldMap({
         </>
       )}
       {countryBounds && <CountryView bounds={countryBounds} view={view} />}
-      <Fit box={box} />
+      <Fit box={fitToBox ? box : null} />
       <TwoTap enabled={drawing} onBox={onBox} />
       <ClickToPlace
         enabled={!drawing && Boolean(onPoint)}

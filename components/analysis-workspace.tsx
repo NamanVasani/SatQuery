@@ -99,7 +99,7 @@ export default function AnalysisWorkspace({ mode }: { mode: AnalysisMode }) {
         <section className="module-card analysis-controls">
           <h2>Configure analysis</h2>
           <div className="analysis-settings">
-            <PlacePicker />
+            <PlacePicker map />
             <ObservationSettings mode={mode} />
           </div>
           {mode === 'current' && (

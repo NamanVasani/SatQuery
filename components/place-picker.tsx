@@ -3,7 +3,9 @@ import { useId, useMemo } from 'react';
 import { ChevronDown, Search } from 'lucide-react';
 import { useSatQuery } from '@/components/satquery-provider';
 import UseMyLocation from '@/components/use-my-location';
-export default function PlacePicker() {
+import AreaMap from '@/components/area-map';
+/** `map`: show the country-only area map under the picker (every module except Home, which has its globe). */
+export default function PlacePicker({ map = false }: { map?: boolean }) {
   const listId = useId();
   const {
     place,
@@ -117,6 +119,7 @@ export default function PlacePicker() {
         </p>
       )}
       {locationDataError && <div className="api-error" role="alert">{locationDataError} <button type="button" onClick={retryLocations}>Retry location data</button></div>}
+      {map && <AreaMap />}
     </div>
   );
 }
