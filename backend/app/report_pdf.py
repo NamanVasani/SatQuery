@@ -14,13 +14,23 @@ MUTED = (100, 116, 139)
 BAR_COLOURS = [(36, 107, 254), (16, 185, 129), (245, 158, 11), (239, 68, 68), (14, 165, 233), (132, 204, 22)]
 FONTS = Path(__file__).resolve().parent / "fonts"
 # DejaVu Sans covers Latin, Greek, Cyrillic and most symbols (check marks, arrows, degrees);
-# Noto Sans Devanagari, Arabic (also Urdu and Persian) and Bengali are fallbacks for local place names.
+# Noto Sans Devanagari, Arabic (also Urdu and Persian), Bengali, Gujarati, Tamil, Telugu, Kannada, Malayalam,
+# Gurmukhi and Oriya are fallbacks for local place names.
 FONT = "DejaVu"
 FALLBACKS = (  # (family, regular file, bold file)
     ("NotoDevanagari", "NotoSansDevanagari-Regular.ttf", "NotoSansDevanagari-Regular.ttf"),
     ("NotoArabic", "NotoSansArabic-Regular.ttf", "NotoSansArabic-Bold.ttf"),
     ("NotoBengali", "NotoSansBengali-Regular.ttf", "NotoSansBengali-Regular.ttf"),
+    ("NotoGujarati", "NotoSansGujarati-Regular.ttf", "NotoSansGujarati-Regular.ttf"),
+    ("NotoTamil", "NotoSansTamil-Regular.ttf", "NotoSansTamil-Regular.ttf"),
+    ("NotoTelugu", "NotoSansTelugu-Regular.ttf", "NotoSansTelugu-Regular.ttf"),
+    ("NotoKannada", "NotoSansKannada-Regular.ttf", "NotoSansKannada-Regular.ttf"),
+    ("NotoMalayalam", "NotoSansMalayalam-Regular.ttf", "NotoSansMalayalam-Regular.ttf"),
+    ("NotoGurmukhi", "NotoSansGurmukhi-Regular.ttf", "NotoSansGurmukhi-Regular.ttf"),
+    ("NotoOriya", "NotoSansOriya-Regular.ttf", "NotoSansOriya-Regular.ttf"),
 )
+# Scripts with no bundled font (Chinese, Japanese, Korean, Thai...): the bracketed local name is left out
+# of PDFs and only the English name is printed (the web pages still show it).
 _LOCAL_PART = re.compile(r" \(([^()]*)\)")
 
 

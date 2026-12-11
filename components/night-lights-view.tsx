@@ -202,6 +202,15 @@ function NightLightsResult({ report }: { report: NightLightsReport }) {
           )}
         </div>
         {report.source_label && <p className={styles.note}>Data: {report.source_label}.</p>}
+        {report.source === "nasa_free" && (
+          <p className={styles.note}>
+            How to read free mode: brightness is measured from NASA&apos;s daily night pictures, which stop at a fixed
+            brightness. {report.capped_share !== undefined && report.capped_share > 0
+              ? `${(report.capped_share * 100).toFixed(1)}% of this area is at that limit, so the brightest centre may have grown more than shown.`
+              : "No part of this area reaches that limit, so the numbers are not cut off."}{" "}
+            Compare years with each other rather than with other tools. With a NASA token the exact yearly files are used.
+          </p>
+        )}
       </div>
     </>
   );
@@ -297,6 +306,7 @@ function NightLightsDetails({ report }: { report: NightLightsReport }) {
         <h2>Trend by year{report.sample ? " (sample, not real)" : ""}</h2>
         <TrendChart points={report.series} unit={report.unit} label="Average night-time brightness per year" />
         {report.missing_periods.length > 0 && <p className={styles.note}>No NASA file yet for: {report.missing_periods.join(", ")}.</p>}
+        <YearTable report={report} />
         {report.monthly.length > 0 && (
           <>
             <h3>Month by month</h3>
@@ -329,6 +339,37 @@ function NightLightsDetails({ report }: { report: NightLightsReport }) {
         <ul className={styles.list}>{report.caveats.map((c) => <li key={c}>{c}</li>)}</ul>
         <p className={styles.note}>{report.credit}</p>
       </div>
+    </>
+  );
+}
+
+/** Year-by-year comparison: brightness, change from the year before and how much of the area had clear data. */
+function YearTable({ report }: { report: NightLightsReport }) {
+  if (report.series.length < 2) return null;
+  const tag = report.sample ? " (sample, not real)" : "";
+  return (
+    <>
+      <h3>Year by year{tag}</h3>
+      <table className={styles.table}>
+        <thead>
+          <tr><th>Year</th><th>Average brightness ({report.unit})</th><th>Change from the year before</th><th>Area with clear data</th></tr>
+        </thead>
+        <tbody>
+          {report.series.map((point, i) => {
+            const before = i > 0 ? report.series[i - 1].mean : null;
+            const change = before && point.mean !== null && before > 0 ? ((point.mean - before) / before) * 100 : null;
+            return (
+              <tr key={point.period}>
+                <td>{point.period}</td>
+                <td>{point.mean ?? "n/a"}</td>
+                <td>{change === null ? "–" : `${change > 0 ? "+" : ""}${change.toFixed(1)}%`}</td>
+                <td>{Math.round(point.valid_fraction * 100)}%</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      <p className={styles.note}>Years with little clear data (clouds, moonlight, missing passes) are less reliable.</p>
     </>
   );
 }

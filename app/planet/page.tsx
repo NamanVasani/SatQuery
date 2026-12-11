@@ -14,6 +14,10 @@ const BoxMap = dynamic(() => import("@/components/box-map"), {
 type Place = { name: string; bbox: number[]; source: string };
 type Row = {
   name: string;
+  label?: string;
+  detail?: "quick" | "full";
+  cached?: boolean;
+  refining?: boolean;
   place: Place;
   status: "waiting" | "running" | "done" | "failed" | "skipped";
   message: string;
@@ -28,7 +32,9 @@ type Job = {
   status: "queued" | "running" | "done" | "partial" | "stopped";
   plan: { measure: string; metric: "loss" | "gain"; rank: string; before_year: number; after_year: number; notes: string[]; places: Place[] };
   places: Row[];
-  ranking: { rank: number; name: string; value_percent: number; km2: number; bbox: number[] }[];
+  ranking: { rank: number; name: string; label?: string; value_percent: number; km2: number; bbox: number[]; detail?: "quick" | "full" }[];
+  progress?: string;
+  elapsed_seconds?: number;
   summary: string;
   message: string;
   sample_values: boolean;
@@ -43,6 +49,14 @@ const EXAMPLES = [
 const LOSS_COLORS = ["#fef3c7", "#fcd34d", "#f59e0b", "#d97706", "#92400e"];
 const GAIN_COLORS = ["#dcfce7", "#86efac", "#22c55e", "#15803d", "#14532d"];
 const STATUS_TEXT = { waiting: "Waiting", running: "Measuring…", done: "Done", failed: "Could not measure", skipped: "Not analysed" };
+
+function rowState(row: Row) {
+  if (row.status === "done" && row.refining) return "Quick estimate ready, adding full detail…";
+  if (row.status === "done" && row.cached) return "Done (saved result, instant)";
+  if (row.status === "done" && row.detail === "quick") return "Quick estimate";
+  if (row.status === "done") return "Done (full detail)";
+  return STATUS_TEXT[row.status];
+}
 
 function colorFor(value: number, max: number, palette: string[]) {
   if (max <= 0) return palette[0];
@@ -111,7 +125,7 @@ export default function PlanetPage() {
         id: row.name,
         bbox: row.place.bbox,
         color: ranked ? colorFor(ranked.value_percent, max, palette) : "#9ca3af",
-        label: ranked ? `#${ranked.rank} ${row.name}` : row.name,
+        label: ranked ? `#${ranked.rank} ${row.label || row.name}` : row.label || row.name,
         detail: ranked ? `${ranked.value_percent.toFixed(1)}% · ${ranked.km2.toFixed(1)} km²` : STATUS_TEXT[row.status],
       };
     });
@@ -180,13 +194,30 @@ export default function PlanetPage() {
               <ol className="planet-progress" aria-live="polite">
                 {job.places.map((row) => (
                   <li key={row.name}>
-                    <span>{row.name}</span>
+                    <span>{row.label || row.name}</span>
                     <span className={`state-${row.status}`} title={row.message}>
-                      {STATUS_TEXT[row.status]}
+                      {rowState(row)}
                     </span>
                   </li>
                 ))}
               </ol>
+              {job.progress && (
+                <p className="planet-progress-note" aria-live="polite">
+                  {job.progress}
+                  {running && job.elapsed_seconds !== undefined ? ` ${Math.round(job.elapsed_seconds)} s so far.` : ""}
+                </p>
+              )}
+              {job.places.some((row) => row.status === "failed" && row.message) && (
+                <ul className="planet-notes">
+                  {job.places
+                    .filter((row) => row.status === "failed" && row.message)
+                    .map((row) => (
+                      <li key={row.name}>
+                        {row.label || row.name}: {row.message}
+                      </li>
+                    ))}
+                </ul>
+              )}
               {job.plan.notes.length > 0 && (
                 <ul className="planet-notes">
                   {job.plan.notes.map((n) => (
@@ -235,7 +266,8 @@ export default function PlanetPage() {
                       <td>{r.rank}</td>
                       <td>
                         <i className="planet-swatch" style={{ background: colorFor(r.value_percent, max, palette) }} />
-                        {r.name}
+                        {r.label || r.name}
+                        {r.detail === "quick" && <span className="planet-quick"> quick estimate</span>}
                       </td>
                       <td className="num">{r.value_percent.toFixed(1)}%</td>
                       <td className="num">{r.km2.toFixed(1)}</td>
@@ -246,6 +278,8 @@ export default function PlanetPage() {
               <p className="planet-meta">
                 Measured: {job.plan.measure} {job.plan.metric}, March–May {job.plan.before_year} vs March–May{" "}
                 {job.plan.after_year}, built-in cities use a 33 × 33 km box. Seasons, clouds and haze can create apparent change.
+                A quick estimate uses a 512 × 512 grid and appears first; full detail (1920 × 1920) then replaces it.
+                Asking the same question again uses saved results.
               </p>
             </>
           )}

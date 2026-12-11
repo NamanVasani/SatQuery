@@ -33,6 +33,12 @@ SOURCES = {
         "licence": "CC BY-NC-SA 3.0 IGO (non-commercial use only)",
         "url": "https://gaez.fao.org",
     },
+    "trend": {
+        "name": "FAOSTAT Crops and livestock products: national area harvested and production per year",
+        "year": "2000-2024",
+        "licence": "CC BY 4.0",
+        "url": "https://www.fao.org/faostat/en/#data/QCL",
+    },
     "boundaries": {
         "name": "India states & districts: geoBoundaries (DataMeet CC BY 2.5 IN; LGD-based districts ODbL 1.0). "
         "Other countries: Natural Earth admin-1 (public domain)",
@@ -50,6 +56,8 @@ CAVEATS = [
     "Village-level data is not available from free global sources, so the smallest unit is the district (India) "
     "or the state / province (other countries).",
     "Production numbers are from 2010 and only exist for some crops; area numbers are from about 2020.",
+    "The yearly trend is for the whole country (FAOSTAT). Free yearly numbers per state or district are not "
+    "available as open data, so state and district comparisons use the about-2020 map only.",
     "Boundaries are simplified for a fast map and are not an authoritative or legal depiction of borders.",
 ]
 
@@ -235,6 +243,48 @@ def _names(rows, n=5):
     return ", ".join(names[:-1]) + " and " + names[-1]
 
 
+@lru_cache(maxsize=1)
+def _trends() -> dict:
+    path = DATA_DIR / "trends.json"
+    return json.loads(path.read_text()) if path.exists() else {"years": [], "data": {}, "items": {}}
+
+
+def trend(crop: str, iso3: str) -> dict | None:
+    """National yearly area and production from FAOSTAT (real reported values only; gaps stay empty).
+
+    Free yearly data exists only for whole countries; state and district yearly series are not in any
+    open bulk source, so they are not shown."""
+    t = _trends()
+    series = t["data"].get(crop, {}).get(iso3.upper())
+    if not series:
+        return None
+    area, production = series
+    rows = [
+        {"year": y, "area_ha": a, "production_t": p, "yield_t_ha": round(p / a, 2) if a and p else None}
+        for y, a, p in zip(t["years"], area, production)
+        if a is not None or p is not None
+    ]
+    if len(rows) < 2:
+        return None
+
+    def change(key: str) -> float | None:
+        known = [r for r in rows if r[key]]
+        if len(known) < 2 or not known[0][key]:
+            return None
+        return round((known[-1][key] / known[0][key] - 1) * 100, 1)
+
+    return {
+        "rows": rows,
+        "first_year": rows[0]["year"],
+        "last_year": rows[-1]["year"],
+        "area_change_percent": change("area_ha"),
+        "production_change_percent": change("production_t"),
+        "yield_change_percent": change("yield_t_ha"),
+        "fao_items": t["items"].get(crop, []),
+        "source": "FAOSTAT (FAO), CC BY 4.0: national totals per year, not satellite data.",
+    }
+
+
 def analyse(crop: str, iso3: str) -> dict:
     crops, regions, stats = load()
     if crop not in crops:
@@ -300,4 +350,5 @@ def analyse(crop: str, iso3: str) -> dict:
                                                    "url": SOURCES["grown_now"]["url"]}} if iso3 == "IND" else {})},
         "caveats": CAVEATS,
         "fine": fine_map(crop) if iso3 == "IND" else None,
+        "trend": trend(crop, iso3),
     }

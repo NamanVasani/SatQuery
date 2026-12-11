@@ -10,6 +10,7 @@ import { describeArea, type AreaCity, type AreaState } from "@/lib/area-descript
 import { ANALYSIS_ROUTES } from "@/lib/modules";
 import { namedPlaces } from "@/lib/question-place";
 import { plainLimitations } from "@/lib/plain-text";
+import { withLocal } from "@/lib/local-names";
 import { isHighlightIndex, type OpticalQuestionId, type SarQuestionId } from "@/lib/questions";
 import { COPERNICUS, NATURAL_EARTH, OSM, blobToDataUrl, newReportId, saveReport, toDataUrl, type ReportChart, type ReportInput } from "@/lib/reports";
 
@@ -500,7 +501,7 @@ function useWorkspaceState() {
             return name && Number.isFinite(lat) && Number.isFinite(lon)
               ? [
                   {
-                    label: `${name} — country`,
+                    label: `${withLocal(name, p.NAME_LOCAL as string | undefined)} — country`,
                     center: [lat, lon] as [number, number],
                     ...(([box, whole]) => ({ bbox: box, coversWhole: whole }))(
                       analysisBox(geometryBBox(feature.geometry?.coordinates), nearbyBBox(lon, lat, 0.4)),
@@ -552,7 +553,7 @@ function useWorkspaceState() {
             return name && Number.isFinite(lat) && Number.isFinite(lon)
               ? [
                   {
-                    label: `${name}, ${country} — city`,
+                    label: `${withLocal(name, p.name_local as string | undefined)}, ${country} — city`,
                     center: [lat, lon] as [number, number],
                     bbox: nearbyBBox(lon, lat, 0.065),
                     coversWhole: false,

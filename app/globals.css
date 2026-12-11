@@ -3401,3 +3401,18 @@ small.module-note,
   height: 100%;
   object-fit: contain;
 }
+/* Crop map: side-by-side comparison and national trend (names2). */
+.atlas-compare-controls { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: end; margin-bottom: 12px; }
+.atlas-compare-scroll { overflow-x: auto; }
+.atlas-compare-table th, .atlas-compare-table td { font-size: 16px; min-width: 140px; vertical-align: top; }
+.atlas-remove { margin-left: 8px; border: 1px solid var(--border); background: #fff; border-radius: 6px; font-size: 16px; line-height: 1; padding: 2px 8px; cursor: pointer; }
+.atlas-bar { display: block; height: 8px; background: #e2e8f0; border-radius: 4px; margin-top: 6px; }
+.atlas-bar i { display: block; height: 100%; background: #15803d; border-radius: 4px; }
+.atlas-compare .atlas-note, .atlas-trend .atlas-note { color: #334155; margin-top: 10px; }
+.atlas-trend-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+.atlas-trend-chart { margin: 0; }
+.atlas-trend-chart figcaption { font-size: 18px; font-weight: 600; margin-bottom: 6px; }
+.atlas-trend-chart svg { width: 100%; height: auto; color: #1f2937; }
+.atlas-trend-chart svg { display: block; height: 180px; }
+.atlas-trend-values { font-size: 16px; margin: 0 0 6px; }
+.atlas-trend-years { display: flex; justify-content: space-between; font-size: 16px; color: #334155; }

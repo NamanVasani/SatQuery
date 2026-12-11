@@ -1,3 +1,5 @@
+import { englishOnly } from "./local-names.ts";
+
 export type BBox = [number, number, number, number];
 
 export const wrapLongitude = (longitude: number) =>
@@ -61,6 +63,9 @@ export function matchPlaces<T extends { label: string }>(options: T[], typed: st
   return options.filter((option) => {
     if (!keep(option)) return false;
     const full = placeKey(option.label);
-    return full === key || full.replace(/ — (country|state\/province|city)$/, "") === key;
+    const english = placeKey(englishOnly(option.label));
+    const bare = (text: string) => text.replace(/ — (country|state\/province|city)$/, "");
+    // "Ahmedabad, India" also finds "Ahmedabad (અમદાવાદ), India — city".
+    return full === key || bare(full) === key || english === key || bare(english) === key;
   });
 }

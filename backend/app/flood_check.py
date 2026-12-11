@@ -335,9 +335,11 @@ async def run_flood_check(client, request: FloodCheckRequest, today: date | None
     ref_scene = reference[0]
     try:
         now_request = image_request(request.bbox, recent_first, latest_day)
-        vv_now, _, mask_now, _ = await client.sar_data(now_request, now_scene)
         ref_request = image_request(request.bbox, ref_first, ref_last)
-        vv_ref, _, mask_ref, _ = await client.sar_data(ref_request, ref_scene)
+        # Both radar pictures are read at the same time (each mostly waits on the satellite server).
+        (vv_now, _, mask_now, _), (vv_ref, _, mask_ref, _) = await asyncio.gather(
+            client.sar_data(now_request, now_scene), client.sar_data(ref_request, ref_scene)
+        )
     except HTTPException as exc:
         if is_quota_error(exc):
             raise HTTPException(503, QUOTA_MESSAGE) from exc

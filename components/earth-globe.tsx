@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { geoGraticule10, geoOrthographic, geoPath } from "d3-geo";
 import type { FeatureCollection, Geometry } from "geojson";
 import { earthTexturePixels } from "@/lib/earth-texture";
+import { withLocal } from "@/lib/local-names";
 
 export default function EarthGlobe({
   onSelect,
@@ -13,7 +14,7 @@ export default function EarthGlobe({
   onSelect: (country: string) => void;
   disabled: boolean;
 }) {
-  const [countries, setCountries] = useState<FeatureCollection<Geometry, { NAME: string }> | null>(
+  const [countries, setCountries] = useState<FeatureCollection<Geometry, { NAME: string; NAME_LOCAL?: string }> | null>(
     null,
   );
   const [error, setError] = useState("");
@@ -41,7 +42,7 @@ export default function EarthGlobe({
         if (!response.ok) throw new Error();
         return response.json();
       })
-      .then((data) => setCountries(data as FeatureCollection<Geometry, { NAME: string }>))
+      .then((data) => setCountries(data as FeatureCollection<Geometry, { NAME: string; NAME_LOCAL?: string }>))
       .catch((reason: unknown) => {
         if (!(reason instanceof DOMException && reason.name === "AbortError"))
           setError("Could not load country boundaries. Reload to try again.");
@@ -169,6 +170,7 @@ export default function EarthGlobe({
           const outline = path(feature);
           if (!outline) return null;
           const name = feature.properties.NAME;
+          const shown = withLocal(name, feature.properties.NAME_LOCAL);
           return (
             <path
               key={name}
@@ -176,11 +178,11 @@ export default function EarthGlobe({
               d={outline}
               role="button"
               tabIndex={disabled ? -1 : 0}
-              aria-label={`Explore ${name}`}
+              aria-label={`Explore ${shown}`}
               aria-disabled={disabled}
-              onPointerEnter={() => setHovered(name)}
+              onPointerEnter={() => setHovered(shown)}
               onPointerLeave={() => setHovered("")}
-              onFocus={() => setHovered(name)}
+              onFocus={() => setHovered(shown)}
               onBlur={() => setHovered("")}
               onClick={() => {
                 if (!disabled && !moved.current) onSelect(name);
@@ -192,7 +194,7 @@ export default function EarthGlobe({
                 }
               }}
             >
-              <title>{name}</title>
+              <title>{shown}</title>
             </path>
           );
         })}

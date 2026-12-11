@@ -19,6 +19,8 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import inspect
+import json
 import re
 import secrets
 import threading
@@ -35,6 +37,7 @@ from starlette.concurrency import run_in_threadpool
 from . import accounts, feature_db, quota_guard
 from .assistant import redact_question, requested_index, supported_request
 from .config import Settings, get_settings
+from .names import city_label
 from .planet_places import ALIASES, CITIES, GROUPS, STATES, canonical_city, canonical_state, city_box
 
 router = APIRouter()
@@ -60,6 +63,16 @@ GROUP_CUES = {
     "world_megacities": (r"\b(world|world's|global|planet|earth)\b", r"\b(cit(y|ies)|megacit\w*|metros?)\b"),
 }
 JOB_TTL_SECONDS = 3600
+# Speed: every place is first measured on a light 512 x 512 grid (about 65 m pixels on a 33 km box,
+# read from the satellite files' smaller overview levels: roughly 14x fewer bytes), so a quick ranking
+# appears early; then each place is measured again on the full 1920 x 1920 grid and the numbers are
+# replaced. Results are cached, so asking again about the same place and years is instant.
+PREVIEW_SIZE = 512  # must be one of models.ALLOWED_SIZES
+FULL_SIZE = 1920
+PREVIEW_TIMEOUT_SECONDS = 200  # one place, quick pass (measured 90-150 s cold on the backup source)
+FULL_TIMEOUT_SECONDS = 330  # one place, full-detail pass (backup providers give up a raster at 220 s)
+CACHE_DAYS_PAST_YEARS = 60  # March-May of a past year does not change
+CACHE_DAYS_THIS_YEAR = 3  # this year's window can still get new, clearer scenes
 MAX_JOBS = 200
 WINDOW = ((3, 1), (5, 31))  # March-May of each year: the least cloudy months over South Asia.
 
@@ -382,7 +395,7 @@ def release(user_key: str, unused: int, today: date | None = None) -> None:
 Analyser = Callable[[PlannedPlace, PlanetPlan], Awaitable[dict]]
 
 
-async def sample_analyser(place: PlannedPlace, plan: PlanetPlan) -> dict:
+async def sample_analyser(place: PlannedPlace, plan: PlanetPlan, size: int = 1920) -> dict:
     """Repeatable made-up numbers for tests and demos (labelled as sample values in the reply)."""
     seed = hashlib.sha256(f"{place.name}|{plan.index}|{plan.before_year}|{plan.after_year}".encode()).digest()
     await asyncio.sleep(0.2)
@@ -399,8 +412,8 @@ async def sample_analyser(place: PlannedPlace, plan: PlanetPlan) -> dict:
     }
 
 
-async def live_analyser(place: PlannedPlace, plan: PlanetPlan) -> dict:
-    """The existing two-year change analysis (main.analyze_change) for one place."""
+async def live_analyser(place: PlannedPlace, plan: PlanetPlan, size: int = FULL_SIZE) -> dict:
+    """The existing two-year change analysis (main.analyze_change) for one place, on a size x size grid."""
     from .main import analyze_change, service  # late import: main includes this router
     from .models import ChangeRequest
 
@@ -420,6 +433,8 @@ async def live_analyser(place: PlannedPlace, plan: PlanetPlan) -> dict:
             after_to=after[1],
             index=plan.index,
             max_cloud_cover=30,
+            width=size,
+            height=size,
         ),  # fmt: skip
         await service(get_settings()),
     )
@@ -456,24 +471,159 @@ def summarize(plan: PlanetPlan, rows: list[dict], skipped: int, failed: int) -> 
     return text
 
 
+CACHE_TABLES = [
+    """CREATE TABLE IF NOT EXISTS planet_cache (
+        cache_key TEXT PRIMARY KEY,
+        value TEXT NOT NULL,
+        created_at REAL NOT NULL
+    )"""
+]
+
+
+def cache_key(place: PlannedPlace, plan: PlanetPlan, size: int, kind: str = "live") -> str:
+    box = ",".join(f"{v:.4f}" for v in place.bbox)
+    raw = f"{kind}|{box}|{plan.index}|{plan.before_year}|{plan.after_year}|{size}"
+    return hashlib.sha256(raw.encode()).hexdigest()
+
+
+def cache_get(key: str, after_year: int, now: float | None = None) -> dict | None:
+    feature_db.ensure_tables("planet_cache", CACHE_TABLES)
+    days = CACHE_DAYS_THIS_YEAR if after_year >= date.today().year else CACHE_DAYS_PAST_YEARS
+    with accounts.connect() as db:
+        row = db.execute("SELECT value, created_at FROM planet_cache WHERE cache_key = ?", (key,)).fetchone()
+    if not row or (now or time.time()) - float(row[1]) > days * 86400:
+        return None
+    try:
+        return json.loads(row[0])
+    except ValueError:
+        return None
+
+
+def cache_put(key: str, value: dict) -> None:
+    feature_db.ensure_tables("planet_cache", CACHE_TABLES)
+    with accounts.connect() as db:
+        db.execute(
+            "INSERT INTO planet_cache (cache_key, value, created_at) VALUES (?, ?, ?) "
+            "ON CONFLICT (cache_key) DO UPDATE SET value = excluded.value, created_at = excluded.created_at",
+            (key, json.dumps(value), time.time()),
+        )
+
+
+def _takes_size(analyser: Analyser) -> bool:
+    try:
+        return "size" in inspect.signature(analyser).parameters
+    except (TypeError, ValueError):
+        return False
+
+
+def _cacheable(analyser: Analyser) -> bool:
+    """Only real satellite measurements are cached (sample values never mix with them)."""
+    return analyser is live_analyser or bool(getattr(analyser, "cacheable", False))
+
+
+def _rank(job: dict, plan: PlanetPlan) -> None:
+    done = [row for row in job["places"] if row.get("value_percent") is not None]
+    ranked = sorted(done, key=lambda r: r["value_percent"], reverse=plan.rank == "most")
+    job["ranking"] = [
+        {"rank": i + 1, "name": r["name"], "label": r.get("label") or r["name"], "value_percent": r["value_percent"],
+         "km2": r["km2"], "bbox": r["place"]["bbox"], "detail": r.get("detail", "full")}
+        for i, r in enumerate(ranked)
+    ]  # fmt: skip
+
+
+def _store(row: dict, plan: PlanetPlan, measured: dict, detail: str) -> None:
+    fraction = measured[f"{plan.metric}_fraction"]
+    row.update(
+        value_percent=round(fraction * 100, 2),
+        km2=round(float(measured[f"{plan.metric}_km2"]), 2),
+        valid_percent=round(measured["valid_fraction"] * 100, 1),
+        before_date=measured["before_date"],
+        after_date=measured["after_date"],
+        detail=detail,
+    )
+
+
 async def run_job(job: dict, plan: PlanetPlan, analyser: Analyser, user_key: str) -> None:
-    """Analyse each place in turn within the budget; stop on a quota refusal."""
+    """Measure each place within the budget: cached results first, then a quick pass, then full detail.
+
+    Stops on a quota refusal. Each place has a time limit, so one slow place cannot hold up the rest."""
     job["status"] = "running"
     places = job["places"]
+    two_pass = _takes_size(analyser)
+    use_cache = _cacheable(analyser)
+    started = time.monotonic()
+
+    def progress(text: str) -> None:
+        job["progress"] = text
+        job["elapsed_seconds"] = round(time.monotonic() - started, 1)
+
+    # 1. Cached full-detail results cost nothing: fill them before taking any budget.
+    if use_cache:
+        for row in places:
+            hit = await run_in_threadpool(
+                cache_get, cache_key(PlannedPlace(**row["place"]), plan, FULL_SIZE), plan.after_year
+            )
+            if hit:
+                _store(row, plan, hit, "full")
+                row.update(status="done", cached=True, message="Saved result from an earlier identical question.")
+    todo = [row for row in places if row["status"] != "done"]
+    if len(todo) < len(places):
+        _rank(job, plan)
+        progress(f"{len(places) - len(todo)} of {len(places)} places came from saved results (instant).")
+
     # Sample values never call Copernicus, so a quota block does not apply to them.
     until = None if analyser is sample_analyser else quota_guard.processing_blocked_until()
-    granted = 0 if until else await run_in_threadpool(reserve, user_key, len(places))
+    granted = 0 if until or not todo else await run_in_threadpool(reserve, user_key, len(todo))
     if until:
         job["message"] = quota_guard.message(until)
-    elif granted < len(places):
+    elif granted < len(todo):
         job["message"] = (
-            f"Today's place budget allows {granted} of {len(places)} places "
+            f"Today's place budget allows {granted} of {len(todo)} places "
             f"(each person {get_settings().planet_user_daily_places} a day; the whole app "
             f"{get_settings().planet_global_daily_places} a day). The rest were not analysed."
         )
     used = 0
     stopped = bool(until)
-    for i, row in enumerate(places):
+
+    async def measure(row: dict, size: int, limit: float) -> dict | None:
+        """One place on one grid; None (with row status/message set) when it failed."""
+        nonlocal stopped
+        place = PlannedPlace(**row["place"])
+        key = cache_key(place, plan, size)
+        if use_cache:
+            hit = await run_in_threadpool(cache_get, key, plan.after_year)
+            if hit:
+                return hit
+        call = analyser(place, plan, size=size) if two_pass else analyser(place, plan)
+        try:
+            measured = await asyncio.wait_for(call, timeout=limit)
+        except asyncio.TimeoutError:
+            row["message"] = (
+                f"Took longer than {int(limit)} seconds (the satellite server is slow). Ask again later: "
+                "pictures already downloaded are kept, so the next try is faster."
+            )
+            return None
+        except HTTPException as exc:
+            if quota_guard.is_quota_error(exc):
+                back = quota_guard.trip()
+                job["message"] = quota_guard.message(back) + " Places measured before the refusal are kept."
+                row["message"] = "Not analysed: satellite quota used up."
+                row["quota"] = True
+                stopped = True
+                return None
+            row["message"] = str(exc.detail) if isinstance(exc.detail, str) else "This place could not be measured."
+            return None
+        except Exception:  # never leak internals into the public job
+            row["message"] = "This place could not be measured."
+            return None
+        if use_cache:
+            await run_in_threadpool(cache_put, key, measured)
+        return measured
+
+    # 2. Quick pass (light grid) for a first ranking; analysers without a size do one full pass only.
+    first_size, first_limit = (PREVIEW_SIZE, PREVIEW_TIMEOUT_SECONDS) if two_pass else (FULL_SIZE, FULL_TIMEOUT_SECONDS)
+    first_detail = "quick" if two_pass else "full"
+    for i, row in enumerate(todo):
         if stopped or i >= granted:
             row["status"] = "skipped"
             row["message"] = (
@@ -482,47 +632,52 @@ async def run_job(job: dict, plan: PlanetPlan, analyser: Analyser, user_key: str
             continue
         row["status"] = "running"
         used += 1
-        try:
-            measured = await analyser(PlannedPlace(**row["place"]), plan)
-        except HTTPException as exc:
-            if quota_guard.is_quota_error(exc):
+        step = "Quick estimate" if two_pass else "Measuring"
+        progress(f"{step}: {row.get('label') or row['name']} ({i + 1} of {len(todo)}).")
+        measured = await measure(row, first_size, first_limit)
+        if measured is None:
+            if row.pop("quota", False):
                 used -= 1  # refused before processing: give the place back
-                back = quota_guard.trip()
-                job["message"] = quota_guard.message(back) + " Places measured before the refusal are kept."
                 row["status"] = "skipped"
-                row["message"] = "Not analysed: satellite quota used up."
-                stopped = True
-                continue
-            row["status"] = "failed"
-            row["message"] = (
-                str(exc.detail) if isinstance(exc.detail, str) else "This place could not be measured."
-            )
+            else:
+                row["status"] = "failed"
             continue
-        except Exception:  # never leak internals into the public job
-            row["status"] = "failed"
-            row["message"] = "This place could not be measured."
-            continue
-        fraction = measured[f"{plan.metric}_fraction"]
-        row.update(
-            status="done",
-            value_percent=round(fraction * 100, 2),
-            km2=round(float(measured[f"{plan.metric}_km2"]), 2),
-            valid_percent=round(measured["valid_fraction"] * 100, 1),
-            before_date=measured["before_date"],
-            after_date=measured["after_date"],
-        )
+        _store(row, plan, measured, first_detail)
+        row["status"] = "done"
+        _rank(job, plan)
     await run_in_threadpool(release, user_key, granted - used)
-    done = [row for row in places if row["status"] == "done"]
-    ranked = sorted(done, key=lambda r: r["value_percent"], reverse=plan.rank == "most")
-    job["ranking"] = [
-        {"rank": i + 1, "name": r["name"], "value_percent": r["value_percent"], "km2": r["km2"], "bbox": r["place"]["bbox"]}
-        for i, r in enumerate(ranked)
-    ]  # fmt: skip
+
+    # 3. Full-detail pass: replace each quick estimate with the full 1920 x 1920 measurement.
+    if two_pass and not stopped:
+        quick = [row for row in todo if row["status"] == "done" and row.get("detail") == "quick"]
+        if quick:
+            job["summary"] = summarize(plan, job["ranking"], 0, 0) + " Quick estimate: full-detail numbers follow."
+        for i, row in enumerate(quick):
+            if stopped:
+                break
+            row["refining"] = True
+            progress(f"Full detail: {row.get('label') or row['name']} ({i + 1} of {len(quick)}). The quick ranking is already shown.")
+            note = row.get("message", "")
+            measured = await measure(row, FULL_SIZE, FULL_TIMEOUT_SECONDS)
+            row.pop("refining", None)
+            row.pop("quota", None)
+            if measured is None:
+                row["message"] = "Full-detail check did not finish, so the quick estimate is shown. " + row.get("message", "")
+                continue
+            row["message"] = note
+            _store(row, plan, measured, "full")
+            _rank(job, plan)
+
+    _rank(job, plan)
     skipped = sum(row["status"] == "skipped" for row in places)
     failed = sum(row["status"] == "failed" for row in places)
+    done = [row for row in places if row["status"] == "done"]
     job["summary"] = summarize(plan, job["ranking"], skipped, failed)
+    if any(r.get("detail") == "quick" for r in job["ranking"]):
+        job["summary"] += " Some places show the quick estimate (512 x 512 grid) because the full-detail check did not finish."
     job["status"] = "partial" if (skipped or failed) and done else "done" if done else "stopped"
     job["finished_at"] = time.time()
+    progress(f"Finished in {round(time.monotonic() - started)} seconds.")
 
 
 # ----------------------------------------------------------------------------- jobs + routes
@@ -543,6 +698,14 @@ def _prune() -> None:
         _jobs.pop(job_id, None)
     while len(_jobs) > MAX_JOBS:
         _jobs.popitem(last=False)
+
+
+def place_label(place: PlannedPlace) -> str:
+    """ "Ahmedabad (અમદાવાદ)" for a built-in city with a trusted local name; otherwise the name as planned."""
+    if place.source != "built-in city":
+        return place.name
+    west, south, east, north = place.bbox
+    return city_label(place.name, (south + north) / 2, (west + east) / 2)
 
 
 def public_job(job: dict) -> dict:
@@ -583,7 +746,8 @@ async def ask_the_earth(body: PlanetQuestion, request: Request):
         "summary": "",
         "ranking": [],
         "places": [
-            {"name": p.name, "place": p.model_dump(), "status": "waiting", "message": ""} for p in plan.places
+            {"name": p.name, "label": place_label(p), "place": p.model_dump(), "status": "waiting", "message": ""}
+            for p in plan.places
         ],
     }
     _jobs[job_id] = job

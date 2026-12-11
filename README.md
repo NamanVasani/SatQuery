@@ -284,4 +284,4 @@ Which evaluation folders matter: [docs/VALIDATION_INDEX.md](docs/VALIDATION_INDE
 
 See [docs/TECHNICAL_NOTES.md](docs/TECHNICAL_NOTES.md) for model accuracy, validation evidence, map data sources, licences and every known limitation.
 
-Data: Copernicus Sentinel data (ESA). Maps: © OpenStreetMap contributors (ODbL). Globe: NASA Blue Marble. Boundaries: Natural Earth.
+Data: Copernicus Sentinel data (ESA). Maps: © OpenStreetMap contributors (ODbL). Globe: NASA Blue Marble. Boundaries: Natural Earth. Local-script place names ("Ahmedabad (અમદાવાદ)"): GeoNames (geonames.org, CC BY 4.0), added by `backend/scripts/build_local_names.py`.
