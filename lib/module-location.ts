@@ -49,3 +49,13 @@ export function writeLocations<T extends object>(
     }
   }
 }
+
+/**
+ * The server state / province this page chose earlier, read back from its saved place text
+ * ("Sindh, Pakistan"), so the choice survives a reload exactly like the built-in states.
+ */
+export function savedRegion<R extends { name: string }>(regions: R[], place: string, countryName: string): R | null {
+  const text = (place || "").trim().toLocaleLowerCase();
+  if (!text || !countryName) return null;
+  return regions.find((region) => `${region.name}, ${countryName}`.toLocaleLowerCase() === text) ?? null;
+}

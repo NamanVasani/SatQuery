@@ -84,7 +84,7 @@ export default function CityReportView() {
       </header>
       <div className={styles.card}>
         <h2>Choose city and years</h2>
-        <PlacePicker />
+        <PlacePicker map />
         <div className={styles.row}>
           <label className={styles.field}>
             Earlier year

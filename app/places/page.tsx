@@ -18,7 +18,7 @@ export default function PlacesPage() {
       <div className="analysis-workspace">
         <section className="module-card analysis-controls">
           <h2>Choose an area</h2>
-          <PlacePicker />
+          <PlacePicker map />
         </section>
         <section className="module-card">
           {demo ? (

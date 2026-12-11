@@ -25,7 +25,7 @@ export default function QueryPage() {
       <div className="analysis-workspace">
         <section className="module-card analysis-controls">
           <h2>Area & observation</h2>
-          <PlacePicker />
+          <PlacePicker map />
           <ObservationSettings mode="current" />
         </section>
         <section className="module-card query-view">
