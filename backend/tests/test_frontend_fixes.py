@@ -15,7 +15,7 @@ def read(rel: str) -> str:
 
 def test_landcover_gaps_are_striped_not_black():
     panel, css = read("components/evidence-panel.tsx"), read("app/globals.css")
-    assert panel.count("result-image nodata-hatch") == 2
+    assert panel.count("result-image nodata-hatch") == 3  # picture, our model, official WorldCover map
     assert "no satellite data here" in panel
     assert ".result-image.nodata-hatch img" in css and "repeating-linear-gradient" in css
 

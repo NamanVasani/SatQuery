@@ -165,7 +165,7 @@ def onnx_model():
         ) from exc
 
 
-def analyze_multispectral(data, bbox=None):
+def analyze_multispectral(data, bbox=None, keep_labels=False):
     """Run the satellite model on a 7-band raster and summarise the result."""
     with MemoryFile(data) as memory, memory.open() as raster:
         if raster.count != 7:
@@ -200,7 +200,9 @@ def analyze_multispectral(data, bbox=None):
     preview = png_data_uri(np.concatenate([rgb, alpha]))
     mask = png_data_uri(np.concatenate([PALETTE[labels].transpose(2, 0, 1), alpha]))
     digest = lambda uri: hashlib.sha256(base64.b64decode(uri.split(",", 1)[1])).hexdigest()
+    extra = {"_labels": labels, "_clear": clear} if keep_labels else {}
     return {
+        **extra,
         "answer": "Model-estimated land cover: "
         + ", ".join(f"{c['name']} {c['fraction']:.1%}" for c in classes)
         + ".",

@@ -320,6 +320,9 @@ class InfrastructureHistoryResponse(BaseModel):
     method: str = "ohsome"
     records: list[InfrastructureYear]
     limitations: list[str]
+    # Plain-English reading of the numbers (growth, footprint share of the box, likely mapping imports).
+    explanation: str = ""
+    box_area_km2: Optional[float] = None
 
 
 class InfrastructureFeaturesRequest(BaseModel):
@@ -422,6 +425,33 @@ class LandcoverClass(BaseModel):
     color: str
 
 
+class WorldCoverClass(BaseModel):
+    """Share of one official ESA WorldCover class in the box."""
+
+    code: int
+    name: str
+    color: str
+    fraction: float
+
+
+class WorldCoverReference(BaseModel):
+    """Official ESA WorldCover 2021 map for the box (the reference answer)."""
+
+    source: str
+    source_url: str
+    year: int
+    official_accuracy: float
+    valid_fraction: float
+    classes: list[WorldCoverClass]
+    # Shares of the four groups our own model uses (other land, built-up, trees and shrubs, water).
+    group_fractions: list[float]
+    map_png: str
+    map_sha256: str
+    # Share of pixels where our model's group equals WorldCover's group (measured on this box).
+    model_agreement: Optional[float] = None
+    note: str = ""
+
+
 class LandcoverAnalysisResponse(BaseModel):
     """Land-cover classification result."""
 
@@ -441,3 +471,4 @@ class LandcoverAnalysisResponse(BaseModel):
     mask_sha256: str
     preprocessing: str
     limitations: list[str]
+    reference: Optional[WorldCoverReference] = None

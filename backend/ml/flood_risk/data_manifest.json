@@ -1,9 +1,264 @@
 {
  "downloaded_files": [
   {
-   "file": "clim/wc2.1_5m_prec.zip",
-   "bytes": 22696275,
-   "sha256": "165da717a77d07e20781da63f9d39670236f0f6804a68527dfaabfb5f11b344e"
+   "file": "dem/Copernicus_DSM_COG_30_N24_00_E089_00_DEM.tif",
+   "bytes": 5527603,
+   "sha256": "5c8dbab94076c09c92af21b7fb47dbb0ef19c493f37941634e651b123d3bbb6e"
+  },
+  {
+   "file": "dem/Copernicus_DSM_COG_30_N24_00_E090_00_DEM.tif",
+   "bytes": 5963302,
+   "sha256": "0a1c84fbb007e7030a8848882e0f7a687d1d1ec93cd523b6777bc19fa39db518"
+  },
+  {
+   "file": "dem/Copernicus_DSM_COG_30_N24_00_E091_00_DEM.tif",
+   "bytes": 5903420,
+   "sha256": "dc322d83aabe54ccfe593fe1f1a99ba52d9424979c1725e32a48697a140e0523"
+  },
+  {
+   "file": "dem/Copernicus_DSM_COG_30_N24_00_E092_00_DEM.tif",
+   "bytes": 5927199,
+   "sha256": "620b2ce49aceb66ffc087c2f77d47a5a3c28c758b8a786c00ca1406225b16c04"
+  },
+  {
+   "file": "dem/Copernicus_DSM_COG_30_N24_00_E093_00_DEM.tif",
+   "bytes": 5532053,
+   "sha256": "5c6c62264d7b5e27faf32d8aa86d1b0a6c14e9f1e590e36fb9413b7717db72b9"
+  },
+  {
+   "file": "dem/Copernicus_DSM_COG_30_N24_00_E094_00_DEM.tif",
+   "bytes": 5534722,
+   "sha256": "ba78c5ad9063769904bc8c7cadd2cb08efa2693fd0ba9faf08b3583cf3e6e7c1"
+  },
+  {
+   "file": "dem/Copernicus_DSM_COG_30_N24_00_E095_00_DEM.tif",
+   "bytes": 5601077,
+   "sha256": "bdf4e05c87f079b2f5c97078a5840ba327a2bd6fde25b551a35ca9f3a3d9fedd"
+  },
+  {
+   "file": "dem/Copernicus_DSM_COG_30_N25_00_E089_00_DEM.tif",
+   "bytes": 5495394,
+   "sha256": "1e7772a2e522244dfbded90e2e59b6475c2663284bd492eab754548c70734665"
+  },
+  {
+   "file": "dem/Copernicus_DSM_COG_30_N25_00_E090_00_DEM.tif",
+   "bytes": 5781343,
+   "sha256": "c61e733b31b3c477fee9dfcd61b912509511c4de0db33271baa947628741a383"
+  },
+  {
+   "file": "dem/Copernicus_DSM_COG_30_N25_00_E091_00_DEM.tif",
+   "bytes": 5577446,
+   "sha256": "60ea22791edb14acf22205ea07c04e014aea947af8fbd7c41505992b571df230"
+  },
+  {
+   "file": "dem/Copernicus_DSM_COG_30_N25_00_E092_00_DEM.tif",
+   "bytes": 5504297,
+   "sha256": "ebd1c168095d275e364d669decfb0bcd20bbe9017fb12aecc39e1e4d793e3669"
+  },
+  {
+   "file": "dem/Copernicus_DSM_COG_30_N25_00_E093_00_DEM.tif",
+   "bytes": 5592572,
+   "sha256": "7d889826a5a04144efe95277a644fc1454bd900439c8af2472476dc0d2a0b8bd"
+  },
+  {
+   "file": "dem/Copernicus_DSM_COG_30_N25_00_E094_00_DEM.tif",
+   "bytes": 5464632,
+   "sha256": "b2180cee99fcfab67814d6fac66637bd780f9d8dc002276676e5ced4a25e4b62"
+  },
+  {
+   "file": "dem/Copernicus_DSM_COG_30_N25_00_E095_00_DEM.tif",
+   "bytes": 5580996,
+   "sha256": "f3550b7291213ff2c43a1353f3e443fe0be79d9a8d8746cd9470685bac2598c5"
+  },
+  {
+   "file": "dem/Copernicus_DSM_COG_30_N26_00_E089_00_DEM.tif",
+   "bytes": 5516222,
+   "sha256": "378ba8221ec9b26fa07ce73d1a84b27e6edd4a8ee66c2e8c89957fe42132b3f1"
+  },
+  {
+   "file": "dem/Copernicus_DSM_COG_30_N26_00_E090_00_DEM.tif",
+   "bytes": 5374294,
+   "sha256": "698fae6adfe5cb436f39972d6fda0ef4e301290df9526c522819219b07b4e21c"
+  },
+  {
+   "file": "dem/Copernicus_DSM_COG_30_N26_00_E091_00_DEM.tif",
+   "bytes": 5315884,
+   "sha256": "a08feb412bb3526749fe06928331176332538c72e82495adc456e1424fa62593"
+  },
+  {
+   "file": "dem/Copernicus_DSM_COG_30_N26_00_E092_00_DEM.tif",
+   "bytes": 5136212,
+   "sha256": "658f7794cedfb1b06d53fd8f8fcd475d5a187e5973fbf5b29b9ab28a446b140a"
+  },
+  {
+   "file": "dem/Copernicus_DSM_COG_30_N26_00_E093_00_DEM.tif",
+   "bytes": 5265788,
+   "sha256": "0ce812ad3ce49560ee158e8f17792de3e3b66bfcfa80a482504a46f715c4b895"
+  },
+  {
+   "file": "dem/Copernicus_DSM_COG_30_N26_00_E094_00_DEM.tif",
+   "bytes": 5455109,
+   "sha256": "e3eeffb91a3610acf58df39e9fb72bdd102bf6d076b0463596bd2b9cff1ced14"
+  },
+  {
+   "file": "dem/Copernicus_DSM_COG_30_N26_00_E095_00_DEM.tif",
+   "bytes": 5592596,
+   "sha256": "e8af12a546c87364cda67f31d0b5274937b5dd5925b2e40b47ffd7dca4cec4a9"
+  },
+  {
+   "file": "dem/Copernicus_DSM_COG_30_N27_00_E089_00_DEM.tif",
+   "bytes": 5062900,
+   "sha256": "41f89a667e23e504d4b4edfed3b5ffa038ca45c676214ae2e199caa2ed444c61"
+  },
+  {
+   "file": "dem/Copernicus_DSM_COG_30_N27_00_E090_00_DEM.tif",
+   "bytes": 5176337,
+   "sha256": "54740a8441dfd58c6ed644b125d52e9e3d27b52c5ac1497e542241158cf801ec"
+  },
+  {
+   "file": "dem/Copernicus_DSM_COG_30_N27_00_E091_00_DEM.tif",
+   "bytes": 5255368,
+   "sha256": "17b65b6d3022e89c2d437049c10efaaecabad47d634c7d600acf69fc4c1bcb18"
+  },
+  {
+   "file": "dem/Copernicus_DSM_COG_30_N27_00_E092_00_DEM.tif",
+   "bytes": 5296289,
+   "sha256": "5b62756dad40b7c258a9ae791b79b30b24c70430b142929fcdd054c9fddd2be4"
+  },
+  {
+   "file": "dem/Copernicus_DSM_COG_30_N27_00_E093_00_DEM.tif",
+   "bytes": 5479084,
+   "sha256": "4458995d5d0ed9042b8d37d6a83a70f6f1b2d417642bc4f6d3becfe8278d16c1"
+  },
+  {
+   "file": "dem/Copernicus_DSM_COG_30_N27_00_E094_00_DEM.tif",
+   "bytes": 5195583,
+   "sha256": "38faa6db7ca92de1fe7718bd10e50eea81b81bcd1ae167d8670b34319e9c12a2"
+  },
+  {
+   "file": "dem/Copernicus_DSM_COG_30_N27_00_E095_00_DEM.tif",
+   "bytes": 5146623,
+   "sha256": "aa766886e1e3228c9bbed1af11707341eebc7e994becde6f36f8f81116c941bf"
+  },
+  {
+   "file": "dem/Copernicus_DSM_COG_30_N24_00_E083_00_DEM.tif",
+   "bytes": 5168816,
+   "sha256": "b6e24911037944d1be82ceb448271d244c89309221aa64ce787ca5bead65dbaa"
+  },
+  {
+   "file": "dem/Copernicus_DSM_COG_30_N24_00_E084_00_DEM.tif",
+   "bytes": 5103641,
+   "sha256": "dbae62bcff2972e1ce0f75792b1603d80e8f632301e8f3f621ed95c19ae149b2"
+  },
+  {
+   "file": "dem/Copernicus_DSM_COG_30_N24_00_E085_00_DEM.tif",
+   "bytes": 5118247,
+   "sha256": "faa0e244d78c41f8f96a33f364ff8df898f2924ae70f10de8672521cf8b1fb3f"
+  },
+  {
+   "file": "dem/Copernicus_DSM_COG_30_N24_00_E086_00_DEM.tif",
+   "bytes": 5218392,
+   "sha256": "c996b48f8b0ea7d18b2b388fde6b3e22bf6e2b1c3ed6f7fef461faf98932604e"
+  },
+  {
+   "file": "dem/Copernicus_DSM_COG_30_N24_00_E087_00_DEM.tif",
+   "bytes": 5483051,
+   "sha256": "3cadb7cea3166ffdec47d7694a8d89ed039a4679b243bbc9b98a6037e7db1f8b"
+  },
+  {
+   "file": "dem/Copernicus_DSM_COG_30_N24_00_E088_00_DEM.tif",
+   "bytes": 5458904,
+   "sha256": "bc482d2247dcd612bd10b8573ec640d2e70d156cb24534f3401c8c6c7c23a6af"
+  },
+  {
+   "file": "dem/Copernicus_DSM_COG_30_N25_00_E083_00_DEM.tif",
+   "bytes": 4960629,
+   "sha256": "5c26010fba8fd2d5413291c35394ff2c78141fdc4b5d3f68c745606b712bc047"
+  },
+  {
+   "file": "dem/Copernicus_DSM_COG_30_N25_00_E084_00_DEM.tif",
+   "bytes": 5064179,
+   "sha256": "4bdbeb27b7808ef728321d3d242d4b4c97c1a76cb665cd369747f6738058e2a3"
+  },
+  {
+   "file": "dem/Copernicus_DSM_COG_30_N25_00_E085_00_DEM.tif",
+   "bytes": 5129997,
+   "sha256": "22ce2e065c3275565356589b0524c4cfbc050a46ce8515a92816af56163918d9"
+  },
+  {
+   "file": "dem/Copernicus_DSM_COG_30_N25_00_E086_00_DEM.tif",
+   "bytes": 5246336,
+   "sha256": "bf590482fe876665660a3815ee9536f5ed2f2a13068f067b3735e6a44d685b70"
+  },
+  {
+   "file": "dem/Copernicus_DSM_COG_30_N25_00_E087_00_DEM.tif",
+   "bytes": 5462888,
+   "sha256": "f126dbd9b612041f8495ea8b48705964e869dc51157bc41e0755722b103b2b6d"
+  },
+  {
+   "file": "dem/Copernicus_DSM_COG_30_N25_00_E088_00_DEM.tif",
+   "bytes": 5572658,
+   "sha256": "e58a00179cdc9e01ec5b74e6f7b07704a31496250efbed01d2c4510abdabbe8e"
+  },
+  {
+   "file": "dem/Copernicus_DSM_COG_30_N26_00_E083_00_DEM.tif",
+   "bytes": 5063284,
+   "sha256": "ccb9ca354d2ab70d86d02ee5f48df68aa06187789f3285859bb303b1f2cb332b"
+  },
+  {
+   "file": "dem/Copernicus_DSM_COG_30_N26_00_E084_00_DEM.tif",
+   "bytes": 5165872,
+   "sha256": "1b12c3879d840096073cef1aacd6b68a98e01c314ebb8de44af57375f6d7e056"
+  },
+  {
+   "file": "dem/Copernicus_DSM_COG_30_N26_00_E085_00_DEM.tif",
+   "bytes": 5291505,
+   "sha256": "dd0c073ddb97ce253718f7cae94e817d04f7e6f9d8d7b7bf904ea178608f9a62"
+  },
+  {
+   "file": "dem/Copernicus_DSM_COG_30_N26_00_E086_00_DEM.tif",
+   "bytes": 5338927,
+   "sha256": "87f8ec89ddd8b96e8a70b3fb5fc01e26c0676d7ac97a3ed7f326e807ec5cd51c"
+  },
+  {
+   "file": "dem/Copernicus_DSM_COG_30_N26_00_E087_00_DEM.tif",
+   "bytes": 5341311,
+   "sha256": "20396efab2b5bfdfd92f0b2f517a7a7ad93e9dd0771198d04ab49da727a96d65"
+  },
+  {
+   "file": "dem/Copernicus_DSM_COG_30_N26_00_E088_00_DEM.tif",
+   "bytes": 5344007,
+   "sha256": "54425329d717b5dd69d7b84c2c768e1a1d7712963334d6a9a99777988f0af15d"
+  },
+  {
+   "file": "dem/Copernicus_DSM_COG_30_N27_00_E083_00_DEM.tif",
+   "bytes": 5290704,
+   "sha256": "cc308ef718d296861f21ad11fb0c767492d95b647632e8ba2ded150d52d48cf6"
+  },
+  {
+   "file": "dem/Copernicus_DSM_COG_30_N27_00_E084_00_DEM.tif",
+   "bytes": 5408240,
+   "sha256": "305df2ec24b0c0e44cce3ae1e6912c42e991f6acb86ef498c0053becac7ccf3f"
+  },
+  {
+   "file": "dem/Copernicus_DSM_COG_30_N27_00_E085_00_DEM.tif",
+   "bytes": 5471895,
+   "sha256": "0ad37de4c41ba1efd423d2fb67983bf70a681f946e3f479534b10f0ecaf29be6"
+  },
+  {
+   "file": "dem/Copernicus_DSM_COG_30_N27_00_E086_00_DEM.tif",
+   "bytes": 5315373,
+   "sha256": "6c5a5815874946143f5bf84a20d6c3a15535436e5d870ab8264d6dfc06d79a65"
+  },
+  {
+   "file": "dem/Copernicus_DSM_COG_30_N27_00_E087_00_DEM.tif",
+   "bytes": 5258092,
+   "sha256": "bf839cca33197145740e828175e4c552e885129175838d4df9b71759d69efc79"
+  },
+  {
+   "file": "dem/Copernicus_DSM_COG_30_N27_00_E088_00_DEM.tif",
+   "bytes": 5179650,
+   "sha256": "c277a2996a42b38aae483e82fe8c09307ffa8da90545472a30a41d3f34ba132b"
   },
   {
    "file": "dem/Copernicus_DSM_COG_30_N08_00_E076_00_DEM.tif",
@@ -236,272 +491,167 @@
    "sha256": "15a5cba676bdf5473559f9db2247070d2ab5bb3d9d307dd984c745c91330cb89"
   },
   {
-   "file": "dem/Copernicus_DSM_COG_30_N24_00_E083_00_DEM.tif",
-   "bytes": 5168816,
-   "sha256": "b6e24911037944d1be82ceb448271d244c89309221aa64ce787ca5bead65dbaa"
+   "file": "dem/Copernicus_DSM_COG_30_N25_00_E080_00_DEM.tif",
+   "bytes": 5101876,
+   "sha256": "1758301ef19dfa9c337fe71a7b5d336d391e22136bfc892964d5aea966598233"
   },
   {
-   "file": "dem/Copernicus_DSM_COG_30_N24_00_E084_00_DEM.tif",
-   "bytes": 5103641,
-   "sha256": "dbae62bcff2972e1ce0f75792b1603d80e8f632301e8f3f621ed95c19ae149b2"
+   "file": "dem/Copernicus_DSM_COG_30_N25_00_E081_00_DEM.tif",
+   "bytes": 5126108,
+   "sha256": "57565b047435e5bccea7b061533256a837623b98948bdba9ea7362e3bdd670f4"
   },
   {
-   "file": "dem/Copernicus_DSM_COG_30_N24_00_E085_00_DEM.tif",
-   "bytes": 5118247,
-   "sha256": "faa0e244d78c41f8f96a33f364ff8df898f2924ae70f10de8672521cf8b1fb3f"
+   "file": "dem/Copernicus_DSM_COG_30_N25_00_E082_00_DEM.tif",
+   "bytes": 5180973,
+   "sha256": "79a8de0eff48fad58c043829d93a37a2fecfa762ee8e7bb0404483e328260146"
   },
   {
-   "file": "dem/Copernicus_DSM_COG_30_N24_00_E086_00_DEM.tif",
-   "bytes": 5218392,
-   "sha256": "c996b48f8b0ea7d18b2b388fde6b3e22bf6e2b1c3ed6f7fef461faf98932604e"
+   "file": "dem/Copernicus_DSM_COG_30_N26_00_E080_00_DEM.tif",
+   "bytes": 5186002,
+   "sha256": "21dd5de931386e423a78c534af4bbd04b3d254071fbd708d11fadfc20c7a7a9d"
   },
   {
-   "file": "dem/Copernicus_DSM_COG_30_N24_00_E087_00_DEM.tif",
-   "bytes": 5483051,
-   "sha256": "3cadb7cea3166ffdec47d7694a8d89ed039a4679b243bbc9b98a6037e7db1f8b"
+   "file": "dem/Copernicus_DSM_COG_30_N26_00_E081_00_DEM.tif",
+   "bytes": 5213334,
+   "sha256": "4e8d21f6dd1d91df73c15433bf85947743f6f4a1433c0f8c5e4b2d41860e3d52"
   },
   {
-   "file": "dem/Copernicus_DSM_COG_30_N24_00_E088_00_DEM.tif",
-   "bytes": 5458904,
-   "sha256": "bc482d2247dcd612bd10b8573ec640d2e70d156cb24534f3401c8c6c7c23a6af"
+   "file": "dem/Copernicus_DSM_COG_30_N26_00_E082_00_DEM.tif",
+   "bytes": 5183138,
+   "sha256": "cd02370ab29549c2a09618ac1f5acf8c8b2715b68a49fe6fa7b2403d78abe1d8"
   },
   {
-   "file": "dem/Copernicus_DSM_COG_30_N24_00_E089_00_DEM.tif",
-   "bytes": 5527603,
-   "sha256": "5c8dbab94076c09c92af21b7fb47dbb0ef19c493f37941634e651b123d3bbb6e"
+   "file": "dem/Copernicus_DSM_COG_30_N27_00_E080_00_DEM.tif",
+   "bytes": 4943719,
+   "sha256": "8c12b0215610c64cbfe589509141b3bb4b4b8e2f0539b9118adb8e59c17c80af"
   },
   {
-   "file": "dem/Copernicus_DSM_COG_30_N24_00_E090_00_DEM.tif",
-   "bytes": 5963302,
-   "sha256": "0a1c84fbb007e7030a8848882e0f7a687d1d1ec93cd523b6777bc19fa39db518"
+   "file": "dem/Copernicus_DSM_COG_30_N27_00_E081_00_DEM.tif",
+   "bytes": 5081187,
+   "sha256": "c55516ccbe1ff3acfc2a9cf13dc6470f7edfc079c8612db0c2d75e7465cebdc4"
   },
   {
-   "file": "dem/Copernicus_DSM_COG_30_N24_00_E091_00_DEM.tif",
-   "bytes": 5903420,
-   "sha256": "dc322d83aabe54ccfe593fe1f1a99ba52d9424979c1725e32a48697a140e0523"
+   "file": "dem/Copernicus_DSM_COG_30_N27_00_E082_00_DEM.tif",
+   "bytes": 5253421,
+   "sha256": "4c774481029cde950811668466324e56c5e7df83ca5836d54c006338cf35978f"
   },
   {
-   "file": "dem/Copernicus_DSM_COG_30_N24_00_E092_00_DEM.tif",
-   "bytes": 5927199,
-   "sha256": "620b2ce49aceb66ffc087c2f77d47a5a3c28c758b8a786c00ca1406225b16c04"
+   "file": "dem/Copernicus_DSM_COG_30_N28_00_E080_00_DEM.tif",
+   "bytes": 5004335,
+   "sha256": "a52115e7bbb69432adbff0bb54f8a53f16e9d24ef20586271952f7bfa93fd5ea"
   },
   {
-   "file": "dem/Copernicus_DSM_COG_30_N24_00_E093_00_DEM.tif",
-   "bytes": 5532053,
-   "sha256": "5c6c62264d7b5e27faf32d8aa86d1b0a6c14e9f1e590e36fb9413b7717db72b9"
+   "file": "dem/Copernicus_DSM_COG_30_N28_00_E081_00_DEM.tif",
+   "bytes": 5356456,
+   "sha256": "c021eb56e4276e7e509081033834e5a389f0a0e52606bc9b38c0abd9b7753ac8"
   },
   {
-   "file": "dem/Copernicus_DSM_COG_30_N24_00_E094_00_DEM.tif",
-   "bytes": 5534722,
-   "sha256": "ba78c5ad9063769904bc8c7cadd2cb08efa2693fd0ba9faf08b3583cf3e6e7c1"
+   "file": "dem/Copernicus_DSM_COG_30_N28_00_E082_00_DEM.tif",
+   "bytes": 5384593,
+   "sha256": "d9c5dc3a46615bb358d97dfb847b2f2caec552a0ceee5ff372305f4995b3ee91"
   },
   {
-   "file": "dem/Copernicus_DSM_COG_30_N24_00_E095_00_DEM.tif",
-   "bytes": 5601077,
-   "sha256": "bdf4e05c87f079b2f5c97078a5840ba327a2bd6fde25b551a35ca9f3a3d9fedd"
+   "file": "dem/Copernicus_DSM_COG_30_N28_00_E083_00_DEM.tif",
+   "bytes": 5218401,
+   "sha256": "42c49fa428b172f2d71065de70fd45afaf8668fc1fc28a562714080a16c394f7"
   },
   {
-   "file": "dem/Copernicus_DSM_COG_30_N25_00_E083_00_DEM.tif",
-   "bytes": 4960629,
-   "sha256": "5c26010fba8fd2d5413291c35394ff2c78141fdc4b5d3f68c745606b712bc047"
+   "file": "dem/Copernicus_DSM_COG_30_N21_00_E086_00_DEM.tif",
+   "bytes": 5330099,
+   "sha256": "013b143e56a85f74d24b38b1c1abd5f01808d85762517ce2ab208a68e1d1500a"
   },
   {
-   "file": "dem/Copernicus_DSM_COG_30_N25_00_E084_00_DEM.tif",
-   "bytes": 5064179,
-   "sha256": "4bdbeb27b7808ef728321d3d242d4b4c97c1a76cb665cd369747f6738058e2a3"
+   "file": "dem/Copernicus_DSM_COG_30_N21_00_E087_00_DEM.tif",
+   "bytes": 2296330,
+   "sha256": "45b7c17b4755a8ee8c168e88920daa4914c544c825116653afd62d265032ef33"
   },
   {
-   "file": "dem/Copernicus_DSM_COG_30_N25_00_E085_00_DEM.tif",
-   "bytes": 5129997,
-   "sha256": "22ce2e065c3275565356589b0524c4cfbc050a46ce8515a92816af56163918d9"
+   "file": "dem/Copernicus_DSM_COG_30_N21_00_E088_00_DEM.tif",
+   "bytes": 1792828,
+   "sha256": "351c3d63f3ea6c493619f023f7bef756a7d8fde263920a82555436e53d01f411"
   },
   {
-   "file": "dem/Copernicus_DSM_COG_30_N25_00_E086_00_DEM.tif",
-   "bytes": 5246336,
-   "sha256": "bf590482fe876665660a3815ee9536f5ed2f2a13068f067b3735e6a44d685b70"
+   "file": "dem/Copernicus_DSM_COG_30_N22_00_E086_00_DEM.tif",
+   "bytes": 5416837,
+   "sha256": "89271df1d69acd3312e03dcf58534e9325c40892eb6a9947133ec8d7e23c22d1"
   },
   {
-   "file": "dem/Copernicus_DSM_COG_30_N25_00_E087_00_DEM.tif",
-   "bytes": 5462888,
-   "sha256": "f126dbd9b612041f8495ea8b48705964e869dc51157bc41e0755722b103b2b6d"
+   "file": "dem/Copernicus_DSM_COG_30_N22_00_E087_00_DEM.tif",
+   "bytes": 5717330,
+   "sha256": "e6f910659666ceca93976b7dbcb3eb1f10eaeb026cb89bddb020caf0e82eb050"
   },
   {
-   "file": "dem/Copernicus_DSM_COG_30_N25_00_E088_00_DEM.tif",
-   "bytes": 5572658,
-   "sha256": "e58a00179cdc9e01ec5b74e6f7b07704a31496250efbed01d2c4510abdabbe8e"
+   "file": "dem/Copernicus_DSM_COG_30_N22_00_E088_00_DEM.tif",
+   "bytes": 5811019,
+   "sha256": "40f87b210183f5ce6bb610debacece7da600b8d08c90e911b4845f7a847a9344"
   },
   {
-   "file": "dem/Copernicus_DSM_COG_30_N25_00_E089_00_DEM.tif",
-   "bytes": 5495394,
-   "sha256": "1e7772a2e522244dfbded90e2e59b6475c2663284bd492eab754548c70734665"
+   "file": "dem/Copernicus_DSM_COG_30_N23_00_E086_00_DEM.tif",
+   "bytes": 5242448,
+   "sha256": "1c704d39811f6730ae37b16570aef8af2abdbf3372329adcfdaf61f9b65adede"
   },
   {
-   "file": "dem/Copernicus_DSM_COG_30_N25_00_E090_00_DEM.tif",
-   "bytes": 5781343,
-   "sha256": "c61e733b31b3c477fee9dfcd61b912509511c4de0db33271baa947628741a383"
+   "file": "dem/Copernicus_DSM_COG_30_N23_00_E087_00_DEM.tif",
+   "bytes": 5402213,
+   "sha256": "9a5506ca32adc31518248483aa40d236faaf6b05e76320b243f747f07a0f61c5"
   },
   {
-   "file": "dem/Copernicus_DSM_COG_30_N25_00_E091_00_DEM.tif",
-   "bytes": 5577446,
-   "sha256": "60ea22791edb14acf22205ea07c04e014aea947af8fbd7c41505992b571df230"
+   "file": "dem/Copernicus_DSM_COG_30_N23_00_E088_00_DEM.tif",
+   "bytes": 5737369,
+   "sha256": "ade7b35d632bf5a0f0ea358955f2c41bd0e49bcf127123f48ef5c56307164dc8"
   },
   {
-   "file": "dem/Copernicus_DSM_COG_30_N25_00_E092_00_DEM.tif",
-   "bytes": 5504297,
-   "sha256": "ebd1c168095d275e364d669decfb0bcd20bbe9017fb12aecc39e1e4d793e3669"
+   "file": "dem/Copernicus_DSM_COG_30_N19_00_E084_00_DEM.tif",
+   "bytes": 5354161,
+   "sha256": "044b9a3e5effa271e1a202adb598f9c8c5b3899cd1246b269a7df4655d7a3f3d"
   },
   {
-   "file": "dem/Copernicus_DSM_COG_30_N25_00_E093_00_DEM.tif",
-   "bytes": 5592572,
-   "sha256": "7d889826a5a04144efe95277a644fc1454bd900439c8af2472476dc0d2a0b8bd"
+   "file": "dem/Copernicus_DSM_COG_30_N19_00_E085_00_DEM.tif",
+   "bytes": 1865088,
+   "sha256": "2a27c7032d37eae9ed84d8496b8f3538a7bc589f1bc93bfa45f392e95feac610"
   },
   {
-   "file": "dem/Copernicus_DSM_COG_30_N25_00_E094_00_DEM.tif",
-   "bytes": 5464632,
-   "sha256": "b2180cee99fcfab67814d6fac66637bd780f9d8dc002276676e5ced4a25e4b62"
+   "file": "dem/Copernicus_DSM_COG_30_N19_00_E086_00_DEM.tif",
+   "bytes": 307670,
+   "sha256": "5401ce8bd70febfb0a535287c78986dc86966412528d373cab5d4c5d812fc58a"
   },
   {
-   "file": "dem/Copernicus_DSM_COG_30_N25_00_E095_00_DEM.tif",
-   "bytes": 5580996,
-   "sha256": "f3550b7291213ff2c43a1353f3e443fe0be79d9a8d8746cd9470685bac2598c5"
+   "file": "dem/Copernicus_DSM_COG_30_N20_00_E084_00_DEM.tif",
+   "bytes": 5534090,
+   "sha256": "129f4203885331665df547cf8467286432e92503cc774c6dc739ecb21f1eaaf4"
   },
   {
-   "file": "dem/Copernicus_DSM_COG_30_N26_00_E083_00_DEM.tif",
-   "bytes": 5063284,
-   "sha256": "ccb9ca354d2ab70d86d02ee5f48df68aa06187789f3285859bb303b1f2cb332b"
+   "file": "dem/Copernicus_DSM_COG_30_N20_00_E085_00_DEM.tif",
+   "bytes": 5606568,
+   "sha256": "b8ccc2f65dbcce36fb5df78d2c71df28a26657ff58f6d4aa2291f3327e86f123"
   },
   {
-   "file": "dem/Copernicus_DSM_COG_30_N26_00_E084_00_DEM.tif",
-   "bytes": 5165872,
-   "sha256": "1b12c3879d840096073cef1aacd6b68a98e01c314ebb8de44af57375f6d7e056"
+   "file": "dem/Copernicus_DSM_COG_30_N20_00_E086_00_DEM.tif",
+   "bytes": 4607933,
+   "sha256": "58292103b8d629b5a7fd2a11763dc2879e8b5430eaadfc4730ad1219cd0b2609"
   },
   {
-   "file": "dem/Copernicus_DSM_COG_30_N26_00_E085_00_DEM.tif",
-   "bytes": 5291505,
-   "sha256": "dd0c073ddb97ce253718f7cae94e817d04f7e6f9d8d7b7bf904ea178608f9a62"
+   "file": "dem/Copernicus_DSM_COG_30_N21_00_E084_00_DEM.tif",
+   "bytes": 5344458,
+   "sha256": "13854df1f745b38f1cb4482e1f41a78855790f8a24f5ef77a484bac79866cbe7"
   },
   {
-   "file": "dem/Copernicus_DSM_COG_30_N26_00_E086_00_DEM.tif",
-   "bytes": 5338927,
-   "sha256": "87f8ec89ddd8b96e8a70b3fb5fc01e26c0676d7ac97a3ed7f326e807ec5cd51c"
-  },
-  {
-   "file": "dem/Copernicus_DSM_COG_30_N26_00_E087_00_DEM.tif",
-   "bytes": 5341311,
-   "sha256": "20396efab2b5bfdfd92f0b2f517a7a7ad93e9dd0771198d04ab49da727a96d65"
-  },
-  {
-   "file": "dem/Copernicus_DSM_COG_30_N26_00_E088_00_DEM.tif",
-   "bytes": 5344007,
-   "sha256": "54425329d717b5dd69d7b84c2c768e1a1d7712963334d6a9a99777988f0af15d"
-  },
-  {
-   "file": "dem/Copernicus_DSM_COG_30_N26_00_E089_00_DEM.tif",
-   "bytes": 5516222,
-   "sha256": "378ba8221ec9b26fa07ce73d1a84b27e6edd4a8ee66c2e8c89957fe42132b3f1"
-  },
-  {
-   "file": "dem/Copernicus_DSM_COG_30_N26_00_E090_00_DEM.tif",
-   "bytes": 5374294,
-   "sha256": "698fae6adfe5cb436f39972d6fda0ef4e301290df9526c522819219b07b4e21c"
-  },
-  {
-   "file": "dem/Copernicus_DSM_COG_30_N26_00_E091_00_DEM.tif",
-   "bytes": 5315884,
-   "sha256": "a08feb412bb3526749fe06928331176332538c72e82495adc456e1424fa62593"
-  },
-  {
-   "file": "dem/Copernicus_DSM_COG_30_N26_00_E092_00_DEM.tif",
-   "bytes": 5136212,
-   "sha256": "658f7794cedfb1b06d53fd8f8fcd475d5a187e5973fbf5b29b9ab28a446b140a"
-  },
-  {
-   "file": "dem/Copernicus_DSM_COG_30_N26_00_E093_00_DEM.tif",
-   "bytes": 5265788,
-   "sha256": "0ce812ad3ce49560ee158e8f17792de3e3b66bfcfa80a482504a46f715c4b895"
-  },
-  {
-   "file": "dem/Copernicus_DSM_COG_30_N26_00_E094_00_DEM.tif",
-   "bytes": 5455109,
-   "sha256": "e3eeffb91a3610acf58df39e9fb72bdd102bf6d076b0463596bd2b9cff1ced14"
-  },
-  {
-   "file": "dem/Copernicus_DSM_COG_30_N26_00_E095_00_DEM.tif",
-   "bytes": 5592596,
-   "sha256": "e8af12a546c87364cda67f31d0b5274937b5dd5925b2e40b47ffd7dca4cec4a9"
-  },
-  {
-   "file": "dem/Copernicus_DSM_COG_30_N27_00_E083_00_DEM.tif",
-   "bytes": 5290704,
-   "sha256": "cc308ef718d296861f21ad11fb0c767492d95b647632e8ba2ded150d52d48cf6"
-  },
-  {
-   "file": "dem/Copernicus_DSM_COG_30_N27_00_E084_00_DEM.tif",
-   "bytes": 5408240,
-   "sha256": "305df2ec24b0c0e44cce3ae1e6912c42e991f6acb86ef498c0053becac7ccf3f"
-  },
-  {
-   "file": "dem/Copernicus_DSM_COG_30_N27_00_E085_00_DEM.tif",
-   "bytes": 5471895,
-   "sha256": "0ad37de4c41ba1efd423d2fb67983bf70a681f946e3f479534b10f0ecaf29be6"
-  },
-  {
-   "file": "dem/Copernicus_DSM_COG_30_N27_00_E086_00_DEM.tif",
-   "bytes": 5315373,
-   "sha256": "6c5a5815874946143f5bf84a20d6c3a15535436e5d870ab8264d6dfc06d79a65"
-  },
-  {
-   "file": "dem/Copernicus_DSM_COG_30_N27_00_E087_00_DEM.tif",
-   "bytes": 5258092,
-   "sha256": "bf839cca33197145740e828175e4c552e885129175838d4df9b71759d69efc79"
-  },
-  {
-   "file": "dem/Copernicus_DSM_COG_30_N27_00_E088_00_DEM.tif",
-   "bytes": 5179650,
-   "sha256": "c277a2996a42b38aae483e82fe8c09307ffa8da90545472a30a41d3f34ba132b"
-  },
-  {
-   "file": "dem/Copernicus_DSM_COG_30_N27_00_E089_00_DEM.tif",
-   "bytes": 5062900,
-   "sha256": "41f89a667e23e504d4b4edfed3b5ffa038ca45c676214ae2e199caa2ed444c61"
-  },
-  {
-   "file": "dem/Copernicus_DSM_COG_30_N27_00_E090_00_DEM.tif",
-   "bytes": 5176337,
-   "sha256": "54740a8441dfd58c6ed644b125d52e9e3d27b52c5ac1497e542241158cf801ec"
-  },
-  {
-   "file": "dem/Copernicus_DSM_COG_30_N27_00_E091_00_DEM.tif",
-   "bytes": 5255368,
-   "sha256": "17b65b6d3022e89c2d437049c10efaaecabad47d634c7d600acf69fc4c1bcb18"
-  },
-  {
-   "file": "dem/Copernicus_DSM_COG_30_N27_00_E092_00_DEM.tif",
-   "bytes": 5296289,
-   "sha256": "5b62756dad40b7c258a9ae791b79b30b24c70430b142929fcdd054c9fddd2be4"
-  },
-  {
-   "file": "dem/Copernicus_DSM_COG_30_N27_00_E093_00_DEM.tif",
-   "bytes": 5479084,
-   "sha256": "4458995d5d0ed9042b8d37d6a83a70f6f1b2d417642bc4f6d3becfe8278d16c1"
-  },
-  {
-   "file": "dem/Copernicus_DSM_COG_30_N27_00_E094_00_DEM.tif",
-   "bytes": 5195583,
-   "sha256": "38faa6db7ca92de1fe7718bd10e50eea81b81bcd1ae167d8670b34319e9c12a2"
-  },
-  {
-   "file": "dem/Copernicus_DSM_COG_30_N27_00_E095_00_DEM.tif",
-   "bytes": 5146623,
-   "sha256": "aa766886e1e3228c9bbed1af11707341eebc7e994becde6f36f8f81116c941bf"
+   "file": "dem/Copernicus_DSM_COG_30_N21_00_E085_00_DEM.tif",
+   "bytes": 5343946,
+   "sha256": "e9eb621a3bd9a35bd3dd028eb958857c107da3f183d8e3199205480b3630c7a5"
   },
   {
    "file": "rivers/HydroRIVERS_v10_as_shp.zip",
    "bytes": 90510995,
    "sha256": "29780b0a75f90024f22e7e2029e5e3045f7325cda0528db65c5cc4c864b98525"
+  },
+  {
+   "file": "clim/wc2.1_5m_prec.zip",
+   "bytes": 22696275,
+   "sha256": "165da717a77d07e20781da63f9d39670236f0f6804a68527dfaabfb5f11b344e"
   }
  ],
- "downloaded_bytes": 582535452,
+ "downloaded_bytes": 726479382,
  "remote_reads": "GFD event windows, ASF HAND overview level 2, ESA WorldCover overview level 2 (read over HTTP, not stored)",
  "gfd_events_with_flooding_per_region": {
   "assam": [
@@ -744,6 +894,184 @@
    "DFO_4507_From_20170810_to_20170826.zip",
    "DFO_4508_From_20170810_to_20170826.zip",
    "DFO_4673_From_20180901_to_20180907.zip"
+  ],
+  "east_up": [
+   "DFO_1641_From_20000918_to_20001021.zip",
+   "DFO_1789_From_20010820_to_20010911.zip",
+   "DFO_1791_From_20010907_to_20010924.zip",
+   "DFO_1974_From_20020621_to_20020828.zip",
+   "DFO_1980_From_20020707_to_20020709.zip",
+   "DFO_1999_From_20020721_to_20020815.zip",
+   "DFO_2248_From_20030611_to_20031010.zip",
+   "DFO_2279_From_20030715_to_20030901.zip",
+   "DFO_2507_From_20040620_to_20041007.zip",
+   "DFO_2519_From_20040705_to_20040811.zip",
+   "DFO_2570_From_20041007_to_20041018.zip",
+   "DFO_2676_From_20050623_to_20050630.zip",
+   "DFO_2686_From_20050702_to_20050715.zip",
+   "DFO_2689_From_20050705_to_20050814.zip",
+   "DFO_2690_From_20050707_to_20050727.zip",
+   "DFO_2718_From_20050826_to_20050830.zip",
+   "DFO_2731_From_20050916_to_20051005.zip",
+   "DFO_2737_From_20050925_to_20051002.zip",
+   "DFO_2747_From_20051003_to_20051022.zip",
+   "DFO_2879_From_20060531_to_20060724.zip",
+   "DFO_2894_From_20060624_to_20060803.zip",
+   "DFO_2935_From_20060728_to_20060912.zip",
+   "DFO_2954_From_20060826_to_20060913.zip",
+   "DFO_2956_From_20060829_to_20060904.zip",
+   "DFO_2961_From_20060824_to_20060920.zip",
+   "DFO_3100_From_20070615_to_20070618.zip",
+   "DFO_3120_From_20070701_to_20070713.zip",
+   "DFO_3122_From_20070703_to_20070922.zip",
+   "DFO_3128_From_20070712_to_20071010.zip",
+   "DFO_3136_From_20070721_to_20071015.zip",
+   "DFO_3143_From_20070723_to_20071002.zip",
+   "DFO_3164_From_20070812_to_20070817.zip",
+   "DFO_3327_From_20080705_to_20080714.zip",
+   "DFO_3338_From_20080720_to_20080808.zip",
+   "DFO_3365_From_20080818_to_20080924.zip",
+   "DFO_3371_From_20080830_to_20080908.zip",
+   "DFO_3382_From_20080922_to_20080929.zip",
+   "DFO_3383_From_20080922_to_20080929.zip",
+   "DFO_3495_From_20090703_to_20090706.zip",
+   "DFO_3553_From_20091004_to_20091012.zip",
+   "DFO_3674_From_20100705_to_20100715.zip",
+   "DFO_3679_From_20100701_to_20100713.zip",
+   "DFO_3716_From_20100909_to_20100930.zip",
+   "DFO_3717_From_20100918_to_20100930.zip",
+   "DFO_3732_From_20101001_to_20101012.zip",
+   "DFO_3854_From_20110815_to_20111002.zip",
+   "DFO_3983_From_20120916_to_20120918.zip",
+   "DFO_4098_From_20131012_to_20131110.zip",
+   "DFO_4171_From_20140811_to_20140908.zip",
+   "DFO_4174_From_20140814_to_20140908.zip",
+   "DFO_4178_From_20140820_to_20140908.zip",
+   "DFO_4282_From_20150715_to_20150819.zip",
+   "DFO_4378_From_20160707_to_20160803.zip",
+   "DFO_4382_From_20160725_to_20160826.zip",
+   "DFO_4507_From_20170810_to_20170826.zip",
+   "DFO_4508_From_20170810_to_20170826.zip",
+   "DFO_4673_From_20180901_to_20180907.zip"
+  ],
+  "west_bengal": [
+   "DFO_1641_From_20000918_to_20001021.zip",
+   "DFO_1747_From_20010708_to_20010810.zip",
+   "DFO_1789_From_20010820_to_20010911.zip",
+   "DFO_1791_From_20010907_to_20010924.zip",
+   "DFO_1974_From_20020621_to_20020828.zip",
+   "DFO_1999_From_20020721_to_20020815.zip",
+   "DFO_2248_From_20030611_to_20031010.zip",
+   "DFO_2279_From_20030715_to_20030901.zip",
+   "DFO_2338_From_20030827_to_20031020.zip",
+   "DFO_2507_From_20040620_to_20041007.zip",
+   "DFO_2519_From_20040705_to_20040811.zip",
+   "DFO_2570_From_20041007_to_20041018.zip",
+   "DFO_2686_From_20050702_to_20050715.zip",
+   "DFO_2689_From_20050705_to_20050814.zip",
+   "DFO_2690_From_20050707_to_20050727.zip",
+   "DFO_2718_From_20050826_to_20050830.zip",
+   "DFO_2728_From_20050914_to_20050930.zip",
+   "DFO_2731_From_20050916_to_20051005.zip",
+   "DFO_2737_From_20050925_to_20051002.zip",
+   "DFO_2747_From_20051003_to_20051022.zip",
+   "DFO_2754_From_20051021_to_20051028.zip",
+   "DFO_2879_From_20060531_to_20060724.zip",
+   "DFO_2894_From_20060624_to_20060803.zip",
+   "DFO_2935_From_20060728_to_20060912.zip",
+   "DFO_2940_From_20060801_to_20060910.zip",
+   "DFO_2954_From_20060826_to_20060913.zip",
+   "DFO_2956_From_20060829_to_20060904.zip",
+   "DFO_2961_From_20060824_to_20060920.zip",
+   "DFO_3097_From_20070611_to_20070624.zip",
+   "DFO_3118_From_20070630_to_20070713.zip",
+   "DFO_3120_From_20070701_to_20070713.zip",
+   "DFO_3122_From_20070703_to_20070922.zip",
+   "DFO_3128_From_20070712_to_20071010.zip",
+   "DFO_3136_From_20070721_to_20071015.zip",
+   "DFO_3143_From_20070723_to_20071002.zip",
+   "DFO_3150_From_20070803_to_20070827.zip",
+   "DFO_3164_From_20070812_to_20070817.zip",
+   "DFO_3195_From_20070922_to_20071008.zip",
+   "DFO_3226_From_20071115_to_20071201.zip",
+   "DFO_3327_From_20080705_to_20080714.zip",
+   "DFO_3338_From_20080720_to_20080808.zip",
+   "DFO_3365_From_20080818_to_20080924.zip",
+   "DFO_3371_From_20080830_to_20080908.zip",
+   "DFO_3382_From_20080922_to_20080929.zip",
+   "DFO_3383_From_20080922_to_20080929.zip",
+   "DFO_3485_From_20090420_to_20090515.zip",
+   "DFO_3495_From_20090703_to_20090706.zip",
+   "DFO_3553_From_20091004_to_20091012.zip",
+   "DFO_3633_From_20100327_to_20100407.zip",
+   "DFO_3636_From_20100418_to_20100421.zip",
+   "DFO_3674_From_20100705_to_20100715.zip",
+   "DFO_3679_From_20100701_to_20100713.zip",
+   "DFO_3716_From_20100909_to_20100930.zip",
+   "DFO_3717_From_20100918_to_20100930.zip",
+   "DFO_3732_From_20101001_to_20101012.zip",
+   "DFO_3843_From_20110721_to_20110729.zip",
+   "DFO_3854_From_20110815_to_20111002.zip",
+   "DFO_3866_From_20110905_to_20111002.zip",
+   "DFO_3983_From_20120916_to_20120918.zip",
+   "DFO_4098_From_20131012_to_20131110.zip",
+   "DFO_4171_From_20140811_to_20140908.zip",
+   "DFO_4174_From_20140814_to_20140908.zip",
+   "DFO_4178_From_20140820_to_20140908.zip",
+   "DFO_4282_From_20150715_to_20150819.zip",
+   "DFO_4378_From_20160707_to_20160803.zip",
+   "DFO_4382_From_20160725_to_20160826.zip",
+   "DFO_4499_From_20170727_to_20170810.zip",
+   "DFO_4507_From_20170810_to_20170826.zip",
+   "DFO_4508_From_20170810_to_20170826.zip",
+   "DFO_4665_From_20180802_to_20180810.zip",
+   "DFO_4673_From_20180901_to_20180907.zip"
+  ],
+  "odisha": [
+   "DFO_1641_From_20000918_to_20001021.zip",
+   "DFO_1747_From_20010708_to_20010810.zip",
+   "DFO_1974_From_20020621_to_20020828.zip",
+   "DFO_2248_From_20030611_to_20031010.zip",
+   "DFO_2338_From_20030827_to_20031020.zip",
+   "DFO_2507_From_20040620_to_20041007.zip",
+   "DFO_2570_From_20041007_to_20041018.zip",
+   "DFO_2690_From_20050707_to_20050727.zip",
+   "DFO_2698_From_20050723_to_20050816.zip",
+   "DFO_2728_From_20050914_to_20050930.zip",
+   "DFO_2754_From_20051021_to_20051028.zip",
+   "DFO_2894_From_20060624_to_20060803.zip",
+   "DFO_2940_From_20060801_to_20060910.zip",
+   "DFO_2961_From_20060824_to_20060920.zip",
+   "DFO_3097_From_20070611_to_20070624.zip",
+   "DFO_3107_From_20070622_to_20070704.zip",
+   "DFO_3118_From_20070630_to_20070713.zip",
+   "DFO_3122_From_20070703_to_20070922.zip",
+   "DFO_3136_From_20070721_to_20071015.zip",
+   "DFO_3150_From_20070803_to_20070827.zip",
+   "DFO_3195_From_20070922_to_20071008.zip",
+   "DFO_3226_From_20071115_to_20071201.zip",
+   "DFO_3327_From_20080705_to_20080714.zip",
+   "DFO_3356_From_20080805_to_20080811.zip",
+   "DFO_3382_From_20080922_to_20080929.zip",
+   "DFO_3485_From_20090420_to_20090515.zip",
+   "DFO_3551_From_20090925_to_20091012.zip",
+   "DFO_3633_From_20100327_to_20100407.zip",
+   "DFO_3652_From_20100518_to_20100524.zip",
+   "DFO_3679_From_20100701_to_20100713.zip",
+   "DFO_3716_From_20100909_to_20100930.zip",
+   "DFO_3732_From_20101001_to_20101012.zip",
+   "DFO_3843_From_20110721_to_20110729.zip",
+   "DFO_3866_From_20110905_to_20111002.zip",
+   "DFO_3960_From_20120803_to_20120806.zip",
+   "DFO_3966_From_20120816_to_20120820.zip",
+   "DFO_4098_From_20131012_to_20131110.zip",
+   "DFO_4198_From_20141012_to_20141027.zip",
+   "DFO_4282_From_20150715_to_20150819.zip",
+   "DFO_4378_From_20160707_to_20160803.zip",
+   "DFO_4382_From_20160725_to_20160826.zip",
+   "DFO_4499_From_20170727_to_20170810.zip",
+   "DFO_4507_From_20170810_to_20170826.zip",
+   "DFO_4508_From_20170810_to_20170826.zip"
   ]
  }
 }

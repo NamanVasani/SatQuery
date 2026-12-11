@@ -21,6 +21,7 @@ type Model = {
   baseline_roc_auc: number;
   baseline_pr_auc: number;
   flooded_share: number;
+  held_out_regions?: Array<{ id: string; name: string; roc_auc: number; baseline_roc_auc: number }>;
 };
 type Reason = { feature: string; label: string; direction: "raises" | "lowers"; area_value: string; region_value: string; effect: number };
 type AreaResult = {
@@ -47,6 +48,9 @@ const START: Record<string, [number, number]> = {
   bihar: [85.9, 26.1],
   kerala: [76.4, 9.4],
   gujarat: [73.0, 21.7],
+  east_up: [83.0, 26.7],
+  west_bengal: [88.2, 22.6],
+  odisha: [86.2, 20.4],
 };
 const SIZES = [0.25, 0.5, 1, 2];
 const pct = (value: number) => `${(value * 100).toFixed(value < 0.1 ? 1 : 0)}%`;
@@ -235,6 +239,25 @@ export default function FloodRisk() {
                 <li>
                   Of all cells that really flooded, it marks <b>{pct(model.recall_high)}</b> as high risk; <b>{pct(model.precision_high)}</b> of its high-risk cells really flooded.
                 </li>
+                {model.held_out_regions && model.held_out_regions.length > 0 && (
+                  <li>
+                    Harder test, a whole region it never saw (trained on the other {model.held_out_regions.length - 1}):
+                    <table className="flood-heldout">
+                      <thead>
+                        <tr><th scope="col">Region</th><th scope="col">Model</th><th scope="col">Simple rule</th></tr>
+                      </thead>
+                      <tbody>
+                        {model.held_out_regions.map((item) => (
+                          <tr key={item.id}>
+                            <th scope="row">{item.name}</th>
+                            <td><b>{item.roc_auc.toFixed(2)}</b></td>
+                            <td>{item.baseline_roc_auc.toFixed(2)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </li>
+                )}
               </ul>
             )}
             <h2>Limits</h2>

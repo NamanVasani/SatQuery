@@ -131,6 +131,46 @@ def parse_overpass_history(payload: dict, year_from: int, year_to: int) -> list[
     ]
 
 
+def box_area_km2(bbox) -> float:
+    west, south, east, north = bbox
+    mid = math.radians((south + north) / 2)
+    return abs(east - west) * 111.32 * math.cos(mid) * abs(north - south) * 110.57
+
+
+def history_explanation(records: list[InfrastructureYear], bbox, exact: bool) -> str:
+    """Plain reading of the yearly numbers; flags sudden jumps that look like mapping imports."""
+    if not records:
+        return ""
+    first, last = records[0], records[-1]
+    area = box_area_km2(bbox)
+    added = last.building_count - first.building_count
+    text = (
+        f"Mapped buildings: {first.building_count:,} on 1 Jan {first.year} → {last.building_count:,} on 1 Jan {last.year}"
+        f" ({'+' if added >= 0 else ''}{added:,})."
+    )
+    if exact and first.building_area_km2 is not None and last.building_area_km2 is not None:
+        share = last.building_area_km2 / area if area > 0 else 0
+        text += (
+            f" Building footprint: {first.building_area_km2:.2f} km² → {last.building_area_km2:.2f} km²"
+            f" ({share:.1%} of the {area:.1f} km² box is covered by roofs in {last.year})."
+        )
+    jumps = []
+    for before, after in zip(records, records[1:]):
+        grew = after.building_count - before.building_count
+        if grew >= 500 and grew > 0.5 * max(1, before.building_count):
+            jumps.append(f"{before.year}→{after.year} (+{grew:,})")
+    if jumps:
+        text += (
+            " Sudden jumps " + ", ".join(jumps) + " are much faster than real building usually is: most likely a "
+            "mapping campaign or a bulk import of buildings, not construction in that year."
+        )
+    if exact:
+        text += " Counts are exact OpenStreetMap history from ohsome (what was on the map on each date)."
+    else:
+        text += " Free mode: today's buildings counted by the year they were first added (no footprint area)."
+    return text
+
+
 def validate_feature_payload(payload):
     """Raise if an OpenStreetMap response is not in the expected shape."""
     if (
@@ -431,6 +471,8 @@ class InfrastructureClient:
                 )
             )
         result = InfrastructureHistoryResponse(
+            explanation=history_explanation(records, request.bbox, exact=True),
+            box_area_km2=round(box_area_km2(request.bbox), 2),
             source=f"OpenStreetMap history via ohsome API {'v2' if use_v2 else 'v1'}",
             provider_url=provider_url,
             retrieved_at=datetime.now(timezone.utc).isoformat(),
@@ -439,6 +481,8 @@ class InfrastructureClient:
                 "This is OpenStreetMap mapping history, not an authoritative construction or demolition register.",
                 "A feature appearing in a later year may have existed earlier but not yet been mapped.",
                 "Coverage and tagging completeness vary by location and year.",
+                "Built-up area (km²) is the total of mapped building outlines (roofs), clipped to the box; roads, "
+                "yards and car parks are not included.",
             ],
         )
         if len(self._cache) >= 128:
@@ -472,6 +516,8 @@ class InfrastructureClient:
                     logger.info("overpass history via %s failed: %s", url, last_error)
                     continue
                 return InfrastructureHistoryResponse(
+                    explanation=history_explanation(records, request.bbox, exact=False),
+                    box_area_km2=round(box_area_km2(request.bbox), 2),
                     source="OpenStreetMap via the free Overpass API (no key) · year each map feature was first added",
                     provider_url=url,
                     retrieved_at=datetime.now(timezone.utc).isoformat(),

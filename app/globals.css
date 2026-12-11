@@ -3323,6 +3323,84 @@ small.module-note,
 [data-slot="dialog-content"] [data-slot="dialog-description"], .lightbox-controls, .lightbox-controls a, .lightbox-controls button, .lightbox-controls label { font-size: 16px; }
 .before-after-layers { padding: 0; min-width: 0; }
 
+/* Land cover: official ESA WorldCover reference beside our model */
+@media (min-width: 900px) {
+  .comparison-images:has(> .result-image:nth-child(3)) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.worldcover-reference {
+  margin-top: 12px;
+  font-size: 16px;
+}
+.worldcover-reference h3 {
+  font-size: 18px;
+  margin: 0 0 8px;
+}
+.worldcover-compare {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 12px 0;
+  font-size: 16px;
+}
+.worldcover-compare caption {
+  text-align: left;
+  font-weight: 600;
+  padding-bottom: 6px;
+}
+.worldcover-compare th,
+.worldcover-compare td {
+  border-bottom: 1px solid #d8e3f0;
+  padding: 6px 8px;
+  text-align: left;
+}
+.infrastructure-history > p.history-explanation {
+  font: 400 16px/1.5 var(--font-geist-sans);
+  color: #1f2a37;
+  letter-spacing: 0;
+}
+.worldcover-early {
+  margin-top: 16px;
+  text-align: left;
+}
+.worldcover-early-map {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+  font-size: 16px;
+}
+.worldcover-early-map .landcover-legend {
+  flex-direction: column;
+}
+@media (max-width: 700px) {
+  .worldcover-early-map {
+    grid-template-columns: 1fr;
+  }
+}
+.flood-heldout {
+  width: 100%;
+  margin-top: 8px;
+  border-collapse: collapse;
+  font-size: 16px;
+}
+.flood-heldout th,
+.flood-heldout td {
+  text-align: left;
+  padding: 4px 8px;
+  border-bottom: 1px solid #d8e3f0;
+}
+.worldcover-early-map .result-image {
+  margin-top: 0;
+  height: auto;
+  aspect-ratio: 1;
+  overflow: hidden;
+}
+.worldcover-early-map .result-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
 /* Crop map: side-by-side comparison and national trend (names2). */
 .atlas-compare-controls { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: end; margin-bottom: 12px; }
 .atlas-compare-scroll { overflow-x: auto; }

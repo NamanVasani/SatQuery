@@ -1,0 +1,195 @@
+{
+ "regions": {
+  "assam": {
+   "cells": 245339,
+   "flooded_share": 0.19894920905359523,
+   "rule_auc": 0.9603951704240534,
+   "rule_pr_auc": 0.8355628805477521,
+   "old_auc": 0.968852818247241,
+   "old_pr_auc": 0.8626224884575224,
+   "old_trained_on": [
+    "bihar",
+    "kerala",
+    "gujarat"
+   ],
+   "new_auc": 0.9779647646719928,
+   "new_pr_auc": 0.9020077890911582,
+   "new_trained_on": [
+    "bihar",
+    "kerala",
+    "gujarat",
+    "east_up",
+    "west_bengal",
+    "odisha"
+   ]
+  },
+  "bihar": {
+   "cells": 164851,
+   "flooded_share": 0.3588391941814123,
+   "rule_auc": 0.8309296830843288,
+   "rule_pr_auc": 0.7207018776018618,
+   "old_auc": 0.7523510983431178,
+   "old_pr_auc": 0.5824291697493318,
+   "old_trained_on": [
+    "assam",
+    "kerala",
+    "gujarat"
+   ],
+   "new_auc": 0.875804521109342,
+   "new_pr_auc": 0.7837925131828706,
+   "new_trained_on": [
+    "assam",
+    "kerala",
+    "gujarat",
+    "east_up",
+    "west_bengal",
+    "odisha"
+   ]
+  },
+  "kerala": {
+   "cells": 84261,
+   "flooded_share": 0.012722374526768018,
+   "rule_auc": 0.7649959113512962,
+   "rule_pr_auc": 0.025063788665691256,
+   "old_auc": 0.9726486087336101,
+   "old_pr_auc": 0.4369924669538728,
+   "old_trained_on": [
+    "assam",
+    "bihar",
+    "gujarat"
+   ],
+   "new_auc": 0.967865219425717,
+   "new_pr_auc": 0.3866720578882887,
+   "new_trained_on": [
+    "assam",
+    "bihar",
+    "gujarat",
+    "east_up",
+    "west_bengal",
+    "odisha"
+   ]
+  },
+  "gujarat": {
+   "cells": 243686,
+   "flooded_share": 0.1259694853212741,
+   "rule_auc": 0.822692353454263,
+   "rule_pr_auc": 0.27777682512729274,
+   "old_auc": 0.8355240583987925,
+   "old_pr_auc": 0.4576258368122479,
+   "old_trained_on": [
+    "assam",
+    "bihar",
+    "kerala"
+   ],
+   "new_auc": 0.8557662049994859,
+   "new_pr_auc": 0.48634177464648315,
+   "new_trained_on": [
+    "assam",
+    "bihar",
+    "kerala",
+    "east_up",
+    "west_bengal",
+    "odisha"
+   ]
+  },
+  "east_up": {
+   "cells": 112169,
+   "flooded_share": 0.18090559780331464,
+   "rule_auc": 0.7131214972568689,
+   "rule_pr_auc": 0.39854546506961697,
+   "old_auc": 0.7718177726539541,
+   "old_pr_auc": 0.5302476795851245,
+   "old_trained_on": [
+    "assam",
+    "bihar",
+    "kerala",
+    "gujarat"
+   ],
+   "new_auc": 0.7864872760823338,
+   "new_pr_auc": 0.5708891951918083,
+   "new_trained_on": [
+    "assam",
+    "bihar",
+    "kerala",
+    "gujarat",
+    "west_bengal",
+    "odisha"
+   ]
+  },
+  "west_bengal": {
+   "cells": 61194,
+   "flooded_share": 0.3200804000392195,
+   "rule_auc": 0.7357260492108172,
+   "rule_pr_auc": 0.4597031961432594,
+   "old_auc": 0.8431570213170778,
+   "old_pr_auc": 0.6711768722643766,
+   "old_trained_on": [
+    "assam",
+    "bihar",
+    "kerala",
+    "gujarat"
+   ],
+   "new_auc": 0.8980621426172677,
+   "new_pr_auc": 0.8052383615656316,
+   "new_trained_on": [
+    "assam",
+    "bihar",
+    "kerala",
+    "gujarat",
+    "east_up",
+    "odisha"
+   ]
+  },
+  "odisha": {
+   "cells": 46469,
+   "flooded_share": 0.1802707181131507,
+   "rule_auc": 0.7690342858592665,
+   "rule_pr_auc": 0.29635806740765624,
+   "old_auc": 0.9334838731824615,
+   "old_pr_auc": 0.6955044909737265,
+   "old_trained_on": [
+    "assam",
+    "bihar",
+    "kerala",
+    "gujarat"
+   ],
+   "new_auc": 0.950693527106662,
+   "new_pr_auc": 0.8184088731506761,
+   "new_trained_on": [
+    "assam",
+    "bihar",
+    "kerala",
+    "gujarat",
+    "east_up",
+    "west_bengal"
+   ]
+  }
+ },
+ "features": [
+  "elevation_m",
+  "slope_deg",
+  "relief_5km_m",
+  "hand_mean_m",
+  "hand_low_share",
+  "river_distance_km",
+  "big_river_distance_km",
+  "river_upstream_area_log10_km2",
+  "monsoon_rain_mm",
+  "cropland_share",
+  "built_share",
+  "tree_share",
+  "wetland_share",
+  "relief_27km_m",
+  "below_mean_27km_m",
+  "relief_55km_m",
+  "below_mean_55km_m"
+ ],
+ "summary": {
+  "mean_auc_first_four_old": 0.8823441459306903,
+  "mean_auc_first_four_new": 0.9193501775516344,
+  "bihar_old_auc": 0.7523510983431178,
+  "bihar_new_auc": 0.875804521109342,
+  "bihar_rule_auc": 0.8309296830843288,
+  "keep_v2": true
+ }
+}

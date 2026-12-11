@@ -1,4 +1,4 @@
-"""Flood risk: statistical flood susceptibility from past flood events (India sample regions).
+"""Flood risk: statistical flood susceptibility from past flood events (seven India sample regions, model v2).
 
 The risk grid was made by backend/ml/flood_risk (LightGBM, spatially blocked
 cross-validation). Each cell holds an out-of-fold probability: it was scored by a
@@ -27,6 +27,9 @@ REGION_NAMES = {
     "bihar": "Bihar (Ganga and Kosi plains)",
     "kerala": "Kerala (Western Ghats coast)",
     "gujarat": "Gujarat (Saurashtra, Kutch, mainland)",
+    "east_up": "Eastern Uttar Pradesh (Ghaghara and Rapti plains)",
+    "west_bengal": "West Bengal (lower Ganga plain and delta)",
+    "odisha": "Odisha (Mahanadi delta and coast)",
 }
 
 # Plain words for every model input: (name, unit, what a HIGH value means).
@@ -44,6 +47,10 @@ FEATURE_TEXT = {
     "built_share": ("Built-up share", "%"),
     "tree_share": ("Tree cover share", "%"),
     "wetland_share": ("Wetland and mangrove share", "%"),
+    "relief_27km_m": ("Height above the lowest ground within about 27 km", "m"),
+    "below_mean_27km_m": ("Height compared with the average ground within about 27 km", "m"),
+    "relief_55km_m": ("Height above the lowest ground within about 55 km", "m"),
+    "below_mean_55km_m": ("Height compared with the average ground within about 55 km", "m"),
 }
 PERCENT_FEATURES = {"hand_low_share", "cropland_share", "built_share", "tree_share", "wetland_share"}
 
@@ -52,7 +59,7 @@ CAVEATS = [
     "Not for insurance, legal, property or evacuation decisions. Follow IMD, CWC and your state disaster authority for warnings.",
     "Past flood maps come from MODIS satellites (250 m) and miss floods hidden by clouds or lasting under a day, so some risky places may show as low.",
     "Each cell is about 1 km. Local drains, embankments and new construction are not in the model.",
-    "Only four sample regions of India are covered so far.",
+    "Only seven sample regions of India are covered so far (Assam, Bihar, Kerala, Gujarat, eastern Uttar Pradesh, West Bengal, Odisha).",
 ]
 
 
@@ -127,6 +134,16 @@ def model_summary() -> dict:
         "baseline_roc_auc": base.get("roc_auc"),
         "baseline_pr_auc": base.get("pr_auc"),
         "flooded_share": m.get("flooded_share"),
+        # Whole regions held out (train on the others, test on this one): the honest test for new places.
+        "held_out_regions": [
+            {
+                "id": r,
+                "name": REGION_NAMES.get(r, r),
+                "roc_auc": v["roc_auc"],
+                "baseline_roc_auc": v["baseline_hand_auc"],
+            }
+            for r, v in m.get("region_transfer", {}).items()
+        ],
     }
 
 

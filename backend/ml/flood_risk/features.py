@@ -13,7 +13,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 import rasterio
-import shapefile  # pyshp
+
 from rasterio.features import rasterize
 from rasterio.transform import from_origin
 from rasterio.warp import Resampling, reproject
@@ -22,6 +22,7 @@ from scipy import ndimage
 from .config import (
     CELL_DEG,
     FEATURE_DIR,
+    NET_THREADS,
     FLOOD_FRACTION_LABEL,
     PERMANENT_WATER_MAX,
     RAW_DIR,
@@ -48,6 +49,31 @@ WGS84 = "EPSG:4326"
 HAND_LOW_M = 5.0
 MAX_RIVER_KM = 150.0  # distances are capped (no big river in the region = 150 km)
 WORLDCOVER = {"tree_share": [10], "cropland_share": [40], "built_share": [50], "wetland_share": [90, 95]}
+
+
+# v2: broad-scale relief, derived from the elevation grid when training (no new download).
+# Big floodplains (Bihar's Kosi/Ganga) flood far from big rivers, but they are the lowest ground
+# for tens of kilometres around; these four inputs describe exactly that.
+BROAD_RELIEF = (
+    ("relief_27km_m", 25, "min"),
+    ("below_mean_27km_m", 25, "mean"),
+    ("relief_55km_m", 51, "min"),
+    ("below_mean_55km_m", 51, "mean"),
+)
+
+
+def add_broad_relief(X: np.ndarray, features: list[str]) -> tuple[np.ndarray, list[str]]:
+    """Append BROAD_RELIEF layers to a (features, rows, cols) stack. Sea/no-data counts as 0 m for the mean."""
+    elev = X[features.index("elevation_m")]
+    high = np.nan_to_num(elev, nan=9999.0)
+    sea_level = np.nan_to_num(elev, nan=0.0)
+    layers = []
+    for _, size, kind in BROAD_RELIEF:
+        if kind == "min":
+            layers.append(elev - ndimage.minimum_filter(high, size=size))
+        else:
+            layers.append(elev - ndimage.uniform_filter(sea_level, size=size))
+    return np.concatenate([X, np.stack(layers).astype("float32")]), features + [n for n, _, _ in BROAD_RELIEF]
 
 
 def grid(bbox, cell=CELL_DEG):
@@ -132,6 +158,8 @@ def hand(bbox, transform, shape):
 
 def rivers(bbox, transform, shape, lat_mid):
     """Distance to rivers (HydroRIVERS v1.0) and size of the nearest river."""
+    import shapefile  # pyshp (training only)
+
     zpath = RAW_DIR / "rivers" / "HydroRIVERS_v10_as_shp.zip"
     w, s, e, n = bbox
     with zipfile.ZipFile(zpath) as z:
@@ -260,7 +288,7 @@ def flood_labels(region, transform, shape):
     n_events = np.zeros(shape, "int16")
     perm = np.zeros(shape, "float32")
     used = []
-    with ThreadPoolExecutor(4) as pool:
+    with ThreadPoolExecutor(NET_THREADS) as pool:
         windows = pool.map(lambda ev: (ev["key"], _event_window(region, ev["key"])), events)
         for key, got in windows:
             if got is None:

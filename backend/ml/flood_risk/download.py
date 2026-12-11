@@ -19,7 +19,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import rasterio
 
-from .config import RAW_DIR, REGIONS, SOURCES
+from .config import NET_THREADS, RAW_DIR, REGIONS, SOURCES
 
 UA = {"User-Agent": "flood-risk-research-script"}
 
@@ -70,7 +70,7 @@ def gfd_events():
             except Exception as e:  # a broken event file is skipped, not fatal
                 return {"key": key, "error": str(e)[:200]}
 
-        with ThreadPoolExecutor(4) as pool:
+        with ThreadPoolExecutor(NET_THREADS) as pool:
             index = list(pool.map(bounds, keys))
         RAW_DIR.mkdir(parents=True, exist_ok=True)
         index_path.write_text(json.dumps(index))
@@ -114,7 +114,7 @@ def main():
     jobs.append((SOURCES["rivers"], RAW_DIR / "rivers" / "HydroRIVERS_v10_as_shp.zip"))
     jobs.append((SOURCES["rain"], RAW_DIR / "clim" / "wc2.1_5m_prec.zip"))
 
-    with ThreadPoolExecutor(4) as pool:
+    with ThreadPoolExecutor(NET_THREADS) as pool:
         done = list(pool.map(lambda j: (j[0], fetch(*j)), jobs))
     manifest = []
     for url, path in done:

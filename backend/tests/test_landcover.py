@@ -122,7 +122,8 @@ def test_satellite_analysis_uses_multispectral_and_preserves_scene(monkeypatch):
             assert request.width == request.height == 1920
             assert scene == source
             return rgb_tiff(), ProcessingProvenance(collection=scene.collection, time_from=scene.datetime, time_to=scene.datetime, mosaicking_order="fixture", sources=[], raster_sha256="a"*64)
-    monkeypatch.setattr(main, "analyze_multispectral", lambda data, bbox=None: {"answer":"fixture", "model":"multispectral", "model_sha256":"a"*64, "model_source":"fixture", "classes":[], "valid_fraction":1, "source_sha256":"a"*64, "preview_png":"fixture", "mask_png":"fixture", "preview_sha256":"a"*64, "mask_sha256":"a"*64, "preprocessing":"fixture", "limitations":[]})
+    monkeypatch.setattr(main.worldcover, "reference", lambda bbox, size=1920: (None, None))
+    monkeypatch.setattr(main, "analyze_multispectral", lambda data, bbox=None, keep_labels=False: {"answer":"fixture", "model":"multispectral", "model_sha256":"a"*64, "model_source":"fixture", "classes":[], "valid_fraction":1, "source_sha256":"a"*64, "preview_png":"fixture", "mask_png":"fixture", "preview_sha256":"a"*64, "mask_sha256":"a"*64, "preprocessing":"fixture", "limitations":[]})
     main.app.dependency_overrides[main.service] = lambda: Client()
     main.request_times.clear()
     try:

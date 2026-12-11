@@ -125,6 +125,63 @@ export function EvidenceImage({ src, alt, slot, bbox, overlay }: { src?: string;
   );
 }
 
+const MODEL_GROUP_NAMES = ['Other land', 'Built-up', 'Trees and shrubs', 'Water'];
+
+function WorldCoverReferenceCard({
+  analysis,
+}: {
+  analysis: {
+    classes: Array<{ fraction: number }>;
+    scene?: { datetime: string } | null;
+    reference?: {
+      source: string; source_url: string; year: number; valid_fraction: number;
+      classes: Array<{ code: number; name: string; color: string; fraction: number }>;
+      group_fractions: number[]; model_agreement: number | null; note: string;
+    } | null;
+  };
+}) {
+  const ref = analysis.reference;
+  if (!ref) return null;
+  const date = analysis.scene?.datetime.slice(0, 10) ?? 'latest date';
+  return (
+    <div className="worldcover-reference">
+      <h3>Official ESA WorldCover {ref.year} (10 m map)</h3>
+      <ul className="landcover-legend">
+        {ref.classes.filter((item) => item.fraction >= 0.0005).map((item) => (
+          <li key={item.code}>
+            <i style={{ backgroundColor: item.color }} /> {item.name}: {(item.fraction * 100).toFixed(1)}%
+          </li>
+        ))}
+      </ul>
+      <table className="worldcover-compare">
+        <caption>Same four groups side by side</caption>
+        <thead>
+          <tr><th scope="col">Group</th><th scope="col">Official map {ref.year}</th><th scope="col">Our model {date}</th><th scope="col">Difference</th></tr>
+        </thead>
+        <tbody>
+          {MODEL_GROUP_NAMES.map((name, i) => {
+            const official = ref.group_fractions[i] ?? 0;
+            const latest = analysis.classes[i]?.fraction ?? 0;
+            const diff = (latest - official) * 100;
+            return (
+              <tr key={name}>
+                <th scope="row">{name}</th>
+                <td>{(official * 100).toFixed(1)}%</td>
+                <td>{(latest * 100).toFixed(1)}%</td>
+                <td>{diff >= 0 ? '+' : '−'}{Math.abs(diff).toFixed(1)} points</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      <p>{ref.note}</p>
+      <p>
+        Source: <a href={ref.source_url} target="_blank" rel="noreferrer">{ref.source}</a>
+      </p>
+    </div>
+  );
+}
+
 function LandcoverCharts({
   classes,
   bbox,
@@ -235,11 +292,13 @@ function ChangeCharts({
   ];
 
   const hasHistory = Boolean(history && history.records && history.records.length > 0);
-  const trajectoryData: Array<{ year: string; buildings?: number; roadsKm?: number; indexMean?: number }> = hasHistory
+  const hasFootprint = hasHistory && history!.records.every((r) => r.building_area_km2 != null);
+  const trajectoryData: Array<{ year: string; buildings?: number; roadsKm?: number; footprintKm2?: number; indexMean?: number }> = hasHistory
     ? history!.records.map((r) => ({
         year: String(r.year),
         buildings: r.building_count,
         roadsKm: Number(r.road_length_km.toFixed(1)),
+        footprintKm2: r.building_area_km2 != null ? Number(r.building_area_km2.toFixed(3)) : undefined,
       }))
     : [
         { year: String(beforeYear), indexMean: Number(change.mean_before.toFixed(3)) },
@@ -288,7 +347,7 @@ function ChangeCharts({
         </div>
         <div className="chart-card">
           <div className="chart-card-title">
-            {hasHistory ? 'Mapped buildings and roads (OpenStreetMap)' : 'Average index by year'}
+            {hasFootprint ? 'Mapped buildings and their roof area, 1 January each year (OpenStreetMap)' : hasHistory ? 'Mapped buildings and roads (OpenStreetMap)' : 'Average index by year'}
           </div>
           <div style={{ width: '100%', height: 240 }}>
             <ResponsiveContainer width="100%" height="100%">
@@ -296,13 +355,17 @@ function ChangeCharts({
                 <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
                 <XAxis dataKey="year" tick={{ fontSize: 14 }} stroke="#64748b" />
                 <YAxis yAxisId="left" tick={{ fontSize: 14 }} stroke="#64748b" />
-                {hasHistory && <YAxis yAxisId="right" orientation="right" unit=" km" tick={{ fontSize: 14 }} stroke="#64748b" />}
+                {hasHistory && <YAxis yAxisId="right" orientation="right" unit={hasFootprint ? ' km²' : ' km'} tick={{ fontSize: 14 }} stroke="#64748b" />}
                 <Tooltip contentStyle={{ fontSize: '15px', borderRadius: '4px', background: '#fff', border: '1px solid #d8e3f0' }} />
                 <Legend wrapperStyle={{ fontSize: '15px' }} />
                 {hasHistory ? (
                   <>
                     <Line yAxisId="left" type="linear" dataKey="buildings" stroke="#246bfe" strokeWidth={2} dot={{ r: 3 }} name="Buildings" />
-                    <Line yAxisId="right" type="linear" dataKey="roadsKm" stroke="#f59e0b" strokeWidth={2} dot={{ r: 3 }} name="Roads (km)" />
+                    {hasFootprint ? (
+                      <Line yAxisId="right" type="linear" dataKey="footprintKm2" stroke="#dc2626" strokeWidth={2} dot={{ r: 3 }} name="Building roof area (km²)" />
+                    ) : (
+                      <Line yAxisId="right" type="linear" dataKey="roadsKm" stroke="#f59e0b" strokeWidth={2} dot={{ r: 3 }} name="Roads (km)" />
+                    )}
                   </>
                 ) : (
                   <Line yAxisId="left" type="linear" dataKey="indexMean" stroke="#246bfe" strokeWidth={2} dot={{ r: 4 }} name="Average index" />
@@ -566,6 +629,7 @@ export default function EvidencePanel({
     changeAnalysis,
     sarAnalysis,
     landcoverAnalysis,
+    landcoverReference,
     imageUrl,
     beforeImageUrl,
     afterImageUrl,
@@ -601,6 +665,28 @@ export default function EvidencePanel({
             ? 'The source imagery and analysis are being checked.'
             : 'Choose an area and run an analysis, or upload an RGB GeoTIFF.'}
         </span>
+        {mode === 'landcover' && !uploaded && status === 'searching' && landcoverReference && (
+          <div className="answer-card verified worldcover-early" aria-live="polite">
+            <p>Official answer ready · our latest-date model is still working</p>
+            <h2>
+              Official ESA WorldCover {landcoverReference.year}:{' '}
+              {landcoverReference.classes.slice(0, 4).map((item) => `${item.name} ${(item.fraction * 100).toFixed(1)}%`).join(', ')}.
+            </h2>
+            <div className="worldcover-early-map">
+              <div className="result-image">
+                <EvidenceImage src={landcoverReference.map_png} alt={`Official ESA WorldCover ${landcoverReference.year} land-cover map; legend beside it`} />
+              </div>
+              <ul className="landcover-legend">
+                {landcoverReference.classes.filter((item) => item.fraction >= 0.0005).map((item) => (
+                  <li key={item.code}>
+                    <i style={{ backgroundColor: item.color }} /> {item.name}: {(item.fraction * 100).toFixed(1)}%
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <span>Source: {landcoverReference.source}</span>
+          </div>
+        )}
         {resultQuery && (
           <Link className="module-link" href="/reports">
             View your reports
@@ -666,8 +752,17 @@ export default function EvidencePanel({
               key={evidenceImageUrl} src={evidenceImageUrl} slot="evidence"
               alt="Estimated land-cover classes; listed below"
             />
-            <div className="image-caption">Land-cover classes</div>
+            <div className="image-caption">{landcoverAnalysis.reference ? `Our model · ${landcoverAnalysis.scene?.datetime.slice(0, 10) ?? 'latest date'}` : 'Land-cover classes'}</div>
           </div>
+          {landcoverAnalysis.reference && (
+            <div className="result-image nodata-hatch">
+              <EvidenceImage
+                key={landcoverAnalysis.reference.map_png.slice(-40)} src={landcoverAnalysis.reference.map_png}
+                alt={`Official ESA WorldCover ${landcoverAnalysis.reference.year} land-cover map; legend below`}
+              />
+              <div className="image-caption">Official ESA WorldCover {landcoverAnalysis.reference.year}</div>
+            </div>
+          )}
         </div>
       ) : changeAnalysis ? (
         <>
@@ -773,8 +868,9 @@ export default function EvidencePanel({
       {landcoverAnalysis ? (
         <>
           <div className="answer-card verified">
-            <p>Land-cover estimate</p>
+            <p>{landcoverAnalysis.reference ? 'Land cover: official map and latest-date estimate' : 'Land-cover estimate'}</p>
             <h2>{landcoverAnalysis.answer}</h2>
+            {landcoverAnalysis.reference && <WorldCoverReferenceCard analysis={landcoverAnalysis} />}
             <span>
               Clear pixels used: {(landcoverAnalysis.valid_fraction * 100).toFixed(1)}%.
             </span>
@@ -868,13 +964,17 @@ export default function EvidencePanel({
       )}
       {changeAnalysis && infrastructureBefore && infrastructureAfter && (
         <div className="infrastructure-history">
-          <p>MAPPED BUILDINGS AND ROADS · OPENSTREETMAP</p>
+          <p>Mapped buildings and roads (OpenStreetMap{infrastructureHistory?.method === 'ohsome' ? ', exact history from ohsome' : ', free mode'})</p>
+          {infrastructureHistory?.explanation && <p className="history-explanation">{infrastructureHistory.explanation}</p>}
           <div className="history-year-grid">
             <section>
               <b>{infrastructureBefore.year}</b>
               <span>
                 {infrastructureBefore.building_count.toLocaleString()} buildings
               </span>
+              {infrastructureBefore.building_area_km2 != null && (
+                <span>{infrastructureBefore.building_area_km2.toFixed(2)} km² of roofs</span>
+              )}
               <span>
                 {infrastructureBefore.road_length_km.toLocaleString()} km roads
               </span>
@@ -890,6 +990,9 @@ export default function EvidencePanel({
               <span>
                 {infrastructureAfter.building_count.toLocaleString()} buildings
               </span>
+              {infrastructureAfter.building_area_km2 != null && (
+                <span>{infrastructureAfter.building_area_km2.toFixed(2)} km² of roofs</span>
+              )}
               <span>
                 {infrastructureAfter.road_length_km.toLocaleString()} km roads
               </span>
