@@ -82,3 +82,18 @@ def test_every_model_input_has_plain_words():
 
     grid = flood_risk.load_grid()
     assert set(map(str, grid["features"])) <= set(flood_risk.FEATURE_TEXT)
+
+
+def test_broad_relief_marks_the_lowest_ground_of_a_wide_plain():
+    import numpy as np
+    from ml.flood_risk.features import BROAD_RELIEF, add_broad_relief
+
+    elev = np.full((60, 60), 50.0, dtype="float32")
+    elev[:, 25:35] = 40.0  # a wide, low valley floor
+    X = np.stack([elev, np.zeros_like(elev)])
+    out, names = add_broad_relief(X, ["elevation_m", "slope_deg"])
+    assert names[2:] == [n for n, _, _ in BROAD_RELIEF]
+    relief_27 = out[names.index("relief_27km_m")]
+    below_mean = out[names.index("below_mean_27km_m")]
+    assert relief_27[30, 30] == 0 and relief_27[30, 15] == 10 and relief_27[30, 0] == 0  # 0 = lowest ground within the window
+    assert below_mean[30, 30] < 0 < below_mean[30, 15]

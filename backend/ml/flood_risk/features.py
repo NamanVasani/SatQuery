@@ -13,7 +13,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 import rasterio
-import shapefile  # pyshp
+
 from rasterio.features import rasterize
 from rasterio.transform import from_origin
 from rasterio.warp import Resampling, reproject
@@ -158,6 +158,8 @@ def hand(bbox, transform, shape):
 
 def rivers(bbox, transform, shape, lat_mid):
     """Distance to rivers (HydroRIVERS v1.0) and size of the nearest river."""
+    import shapefile  # pyshp (training only)
+
     zpath = RAW_DIR / "rivers" / "HydroRIVERS_v10_as_shp.zip"
     w, s, e, n = bbox
     with zipfile.ZipFile(zpath) as z:
