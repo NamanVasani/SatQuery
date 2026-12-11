@@ -57,9 +57,9 @@ export function ReportChartView({ chart }: { chart: ReportChart }) {
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={data} margin={{ top: 10, right: 10, left: 0, bottom: 5 }}>
             <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-            <XAxis dataKey="label" tick={{ fontSize: 9 }} stroke="#64748b" />
-            <YAxis tick={{ fontSize: 9 }} stroke="#64748b" />
-            <Tooltip formatter={(value) => [`${String(value)}${chart.unit}`, chart.title]} contentStyle={{ fontSize: '11px', borderRadius: '4px', background: '#fff', border: '1px solid #d8e3f0' }} />
+            <XAxis dataKey="label" tick={{ fontSize: 14 }} stroke="#64748b" />
+            <YAxis tick={{ fontSize: 14 }} stroke="#64748b" />
+            <Tooltip formatter={(value) => [`${String(value)}${chart.unit}`, chart.title]} contentStyle={{ fontSize: '15px', borderRadius: '4px', background: '#fff', border: '1px solid #d8e3f0' }} />
             <Bar dataKey="value" radius={[4, 4, 0, 0]} />
           </BarChart>
         </ResponsiveContainer>

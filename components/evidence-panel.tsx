@@ -24,6 +24,7 @@ import BeforeAfterSlider from '@/components/before-after-slider';
 import type { AnalysisMode } from '@/lib/modules';
 import { plainLimitations } from '@/lib/plain-text';
 import { isHighlightIndex } from '@/lib/questions';
+import { changeGlance, formatKm2, opticalGlance } from '@/lib/result-summary';
 
 // Leaflet needs the browser, so the deep-zoom viewer loads only on the client.
 const ZoomMap = dynamic(() => import('@/components/zoom-map'), { ssr: false, loading: () => <output className="image-failure">Loading zoom viewer…</output> });
@@ -158,14 +159,14 @@ function LandcoverCharts({
     <div className="chart-section">
       <div className="chart-section-header">
         <h3>
-          <PieIcon size={12} className="inline mr-1" /> Land-cover share and area
+          <PieIcon size={18} className="inline mr-1" /> Land-cover share and area
         </h3>
         <span>{totalAreaKm2 === null ? "Area not known for uploads" : `Area measured: about ${totalAreaKm2.toFixed(1)} km²`}</span>
       </div>
       <div className="chart-grid">
         <div className="chart-card">
           <div className="chart-card-title">Share of area (%)</div>
-          <div style={{ width: '100%', height: 180 }}>
+          <div style={{ width: '100%', height: 240 }}>
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
                 <Pie
@@ -179,7 +180,7 @@ function LandcoverCharts({
                 />
                 <Tooltip
                   formatter={(val) => [val != null ? `${String(val)}%` : '', 'Fraction']}
-                  contentStyle={{ fontSize: '11px', borderRadius: '4px', background: '#fff', border: '1px solid #d8e3f0' }}
+                  contentStyle={{ fontSize: '15px', borderRadius: '4px', background: '#fff', border: '1px solid #d8e3f0' }}
                 />
               </PieChart>
             </ResponsiveContainer>
@@ -187,15 +188,15 @@ function LandcoverCharts({
         </div>
         <div className="chart-card">
           <div className="chart-card-title">{hasArea ? "Area per class (hectares)" : "Share of area (%)"}</div>
-          <div style={{ width: '100%', height: 180 }}>
+          <div style={{ width: '100%', height: 240 }}>
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={barData} layout="vertical" margin={{ top: 5, right: 20, left: 20, bottom: 5 }}>
                 <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#e2e8f0" />
-                <XAxis type="number" tick={{ fontSize: 9 }} unit={hasArea ? " ha" : "%"} stroke="#64748b" />
-                <YAxis dataKey="name" type="category" tick={{ fontSize: 9 }} width={65} stroke="#64748b" />
+                <XAxis type="number" tick={{ fontSize: 14 }} unit={hasArea ? " ha" : "%"} stroke="#64748b" />
+                <YAxis dataKey="name" type="category" tick={{ fontSize: 14 }} width={110} stroke="#64748b" />
                 <Tooltip
                   formatter={(val) => [val != null ? `${String(val)}${hasArea ? ' ha' : '%'}` : '', hasArea ? 'Estimated Area' : 'Class Fraction']}
-                  contentStyle={{ fontSize: '11px', borderRadius: '4px', background: '#fff', border: '1px solid #d8e3f0' }}
+                  contentStyle={{ fontSize: '15px', borderRadius: '4px', background: '#fff', border: '1px solid #d8e3f0' }}
                 />
                 <Bar dataKey={hasArea ? "hectares" : "percentage"} radius={[0, 4, 4, 0]} fill="#246bfe" />
               </BarChart>
@@ -209,7 +210,7 @@ function LandcoverCharts({
             <span className="metric-chip-dot" style={{ backgroundColor: item.fill }} />
             <span>{item.name}:</span>
             <span className="metric-chip-val">{item.percentage}%</span>
-            {hasArea && <span className="text-slate-400 text-[8px]">({item.hectares} ha)</span>}
+            {hasArea && <span className="text-slate-400 text-[15px]">({item.hectares} ha)</span>}
           </div>
         ))}
       </div>
@@ -249,21 +250,21 @@ function ChangeCharts({
     <div className="chart-section">
       <div className="chart-section-header">
         <h3>
-          <BarChart2 size={12} className="inline mr-1" /> Change between the two years
+          <BarChart2 size={18} className="inline mr-1" /> Change between the two years
         </h3>
         <span>{beforeYear} → {afterYear}</span>
       </div>
       <div className="chart-grid">
         <div className="chart-card">
           <div className="chart-card-title">Average index, before and after</div>
-          <div style={{ width: '100%', height: 180 }}>
+          <div style={{ width: '100%', height: 240 }}>
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={comparisonData} margin={{ top: 10, right: 10, left: 0, bottom: 5 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                <XAxis dataKey="metric" tick={{ fontSize: 9 }} stroke="#64748b" />
-                <YAxis tick={{ fontSize: 9 }} stroke="#64748b" />
-                <Tooltip contentStyle={{ fontSize: '11px', borderRadius: '4px', background: '#fff', border: '1px solid #d8e3f0' }} />
-                <Legend wrapperStyle={{ fontSize: '10px' }} />
+                <XAxis dataKey="metric" tick={{ fontSize: 14 }} stroke="#64748b" />
+                <YAxis tick={{ fontSize: 14 }} stroke="#64748b" />
+                <Tooltip contentStyle={{ fontSize: '15px', borderRadius: '4px', background: '#fff', border: '1px solid #d8e3f0' }} />
+                <Legend wrapperStyle={{ fontSize: '15px' }} />
                 <Bar dataKey="Before" fill="#3b82f6" radius={[4, 4, 0, 0]} />
                 <Bar dataKey="After" fill="#10b981" radius={[4, 4, 0, 0]} />
 
@@ -273,12 +274,12 @@ function ChangeCharts({
         </div>
         <div className="chart-card">
           <div className="chart-card-title">Changed area (km²)</div>
-          <div style={{ width: '100%', height: 180 }}>
+          <div style={{ width: '100%', height: 240 }}>
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={areaData} margin={{ top: 10, right: 10, left: 0, bottom: 5 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                <XAxis dataKey="metric" tick={{ fontSize: 9 }} stroke="#64748b" />
-                <YAxis tick={{ fontSize: 9 }} unit=" km²" stroke="#64748b" />
+                <XAxis dataKey="metric" tick={{ fontSize: 14 }} stroke="#64748b" />
+                <YAxis tick={{ fontSize: 14 }} unit=" km²" stroke="#64748b" />
                 <Tooltip formatter={(value) => [value == null ? '' : `${String(value)} km²`, 'Area']} />
                 <Bar dataKey="km2" fill="#10b981" radius={[4, 4, 0, 0]} />
               </BarChart>
@@ -289,15 +290,15 @@ function ChangeCharts({
           <div className="chart-card-title">
             {hasHistory ? 'Mapped buildings and roads (OpenStreetMap)' : 'Average index by year'}
           </div>
-          <div style={{ width: '100%', height: 180 }}>
+          <div style={{ width: '100%', height: 240 }}>
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={trajectoryData} margin={{ top: 10, right: 15, left: 0, bottom: 5 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                <XAxis dataKey="year" tick={{ fontSize: 9 }} stroke="#64748b" />
-                <YAxis yAxisId="left" tick={{ fontSize: 9 }} stroke="#64748b" />
-                {hasHistory && <YAxis yAxisId="right" orientation="right" unit=" km" tick={{ fontSize: 9 }} stroke="#64748b" />}
-                <Tooltip contentStyle={{ fontSize: '11px', borderRadius: '4px', background: '#fff', border: '1px solid #d8e3f0' }} />
-                <Legend wrapperStyle={{ fontSize: '10px' }} />
+                <XAxis dataKey="year" tick={{ fontSize: 14 }} stroke="#64748b" />
+                <YAxis yAxisId="left" tick={{ fontSize: 14 }} stroke="#64748b" />
+                {hasHistory && <YAxis yAxisId="right" orientation="right" unit=" km" tick={{ fontSize: 14 }} stroke="#64748b" />}
+                <Tooltip contentStyle={{ fontSize: '15px', borderRadius: '4px', background: '#fff', border: '1px solid #d8e3f0' }} />
+                <Legend wrapperStyle={{ fontSize: '15px' }} />
                 {hasHistory ? (
                   <>
                     <Line yAxisId="left" type="linear" dataKey="buildings" stroke="#246bfe" strokeWidth={2} dot={{ r: 3 }} name="Buildings" />
@@ -315,17 +316,17 @@ function ChangeCharts({
         <div className="kpi-card">
           <div className="kpi-card-label">Gain</div>
           <div className="kpi-card-value text-emerald-600">+{change.estimated_gain_km2.toFixed(2)} km²</div>
-          <span className="text-[9px] text-slate-500">({(change.gain_fraction * 100).toFixed(1)}% of the clear area)</span>
+          <span className="text-[15px] text-slate-500">({(change.gain_fraction * 100).toFixed(1)}% of the clear area)</span>
         </div>
         <div className="kpi-card">
           <div className="kpi-card-label">Loss</div>
           <div className="kpi-card-value text-rose-600">-{change.estimated_loss_km2.toFixed(2)} km²</div>
-          <span className="text-[9px] text-slate-500">({(change.loss_fraction * 100).toFixed(1)}% of the clear area)</span>
+          <span className="text-[15px] text-slate-500">({(change.loss_fraction * 100).toFixed(1)}% of the clear area)</span>
         </div>
         <div className="kpi-card">
           <div className="kpi-card-label">Average change</div>
           <div className="kpi-card-value">{change.mean_delta > 0 ? `+${change.mean_delta.toFixed(3)}` : change.mean_delta.toFixed(3)}</div>
-          <span className="text-[9px] text-slate-500">Unchanged: {(change.stable_fraction * 100).toFixed(1)}%</span>
+          <span className="text-[15px] text-slate-500">Unchanged: {(change.stable_fraction * 100).toFixed(1)}%</span>
         </div>
       </div>
     </div>
@@ -351,7 +352,7 @@ function SpectralCharts({
     <div className="chart-section">
       <div className="chart-section-header">
         <h3>
-          <Activity size={12} className="inline mr-1" /> Measured index values
+          <Activity size={18} className="inline mr-1" /> Measured index values
         </h3>
         <span>
           Counted when the index is {stat.target_direction === 'below' ? 'below' : 'above'} {thresh}
@@ -360,15 +361,15 @@ function SpectralCharts({
       </div>
       <div className="chart-card">
         <div className="chart-card-title">Index values: low, middle and high parts of the area</div>
-        <div style={{ width: '100%', height: 160 }}>
+        <div style={{ width: '100%', height: 220 }}>
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={distributionData} margin={{ top: 10, right: 10, left: 0, bottom: 5 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-              <XAxis dataKey="bracket" tick={{ fontSize: 9 }} stroke="#64748b" />
-              <YAxis tick={{ fontSize: 9 }} stroke="#64748b" />
+              <XAxis dataKey="bracket" tick={{ fontSize: 14 }} stroke="#64748b" />
+              <YAxis tick={{ fontSize: 14 }} stroke="#64748b" />
               <Tooltip
                 formatter={(val) => [val != null ? String(val) : '', 'Index value']}
-                contentStyle={{ fontSize: '11px', borderRadius: '4px', background: '#fff', border: '1px solid #d8e3f0' }}
+                contentStyle={{ fontSize: '15px', borderRadius: '4px', background: '#fff', border: '1px solid #d8e3f0' }}
               />
               <Bar dataKey="value" fill={color} radius={[4, 4, 0, 0]} />
             </BarChart>
@@ -427,22 +428,22 @@ function SarCharts({
     <div className="chart-section">
       <div className="chart-section-header">
         <h3>
-          <BarChart2 size={12} className="inline mr-1" /> Radar signal
+          <BarChart2 size={18} className="inline mr-1" /> Radar signal
         </h3>
         <span>Brightness in decibels (dB)</span>
       </div>
       <div className="chart-grid">
         <div className="chart-card">
           <div className="chart-card-title">Radar brightness (dB)</div>
-          <div style={{ width: '100%', height: 180 }}>
+          <div style={{ width: '100%', height: 240 }}>
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={barData} margin={{ top: 10, right: 10, left: 0, bottom: 5 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                <XAxis dataKey="band" tick={{ fontSize: 9 }} stroke="#64748b" />
-                <YAxis tick={{ fontSize: 9 }} unit=" dB" stroke="#64748b" />
+                <XAxis dataKey="band" tick={{ fontSize: 14 }} stroke="#64748b" />
+                <YAxis tick={{ fontSize: 14 }} unit=" dB" stroke="#64748b" />
                 <Tooltip
                   formatter={(val) => [val != null ? `${String(val)} dB` : '', 'Brightness']}
-                  contentStyle={{ fontSize: '11px', borderRadius: '4px', background: '#fff', border: '1px solid #d8e3f0' }}
+                  contentStyle={{ fontSize: '15px', borderRadius: '4px', background: '#fff', border: '1px solid #d8e3f0' }}
                 />
                 <Bar dataKey="db" radius={[4, 4, 0, 0]} fill="#3b82f6" />
               </BarChart>
@@ -451,7 +452,7 @@ function SarCharts({
         </div>
         <div className="chart-card">
           <div className="chart-card-title">Surface types (%)</div>
-          <div style={{ width: '100%', height: 180 }}>
+          <div style={{ width: '100%', height: 240 }}>
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
                 <Pie
@@ -465,7 +466,7 @@ function SarCharts({
                 />
                 <Tooltip
                   formatter={(val) => [val != null ? `${String(val)}%` : '', 'Coverage']}
-                  contentStyle={{ fontSize: '11px', borderRadius: '4px', background: '#fff', border: '1px solid #d8e3f0' }}
+                  contentStyle={{ fontSize: '15px', borderRadius: '4px', background: '#fff', border: '1px solid #d8e3f0' }}
                 />
               </PieChart>
             </ResponsiveContainer>
@@ -489,6 +490,63 @@ function SarCharts({
         ))}
       </div>
     </div>
+  );
+}
+
+/** Big-number summary above an optical answer: % of the clear area, km² and what it means. */
+function OpticalGlance({ analysis, bbox }: { analysis: NonNullable<ReturnType<typeof useSatQuery>['analysis']>; bbox?: BBox4 }) {
+  const stat = analysis.statistics;
+  const glance = opticalGlance(stat, bbox);
+  const label = stat.target_label ?? INDEX_NAMES[stat.index];
+  return (
+    <section className="result-glance" aria-label="Result at a glance">
+      <div className="glance-figures">
+        <div className="glance-figure primary">
+          <strong>{glance.percent.toFixed(1)}%</strong>
+          <span>{label}{stat.region_label ? ` (share of ${stat.region_label.toLowerCase()})` : ' (share of the clear area)'}</span>
+        </div>
+        {glance.km2 !== null && (
+          <div className="glance-figure">
+            <strong>{formatKm2(glance.km2)}</strong>
+            <span>estimated ground area</span>
+          </div>
+        )}
+        {glance.clearKm2 !== null && (
+          <div className="glance-figure">
+            <strong>{formatKm2(glance.clearKm2)}</strong>
+            <span>clear area measured ({(stat.valid_fraction * 100).toFixed(0)}% of the box)</span>
+          </div>
+        )}
+      </div>
+      <div className="glance-meter" aria-hidden="true">
+        <i style={{ width: `${Math.min(100, Math.max(0, glance.percent))}%`, background: INDEX_COLORS[stat.index] }} />
+      </div>
+      {glance.meaning && <p className="glance-meaning"><b>What this means:</b> {glance.meaning}</p>}
+    </section>
+  );
+}
+
+/** Gain, loss and net change in km² with a one-line verdict, shown above the change answer. */
+function ChangeGlance({ change }: { change: NonNullable<ReturnType<typeof useSatQuery>['changeAnalysis']> }) {
+  const glance = changeGlance(change);
+  return (
+    <section className="result-glance" aria-label="Change at a glance">
+      <div className="glance-figures">
+        <div className="glance-figure gain">
+          <strong>+{formatKm2(change.estimated_gain_km2)}</strong>
+          <span>gained ({(change.gain_fraction * 100).toFixed(1)}% of the clear area)</span>
+        </div>
+        <div className="glance-figure loss">
+          <strong>−{formatKm2(change.estimated_loss_km2)}</strong>
+          <span>lost ({(change.loss_fraction * 100).toFixed(1)}% of the clear area)</span>
+        </div>
+        <div className="glance-figure">
+          <strong>{glance.stablePercent.toFixed(0)}%</strong>
+          <span>unchanged</span>
+        </div>
+      </div>
+      <p className="glance-meaning"><b>What this means:</b> {glance.verdict}</p>
+    </section>
   );
 }
 
@@ -586,6 +644,8 @@ export default function EvidencePanel({
         const label = used?.provider_label ?? 'Copernicus Data Space (Sentinel Hub)';
         return uploaded ? null : <p className="module-note provider-note">Imagery via {label} (Copernicus Sentinel data){used?.provider && used.provider !== 'copernicus' ? ' · backup provider, used because Copernicus processing is unavailable' : ''}.</p>;
       })()}
+      {analysis && !changeAnalysis && !sarAnalysis && !landcoverAnalysis && <OpticalGlance analysis={analysis} bbox={areaBox} />}
+      {changeAnalysis && <ChangeGlance change={changeAnalysis} />}
       <fieldset className="result-view-controls">
         <legend className="sr-only">Result view</legend>
         {([['images', 'Images'], ['graphs', 'Graphs'], ['both', 'Images and graphs']] as const).map(([value, label]) => (
@@ -616,6 +676,8 @@ export default function EvidencePanel({
             beforeSrc={beforeImageUrl} afterSrc={afterImageUrl}
             beforeDate={changeAnalysis.before_scene.datetime.slice(0, 10)}
             afterDate={changeAnalysis.after_scene.datetime.slice(0, 10)}
+            highlight={beforeEvidenceImageUrl && afterEvidenceImageUrl ? { beforeSrc: beforeEvidenceImageUrl, afterSrc: afterEvidenceImageUrl, label: `${INDEX_NAMES[changeAnalysis.index]} highlight` } : undefined}
+            legend={<HighlightLegend index={changeAnalysis.index} />}
           />
         )}
         <div className="comparison-images">
@@ -649,11 +711,11 @@ export default function EvidencePanel({
                   alt={`${signal} highlight, ${period}`}
                 />
                 <div className="image-caption">{period.toUpperCase()} · {signal.toUpperCase()} HIGHLIGHT</div>
-                <HighlightLegend index={changeAnalysis.index} />
               </div>
             );
           })}
         </div>
+        <HighlightLegend index={changeAnalysis.index} />
         </>
       ) : sarAnalysis ? (
         <div className={sarAnalysis.map_png ? "comparison-images" : "single-image"}>
@@ -699,9 +761,9 @@ export default function EvidencePanel({
               <div className="image-caption">
                 {INDEX_NAMES[analysis.statistics.index].toUpperCase()} HIGHLIGHT
               </div>
-              <HighlightLegend index={analysis.statistics.index} />
             </div>
           )}
+          {isHighlightIndex(analysis.statistics.index) && <div className="result-legend-row"><HighlightLegend index={analysis.statistics.index} /></div>}
         </div>
       ) : (
         <div className="result-image single-image">

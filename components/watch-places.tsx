@@ -1,14 +1,17 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
-import { Eye, RefreshCw, Trash2 } from 'lucide-react';
+import { Bell, Eye, RefreshCw, Trash2, TrendingDown, TrendingUp } from 'lucide-react';
 import { useSatQuery } from '@/components/satquery-provider';
 import {
   ALERTS_CHANGED,
   addPlace,
   checkNow,
   deletePlace,
+  listAlerts,
   listPlaces,
+  markAlertsRead,
   updatePlace,
+  type WatchAlert,
   type WatchListing,
   type WatchedPlace,
 } from '@/lib/watch';
@@ -54,6 +57,9 @@ function PlaceRow({
         <span className={`watch-state watch-state-${place.state}`}>{STATE_TEXT[place.state] ?? place.state}</span>
       </div>
       <p className="module-note">{place.message}</p>
+      {place.last_checked_at && (
+        <p className="watched-checked">Last checked {new Date(place.last_checked_at).toLocaleString()}</p>
+      )}
       {Object.keys(place.last_values).length > 0 && (
         <p className="watched-values">
           {Object.entries(place.last_values)
@@ -122,6 +128,81 @@ function PlaceRow({
         </p>
       )}
     </li>
+  );
+}
+
+const ALERT_ICON: Record<string, typeof Bell> = { rise: TrendingUp, drop: TrendingDown };
+
+/** Every alert for the user's places on the page itself (the bell shows the same list in short). */
+function AlertList() {
+  const { selectBox, status } = useSatQuery();
+  const [alerts, setAlerts] = useState<WatchAlert[] | null>(null);
+  const [unread, setUnread] = useState(0);
+  const [error, setError] = useState('');
+  const [places, setPlaces] = useState<WatchedPlace[]>([]);
+  const load = useCallback(() => {
+    Promise.all([listAlerts(), listPlaces()])
+      .then(([value, listing]) => {
+        setAlerts(value.alerts);
+        setUnread(value.unread);
+        setPlaces(listing.places);
+        setError('');
+      })
+      .catch((cause) => setError(cause instanceof Error ? cause.message : 'Alerts are unavailable right now.'));
+  }, []);
+  useEffect(() => {
+    load();
+    window.addEventListener(ALERTS_CHANGED, load);
+    return () => window.removeEventListener(ALERTS_CHANGED, load);
+  }, [load]);
+  const markAll = async () => {
+    try {
+      const value = await markAlertsRead();
+      setAlerts(value.alerts);
+      setUnread(value.unread);
+      window.dispatchEvent(new Event(ALERTS_CHANGED));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not mark alerts as read.');
+    }
+  };
+  return (
+    <section className="watch-alerts" aria-labelledby="watch-alerts-heading">
+      <div className="watch-alerts-head">
+        <h2 id="watch-alerts-heading">
+          <Bell size={20} aria-hidden="true" /> Alerts {unread > 0 && <span className="watch-unread">{unread} new</span>}
+        </h2>
+        {unread > 0 && <button type="button" onClick={() => void markAll()}>Mark all as read</button>}
+      </div>
+      {error && <p className="api-error" role="alert">{error}</p>}
+      {alerts === null && !error && <p className="module-note">Loading alerts…</p>}
+      {alerts?.length === 0 && (
+        <p className="module-note">No alerts yet. When a watched place gets a new clear image and water, greenery or built-up land changes, the alert shows here and on the bell.</p>
+      )}
+      {alerts && alerts.length > 0 && (
+        <ul className="watch-alert-list">
+          {alerts.map((alert) => {
+            const Icon = ALERT_ICON[alert.kind] ?? Bell;
+            const place = places.find((item) => item.id === alert.place_id);
+            return (
+              <li key={alert.id} className={`watch-alert alert-${alert.kind}${alert.read ? '' : ' unread'}`}>
+                <Icon size={22} aria-hidden="true" />
+                <div>
+                  <b>{alert.title}</b>
+                  <span>{alert.place_name} · image of {alert.scene_date}</span>
+                  <p>{alert.message}</p>
+                  <small>{new Date(alert.created_at).toLocaleString()}</small>
+                </div>
+                {place && (
+                  <button type="button" disabled={status === 'searching'} onClick={() => selectBox(place.name, place.bbox)}>
+                    Show area
+                  </button>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
   );
 }
 
@@ -243,6 +324,7 @@ export default function WatchPlaces() {
           ))}
         </ul>
       </section>
+      <AlertList />
     </div>
   );
 }

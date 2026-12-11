@@ -3,6 +3,8 @@ import { useState } from "react";
 import PlacePicker from "@/components/place-picker";
 import { useSatQuery } from "@/components/satquery-provider";
 import { API_URL, apiError, apiFetch } from "@/lib/api";
+import BeforeAfterSlider from "@/components/before-after-slider";
+import { cityChangeTone } from "@/lib/result-summary";
 import styles from "./insights.module.css";
 
 type Metrics = { greenery_pct: number; built_pct: number; water_pct: number; summer_heat_c: number | null; clear_pct: number };
@@ -115,37 +117,109 @@ export default function CityReportView() {
   );
 }
 
+const METRIC_ROWS: { label: string; key: keyof Metrics; delta: "greenery_pp" | "built_pp" | "water_pp" | "heat_c"; unit: string; hint: string }[] = [
+  { label: "Greenery", key: "greenery_pct", delta: "greenery_pp", unit: "%", hint: "share of the city with plants" },
+  { label: "Built-up", key: "built_pct", delta: "built_pp", unit: "%", hint: "roofs, roads and paved ground" },
+  { label: "Water", key: "water_pct", delta: "water_pp", unit: "%", hint: "lakes, rivers and ponds" },
+  { label: "Summer ground heat", key: "summer_heat_c", delta: "heat_c", unit: " °C", hint: "land surface temperature" },
+];
+
+function gradeTone(score: number) {
+  return score >= 70 ? "good" : score >= 45 ? "fair" : "low";
+}
+
+/** Plain-text summary for copying or sharing (only the measured numbers). */
+function shareText(report: CityReport) {
+  const { a, b, change } = report.metrics;
+  const lines = [
+    `${report.city} city report card ${report.year_a} → ${report.year_b}: ${report.score}/100 (grade ${report.grade})`,
+    ...METRIC_ROWS.map((row) => `${row.label}: ${a[row.key] ?? "n/a"}${a[row.key] === null ? "" : row.unit} → ${b[row.key] ?? "n/a"}${b[row.key] === null ? "" : row.unit} (${signed(change[row.delta], row.unit === "%" ? " pts" : row.unit)})`),
+    report.night_lights.source === "sample" ? "Night lights: not available (only sample data)" : `Night lights: ${signed(report.night_lights.change_pct, "%")}`,
+    "Made with SatQuery AI (Landsat, NASA Black Marble).",
+  ];
+  return lines.join("\n");
+}
+
 function CityResult({ report }: { report: CityReport }) {
   const { a, b, change } = report.metrics;
-  const rows: [string, keyof Metrics, string, string][] = [
-    ["Greenery", "greenery_pct", "greenery_pp", "%"],
-    ["Built-up", "built_pct", "built_pp", "%"],
-    ["Water", "water_pct", "water_pp", "%"],
-    ["Summer ground heat", "summer_heat_c", "heat_c", " °C"],
-  ];
   const lights = report.night_lights;
+  const [shared, setShared] = useState("");
+  const tone = gradeTone(report.score);
+  const share = async () => {
+    const text = shareText(report);
+    try {
+      if (typeof navigator.share === "function") await navigator.share({ title: `${report.city} city report card`, text });
+      else {
+        await navigator.clipboard.writeText(text);
+        setShared("Summary copied. Paste it into a message or email.");
+      }
+    } catch {
+      setShared("Sharing was cancelled.");
+    }
+  };
   return (
     <>
-      <div className={styles.card}>
-        <h2>{report.city}: {report.year_a} → {report.year_b}</h2>
-        <div className={styles.score}><b>{report.score}/100</b><span>Grade {report.grade}</span></div>
-        <ul className={styles.list} style={{ marginTop: 14 }}>{report.notes.map((n) => <li key={n}>{n}</li>)}</ul>
+      <div className={`${styles.card} ${styles.reportHero}`}>
+        <div className={`${styles.scoreRing} ${styles["tone_" + tone]}`} style={{ ["--score" as string]: `${Math.max(0, Math.min(100, report.score))}` }}>
+          <b>{report.score}</b>
+          <span>of 100</span>
+        </div>
+        <div className={styles.heroText}>
+          <p className={styles.kicker}>City report card</p>
+          <h2>{report.city}</h2>
+          <p className={styles.heroYears}>{report.year_a} → {report.year_b} · Grade <b>{report.grade}</b></p>
+          <ul className={styles.list}>{report.notes.map((n) => <li key={n}>{n}</li>)}</ul>
+          <div className={styles.row}>
+            <button className={styles.secondary} type="button" onClick={share}>Share summary</button>
+          </div>
+          {shared && <output className={styles.note}>{shared}</output>}
+        </div>
       </div>
       <div className={styles.card}>
-        <h2>Measurements</h2>
-        <table className={styles.table}>
-          <thead><tr><th>Metric</th><th>{report.year_a}</th><th>{report.year_b}</th><th>Change</th></tr></thead>
-          <tbody>
-            {rows.map(([label, key, dkey, unit]) => (
-              <tr key={key}><td>{label}</td><td>{a[key] ?? "n/a"}{a[key] === null ? "" : unit}</td><td>{b[key] ?? "n/a"}{b[key] === null ? "" : unit}</td><td>{signed(change[dkey], unit === "%" ? " pts" : unit)}</td></tr>
-            ))}
-            <tr><td>Night lights</td><td colSpan={2}>{lights.note ?? (lights.source === "sample" ? "sample data, not real" : "NASA Black Marble")}</td><td>{signed(lights.change_pct, "%")}</td></tr>
-          </tbody>
-        </table>
+        <h2>What changed</h2>
+        <div className={styles.metricGrid}>
+          {METRIC_ROWS.map((row) => {
+            const delta = change[row.delta];
+            const t = cityChangeTone(row.delta, delta);
+            return (
+              <div key={row.key} className={`${styles.metricCard} ${styles["tone_" + t]}`}>
+                <span className={styles.metricLabel}>{row.label}</span>
+                <b className={styles.metricDelta}>{signed(delta, row.unit === "%" ? " pts" : row.unit)}</b>
+                <span>{a[row.key] ?? "n/a"}{a[row.key] === null ? "" : row.unit} in {report.year_a} → {b[row.key] ?? "n/a"}{b[row.key] === null ? "" : row.unit} in {report.year_b}</span>
+                <small>{row.hint}</small>
+              </div>
+            );
+          })}
+          <div className={`${styles.metricCard} ${styles.tone_neutral}`}>
+            <span className={styles.metricLabel}>Night lights</span>
+            <b className={styles.metricDelta}>{lights.source === "sample" ? "Not available" : signed(lights.change_pct, "%")}</b>
+            <span>{lights.note ?? (lights.source === "sample" ? "sample data, not real" : "NASA Black Marble")}</span>
+            <small>brightness at night (activity, electricity)</small>
+          </div>
+        </div>
+        <details className={styles.details}>
+          <summary>Table of all measurements</summary>
+          <table className={styles.table}>
+            <thead><tr><th>Metric</th><th>{report.year_a}</th><th>{report.year_b}</th><th>Change</th></tr></thead>
+            <tbody>
+              {METRIC_ROWS.map((row) => (
+                <tr key={row.key}><td>{row.label}</td><td>{a[row.key] ?? "n/a"}{a[row.key] === null ? "" : row.unit}</td><td>{b[row.key] ?? "n/a"}{b[row.key] === null ? "" : row.unit}</td><td>{signed(change[row.delta], row.unit === "%" ? " pts" : row.unit)}</td></tr>
+              ))}
+              <tr><td>Night lights</td><td colSpan={2}>{lights.note ?? (lights.source === "sample" ? "sample data, not real" : "NASA Black Marble")}</td><td>{signed(lights.change_pct, "%")}</td></tr>
+              <tr><td>Clear pixels</td><td>{a.clear_pct}%</td><td>{b.clear_pct}%</td><td>—</td></tr>
+            </tbody>
+          </table>
+        </details>
       </div>
       <div className={styles.card}>
         <h2>Before and after</h2>
-        <div className={styles.maps}>
+        <BeforeAfterSlider
+          beforeSrc={`data:image/png;base64,${report.images.a}`}
+          afterSrc={`data:image/png;base64,${report.images.b}`}
+          beforeDate={`${report.year_a} · ${report.scenes.a.date}`}
+          afterDate={`${report.year_b} · ${report.scenes.b.date}`}
+        />
+        <div className={styles.maps} style={{ marginTop: 14 }}>
           {(["a", "b"] as const).map((k) => (
             <figure key={k}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
