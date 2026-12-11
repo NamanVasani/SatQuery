@@ -149,6 +149,8 @@ def test_bare_field_skips_patch_checks():
     season = {"2026-11": ("2026-11-13", 0.7, 0.2, 0.0, 0.0, 1.0), "2026-12": ("2026-12-03", 0.16, -0.08, 0.3, 0.0, 1.0)}
     result = run_farm(FakeFarmClient(season), months=2)
     assert result["patch_shares"]["weak"] == 0
+    # Regression (Ludhiana): score 6/100 "mostly bare" must not also say "Healthy 100% of the field".
+    assert result["patch_shares"]["healthy"] == 0 and result["patch_shares"]["bare"] == 1.0
     notes = " ".join(result["notes"])
     assert "harvest" in notes and "bare or fallow" in notes
     assert result["score_label"] == "Low"
@@ -334,3 +336,15 @@ def test_routes_wired(no_dem):
         assert too_big.status_code == 422
     finally:
         app.dependency_overrides.pop(shared_client, None)
+
+
+def test_flat_delta_with_rounded_30m_dem_is_not_steep():
+    """Regression: Kendrapara delta (Odisha) showed 8.8% "steep terrain" from 1 m DEM steps on a fine grid."""
+    rng = np.random.default_rng(3)
+    coarse = np.round(3 + rng.normal(0, 0.7, (40, 40)))  # 30 m cells, heights rounded to whole metres
+    dem = np.kron(coarse, np.ones((5, 5)))  # stretched (nearest) onto a ~6 m grid
+    bbox = [86.40, 20.40, 86.40 + 200 * 6 / 104_000, 20.40 + 200 * 6 / 110_574]
+    steep = fc.slope_degrees(dem, bbox) > fc.MAX_SLOPE_DEG
+    assert steep.mean() < 0.01
+    hill = np.add.outer(np.arange(200) * 6 * 0.2, np.zeros(200))  # real 11 degree hillside still steep
+    assert (fc.slope_degrees(hill, bbox) > fc.MAX_SLOPE_DEG).mean() > 0.9

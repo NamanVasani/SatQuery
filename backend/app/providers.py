@@ -936,7 +936,28 @@ def sar_items(bbox, start: datetime, end: datetime, limit: int = 20) -> list[dic
         if i["properties"].get("sar:instrument_mode", "IW") == "IW"
         and {"VV", "VH"}.issubset(i["properties"].get("sar:polarizations", ["VV", "VH"]))
     ]
-    return sorted(items, key=lambda i: i["properties"]["datetime"], reverse=True)
+    return rank_sar_items(sorted(items, key=lambda i: i["properties"]["datetime"], reverse=True), bbox)
+
+
+# Radar passes within this many days of the newest one count as "the same date" for picking a pass that
+# covers the whole box, so one pass fills the picture instead of two dates joined with a visible seam.
+SAR_SAME_WINDOW_DAYS = 6
+
+
+def rank_sar_items(items: list[dict], bbox) -> list[dict]:
+    """Newest first, but inside the newest few days a pass covering the whole box goes first (no seam)."""
+    if not items:
+        return items
+
+    def stamp(item: dict) -> float:
+        return datetime.fromisoformat(item["properties"]["datetime"].replace("Z", "+00:00")).timestamp()
+
+    newest = stamp(items[0])
+    window = SAR_SAME_WINDOW_DAYS * 86400
+    recent = [i for i in items if newest - stamp(i) <= window]
+    older = [i for i in items if newest - stamp(i) > window]
+    recent.sort(key=lambda i: (not covers_box(i, bbox), -stamp(i)))
+    return recent + older
 
 
 def items_to_scenes(items: list[dict], collection: str) -> list[Scene]:

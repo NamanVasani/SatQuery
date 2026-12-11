@@ -1107,7 +1107,7 @@ def sar_statistics(vv, vh, mask, target, share) -> SarStatistics:
 
 def sea_response(request, target, scene, provenance, vv, vh, mask) -> SarAnalysisResponse:
     """One-date sea questions: ships/boats and calm oil-like patches."""
-    masks = sar_change.sea_masks(vv, mask)
+    masks = sar_change.sea_masks(vv, mask, vh)
     answer, share, extra = sar_change.sea_answer(
         target, masks, mask, metres_per_pixel(request.bbox, request.width)
     )
@@ -1472,10 +1472,20 @@ async def analyze_scene_question(request: SpectralAnalysisRequest, client: CDSEC
 GROUP_NAMES = ("Other land", "Built-up", "Trees and shrubs", "Water")
 
 
-def landcover_reference(reference: dict, codes, labels, clear, scene) -> dict:
+def picture_dates(scene, provenance=None) -> str | None:
+    """Dates of the pictures our model really looked at: the mosaic's source tiles (same dates as the
+    "Satellite image taken" line), falling back to the search scene."""
+    sources = getattr(provenance, "sources", None) or []
+    dates = sorted({source.datetime.date().isoformat() for source in sources}, reverse=True)
+    if dates:
+        return " and ".join(dates) if len(dates) <= 2 else ", ".join(dates[:-1]) + " and " + dates[-1]
+    return scene.datetime.date().isoformat() if scene and scene.datetime else None
+
+
+def landcover_reference(reference: dict, codes, labels, clear, scene, provenance=None) -> dict:
     """WorldCover summary plus the measured agreement with our model and a plain note on the difference."""
     agree = worldcover.agreement(codes, labels, clear) if labels is not None and codes is not None else None
-    date = scene.datetime.date().isoformat() if scene and scene.datetime else "the latest clear date"
+    date = picture_dates(scene, provenance) or "the latest clear date"
     note = (
         f"The official map shows {reference['year']}; our model looks at the Sentinel-2 picture of {date}. "
         "Differences come from real change since then (new buildings, floods, harvests) and from mistakes of "
@@ -1486,7 +1496,7 @@ def landcover_reference(reference: dict, codes, labels, clear, scene) -> dict:
     return {**reference, "model_agreement": agree, "note": note}
 
 
-def landcover_answer(reference: dict, model_classes: list[dict], scene) -> str:
+def landcover_answer(reference: dict, model_classes: list[dict], scene, provenance=None) -> str:
     top = ", ".join(f"{c['name']} {c['fraction']:.1%}" for c in reference["classes"][:4])
     diffs = []
     for i, name in enumerate(GROUP_NAMES):
@@ -1494,7 +1504,7 @@ def landcover_answer(reference: dict, model_classes: list[dict], scene) -> str:
         latest = model_classes[i]["fraction"]
         if abs(latest - official) >= 0.05:
             diffs.append(f"{name.lower()} {official:.0%} → {latest:.0%}")
-    date = scene.datetime.date().isoformat() if scene and scene.datetime else "latest date"
+    date = picture_dates(scene, provenance) or "latest date"
     tail = (
         f" Our model on the {date} picture differs most for: " + "; ".join(diffs) + "."
         if diffs
@@ -1547,8 +1557,8 @@ async def analyze_landcover(request: ImageRequest, client: CDSEClient = Depends(
     reference, codes = await reference_task
     labels, clear = result.pop("_labels", None), result.pop("_clear", None)
     if reference is not None:
-        result["reference"] = landcover_reference(reference, codes, labels, clear, scene)
-        result["answer"] = landcover_answer(reference, result["classes"], scene)
+        result["reference"] = landcover_reference(reference, codes, labels, clear, scene, provenance)
+        result["answer"] = landcover_answer(reference, result["classes"], scene, provenance)
     provenance = provenance.model_copy(
         update={
             "description": "Contributing sources of six-band reflectance and clear-pixel mask. Input source_sha256 matches this provenance; preview and predicted mask have separate hashes."

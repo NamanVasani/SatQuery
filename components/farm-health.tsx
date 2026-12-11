@@ -27,7 +27,7 @@ type FarmResult = {
   latest_ndmi: number;
   timeline: Point[];
   patch_map_png: string;
-  patch_shares: { healthy: number; weak: number; dry: number };
+  patch_shares: { healthy: number; weak: number; dry: number; bare?: number };
   notes: string[];
   limitations: string[];
 };
@@ -247,6 +247,7 @@ export default function FarmHealth() {
               <span><i style={{ background: "#dc2626" }} /> Weak greenness</span>
               <span><i style={{ background: "#f59e0b" }} /> Dry leaves</span>
               <span><i style={{ background: "#7f1d1d" }} /> Weak and dry</span>
+              {(result.patch_shares.bare ?? 0) > 0 && <span><i style={{ background: "rgba(120,113,108,.8)" }} /> Bare / no crop</span>}
             </div>
           )}
           <div className="box-picker-row">
@@ -287,6 +288,13 @@ export default function FarmHealth() {
             <>
               <ScoreMeter score={result.score} label={result.score_label} date={result.latest_date} timeline={result.timeline} />
               <div className="stat-row">
+                {(result.patch_shares.bare ?? 0) > 0 && (
+                  <div className="stat-tile">
+                    <span>Bare / no crop</span>
+                    <strong>{pct(result.patch_shares.bare ?? 0)}</strong>
+                    <small>of the field</small>
+                  </div>
+                )}
                 <div className="stat-tile">
                   <span>Healthy</span>
                   <strong>{pct(result.patch_shares.healthy)}</strong>

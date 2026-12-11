@@ -47,6 +47,7 @@ REFERENCE_LAND_VV_DB = -15.0
 MAX_SLOPE_DEG = 5.0
 RECENT_DAYS = 24
 GRID = 1920
+DEM_SMOOTH_METRES = 90.0
 MAX_AREA_DEGREES = 0.5
 SIGNIFICANT_SHARE = 0.01
 
@@ -123,6 +124,15 @@ def slope_degrees(dem: np.ndarray, bbox: list[float]) -> np.ndarray:
     lat = math.radians((south + north) / 2)
     dx = (east - west) * 111_320 * math.cos(lat) / cols
     dy = (north - south) * 110_574 / rows
+    # The DEM is 30 m data (heights rounded, noisy by a metre or so) stretched onto a fine grid: a 1 m step
+    # between two 6 m pixels reads as a 9 degree "slope" on a flat delta. Average heights over about
+    # three DEM cells (90 m) first so slope is measured at the scale the DEM really has.
+    size = max(3, int(round(DEM_SMOOTH_METRES / max(min(dx, dy), 1e-6))) | 1)
+    if size > 3:
+        from .sar_change import box_mean
+
+        size = min(size, max(3, (min(rows, cols) // 2) | 1))
+        dem = box_mean(dem.astype("float64"), np.ones(dem.shape, dtype=bool), size)
     gy, gx = np.gradient(dem.astype("float64"), dy, dx)
     return np.degrees(np.arctan(np.hypot(gx, gy)))
 

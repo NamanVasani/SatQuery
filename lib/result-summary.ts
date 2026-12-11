@@ -106,7 +106,9 @@ type FarmPoint = { status: string; score?: number; month: string };
 export function farmTrend(timeline: FarmPoint[]) {
   const ok = timeline.filter((p) => p.status === "ok" && typeof p.score === "number");
   if (ok.length < 2) return null;
-  const first = ok[0];
+  // Latest clear month against the one before it: the same comparison as the "crop is growing" /
+  // "greenness dropped" notes, so the arrow never contradicts the text under it.
+  const first = ok[ok.length - 2];
   const last = ok[ok.length - 1];
   const delta = (last.score as number) - (first.score as number);
   const direction = Math.abs(delta) < 5 ? "steady" : delta > 0 ? "improving" : "declining";

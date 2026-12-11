@@ -90,3 +90,15 @@ def test_reference_is_cached(monkeypatch):
     again = worldcover.reference((1, 1, 1.1, 1.1), 40)
     assert first[0] is again[0] and len(calls) == 1
     worldcover._CACHE.clear()
+
+
+def test_landcover_dates_follow_the_mosaic_sources():
+    """Regression: header said 2026-12-10 (mosaic tiles) while the model text said 2026-11-30 (search scene)."""
+    from datetime import datetime, timezone
+    from types import SimpleNamespace
+
+    scene = SimpleNamespace(datetime=datetime(2026, 11, 30, tzinfo=timezone.utc))
+    tile = SimpleNamespace(datetime=datetime(2026, 12, 10, 5, 40, tzinfo=timezone.utc))
+    provenance = SimpleNamespace(sources=[tile, tile])
+    assert main.picture_dates(scene, provenance) == "2026-12-10"
+    assert main.picture_dates(scene, None) == "2026-11-30"
