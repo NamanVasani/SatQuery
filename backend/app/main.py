@@ -21,6 +21,7 @@ from starlette.concurrency import run_in_threadpool
 from .landcover import analyze_rgb
 from . import crop_type
 from . import crop_atlas
+from . import country_regions
 from .upload_change import analyze_pair
 from .satellite_model import analyze_multispectral
 from .fusion import joint_statistics
@@ -1540,6 +1541,17 @@ async def crop_atlas_geo(iso3: str, level: Literal["adm1", "adm2"]):
     except crop_atlas.AtlasError as exc:
         raise HTTPException(404, str(exc)) from exc
     return Response(body, media_type="application/json", headers={"Cache-Control": "private, max-age=86400"})
+
+
+@app.get("/api/places/regions/{iso3}")
+async def place_regions(iso3: str):
+    """States / provinces of a country (name + box) for the per-module country maps (offline data)."""
+    if not iso3.isalpha() or len(iso3) != 3:
+        raise HTTPException(404, "Unknown country code.")
+    try:
+        return country_regions.regions(iso3)
+    except crop_atlas.AtlasError as exc:
+        raise HTTPException(404, str(exc)) from exc
 
 
 @app.get("/api/crop-type/model")

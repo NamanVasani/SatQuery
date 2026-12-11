@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ImageOverlay, MapContainer, Rectangle, TileLayer, CircleMarker, useMap, useMapEvents } from "react-leaflet";
+import { ImageOverlay, MapContainer, Polygon, Rectangle, TileLayer, CircleMarker, useMap, useMapEvents } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
+import { borderRings, maskRings, pointInCountry, type CountryGeometry } from "@/lib/country-shape";
 
 export type FieldBox = [number, number, number, number];
 
@@ -20,6 +21,55 @@ function Fit({ box }: { box: FieldBox | null }) {
       { padding: [24, 24], maxZoom: 17 },
     );
   }, [key, map]);
+  return null;
+}
+
+/** Fit the whole country (or the chosen state) and do not zoom out past the country. */
+function CountryView({ bounds, view }: { bounds: FieldBox; view: FieldBox | null }) {
+  const map = useMap();
+  const key = bounds.join(",");
+  const viewKey = view?.join(",") ?? "";
+  useEffect(() => {
+    const [w, so, e, n] = key.split(",").map(Number);
+    map.setMinZoom(Math.max(0, map.getBoundsZoom([[so, w], [n, e]]) - 1));
+  }, [key, map]);
+  useEffect(() => {
+    const [w, so, e, n] = (viewKey || key).split(",").map(Number);
+    map.fitBounds(
+      [
+        [so, w],
+        [n, e],
+      ],
+      { padding: [12, 12] },
+    );
+  }, [viewKey, key, map]);
+  return null;
+}
+
+/** One click (inside the country) puts a box of the chosen size around that point. */
+function ClickToPlace({
+  enabled,
+  country,
+  onPoint,
+  onOutside,
+}: {
+  enabled: boolean;
+  country: CountryGeometry | null;
+  onPoint: (lon: number, lat: number) => void;
+  onOutside: () => void;
+}) {
+  useMapEvents({
+    click(event) {
+      if (!enabled) return;
+      const lon = event.latlng.lng;
+      const lat = event.latlng.lat;
+      if (country && !pointInCountry(lon, lat, country)) {
+        onOutside();
+        return;
+      }
+      onPoint(lon, lat);
+    },
+  });
   return null;
 }
 
@@ -53,6 +103,11 @@ export default function FieldMap({
   onBox,
   overlay,
   satellite = true,
+  country = null,
+  countryBounds = null,
+  view = null,
+  onPoint,
+  onOutside,
 }: {
   box: FieldBox | null;
   start: FieldBox;
@@ -60,6 +115,13 @@ export default function FieldMap({
   onBox: (box: FieldBox) => void;
   overlay?: { png: string; bbox: FieldBox } | null;
   satellite?: boolean;
+  /** Outline of the chosen country: everything outside is greyed out and clicks there are refused. */
+  country?: CountryGeometry | null;
+  countryBounds?: FieldBox | null;
+  /** State / region to zoom to inside the country. */
+  view?: FieldBox | null;
+  onPoint?: (lon: number, lat: number) => void;
+  onOutside?: () => void;
 }) {
   return (
     <MapContainer
@@ -68,6 +130,16 @@ export default function FieldMap({
         [start[3], start[2]],
       ]}
       maxZoom={18}
+      // Panning stays inside the chosen country (with a small margin); the map is remounted per country.
+      maxBounds={
+        countryBounds
+          ? [
+              [countryBounds[1] - (countryBounds[3] - countryBounds[1]) * 0.15, countryBounds[0] - (countryBounds[2] - countryBounds[0]) * 0.15],
+              [countryBounds[3] + (countryBounds[3] - countryBounds[1]) * 0.15, countryBounds[2] + (countryBounds[2] - countryBounds[0]) * 0.15],
+            ]
+          : undefined
+      }
+      maxBoundsViscosity={countryBounds ? 1 : undefined}
       className="leaflet-root field-map"
       style={{ cursor: drawing ? "crosshair" : undefined }}
     >
@@ -105,8 +177,29 @@ export default function FieldMap({
           pathOptions={{ color: "#facc15", weight: 2, fillOpacity: 0 }}
         />
       )}
+      {country && (
+        <>
+          <Polygon
+            positions={maskRings(country)}
+            interactive={false}
+            pathOptions={{ stroke: false, fillColor: "#eef2f7", fillOpacity: 0.92 }}
+          />
+          <Polygon
+            positions={borderRings(country)}
+            interactive={false}
+            pathOptions={{ color: "#1d4ed8", weight: 2, fill: false }}
+          />
+        </>
+      )}
+      {countryBounds && <CountryView bounds={countryBounds} view={view} />}
       <Fit box={box} />
       <TwoTap enabled={drawing} onBox={onBox} />
+      <ClickToPlace
+        enabled={!drawing && Boolean(onPoint)}
+        country={country}
+        onPoint={(lon, lat) => onPoint?.(lon, lat)}
+        onOutside={() => onOutside?.()}
+      />
     </MapContainer>
   );
 }

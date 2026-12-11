@@ -1,8 +1,10 @@
 "use client";
-import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { geometryBBox } from "@/lib/geography";
+import type { CountryGeometry } from "@/lib/country-shape";
+import { locationKey, readLocations, writeLocations } from "@/lib/module-location";
 import { API_URL, apiError, apiFetch } from "@/lib/api";
 import { describeArea, type AreaCity, type AreaState } from "@/lib/area-description";
 import { ANALYSIS_ROUTES } from "@/lib/modules";
@@ -191,6 +193,42 @@ type PlaceOption = {
   /** True when the analysis box covers the whole country/state outline. */
   coversWhole: boolean;
 };
+/** One module page's own place choice (country, state/city, box and map view). */
+type ModuleLocation = {
+  place: string;
+  countryPrompt: string;
+  locationError: string;
+  hasSelectedLocation: boolean;
+  center: [number, number];
+  mapZoom: number;
+  viewBounds: BBox | null;
+  bbox: BBox;
+  selectedKind: PlaceOption["kind"] | null;
+  selectedOption: PlaceOption | null;
+  savedMapView: { center: [number, number]; zoom: number } | null;
+};
+const DEFAULT_LOCATION: ModuleLocation = {
+  place: "",
+  countryPrompt: "",
+  locationError: "",
+  hasSelectedLocation: false,
+  center: [20, 0],
+  mapZoom: 2,
+  viewBounds: null,
+  bbox: [78.4, 22.4, 79.6, 23.6],
+  selectedKind: null,
+  selectedOption: null,
+  savedMapView: null,
+};
+const browserStorage = () => {
+  try {
+    return typeof window === "undefined" ? null : window.localStorage;
+  } catch {
+    return null;
+  }
+};
+const readSavedLocations = () => readLocations(browserStorage(), DEFAULT_LOCATION);
+const writeSavedLocations = (all: Record<string, ModuleLocation>) => writeLocations(browserStorage(), all);
 const MAX_AOI_DEGREES = 2;
 // Use the full outline when it fits the API's 2° limit; otherwise a sample box.
 function analysisBox(outline: BBox | null, sample: BBox): [BBox, boolean] {
@@ -209,23 +247,31 @@ const nearbyBBox = (longitude: number, latitude: number, delta: number): BBox =>
 function useWorkspaceState() {
   const router = useRouter();
   const pathname = usePathname();
-  const [savedMapView, setSavedMapView] = useState<{
-    center: [number, number];
-    zoom: number;
-  } | null>(null);
-
-  const [place, setPlace] = useState("");
-  const [countryPrompt, setCountryPrompt] = useState("");
-  const [locationError, setLocationError] = useState("");
+  // Each module page keeps its OWN country / place / box (Naman: choosing Pakistan in Farm health
+  // must not change Optical Analysis). The slice is keyed by the page path and remembered per page.
+  const moduleKey = locationKey(pathname);
+  const moduleKeyRef = useRef(moduleKey);
+  moduleKeyRef.current = moduleKey;
+  // The provider only renders in the browser after sign-in, so saved places can be read at once.
+  const [locations, setLocations] = useState<Record<string, ModuleLocation>>(readSavedLocations);
+  useEffect(() => {
+    writeSavedLocations(locations);
+  }, [locations]);
+  const loc = locations[moduleKey] ?? DEFAULT_LOCATION;
+  const patchLocation = useCallback((patch: Partial<ModuleLocation>, key = moduleKeyRef.current) => {
+    setLocations((all) => ({ ...all, [key]: { ...(all[key] ?? DEFAULT_LOCATION), ...patch } }));
+  }, []);
+  const { place, countryPrompt, locationError, hasSelectedLocation, center, mapZoom, viewBounds, bbox, selectedKind, selectedOption, savedMapView } = loc;
+  const setPlace = (value: string) => patchLocation({ place: value });
+  const setCountryPrompt = (value: string) => patchLocation({ countryPrompt: value });
+  const setLocationError = (value: string) => patchLocation({ locationError: value });
+  const setHasSelectedLocation = (value: boolean) => patchLocation({ hasSelectedLocation: value });
+  const setBbox = (value: BBox) => patchLocation({ bbox: value });
+  const setSavedMapView = (value: ModuleLocation["savedMapView"]) => patchLocation({ savedMapView: value });
   const [locationDataError, setLocationDataError] = useState("");
   const [locationRetry, setLocationRetry] = useState(0);
-  const [hasSelectedLocation, setHasSelectedLocation] = useState(false);
   const [showGlobe, setShowGlobe] = useState(true);
   const [mapAccessApproved, setMapAccessApproved] = useState(false);
-  const [center, setCenter] = useState<[number, number]>([20, 0]);
-  const [mapZoom, setMapZoom] = useState(2);
-  const [viewBounds, setViewBounds] = useState<BBox | null>(null);
-  const [bbox, setBbox] = useState<BBox>([78.4, 22.4, 79.6, 23.6]);
   const [cloud, setCloud] = useState([18]);
   const [resolution, setResolution] = useState("512");
   const [queryPlan, setQueryPlan] = useState<QueryPlan | null>(null);
@@ -291,8 +337,7 @@ function useWorkspaceState() {
   const [placeOptions, setPlaceOptions] = useState<PlaceOption[]>([]);
   const [areaCities, setAreaCities] = useState<AreaCity[]>([]);
   const [areaStates, setAreaStates] = useState<AreaState[]>([]);
-  const [selectedKind, setSelectedKind] = useState<PlaceOption["kind"] | null>(null);
-  const [selectedOption, setSelectedOption] = useState<PlaceOption | null>(null);
+  const [countryShapes, setCountryShapes] = useState<Record<string, CountryGeometry>>({});
   const [showInfrastructure, setShowInfrastructure] = useState(false);
   const [infrastructureRetry, setInfrastructureRetry] = useState(0);
   const [infrastructureStatus, setInfrastructureStatus] = useState(
@@ -324,7 +369,8 @@ function useWorkspaceState() {
   // Anything not in the built-in list (lakes, farms, villages, any city, or "lat, lon") is looked up
   // worldwide through OpenStreetMap Nominatim by the SatQuery server.
   async function searchWorld(text: string) {
-    setLocationError("Searching the world map…");
+    const key = moduleKeyRef.current; // the answer belongs to the page that asked, even if you move on
+    patchLocation({ locationError: "Searching the world map…" }, key);
     try {
       const response = await apiFetch(`${API_URL}/api/places/search?q=${encodeURIComponent(text)}`);
       const payload = (await response.json()) as { places?: unknown[]; detail?: unknown };
@@ -333,28 +379,28 @@ function useWorkspaceState() {
         | { label: string; bbox: BBox; center: [number, number]; trimmed: boolean }
         | undefined;
       if (!found) {
-        setLocationError(`No place called "${text}" was found. Check the spelling, or type coordinates like 23.03, 72.58.`);
+        patchLocation({ locationError: `No place called "${text}" was found. Check the spelling, or type coordinates like 23.03, 72.58.` }, key);
         return;
       }
       if (pathname === "/") approveMapAccess();
       const [west, south, east, north] = found.bbox;
       const span = Math.max(east - west, north - south);
       setShowGlobe(false);
-      setLocationError(
-        found.trimmed ? `${found.label} is larger than the 2° (~220 km) processing limit, so a box at its centre is used.` : "",
-      );
-      setPlace(found.label.split(",").slice(0, 2).join(",").trim());
-      setSavedMapView(null);
-      setCenter(found.center);
-      setMapZoom(span > 1 ? 8 : span > 0.3 ? 10 : 12);
-      setViewBounds(found.bbox);
-      setBbox(found.bbox);
-      setSelectedKind(null);
-      setSelectedOption(null);
-      setHasSelectedLocation(true);
+      patchLocation({
+        locationError: found.trimmed ? `${found.label} is larger than the 2° (~220 km) processing limit, so a box at its centre is used.` : "",
+        place: found.label.split(",").slice(0, 2).join(",").trim(),
+        savedMapView: null,
+        center: found.center,
+        mapZoom: span > 1 ? 8 : span > 0.3 ? 10 : 12,
+        viewBounds: found.bbox,
+        bbox: found.bbox,
+        selectedKind: null,
+        selectedOption: null,
+        hasSelectedLocation: true,
+      }, key);
       setStatus("ready");
     } catch (searchError) {
-      setLocationError(searchError instanceof Error ? searchError.message : "The world place search did not answer.");
+      patchLocation({ locationError: searchError instanceof Error ? searchError.message : "The world place search did not answer." }, key);
     }
   }
   /** Select a ready-made box (from "Use my location" or a watched place) as the active area. */
@@ -363,16 +409,18 @@ function useWorkspaceState() {
     const [west, south, east, north] = box;
     if (pathname === "/") approveMapAccess();
     setShowGlobe(false);
-    setLocationError("");
-    setPlace(label);
-    setSavedMapView(null);
-    setCenter([(south + north) / 2, (west + east) / 2]);
-    setMapZoom(13);
-    setViewBounds(box);
-    setBbox(box);
-    setSelectedKind(null);
-    setSelectedOption(null);
-    setHasSelectedLocation(true);
+    patchLocation({
+      locationError: "",
+      place: label,
+      savedMapView: null,
+      center: [(south + north) / 2, (west + east) / 2],
+      mapZoom: 13,
+      viewBounds: box,
+      bbox: box,
+      selectedKind: null,
+      selectedOption: null,
+      hasSelectedLocation: true,
+    });
     setStatus("ready");
   }
   function resolvePlace(label: string, countryOnly = false) {
@@ -399,17 +447,19 @@ function useWorkspaceState() {
     }
     if (pathname === "/") approveMapAccess();
     setShowGlobe(false);
-    setLocationError("");
-    setPlace(selected.label.replace(/ — (country|state\/province|city)$/, ""));
-    if (selected.kind === "country") setCountryPrompt(selected.label.replace(/ — country$/, ""));
-    setSavedMapView(null);
-    setCenter(selected.center);
-    setMapZoom(selected.zoom);
-    setViewBounds(selected.viewBounds);
-    setBbox(selected.bbox);
-    setSelectedKind(selected.kind);
-    setSelectedOption(selected);
-    setHasSelectedLocation(true);
+    patchLocation({
+      locationError: "",
+      place: selected.label.replace(/ — (country|state\/province|city)$/, ""),
+      ...(selected.kind === "country" ? { countryPrompt: selected.label.replace(/ — country$/, "") } : {}),
+      savedMapView: null,
+      center: selected.center,
+      mapZoom: selected.zoom,
+      viewBounds: selected.viewBounds,
+      bbox: selected.bbox,
+      selectedKind: selected.kind,
+      selectedOption: selected,
+      hasSelectedLocation: true,
+    });
     setStatus("ready");
     return true;
   }
@@ -510,6 +560,13 @@ function useWorkspaceState() {
           ? { ...option, label: option.label.replace(" — city", ` (${option.center[0].toFixed(3)}, ${option.center[1].toFixed(3)}) — city`) }
           : option);
         setPlaceOptions([...countryOptions, ...stateOptions, ...distinctCities]);
+        const shapes: Record<string, CountryGeometry> = {};
+        for (const feature of (countries as { features: GazetteerFeature[] }).features) {
+          const code = String(feature.properties.ADM0_A3 ?? "");
+          const geometry = feature.geometry as CountryGeometry | undefined;
+          if (code && geometry && (geometry.type === "Polygon" || geometry.type === "MultiPolygon")) shapes[code] = geometry;
+        }
+        setCountryShapes(shapes);
         setAreaStates((states as { features: AreaState[] }).features);
         setAreaCities((cities as { features: GazetteerFeature[] }).features.flatMap((feature) => {
           const p = feature.properties;
@@ -676,6 +733,8 @@ function useWorkspaceState() {
       const destination = ANALYSIS_ROUTES[plan.mode];
       if (typeof destination !== "string") throw new Error("Unsupported analysis plan");
       setQueryPlan(plan);
+      // The AI Query answer opens on the matching analysis page: that page shows the area you asked about.
+      patchLocation({ ...loc, locationError: "" }, locationKey(destination));
       router.push(destination);
       const planStep: TraceStep = {
         name: `Local LLM plan · ${plan.model}`,
@@ -1216,6 +1275,8 @@ function useWorkspaceState() {
     saveExtraReport,
     selectedKind,
     selectedOption,
+    countryShapes,
+    moduleKey,
     describeBBox: (box: BBox) => describeArea(box, areaCities, areaStates),
     cloud,
     setCloud,

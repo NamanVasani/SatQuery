@@ -54,3 +54,8 @@
 }
 .farm-flood-page .run-button,
 .farm-flood-page .page-heading > p { font-size: 16px; }
+.box-country, .box-state { display: grid; gap: 4px; font-size: 16px; color: #203c5e; }
+.box-country-input { display: flex; align-items: center; gap: 6px; border: 1px solid #c7d5e6; border-radius: 8px; background: #fff; padding: 0 8px; }
+.box-picker-row .box-country-input input { border: 0; min-width: 240px; outline: none; }
+.box-state select { min-width: 240px; }
+.box-step-hint { margin: 0; padding: 10px 12px; font-size: 17px; font-weight: 600; color: #1e3a8a; background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px; }

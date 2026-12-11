@@ -137,8 +137,8 @@ export default function ModuleShell({ children }: { children: ReactNode }) {
             <strong>{hasSelectedLocation ? place : "No area selected"}</strong>
             <p>
               {hasSelectedLocation
-                ? `Analysed box: ${areaDescription.size}, centred ${areaDescription.near || `at ${areaDescription.centre}`}. Used across the satellite analysis modules.`
-                : "Choose a location on the home screen or in an analysis page."}
+                ? `Analysed box: ${areaDescription.size}, centred ${areaDescription.near || `at ${areaDescription.centre}`}. Used on this page only: each tool remembers its own place.`
+                : "This page has no place yet. Choose a country and place on this page."}
             </p>
           </div>
         </aside>

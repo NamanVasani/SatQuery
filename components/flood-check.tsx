@@ -30,6 +30,7 @@ const SIZES = [
   { label: "Village (~2 km)", metres: 2000 },
   { label: "Town (~5 km)", metres: 5000 },
   { label: "Area (~10 km)", metres: 10000 },
+  { label: "Wide area (~20 km)", metres: 20000 },
   { label: "District part (~30 km)", metres: 30000 },
 ];
 
@@ -80,6 +81,7 @@ export default function FloodCheck() {
               setResult(null);
             }}
             sizes={SIZES}
+            defaultSize={10000}
             maxDegrees={0.5}
             noun="area"
             overlay={result ? { png: result.flood_map_png, bbox: result.bbox } : null}
