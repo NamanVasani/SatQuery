@@ -87,6 +87,19 @@ type LandcoverAnalysis = {
   preview_png: string;
   mask_png: string;
   limitations: string[];
+  // Official ESA WorldCover map for the box (reference answer); missing when it could not be read.
+  reference?: {
+    source: string;
+    source_url: string;
+    year: number;
+    official_accuracy: number;
+    valid_fraction: number;
+    classes: Array<{ code: number; name: string; color: string; fraction: number }>;
+    group_fractions: number[];
+    map_png: string;
+    model_agreement: number | null;
+    note: string;
+  } | null;
 };
 type SpectralAnalysis = {
   intent: "vegetation" | "water" | "built_up" | "dense_vegetation" | "leaf_moisture" | "open_water" | "bare_soil";
@@ -151,6 +164,9 @@ type InfrastructureHistory = {
     amenity_count: number;
   }>;
   limitations: string[];
+  method?: string;
+  explanation?: string;
+  box_area_km2?: number | null;
 };
 type SarAnalysis = {
   intent: "surface_water" | "infrastructure" | "general_backscatter" | "open_water" | "vegetation" | "radar_change" | "sea";
@@ -334,6 +350,8 @@ function useWorkspaceState() {
   const [trace, setTrace] = useState<TraceStep[]>([]);
   const [uploadResult, setUploadResult] = useState("");
   const [landcoverAnalysis, setLandcoverAnalysis] = useState<LandcoverAnalysis | null>(null);
+  // Official ESA WorldCover answer, shown within seconds while our own model still runs.
+  const [landcoverReference, setLandcoverReference] = useState<LandcoverAnalysis["reference"]>(null);
   const [placeOptions, setPlaceOptions] = useState<PlaceOption[]>([]);
   const [areaCities, setAreaCities] = useState<AreaCity[]>([]);
   const [areaStates, setAreaStates] = useState<AreaState[]>([]);
@@ -689,6 +707,7 @@ function useWorkspaceState() {
     setImageSources({});
     setResultQuery(null);
     setLandcoverAnalysis(null);
+    setLandcoverReference(null);
     setUploadResult("");
   }
   async function runSmartQuery() {
@@ -1057,6 +1076,16 @@ function useWorkspaceState() {
     const form = new FormData();
     if (file) form.append("file", file);
     const started = performance.now();
+    setLandcoverReference(null);
+    if (!file) {
+      void request(`${API_URL}/api/analysis/landcover/reference`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(requestBody),
+      })
+        .then(async (reply) => (reply.ok ? setLandcoverReference((await reply.json()) as NonNullable<LandcoverAnalysis["reference"]>) : undefined))
+        .catch(() => undefined); // optional: the full answer below still includes it when it can
+    }
     try {
       const response = await request(
         `${API_URL}${file ? "/api/uploads/geotiff/analyze" : "/api/analysis/landcover"}`,
@@ -1223,6 +1252,12 @@ function useWorkspaceState() {
       limitations = plainLimitations(landcoverAnalysis.limitations);
       credits = uploaded ? ["Image: your uploaded file."] : [COPERNICUS("Sentinel-2", year(landcoverAnalysis.scene?.datetime), landcoverAnalysis.provenance?.provider_label)];
       charts = [{ title: "Land-cover share", unit: "%", bars: landcoverAnalysis.classes.map((item) => ({ label: item.name || item.label.replace(/_/g, " "), value: round(item.fraction * 100) })) }];
+      const ref = landcoverAnalysis.reference;
+      if (ref) {
+        credits.push(`Official map: ${ref.source}.`);
+        charts.unshift({ title: `Official ESA WorldCover ${ref.year} share`, unit: "%", bars: ref.classes.map((item) => ({ label: item.name, value: round(item.fraction * 100) })) });
+        if (ref.note) limitations = [ref.note, ...limitations];
+      }
       Object.assign(slotNames, { image: "Source image", evidence: "Land-cover classes" });
     } else return null;
     if (!uploaded) credits.push(NATURAL_EARTH);
@@ -1243,7 +1278,7 @@ function useWorkspaceState() {
       credits,
       charts,
       images: pictures,
-      data: { query: resultQuery, scene, completed_at: completedAt, analysis, change: changeAnalysis, sar: sarAnalysis ? { ...sarAnalysis, map_png: undefined } : null, landcover: landcoverAnalysis ? { ...landcoverAnalysis, preview_png: undefined, mask_png: undefined } : null, history: infrastructureHistory },
+      data: { query: resultQuery, scene, completed_at: completedAt, analysis, change: changeAnalysis, sar: sarAnalysis ? { ...sarAnalysis, map_png: undefined } : null, landcover: landcoverAnalysis ? { ...landcoverAnalysis, preview_png: undefined, mask_png: undefined, reference: landcoverAnalysis.reference ? { ...landcoverAnalysis.reference, map_png: undefined } : null } : null, history: infrastructureHistory },
     };
   }
   return {
@@ -1312,6 +1347,7 @@ function useWorkspaceState() {
     trace,
     uploadResult,
     landcoverAnalysis,
+    landcoverReference,
     placeOptions,
     showInfrastructure,
     infrastructureRetry,

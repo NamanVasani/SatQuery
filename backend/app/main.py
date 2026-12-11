@@ -24,6 +24,7 @@ from . import crop_atlas
 from . import country_regions
 from .upload_change import analyze_pair
 from .satellite_model import analyze_multispectral
+from . import worldcover
 from .fusion import joint_statistics
 from .upload_fusion import FusionUploadSpec, analyze_uploaded_fusion
 from pydantic import BaseModel, Field, model_validator, ValidationError
@@ -79,6 +80,7 @@ from .models import (
     InfrastructureHistoryResponse,
     RasterMetadata,
     LandcoverAnalysisResponse,
+    WorldCoverReference,
     SarAnalysisRequest,
     SarAnalysisResponse,
     SarStatistics,
@@ -1467,6 +1469,49 @@ async def analyze_scene_question(request: SpectralAnalysisRequest, client: CDSEC
     return payload
 
 
+GROUP_NAMES = ("Other land", "Built-up", "Trees and shrubs", "Water")
+
+
+def landcover_reference(reference: dict, codes, labels, clear, scene) -> dict:
+    """WorldCover summary plus the measured agreement with our model and a plain note on the difference."""
+    agree = worldcover.agreement(codes, labels, clear) if labels is not None and codes is not None else None
+    date = scene.datetime.date().isoformat() if scene and scene.datetime else "the latest clear date"
+    note = (
+        f"The official map shows {reference['year']}; our model looks at the Sentinel-2 picture of {date}. "
+        "Differences come from real change since then (new buildings, floods, harvests) and from mistakes of "
+        f"either map (ESA measured {reference['official_accuracy']:.0%} of WorldCover pixels right worldwide)."
+    )
+    if agree is not None:
+        note += f" On this box the two agree on {agree:.0%} of pixels (same four groups)."
+    return {**reference, "model_agreement": agree, "note": note}
+
+
+def landcover_answer(reference: dict, model_classes: list[dict], scene) -> str:
+    top = ", ".join(f"{c['name']} {c['fraction']:.1%}" for c in reference["classes"][:4])
+    diffs = []
+    for i, name in enumerate(GROUP_NAMES):
+        official = reference["group_fractions"][i]
+        latest = model_classes[i]["fraction"]
+        if abs(latest - official) >= 0.05:
+            diffs.append(f"{name.lower()} {official:.0%} → {latest:.0%}")
+    date = scene.datetime.date().isoformat() if scene and scene.datetime else "latest date"
+    tail = (
+        f" Our model on the {date} picture differs most for: " + "; ".join(diffs) + "."
+        if diffs
+        else f" Our model on the {date} picture agrees within 5 points for all four groups."
+    )
+    return f"Official ESA WorldCover {reference['year']}: {top}." + tail
+
+
+@app.post("/api/analysis/landcover/reference", response_model=WorldCoverReference)
+async def landcover_reference_only(request: ImageRequest):
+    """The official ESA WorldCover map for the box alone (fast: shown while our model still runs)."""
+    reference, _ = await run_in_threadpool(worldcover.reference, tuple(request.bbox), 1920)
+    if reference is None:
+        raise HTTPException(503, "The official ESA WorldCover map could not be read right now. Our model estimate still works.")
+    return reference
+
+
 @app.post("/api/analysis/landcover", response_model=LandcoverAnalysisResponse)
 async def analyze_landcover(request: ImageRequest, client: CDSEClient = Depends(service)):
     """Classify the land cover of a Sentinel-2 scene."""
@@ -1489,9 +1534,21 @@ async def analyze_landcover(request: ImageRequest, client: CDSEClient = Depends(
     hit = landcover_results.get(cache_key)
     if hit is not None:
         return hit
-    data, provenance = await client.multispectral_data(rgb_request, scene)
-    async with landcover_jobs:
-        result = await run_in_threadpool(analyze_multispectral, data, tuple(rgb_request.bbox))
+    box = tuple(rgb_request.bbox)
+    # The official ESA WorldCover map is read at the same time as the Sentinel-2 bands (small, fast COG).
+    reference_task = asyncio.create_task(run_in_threadpool(worldcover.reference, box, 1920))
+    try:
+        data, provenance = await client.multispectral_data(rgb_request, scene)
+        async with landcover_jobs:
+            result = await run_in_threadpool(analyze_multispectral, data, box, True)
+    except BaseException:
+        reference_task.cancel()
+        raise
+    reference, codes = await reference_task
+    labels, clear = result.pop("_labels", None), result.pop("_clear", None)
+    if reference is not None:
+        result["reference"] = landcover_reference(reference, codes, labels, clear, scene)
+        result["answer"] = landcover_answer(reference, result["classes"], scene)
     provenance = provenance.model_copy(
         update={
             "description": "Contributing sources of six-band reflectance and clear-pixel mask. Input source_sha256 matches this provenance; preview and predicted mask have separate hashes."
