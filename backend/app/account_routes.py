@@ -15,7 +15,7 @@ from .report_pdf import render_pdf
 router = APIRouter()
 REPORT_ID = re.compile(r"[A-Za-z0-9_-]{8,64}\Z")
 IMAGE_NAME = re.compile(r"[A-Za-z0-9 _().,:'-]{1,60}\Z")
-MAX_REPORT_BYTES = 40 * 1024 * 1024
+MAX_REPORT_BYTES = 120 * 1024 * 1024  # several Full HD pictures, base64 in JSON
 
 
 class Credentials(BaseModel):

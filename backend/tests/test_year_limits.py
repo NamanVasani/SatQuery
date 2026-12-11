@@ -34,7 +34,12 @@ def test_hd_picture_sizes_allowed_and_default():
     from app.models import ALLOWED_SIZES, ImageRequest
     assert 1080 in ALLOWED_SIZES and 1920 in ALLOWED_SIZES
     req = ImageRequest(**BOX, date_from="2026-01-01", date_to="2026-02-01")
-    assert (req.width, req.height) == (1080, 1080)
+    assert (req.width, req.height) == (1920, 1920)
     ImageRequest(**BOX, date_from="2026-01-01", date_to="2026-02-01", width=1920, height=1920)
     with pytest.raises(ValidationError):
         ImageRequest(**BOX, date_from="2026-01-01", date_to="2026-02-01", width=4000, height=4000)
+
+
+def test_no_picture_size_buttons_in_ui():
+    src = (Path(__file__).resolve().parents[2] / "components" / "observation-settings.tsx").read_text()
+    assert "resolution-toggle" not in src and "Fast 512" not in src and "HD 1080" not in src

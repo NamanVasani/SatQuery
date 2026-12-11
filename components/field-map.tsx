@@ -149,7 +149,10 @@ export default function FieldMap({
       {satellite ? (
         <TileLayer
           url="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
-          maxZoom={18}
+          maxZoom={19}
+          maxNativeZoom={19}
+          // Sharp satellite background on high-resolution (Retina) screens: loads tiles one zoom level deeper.
+          detectRetina
           attribution="Imagery &copy; Esri, Maxar, Earthstar Geographics"
         />
       ) : (

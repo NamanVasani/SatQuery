@@ -6,7 +6,7 @@ from pydantic import AwareDatetime, BaseModel, Field, model_validator
 
 
 
-# Output picture sizes in pixels (square). 1080 = HD default, 1920 = Full HD.
+# Output picture sizes in pixels (square). Every module uses Full HD 1920; smaller sizes stay valid for old saved requests.
 ALLOWED_SIZES = (256, 512, 1024, 1080, 1920)
 
 class SearchParams(BaseModel):
@@ -93,8 +93,8 @@ class ProcessingProvenance(BaseModel):
 class ImageRequest(SearchParams):
     """Request to render or analyse a scene image."""
 
-    width: int = Field(default=1080)
-    height: int = Field(default=1080)
+    width: int = Field(default=1920)
+    height: int = Field(default=1920)
     scene_id: Optional[str] = None
     render: Literal["true_color", "ndvi", "ndwi", "ndbi", "ndmi", "mndwi", "bsi"] = "true_color"
     # Pictures only: render at native 10 m resolution (up to 4096 px a side) from the COG archives.
@@ -207,8 +207,8 @@ class ChangeRequest(BaseModel):
     max_cloud_cover: float = Field(default=30, ge=0, le=100)
     index: SpectralIndex = "ndbi"
     threshold: float = Field(default=0.12, ge=0.01, le=0.5)
-    width: int = Field(default=1080)
-    height: int = Field(default=1080)
+    width: int = Field(default=1920)
+    height: int = Field(default=1920)
 
     @model_validator(mode="after")
     def validate_change_request(self):
