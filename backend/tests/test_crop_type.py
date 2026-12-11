@@ -145,3 +145,50 @@ def test_boa_offset_is_not_applied_twice():
     raw = {"assets": {"red": asset}, "properties": {"earthsearch:boa_offset_applied": False}}
     assert crop_type._scale_offset(applied, "red") == (0.0001, 0.0)
     assert crop_type._scale_offset(raw, "red") == (0.0001, -0.1)
+
+
+def test_tested_classes_follow_the_card():
+    assert crop_type.tested_classes({"tested_classes": ["wheat"]}) == {"wheat"}
+    card = {"metrics": {"model": {"per_class": {"wheat": {"support": 50}, "rice": {"support": 3}}}}}
+    assert crop_type.tested_classes(card) == {"wheat"}
+
+
+def test_model_card_values_are_honest():
+    """The shipped card must compare against the baseline on the same test set and flag untested crops."""
+    _, card = crop_type.load_model()
+    metrics = card["metrics"]
+    per_class = metrics["model"]["per_class"]
+    assert set(per_class) == set(crop_type.CLASSES)
+    test_fields = sum(m["support"] for m in per_class.values())
+    assert test_fields == card["split"]["test_fields"]
+    assert metrics["model"]["overall_accuracy"] > metrics["majority_class"]["overall_accuracy"]
+    tested = crop_type.tested_classes(card)
+    for c, m in per_class.items():
+        assert (c in tested) == (m["support"] >= crop_type.MIN_TEST_FIELDS)
+    if "previous_model" in metrics:  # v2 only replaces v1 when it is better on the same fields
+        assert metrics["model"]["macro_f1"] > metrics["previous_model"]["macro_f1"]
+        assert metrics["model"]["overall_accuracy"] >= metrics["previous_model"]["overall_accuracy"]
+    assert crop_type.MODEL_PATH.stat().st_size < 30 * 1024 * 1024
+
+
+def test_classify_flags_untested_classes_and_ignores_old_model_cache(monkeypatch, tmp_path):
+    monkeypatch.setattr(crop_type, "CACHE_DIR", tmp_path)
+    crop_type._cache.clear()
+    days, obs = synthetic_obs()
+    calls = []
+
+    def fake_fetch(*a):
+        calls.append(1)
+        return days, obs, []
+
+    monkeypatch.setattr(crop_type, "fetch_series", fake_fetch)
+    _, card = crop_type.load_model()
+    key = crop_type._cache_key(83.3, 26.2, 2022)
+    crop_type.store(key, {"status": "ok", "model_version": "0.0.1", "prediction": "wheat"})
+    data = TestClient(main.app).post(
+        "/api/crop-type/classify", json={"lat": 26.2, "lon": 83.3, "season_year": 2022}
+    ).json()
+    assert calls == [1] and data["model_version"] == card["version"]
+    tested = crop_type.tested_classes(card)
+    assert data["prediction_tested"] == (data["prediction"] in tested)
+    assert all(p["tested"] == (p["class"] in tested) for p in data["probabilities"])
