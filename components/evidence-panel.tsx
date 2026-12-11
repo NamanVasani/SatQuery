@@ -673,7 +673,9 @@ export default function EvidencePanel({
               {landcoverReference.classes.slice(0, 4).map((item) => `${item.name} ${(item.fraction * 100).toFixed(1)}%`).join(', ')}.
             </h2>
             <div className="worldcover-early-map">
-              <EvidenceImage src={landcoverReference.map_png} alt={`Official ESA WorldCover ${landcoverReference.year} land-cover map; legend beside it`} />
+              <div className="result-image">
+                <EvidenceImage src={landcoverReference.map_png} alt={`Official ESA WorldCover ${landcoverReference.year} land-cover map; legend beside it`} />
+              </div>
               <ul className="landcover-legend">
                 {landcoverReference.classes.filter((item) => item.fraction >= 0.0005).map((item) => (
                   <li key={item.code}>
