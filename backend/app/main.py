@@ -49,6 +49,8 @@ from .scene_reasons import check_dates, no_scene_reason
 from fastapi.exceptions import RequestValidationError
 from . import accounts, demo
 from .account_routes import MAX_REPORT_BYTES, router as account_router
+from .monsoon import router as monsoon_router
+from .planet_chat import router as planet_router
 from .request_limits import UploadBodyLimit
 from .watch_routes import router as watch_router
 from . import watch
@@ -124,7 +126,9 @@ def _demo_cors(request: Request, response):
     return response
 
 
-PUBLIC_API = frozenset({"/api/auth/login", "/api/auth/signup", "/api/auth/logout", "/api/auth/me"})
+PUBLIC_API = frozenset(
+    {"/api/auth/login", "/api/auth/signup", "/api/auth/logout", "/api/auth/me", "/api/monsoon/latest"}
+)
 CSRF_EXEMPT = frozenset({"/api/auth/login", "/api/auth/signup", "/api/auth/logout"})
 
 
@@ -357,6 +361,8 @@ async def unexpected_error(request: Request, exc: Exception):
 app.include_router(account_router)
 app.include_router(watch_router)
 app.include_router(farm_flood_router)
+app.include_router(planet_router)
+app.include_router(monsoon_router)
 accounts.seed_admin_from_env()
 
 

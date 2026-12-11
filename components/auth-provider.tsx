@@ -17,6 +17,8 @@ type AuthState = {
 };
 
 export const PUBLIC_PAGES = ["/login", "/signup"];
+/** Open to everyone; signed-in users still see them inside the app. */
+export const OPEN_PAGES = ["/monsoon"];
 const AuthContext = createContext<AuthState | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -62,11 +64,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const isPublic = PUBLIC_PAGES.includes(pathname);
+  const isOpen = OPEN_PAGES.includes(pathname);
   useEffect(() => {
     if (checking || offline) return;
-    if (!user && !isPublic) router.replace("/login");
+    if (!user && !isPublic && !isOpen) router.replace("/login");
     if (user && isPublic) router.replace("/");
-  }, [checking, offline, user, isPublic, router]);
+  }, [checking, offline, user, isPublic, isOpen, router]);
 
   async function signIn(mode: "login" | "signup", email: string, password: string) {
     const response = await apiFetch(`${API_URL}/api/auth/${mode}`, {

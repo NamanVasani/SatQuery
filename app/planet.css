@@ -1,0 +1,31 @@
+/* Ask the Earth + Monsoon floods. Body text stays at 16px or larger. */
+.planet-page, .planet-page p, .planet-page li, .planet-page td, .planet-page th, .planet-page label,
+.planet-page button, .planet-page textarea, .planet-page span, .planet-page small { font-size: 16px; }
+.planet-page h2 { font-size: 20px; margin: 0 0 12px; display: flex; align-items: center; gap: 8px; }
+.planet-page .run-button { font-size: 16px; }
+.planet-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 20px; }
+.planet-ask textarea { width: 100%; min-height: 96px; padding: 12px; border: 1px solid var(--border); border-radius: 10px; resize: vertical; font: inherit; }
+.planet-examples { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 14px; }
+.planet-examples button { border: 1px solid var(--border); background: var(--muted); border-radius: 999px; padding: 6px 12px; cursor: pointer; text-align: left; }
+.planet-progress { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
+.planet-progress li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 10px; border-radius: 8px; background: var(--muted); }
+.planet-progress .state-done { color: #166534; font-weight: 600; }
+.planet-progress .state-failed, .planet-progress .state-skipped { color: #9a3412; }
+.planet-progress .state-running { color: #1d4ed8; font-weight: 600; }
+.planet-table { width: 100%; border-collapse: collapse; }
+.planet-table th, .planet-table td { text-align: left; padding: 8px; border-bottom: 1px solid var(--border); }
+.planet-table td.num, .planet-table th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.planet-swatch { display: inline-block; width: 14px; height: 14px; border-radius: 3px; margin-right: 8px; vertical-align: -2px; border: 1px solid #1f2937; }
+.planet-summary { font-size: 18px !important; line-height: 1.5; padding: 12px 14px; border-left: 4px solid #2563eb; background: var(--muted); border-radius: 6px; }
+.planet-banner { padding: 10px 14px; border-radius: 8px; background: #fff7ed; border: 1px solid #fdba74; color: #7c2d12; margin: 0 0 12px; }
+.planet-notes { margin: 8px 0 0; padding-left: 20px; color: var(--muted-foreground); }
+.planet-legend { display: flex; flex-wrap: wrap; gap: 14px; margin: 10px 0; }
+.box-map { width: 100%; height: 440px; border-radius: 12px; border: 1px solid var(--border); }
+.open-page { max-width: 1200px; margin: 0 auto; padding: 24px 16px; }
+.planet-meta { display: flex; flex-wrap: wrap; gap: 8px 20px; color: var(--muted-foreground); margin: 6px 0 12px; }
+@media (max-width: 900px) {
+  .planet-grid { grid-template-columns: 1fr; }
+  .box-map { height: 340px; }
+  .planet-table th, .planet-table td { padding: 6px 4px; }
+}
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
