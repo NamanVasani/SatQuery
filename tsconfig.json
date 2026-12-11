@@ -26,5 +26,5 @@
     ".next/dev/types/**/*.ts",
     "**/*.mts"
   ],
-  "exclude": ["node_modules", "qa-output", "backend/validation", "dist", "build", "out", ".vinext"]
+  "exclude": ["node_modules", "qa-output", "backend/validation", "dist", "build", "out", ".vinext", "satquery-space"]
 }
