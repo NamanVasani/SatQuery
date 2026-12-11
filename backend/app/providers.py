@@ -322,6 +322,10 @@ def read_window(
 
 def _band_scaling(asset: dict, item_props: dict) -> tuple[float, float]:
     bands = asset.get("raster:bands") or []
+    if item_props.get("earthsearch:boa_offset_applied"):
+        # Earth Search already subtracted the 1000 offset from the pixels, yet still lists offset -0.1
+        # (checked live: same scene, Earth Search DN = Planetary Computer DN - 1000). Do not apply it twice.
+        return float(bands[0].get("scale", 0.0001)) if bands else 0.0001, 0.0
     if bands and "scale" in bands[0]:
         return float(bands[0].get("scale", 1.0)), float(bands[0].get("offset", 0.0))
     # Processing baseline 04.00+ adds 1000 to every reflectance digital number.
@@ -387,7 +391,9 @@ def mosaic_optical(
         if not valid.any():
             continue
         for b in bands:
-            out[b][valid] = values[b][valid]
+            # Like Sentinel Hub's harmonised L2A: the -0.1 offset can push dark pixels below zero,
+            # which would blow up ratios (NDVI of 15 in dark forest); clamp reflectance at 0.
+            out[b][valid] = np.maximum(values[b][valid], 0)
         filled |= valid
         sources.append(_source(item, provider))
     return out, filled, sources

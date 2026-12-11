@@ -238,3 +238,19 @@ def test_status_says_backup_keeps_analyses_working(monkeypatch):
         main._satellite_status.clear()
     assert body["state"] == "quota" and body["backup_active"] is True
     assert "Analyses still work" in body["message"] and "Microsoft Planetary Computer" in body["message"]
+
+
+def test_negative_reflectance_is_clamped(tmp_path, monkeypatch):
+    # DN below the 1000 offset -> negative reflectance; must be 0 (as Sentinel Hub), not blow up NDVI.
+    vals = {"B02": 900, "B03": 950, "B04": 990, "B08": 1010, "B11": 1000}
+    items = [s2_item(tmp_path, "dark", 1, 4, vals)]
+    monkeypatch.setattr(providers, "optical_items", lambda *a, **k: items)
+    values, mask, *_ = client()._optical_backup(providers.PLANETARY, request(), SCENE, ("B04", "B08"), 64, 64)
+    assert values["B04"].min() == 0 and abs(values["B08"].max() - 0.001) < 1e-6
+
+
+def test_earth_search_offset_not_applied_twice():
+    asset = {"raster:bands": [{"scale": 0.0001, "offset": -0.1}]}
+    assert providers._band_scaling(asset, {"earthsearch:boa_offset_applied": True}) == (0.0001, 0.0)
+    assert providers._band_scaling(asset, {}) == (0.0001, -0.1)
+    assert providers._band_scaling({}, {"s2:processing_baseline": "05.11"}) == (0.0001, -0.1)
