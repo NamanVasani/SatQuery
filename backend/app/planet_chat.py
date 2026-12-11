@@ -22,6 +22,7 @@ import hashlib
 import inspect
 import json
 import re
+import logging
 import secrets
 import threading
 import time
@@ -41,6 +42,7 @@ from .names import city_label
 from .planet_places import ALIASES, CITIES, GROUPS, STATES, canonical_city, canonical_state, city_box
 
 router = APIRouter()
+log = logging.getLogger("satquery.planet")
 
 Metric = Literal["loss", "gain"]
 INDEX_LABEL = {"ndvi": "vegetation", "ndwi": "surface water", "ndbi": "built-up land"}
@@ -74,6 +76,10 @@ FULL_TIMEOUT_SECONDS = 330  # one place, full-detail pass (backup providers give
 CACHE_DAYS_PAST_YEARS = 60  # March-May of a past year does not change
 CACHE_DAYS_THIS_YEAR = 3  # this year's window can still get new, clearer scenes
 MAX_JOBS = 200
+# Hard stop for one whole question: whatever is measured by then is kept and shown.
+JOB_HARD_LIMIT_SECONDS = 15 * 60
+# The full-detail pass is an extra: it gets this many seconds in total, then the quick numbers stay.
+FULL_PASS_BUDGET_SECONDS = 6 * 60
 WINDOW = ((3, 1), (5, 31))  # March-May of each year: the least cloudy months over South Asia.
 
 
@@ -652,13 +658,22 @@ async def run_job(job: dict, plan: PlanetPlan, analyser: Analyser, user_key: str
         quick = [row for row in todo if row["status"] == "done" and row.get("detail") == "quick"]
         if quick:
             job["summary"] = summarize(plan, job["ranking"], 0, 0) + " Quick estimate: full-detail numbers follow."
+        full_until = time.monotonic() + FULL_PASS_BUDGET_SECONDS
         for i, row in enumerate(quick):
             if stopped:
+                break
+            left = full_until - time.monotonic()
+            if left < 30:
+                for rest in quick[i:]:
+                    rest["message"] = (
+                        "Full-detail check skipped (time limit for this question reached), so the quick "
+                        "estimate is shown. " + rest.get("message", "")
+                    ).strip()
                 break
             row["refining"] = True
             progress(f"Full detail: {row.get('label') or row['name']} ({i + 1} of {len(quick)}). The quick ranking is already shown.")
             note = row.get("message", "")
-            measured = await measure(row, FULL_SIZE, FULL_TIMEOUT_SECONDS)
+            measured = await measure(row, FULL_SIZE, min(FULL_TIMEOUT_SECONDS, left))
             row.pop("refining", None)
             row.pop("quota", None)
             if measured is None:
@@ -684,6 +699,27 @@ async def run_job(job: dict, plan: PlanetPlan, analyser: Analyser, user_key: str
 
 _jobs: "OrderedDict[str, dict]" = OrderedDict()
 _tasks: set[asyncio.Task] = set()
+_job_tasks: dict[str, asyncio.Task] = {}
+ACTIVE = ("queued", "running")
+
+
+def finish_early(job: dict, status: str, message: str, plan: PlanetPlan) -> None:
+    """End a job that did not finish normally; places measured so far stay in the answer."""
+    for row in job["places"]:
+        row.pop("refining", None)
+        if row["status"] in ("waiting", "running"):
+            row["status"] = "skipped"
+            row["message"] = message
+    try:
+        _rank(job, plan)
+        if job["ranking"]:
+            job["summary"] = summarize(plan, job["ranking"], 0, 0)
+    except Exception:  # ranking must never keep a job "running"
+        pass
+    job["status"] = status
+    job["message"] = message
+    job["finished_at"] = time.time()
+    job["progress"] = message
 _run_lock = asyncio.Lock()  # one batch at a time for the whole app
 
 
@@ -727,9 +763,11 @@ async def ask_the_earth(body: PlanetQuestion, request: Request):
     """Plan a many-place question and start analysing it in the background."""
     user_key = _user_key(request)
     _prune()
-    if any(j["owner"] == user_key and j["status"] in ("queued", "running") for j in _jobs.values()):
+    if any(j["owner"] == user_key and j["status"] in ACTIVE for j in _jobs.values()):
         raise HTTPException(
-            429, "Your previous Ask the Earth question is still running. Wait for it to finish."
+            429,
+            "Your previous Ask the Earth question is still running. Its progress is shown on the "
+            "Ask the Earth page, where you can also cancel it.",
         )
     planner = await planner_service()
     plan = await planner.plan(body.question)
@@ -753,12 +791,57 @@ async def ask_the_earth(body: PlanetQuestion, request: Request):
     _jobs[job_id] = job
 
     async def go():
-        async with _run_lock:
-            await run_job(job, plan, analyser, user_key)
+        try:
+            async with _run_lock:
+                await asyncio.wait_for(run_job(job, plan, analyser, user_key), JOB_HARD_LIMIT_SECONDS)
+        except asyncio.TimeoutError:
+            finish_early(
+                job, "partial" if job.get("ranking") else "stopped",
+                f"Stopped after {JOB_HARD_LIMIT_SECONDS // 60} minutes (the satellite server is slow). "
+                "Places measured so far are shown.", plan,
+            )
+        except asyncio.CancelledError:
+            finish_early(job, "cancelled", "You cancelled this question. Places measured so far are shown.", plan)
+        except Exception:
+            log.exception("Ask the Earth job failed")
+            finish_early(job, "failed", "This question could not be finished. Please ask again.", plan)
+        finally:
+            _job_tasks.pop(job_id, None)
+            if job["status"] in ACTIVE:  # never leave a job blocking the next question
+                finish_early(job, "stopped", "This question stopped.", plan)
 
     task = asyncio.create_task(go())
     _tasks.add(task)
+    _job_tasks[job_id] = task
     task.add_done_callback(_tasks.discard)
+    return public_job(job)
+
+
+@router.get("/api/planet/current")
+async def planet_current(request: Request):
+    """The caller's question that is still running (so a reloaded page can show it again), or null."""
+    user_key = _user_key(request)
+    for job in reversed(_jobs.values()):
+        if job["owner"] == user_key and job["status"] in ACTIVE:
+            return {"job": public_job(job)}
+    return {"job": None}
+
+
+@router.post("/api/planet/jobs/{job_id}/cancel")
+async def planet_cancel(job_id: str, request: Request):
+    job = _jobs.get(job_id)
+    if job is None or job["owner"] != _user_key(request):
+        raise HTTPException(404, "This question was not found (results are kept for one hour).")
+    task = _job_tasks.get(job_id)
+    if job["status"] in ACTIVE and task is not None:
+        task.cancel()
+        try:
+            await asyncio.wait_for(asyncio.shield(task), 5)
+        except BaseException:
+            pass
+    if job["status"] in ACTIVE:
+        finish_early(job, "cancelled", "You cancelled this question. Places measured so far are shown.",
+                     PlanetPlan(**job["plan"]))
     return public_job(job)
 
 

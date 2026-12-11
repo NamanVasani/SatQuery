@@ -29,7 +29,7 @@ type Row = {
 };
 type Job = {
   id: string;
-  status: "queued" | "running" | "done" | "partial" | "stopped";
+  status: "queued" | "running" | "done" | "partial" | "stopped" | "cancelled" | "failed";
   plan: { measure: string; metric: "loss" | "gain"; rank: string; before_year: number; after_year: number; notes: string[]; places: Place[] };
   places: Row[];
   ranking: { rank: number; name: string; label?: string; value_percent: number; km2: number; bbox: number[]; detail?: "quick" | "full" }[];
@@ -76,10 +76,19 @@ export default function PlanetPage() {
       .then(async (r) => (r.ok ? ((await r.json()) as Budget) : null))
       .then((b) => b && setBudget(b))
       .catch(() => undefined);
-  useEffect(() => {
-    void loadBudget();
-    return () => window.clearTimeout(timer.current);
-  }, []);
+  async function cancel() {
+    if (!job) return;
+    window.clearTimeout(timer.current);
+    try {
+      const response = await apiFetch(`${API_URL}/api/planet/jobs/${job.id}/cancel`, { method: "POST" });
+      const payload = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(apiError(payload, "The question could not be cancelled."));
+      setJob(payload as Job);
+      void loadBudget();
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
 
   function poll(id: string) {
     apiFetch(`${API_URL}/api/planet/jobs/${id}`)
@@ -92,6 +101,21 @@ export default function PlanetPage() {
       })
       .catch((e: Error) => setError(e.message));
   }
+
+  useEffect(() => {
+    void loadBudget();
+    // A question asked before the page was closed or reloaded keeps running on the server: show it again.
+    apiFetch(`${API_URL}/api/planet/current`)
+      .then(async (r) => (r.ok ? ((await r.json()) as { job: Job | null }) : null))
+      .then((payload) => {
+        if (payload?.job) {
+          setJob(payload.job);
+          poll(payload.job.id);
+        }
+      })
+      .catch(() => undefined);
+    return () => window.clearTimeout(timer.current);
+  }, []);
 
   async function ask(event?: { preventDefault: () => void }) {
     event?.preventDefault();
@@ -172,6 +196,11 @@ export default function PlanetPage() {
             <button className="run-button" type="submit" disabled={busy || Boolean(running) || question.trim().length < 3}>
               <Send size={16} /> {busy ? "Planning…" : running ? "Measuring places…" : "Ask the Earth"}
             </button>
+            {running && (
+              <button className="run-button secondary" type="button" onClick={() => void cancel()}>
+                Cancel this question
+              </button>
+            )}
           </form>
           {budget && (
             <p className="planet-meta">
