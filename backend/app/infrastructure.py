@@ -10,6 +10,7 @@ import httpx
 from fastapi import HTTPException
 from starlette.concurrency import run_in_threadpool
 
+from .names import label_from_tags
 from .models import (
     InfrastructureFeaturesRequest,
     InfrastructureFeaturesResponse,
@@ -158,6 +159,9 @@ def mapped_features(payload, provider_url):
             )
         properties = {key: tags[key] for key in allowed if key in tags}
         properties.update({"category": category, "osm_id": f'{element.get("type")}/{element.get("id")}'})
+        label = label_from_tags(tags)
+        if label:  # "English (local)", e.g. "Sheikh Zayed Road (شارع الشيخ زايد)"
+            properties["display_name"] = label
         if element.get("type") == "relation":
             properties["mapped_as"] = "Complex centre point"
         features.append({"type": "Feature", "geometry": geometry, "properties": properties})

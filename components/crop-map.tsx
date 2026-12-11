@@ -19,9 +19,9 @@ export default function CropMap({
   return (
     <MapContainer center={[25.5, 82.5]} zoom={5} className="crop-map" scrollWheelZoom>
       <TileLayer
-        url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+        url="https://tile.openstreetmap.de/{z}/{x}/{y}.png"
         maxZoom={19}
-        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'
+        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, labels in English and local script by <a href="https://www.openstreetmap.de">openstreetmap.de</a>'
       />
       <ClickPicker onPick={onPick} />
       {lat !== null && lon !== null && (
