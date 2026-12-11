@@ -221,7 +221,7 @@ export default function FarmHealth() {
   return (
     <section className="module-page farm-flood-page">
       <header className="page-heading">
-        <p>FARMER MODE</p>
+        <p>Farmer mode</p>
         <h1>Farm health</h1>
         <span>Choose your country, click your field on the map, and see how green and well-watered the crop has been this season, month by month.</span>
       </header>

@@ -143,7 +143,7 @@ export default function ExploreMap() {
             ← Earth globe
           </button>
           <div className="map-title">
-            <p>WORLDWIDE AREA OF INTEREST</p>
+            <p>Worldwide area of interest</p>
             <strong>{place || "Custom area"}</strong>
             <span>
               <LocateFixed size={13} /> Click anywhere to redefine
@@ -190,7 +190,7 @@ export default function ExploreMap() {
       {!showGlobe && (
         <div className="map-metadata">
           <div>
-            <small>COLLECTION</small>
+            <small>Collection</small>
             <b>Sentinel-2 L2A</b>
           </div>
           <div>
@@ -198,7 +198,7 @@ export default function ExploreMap() {
             <b>EPSG:4326</b>
           </div>
           <div>
-            <small>COVERAGE</small>
+            <small>Coverage</small>
             <b>Sentinel-2 · 56°S–84°N</b>
           </div>
         </div>

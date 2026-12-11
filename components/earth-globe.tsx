@@ -118,7 +118,7 @@ export default function EarthGlobe({
   return (
     <div className="earth-globe">
       <header>
-        <span>EXPLORE EARTH</span>
+        <span>Explore earth</span>
         <h2>One Earth. Endless discovery.</h2>
         <p>Drag to rotate. Select a country, then zoom to its streets.</p>
       </header>

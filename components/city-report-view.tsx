@@ -77,7 +77,7 @@ export default function CityReportView() {
   return (
     <section className={`module-page ${styles.page}`}>
       <header className="page-heading">
-        <p>CITY REPORT</p>
+        <p>City report</p>
         <h1>City growth report card</h1>
         <span>
           Pick a city and two years. You get greenery, built-up land, water, summer ground heat and night lights for

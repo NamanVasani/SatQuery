@@ -101,8 +101,8 @@ button {
   margin-left: 3px;
 }
 .mission-tag {
-  font: 600 12px var(--font-geist-mono);
-  letter-spacing: 0.15em;
+  font: 600 15px var(--font-geist-sans);
+  letter-spacing: 0.02em;
   color: #61758f;
   border-left: 1px solid #d8e3f0;
   padding-left: 13px;
@@ -117,7 +117,7 @@ button {
   color: #61758f;
 }
 .system-online {
-  font: 600 13px var(--font-geist-mono);
+  font: 600 15px var(--font-geist-sans);
   letter-spacing: 0.08em;
   color: #203c5e;
   display: flex;
@@ -174,8 +174,8 @@ button {
 .panel-heading p,
 .map-title p {
   margin: 0 0 5px;
-  font: 700 12px var(--font-geist-mono);
-  letter-spacing: 0.17em;
+  font: 700 15px var(--font-geist-sans);
+  letter-spacing: 0.02em;
   color: #246bfe;
 }
 .panel-heading h1 {
@@ -198,7 +198,7 @@ button {
   margin-bottom: 15px;
 }
 .step-label > span {
-  font: 700 13px var(--font-geist-mono);
+  font: 700 15px var(--font-geist-sans);
   color: #246bfe;
   border: 1px solid #246bfe55;
   border-radius: 4px;
@@ -264,11 +264,11 @@ button {
   gap: 10px;
 }
 .coordinate-box span {
-  font: 600 12px var(--font-geist-mono);
+  font: 600 15px var(--font-geist-sans);
   color: #61758f;
 }
 .coordinate-box code {
-  font: 12px var(--font-geist-mono);
+  font: 15px var(--font-geist-sans);
   color: #61758f;
 }
 .date-grid {
@@ -278,8 +278,8 @@ button {
 }
 .date-grid label {
   min-width: 0;
-  font: 700 12px var(--font-geist-mono);
-  letter-spacing: 0.1em;
+  font: 700 15px var(--font-geist-sans);
+  letter-spacing: 0.02em;
   color: #61758f;
 }
 .date-grid label div {
@@ -318,7 +318,7 @@ button {
 }
 .cloud-row b {
   color: #246bfe;
-  font: 700 13px var(--font-geist-mono);
+  font: 700 15px var(--font-geist-sans);
 }
 .resolution-toggle {
   display: grid;
@@ -337,7 +337,7 @@ button {
   border-radius: 6px;
 }
 .api-note {
-  font: 600 12px var(--font-geist-mono);
+  font: 600 15px var(--font-geist-sans);
   color: #61758f;
   display: flex;
   align-items: center;
@@ -379,8 +379,8 @@ button {
 }
 .earth-globe header span {
   color: #246bfe;
-  font: 700 12px var(--font-geist-mono);
-  letter-spacing: 0.16em;
+  font: 700 15px var(--font-geist-sans);
+  letter-spacing: 0.02em;
 }
 .earth-globe h2 {
   margin: 8px 0;
@@ -590,7 +590,7 @@ button {
   border-radius: 5px;
   display: flex;
   gap: 14px;
-  font: 600 12px var(--font-geist-mono);
+  font: 600 15px var(--font-geist-sans);
   color: #61758f;
 }
 .map-legend span {
@@ -633,7 +633,7 @@ button {
   border-radius: 5px;
   background: #ffffffe8;
   color: #203c5e;
-  font: 600 12px var(--font-geist-mono);
+  font: 600 15px var(--font-geist-sans);
 }
 .aoi-swatch {
   border: 1px solid #246bfe;
@@ -664,8 +664,8 @@ button {
 }
 .map-metadata small {
   display: block;
-  font: 700 11px var(--font-geist-mono);
-  letter-spacing: 0.1em;
+  font: 700 15px var(--font-geist-sans);
+  letter-spacing: 0.02em;
   color: #61758f;
 }
 .map-metadata b {
@@ -752,8 +752,8 @@ button {
 .suggestions > p,
 .answer-card > p,
 .tool-chain > p {
-  font: 700 12px var(--font-geist-mono);
-  letter-spacing: 0.14em;
+  font: 700 15px var(--font-geist-sans);
+  letter-spacing: 0.02em;
   color: #61758f;
 }
 .suggestions button {
@@ -781,8 +781,8 @@ button {
 .pipeline-head {
   display: flex;
   justify-content: space-between;
-  font: 700 12px var(--font-geist-mono);
-  letter-spacing: 0.11em;
+  font: 700 15px var(--font-geist-sans);
+  letter-spacing: 0.02em;
   color: #61758f;
 }
 .pipeline-head i {
@@ -808,7 +808,7 @@ button {
   border: 1px solid #d8e3f0;
   display: grid;
   place-items: center;
-  font: 700 12px var(--font-geist-mono);
+  font: 700 15px var(--font-geist-sans);
 }
 .pipeline-card li.active > span {
   border-color: #246bfe66;
@@ -870,7 +870,7 @@ button {
   display: flex;
   align-items: center;
   gap: 7px;
-  font: 700 12px var(--font-geist-mono);
+  font: 700 15px var(--font-geist-sans);
   color: #61758f;
 }
 .result-status i {
@@ -927,7 +927,7 @@ button {
   left: 7px;
   background: #ffffffda;
   padding: 5px 7px;
-  font: 700 11px var(--font-geist-mono);
+  font: 700 15px var(--font-geist-sans);
 }
 .answer-card {
   border: 1px solid #d8e3f0;
@@ -996,7 +996,7 @@ button {
   padding: 9px;
   background: #ffffff;
   border: 1px solid #d8e3f0;
-  font: 11px var(--font-geist-mono);
+  font: 15px var(--font-geist-sans);
   color: #61758f;
   overflow-wrap: anywhere;
 }
@@ -1116,7 +1116,7 @@ button {
   gap: 8px;
 }
 .history-controls label {
-  font: 700 12px var(--font-geist-mono);
+  font: 700 15px var(--font-geist-sans);
   letter-spacing: 0.08em;
   color: #61758f;
 }
@@ -1170,8 +1170,8 @@ button {
 }
 .infrastructure-history > p {
   margin: 0 0 8px;
-  font: 700 11px var(--font-geist-mono);
-  letter-spacing: 0.1em;
+  font: 700 15px var(--font-geist-sans);
+  letter-spacing: 0.02em;
   color: #2679ad;
 }
 .history-year-grid {
@@ -1188,7 +1188,7 @@ button {
 }
 .history-year-grid b {
   color: #246bfe;
-  font: 700 13px var(--font-geist-mono);
+  font: 700 15px var(--font-geist-sans);
 }
 .history-year-grid span {
   font-size: 11px;
@@ -1425,8 +1425,8 @@ button {
 }
 .nav-caption {
   color: #61758f;
-  font: 600 13px var(--font-geist-mono);
-  letter-spacing: 0.14em;
+  font: 600 15px var(--font-geist-sans);
+  letter-spacing: 0.02em;
   margin: 0 12px 18px;
 }
 .module-nav {
@@ -1467,9 +1467,9 @@ button {
   overflow-wrap: anywhere;
 }
 .selected-location > span {
-  font: 600 12px var(--font-geist-mono);
+  font: 600 15px var(--font-geist-sans);
   color: #61758f;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.02em;
 }
 .selected-location strong {
   display: block;
@@ -1503,8 +1503,8 @@ button {
 }
 .page-heading > p {
   color: #246bfe;
-  font: 600 13px var(--font-geist-mono);
-  letter-spacing: 0.15em;
+  font: 600 15px var(--font-geist-sans);
+  letter-spacing: 0.02em;
   margin: 0 0 8px;
 }
 .page-heading h1 {
@@ -2006,8 +2006,8 @@ button {
 }
 .panel-eyebrow {
   color: #246bfe;
-  font: 700 13px var(--font-geist-mono);
-  letter-spacing: 0.12em;
+  font: 700 15px var(--font-geist-sans);
+  letter-spacing: 0.02em;
   margin: 0 0 10px;
 }
 .earth-home {
@@ -2316,11 +2316,10 @@ button {
   margin-bottom: 12px;
 }
 .chart-section-header h3 {
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 700;
   letter-spacing: 0.05em;
   color: #203c5e;
-  text-transform: uppercase;
   margin: 0;
 }
 .chart-section-header span {
@@ -2385,9 +2384,8 @@ button {
   text-align: center;
 }
 .kpi-card-label {
-  font-size: 12px;
+  font-size: 15px;
   color: #64748b;
-  text-transform: uppercase;
   letter-spacing: 0.04em;
 }
 .kpi-card-value {
@@ -2624,9 +2622,8 @@ button {
 }
 .admin-table th {
   color: #61758f;
-  font: 600 13px var(--font-geist-mono);
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  font: 600 15px var(--font-geist-sans);
+  letter-spacing: 0.02em;
 }
 .admin-table button {
   border: 1px solid #f3c4c4;
@@ -2880,15 +2877,14 @@ html, body { font-size: 16px; line-height: 1.5; }
 }
 .nav-caption,
 .selected-location > span {
-  font: 700 12.5px var(--font-geist-sans);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font: 700 15px var(--font-geist-sans);
+  letter-spacing: 0.02em;
   color: #5a6f8b;
 }
 .selected-location p { font-size: 14.5px; color: #4f6582; }
 .page-heading h1 { font-size: clamp(32px, 2.6vw, 40px); }
 .page-heading > p,
-.panel-eyebrow { font-size: 13px; letter-spacing: 0.12em; }
+.panel-eyebrow { font-size: 15px; letter-spacing: 0.02em; }
 .page-heading > span { font-size: 17px; color: #4f6582; max-width: 860px; line-height: 1.55; }
 .earth-home .explore-workspace { grid-template-columns: minmax(0, 1fr) minmax(300px, 340px); }
 .analysis-workspace { grid-template-columns: minmax(330px, 400px) minmax(0, 1fr); gap: 24px; }
