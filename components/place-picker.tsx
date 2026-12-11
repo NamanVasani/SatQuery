@@ -107,7 +107,7 @@ export default function PlacePicker() {
           <b>Analysed area:</b> {areaDescription.size}, centred {areaDescription.near || `at ${areaDescription.centre}`}.
           {pickedActive && selectedOption?.coversWhole && ` This covers the whole ${selectedOption.kind === 'country' ? 'country' : 'state'}.`}
           {pickedActive && selectedOption && !selectedOption.coversWhole && selectedOption.kind !== 'city' &&
-            ` This ${selectedOption.kind} is larger than the 2° (~220 km) satellite processing limit, so a sample box at its centre is used. Pick a ${selectedOption.kind === 'country' ? (selectedOption.country === 'IND' ? 'state' : 'city') : 'city'} below, or draw your own area on the Home map.`}
+            ` This ${selectedOption.kind} is larger than the 2° (~220 km) satellite processing limit, so a sample box at its centre is used. Pick a ${selectedOption.kind === 'country' ? (selectedOption.country === 'IND' ? 'state' : 'city') : 'city'} below, or search a smaller place above.`}
         </p>
       )}
       <small className="module-note">Press Enter to search. Names not in the built-in list are looked up on OpenStreetMap (only the typed name is sent).</small>

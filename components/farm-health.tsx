@@ -35,7 +35,9 @@ const SIZES = [
   { label: "Small field (~150 m)", metres: 150 },
   { label: "Field (~300 m)", metres: 300 },
   { label: "Large field (~600 m)", metres: 600 },
+  { label: "Farm block (~1 km)", metres: 1000 },
   { label: "Several fields (~1.5 km)", metres: 1500 },
+  { label: "Village farmland (~2 km)", metres: 2000 },
 ];
 
 const STATUS_TEXT: Record<Point["status"], string> = {
@@ -193,7 +195,7 @@ export default function FarmHealth() {
       <header className="page-heading">
         <p>FARMER MODE</p>
         <h1>Farm health</h1>
-        <span>Mark your field and see how green and well-watered the crop has been this season, month by month.</span>
+        <span>Choose your country, click your field on the map, and see how green and well-watered the crop has been this season, month by month.</span>
       </header>
       <div className="farm-flood-grid">
         <section className="module-card">
@@ -205,6 +207,7 @@ export default function FarmHealth() {
               setResult(null);
             }}
             sizes={SIZES}
+            defaultSize={1000}
             maxDegrees={0.05}
             noun="field"
             overlay={result ? { png: result.patch_map_png, bbox: result.bbox } : null}

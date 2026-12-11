@@ -19,6 +19,7 @@ import hashlib
 import io
 import json
 import math
+import re
 import threading
 import time
 from collections import OrderedDict
@@ -104,8 +105,69 @@ NO_PIXELS = (
     "cloud limit."
 )
 
+SLOW_SERVER = (
+    "The satellite server is slow right now — try again in a minute or pick a smaller area."
+)
+# Network reads of one band window at the same time (all requests together). More parallel reads on
+# a saturated connection only make every read slower, until single reads hit the GDAL timeout.
+COG_PARALLEL_READS = 4
+# Attempts per band read; each retry waits longer and (after a timeout-like failure) reads the next
+# coarser overview, which is 4x fewer bytes.
+READ_ATTEMPTS = 3
+READ_BACKOFF_SECONDS = 2.0
+# Largest window side (pixels) read from one COG: bigger boxes read a coarser overview automatically.
+MAX_READ_SIDE = 4608  # just above NATIVE_MAX_SIDE, so native pictures keep full detail
+
 log = logging.getLogger("satquery.providers")
 _executor = ThreadPoolExecutor(max_workers=8, thread_name_prefix="cog")
+_READ_SLOTS = threading.BoundedSemaphore(COG_PARALLEL_READS)
+
+
+class SlowReadError(RuntimeError):
+    """A band read kept failing (slow or broken connection to the imagery server)."""
+
+
+def gdal_error_text(exc: BaseException) -> str:
+    """The real GDAL/CPL reason behind rasterio's generic "Read failed" (exception chain joined)."""
+    parts: list[str] = []
+    seen: set[int] = set()
+    current: BaseException | None = exc
+    while current is not None and id(current) not in seen and len(parts) < 5:
+        seen.add(id(current))
+        # Signed URLs carry access tokens after "?": never log them.
+        message = re.sub(r"\?[^\s'\"]*", "?…", str(current))[:300]
+        text = f"{type(current).__name__}: {message}"
+        if text not in parts:
+            parts.append(text)
+        current = current.__cause__ or current.__context__
+    return " <- ".join(parts)
+
+
+def _transient(exc: BaseException) -> bool:
+    """Network-style failures worth a retry (not bad requests or programming errors)."""
+    if isinstance(exc, (TimeoutError, ConnectionError)):
+        return True
+    text = gdal_error_text(exc)
+    if " 404" in text or "Not Found" in text or "403" in text or "No such file" in text:
+        return False  # missing or forbidden asset: retrying cannot help
+    names = {type(e).__name__ for e in _chain(exc)}
+    if names & {"RasterioIOError", "CPLE_HttpResponseError", "CPLE_OpenFailedError", "CPLE_FileIOError",
+                "CPLE_AppDefinedError", "CPLE_ReadError"}:
+        return True
+    return isinstance(exc, OSError)
+
+
+def _chain(exc: BaseException):
+    seen: set[int] = set()
+    current: BaseException | None = exc
+    while current is not None and id(current) not in seen:
+        seen.add(id(current))
+        yield current
+        current = current.__cause__ or current.__context__
+
+
+def _sleep(seconds: float) -> None:  # patched in tests
+    time.sleep(seconds)
 
 
 # ----------------------------------------------------------------------------------- settings
@@ -286,17 +348,48 @@ def read_source(href: str, bbox, target_res_deg: float):
     """Read (and cache) the raw source pixels covering the box: (data with NaN nodata, transform, crs).
 
     Cached per asset + box + overview level, so the picture and the analysis of one run share downloads.
+    Transient failures are retried with backoff (and a coarser overview); the real GDAL reason is logged.
     """
+    name = href.split("?")[0].rsplit("/", 1)[-1]
+    coarser = 1
+    for attempt in range(1, READ_ATTEMPTS + 1):
+        try:
+            return _read_source_once(href, bbox, target_res_deg, coarser)
+        except Exception as exc:
+            if not _transient(exc):
+                raise
+            log.warning(
+                "COG read %s failed (attempt %d/%d): %s", name, attempt, READ_ATTEMPTS, gdal_error_text(exc)
+            )
+            if attempt == READ_ATTEMPTS:
+                raise SlowReadError(SLOW_SERVER) from exc
+            text = gdal_error_text(exc).lower()
+            if any(word in text for word in ("timeout", "timed out", "read failed", "operation too slow")):
+                coarser *= 2  # 4x fewer bytes on the next try
+            _sleep(READ_BACKOFF_SECONDS * attempt)
+    raise SlowReadError(SLOW_SERVER)  # pragma: no cover - loop always returns or raises
+
+
+def _overview_level(src_res: float, target: float, window_side: float, coarser: int = 1) -> int:
+    """Overview factor: >= 2x coarser output reads an overview; huge windows are capped at MAX_READ_SIDE."""
+    level = 1
+    while level * 2 * abs(src_res) <= target and level < 64:
+        level *= 2
+    while window_side / level > MAX_READ_SIDE and level < 64:
+        level *= 2
+    return min(64, level * coarser)
+
+
+def _read_source_once(href: str, bbox, target_res_deg: float, coarser: int = 1):
     import rasterio
     from rasterio.warp import transform_bounds
 
-    with rasterio.Env(**GDAL_ENV), rasterio.open(href) as src:
+    with _READ_SLOTS, rasterio.Env(**GDAL_ENV), rasterio.open(href) as src:
         left, bottom, right, top = transform_bounds("EPSG:4326", src.crs, *bbox, densify_pts=21)
         # Output pixel size in source units (metres); read a coarser overview only when it is >= 2x coarser.
         target = target_res_deg * (right - left) / max(1e-12, bbox[2] - bbox[0])
-        level = 1
-        while level * 2 * abs(src.res[0]) <= target and level < 64:
-            level *= 2
+        side = max(right - left, top - bottom) / max(1e-12, abs(src.res[0]))
+        level = _overview_level(src.res[0], target, side, coarser)
         key = (href.split("?")[0], tuple(bbox), level)
         cached = WINDOWS.get(key)
         if cached is not None:
@@ -304,16 +397,18 @@ def read_source(href: str, bbox, target_res_deg: float):
         # One download per window: a second caller (e.g. picture after prefetch) waits for the first.
         with _INFLIGHT_LOCK:
             gate = _INFLIGHT.setdefault(key, threading.Lock())
-        with gate:
-            cached = WINDOWS.get(key)
-            if cached is not None:
-                return cached
-            value = _download(src, bbox, left, bottom, right, top, level)
-            if value is not None:
-                WINDOWS.put(key, value)
-        with _INFLIGHT_LOCK:
-            _INFLIGHT.pop(key, None)
-        return value
+        try:
+            with gate:
+                cached = WINDOWS.get(key)
+                if cached is not None:
+                    return cached
+                value = _download(src, bbox, left, bottom, right, top, level)
+                if value is not None:
+                    WINDOWS.put(key, value)
+                return value
+        finally:
+            with _INFLIGHT_LOCK:
+                _INFLIGHT.pop(key, None)
 
 
 def _download(src, bbox, left, bottom, right, top, level):
@@ -897,15 +992,19 @@ class ProviderClient(CDSEClient):
                 errors.append(exc)
                 continue
             except Exception as exc:  # network, GDAL read, timeout
-                log.warning(
-                    "Imagery provider %s failed: %s: %s", provider, type(exc).__name__, str(exc)[:300]
+                log.warning("Imagery provider %s failed: %s", provider, gdal_error_text(exc))
+                slow = isinstance(exc, (SlowReadError, TimeoutError, asyncio.TimeoutError, httpx.TimeoutException))
+                errors.append(
+                    HTTPException(504 if slow else 502, f"{PROVIDER_LABELS[provider]} failed: {type(exc).__name__}")
                 )
-                errors.append(HTTPException(502, f"{PROVIDER_LABELS[provider]} failed: {type(exc).__name__}"))
                 continue
             self.last_provider = provider
             return result, provider
         if any(e.status_code == 422 for e in errors):
             raise next(e for e in errors if e.status_code == 422)
+        if errors and any(e.status_code == 504 for e in errors):
+            # Slow or broken reads, not a refusal: say so plainly instead of a generic failure.
+            raise HTTPException(503, SLOW_SERVER)
         raise HTTPException(503, ALL_FAILED)
 
     def _optical_backup(

@@ -320,3 +320,127 @@ def test_configured_quota_block_shows_on_status_not_working(monkeypatch):
         main._satellite_status.clear()
     assert body["ok"] is False and body["state"] == "quota"
     assert "1 January 2999" in body["message"] and body["backup_active"] is True
+
+
+# ----------------------------------------------------------------- slow / failing network reads
+def _io_error(message="Read failed. See previous exception for details."):
+    """A rasterio read error with a CPL cause, like a GDAL HTTP timeout produces."""
+    from rasterio.errors import RasterioIOError
+
+    try:
+        try:
+            raise OSError("CPLE_HttpResponseError: Operation timed out after 60000 milliseconds")
+        except OSError as cause:
+            raise RasterioIOError(message) from cause
+    except RasterioIOError as exc:
+        return exc
+
+
+def test_gdal_error_text_shows_the_real_reason():
+    text = providers.gdal_error_text(_io_error())
+    assert "Read failed" in text and "timed out after 60000" in text
+
+
+def test_transient_read_is_retried_with_coarser_overview(monkeypatch, caplog):
+    calls, sleeps = [], []
+
+    def flaky(href, bbox, res, coarser=1):
+        calls.append(coarser)
+        if len(calls) < 3:
+            raise _io_error()
+        return "pixels"
+
+    monkeypatch.setattr(providers, "_read_source_once", flaky)
+    monkeypatch.setattr(providers, "_sleep", sleeps.append)
+    with caplog.at_level("WARNING", logger="satquery.providers"):
+        assert providers.read_source("https://x/B04.tif?sig=secret", BBOX, 0.0001) == "pixels"
+    assert calls == [1, 2, 4]  # each timeout reads a 2x coarser overview
+    assert sleeps == [providers.READ_BACKOFF_SECONDS, providers.READ_BACKOFF_SECONDS * 2]
+    assert "timed out after 60000" in caplog.text and "secret" not in caplog.text
+
+
+def test_persistent_read_failure_becomes_slow_error(monkeypatch):
+    monkeypatch.setattr(providers, "_read_source_once", lambda *a, **k: (_ for _ in ()).throw(_io_error()))
+    monkeypatch.setattr(providers, "_sleep", lambda s: None)
+    with pytest.raises(providers.SlowReadError):
+        providers.read_source("https://x/B04.tif", BBOX, 0.0001)
+
+
+def test_missing_asset_is_not_retried(monkeypatch):
+    calls = []
+
+    def missing(*args, **kwargs):
+        calls.append(1)
+        raise _io_error("HTTP response code: 404 Not Found")
+
+    monkeypatch.setattr(providers, "_read_source_once", missing)
+    monkeypatch.setattr(providers, "_sleep", lambda s: None)
+    with pytest.raises(Exception):
+        providers.read_source("https://x/B04.tif", BBOX, 0.0001)
+    assert calls == [1]
+
+
+def test_large_windows_read_a_coarser_overview():
+    # 10 m source, 10 m target, but a 20 000 px window -> capped at MAX_READ_SIDE.
+    level = providers._overview_level(10.0, 10.0, 20_000)
+    assert 20_000 / level <= providers.MAX_READ_SIDE and level > 1
+    assert providers._overview_level(10.0, 10.0, 500) == 1
+    assert providers._overview_level(10.0, 40.0, 500) == 4
+
+
+def test_parallel_reads_are_capped(monkeypatch):
+    import threading
+    import time as _time
+
+    active, peak, lock = [0], [0], threading.Lock()
+
+    class FakeEnv:
+        def __init__(self, **kw):
+            pass
+
+        def __enter__(self):
+            with lock:
+                active[0] += 1
+                peak[0] = max(peak[0], active[0])
+            _time.sleep(0.05)
+            raise ValueError("stop")  # not transient: ends the read quickly
+
+        def __exit__(self, *a):
+            return False
+
+    monkeypatch.setattr(rasterio, "Env", FakeEnv)
+
+    def worker():
+        try:
+            providers._read_source_once("https://x/a.tif", BBOX, 0.0001)
+        except ValueError:
+            with lock:
+                active[0] -= 1
+
+    threads = [threading.Thread(target=worker) for _ in range(12)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert peak[0] <= providers.COG_PARALLEL_READS
+
+
+def test_slow_reads_give_friendly_message(monkeypatch):
+    async def down(*args, **kwargs):
+        raise HTTPException(503, "quota")
+
+    def slow(*args, **kwargs):
+        raise providers.SlowReadError(providers.SLOW_SERVER)
+
+    monkeypatch.setattr(providers.CDSEClient, "band_data", down)
+    monkeypatch.setattr(providers.ProviderClient, "_optical_backup", slow)
+    with pytest.raises(HTTPException) as caught:
+        asyncio.run(client().band_data(request(), SCENE))
+    assert caught.value.status_code == 503
+    assert "slow right now" in caught.value.detail and "smaller area" in caught.value.detail
+
+
+def test_logged_errors_hide_url_tokens():
+    exc = OSError("/vsicurl/https://x.blob/B04.tif?st=2026&sig=SECRETTOKEN failed")
+    text = providers.gdal_error_text(exc)
+    assert "SECRETTOKEN" not in text and "B04.tif?…" in text
