@@ -1,0 +1,619 @@
+{
+ "per_place": {
+  "delhi": {
+   "place": "delhi",
+   "country": "India",
+   "grid": [
+    512,
+    420
+   ],
+   "clear": 1.0,
+   "old": {
+    "download_s": 22.2,
+    "classify_s": 112.4,
+    "pixel_accuracy": 0.7228,
+    "built_up_share": 0.31,
+    "built_up_iou": 0.5658,
+    "confusion": [
+     [
+      127703,
+      30310,
+      96629,
+      6418
+     ],
+     [
+      97075,
+      1087575,
+      635199,
+      47565
+     ],
+     [
+      78320,
+      22931,
+      1393965,
+      2447
+     ],
+     [
+      15,
+      1457,
+      2790,
+      54081
+     ]
+    ]
+   },
+   "new": {
+    "download_s": 22.2,
+    "classify_s": 7.2,
+    "pixel_accuracy": 0.744,
+    "built_up_share": 0.3445,
+    "built_up_iou": 0.6059,
+    "confusion": [
+     [
+      72093,
+      41537,
+      140172,
+      7258
+     ],
+     [
+      29128,
+      1183369,
+      644630,
+      10287
+     ],
+     [
+      19004,
+      43525,
+      1430726,
+      4408
+     ],
+     [
+      13,
+      738,
+      2465,
+      55127
+     ]
+    ]
+   },
+   "worldcover_built_up_share": 0.5068
+  },
+  "ludhiana": {
+   "place": "ludhiana",
+   "country": "India",
+   "grid": [
+    512,
+    420
+   ],
+   "clear": 0.907,
+   "old": {
+    "download_s": 20.0,
+    "classify_s": 84.6,
+    "pixel_accuracy": 0.5295,
+    "built_up_share": 0.6229,
+    "built_up_iou": 0.5609,
+    "confusion": [
+     [
+      6171,
+      236988,
+      217651,
+      28631
+     ],
+     [
+      131,
+      1653109,
+      16446,
+      849102
+     ],
+     [
+      667,
+      191238,
+      106474,
+      31132
+     ],
+     [
+      0,
+      384,
+      28,
+      3875
+     ]
+    ]
+   },
+   "new": {
+    "download_s": 20.0,
+    "classify_s": 5.7,
+    "pixel_accuracy": 0.6426,
+    "built_up_share": 0.7959,
+    "built_up_iou": 0.6792,
+    "confusion": [
+     [
+      1545,
+      306293,
+      141893,
+      39710
+     ],
+     [
+      27,
+      2094656,
+      3662,
+      420443
+     ],
+     [
+      134,
+      257140,
+      48717,
+      23520
+     ],
+     [
+      0,
+      1736,
+      9,
+      2542
+     ]
+    ]
+   },
+   "worldcover_built_up_share": 0.7537
+  },
+  "nairobi": {
+   "place": "nairobi",
+   "country": "Kenya",
+   "grid": [
+    512,
+    420
+   ],
+   "clear": 0.986,
+   "old": {
+    "download_s": 12.7,
+    "classify_s": 130.3,
+    "pixel_accuracy": 0.7239,
+    "built_up_share": 0.3769,
+    "built_up_iou": 0.6469,
+    "confusion": [
+     [
+      370054,
+      46858,
+      16269,
+      186
+     ],
+     [
+      463834,
+      1265391,
+      121240,
+      1325
+     ],
+     [
+      295527,
+      57311,
+      994696,
+      434
+     ],
+     [
+      103,
+      39,
+      72,
+      86
+     ]
+    ]
+   },
+   "new": {
+    "download_s": 12.7,
+    "classify_s": 7.3,
+    "pixel_accuracy": 0.8183,
+    "built_up_share": 0.5441,
+    "built_up_iou": 0.7832,
+    "confusion": [
+     [
+      282303,
+      123400,
+      27124,
+      540
+     ],
+     [
+      50095,
+      1681661,
+      117893,
+      2141
+     ],
+     [
+      164612,
+      172006,
+      1008997,
+      2353
+     ],
+     [
+      48,
+      59,
+      76,
+      117
+     ]
+    ]
+   },
+   "worldcover_built_up_share": 0.5097
+  },
+  "kenya_farm": {
+   "place": "kenya_farm",
+   "country": "Kenya",
+   "grid": [
+    512,
+    420
+   ],
+   "clear": 0.925,
+   "old": {
+    "download_s": 27.3,
+    "classify_s": 104.3,
+    "pixel_accuracy": 0.7542,
+    "built_up_share": 0.1882,
+    "built_up_iou": 0.6003,
+    "confusion": [
+     [
+      889774,
+      62139,
+      382737,
+      1304
+     ],
+     [
+      178021,
+      555645,
+      105090,
+      758
+     ],
+     [
+      82248,
+      23759,
+      723813,
+      593
+     ],
+     [
+      180,
+      184,
+      1120,
+      402331
+     ]
+    ]
+   },
+   "new": {
+    "download_s": 27.3,
+    "classify_s": 7.6,
+    "pixel_accuracy": 0.7269,
+    "built_up_share": 0.2874,
+    "built_up_iou": 0.6497,
+    "confusion": [
+     [
+      637681,
+      193451,
+      496699,
+      8123
+     ],
+     [
+      41741,
+      716482,
+      78221,
+      3070
+     ],
+     [
+      35569,
+      69870,
+      720774,
+      4200
+     ],
+     [
+      17,
+      32,
+      253,
+      403513
+     ]
+    ]
+   },
+   "worldcover_built_up_share": 0.2462
+  },
+  "dubai": {
+   "place": "dubai",
+   "country": "UAE",
+   "grid": [
+    512,
+    420
+   ],
+   "clear": 0.838,
+   "old": {
+    "download_s": 68.5,
+    "classify_s": 104.6,
+    "pixel_accuracy": 0.8133,
+    "built_up_share": 0.467,
+    "built_up_iou": 0.7167,
+    "confusion": [
+     [
+      267345,
+      214330,
+      15033,
+      24481
+     ],
+     [
+      65696,
+      1180758,
+      78093,
+      62673
+     ],
+     [
+      56205,
+      28577,
+      114218,
+      2014
+     ],
+     [
+      3228,
+      17348,
+      8555,
+      947130
+     ]
+    ]
+   },
+   "new": {
+    "download_s": 68.5,
+    "classify_s": 7.0,
+    "pixel_accuracy": 0.7962,
+    "built_up_share": 0.5226,
+    "built_up_iou": 0.7063,
+    "confusion": [
+     [
+      147839,
+      298196,
+      17141,
+      58013
+     ],
+     [
+      16520,
+      1241774,
+      34477,
+      94449
+     ],
+     [
+      19305,
+      62535,
+      109265,
+      9909
+     ],
+     [
+      854,
+      10207,
+      7147,
+      958053
+     ]
+    ]
+   },
+   "worldcover_built_up_share": 0.4496
+  },
+  "sao_paulo": {
+   "place": "sao_paulo",
+   "country": "Brazil",
+   "grid": [
+    512,
+    420
+   ],
+   "clear": 0.967,
+   "old": {
+    "download_s": 28.9,
+    "classify_s": 132.2,
+    "pixel_accuracy": 0.8634,
+    "built_up_share": 0.8018,
+    "built_up_iou": 0.8644,
+    "confusion": [
+     [
+      51115,
+      9595,
+      5225,
+      195
+     ],
+     [
+      241428,
+      2785213,
+      116375,
+      7172
+     ],
+     [
+      43019,
+      59213,
+      236197,
+      440
+     ],
+     [
+      196,
+      3254,
+      597,
+      4425
+     ]
+    ]
+   },
+   "new": {
+    "download_s": 28.9,
+    "classify_s": 9.0,
+    "pixel_accuracy": 0.9244,
+    "built_up_share": 0.911,
+    "built_up_iou": 0.9253,
+    "confusion": [
+     [
+      33013,
+      19427,
+      13314,
+      376
+     ],
+     [
+      9625,
+      3074289,
+      60634,
+      5640
+     ],
+     [
+      5802,
+      149456,
+      182376,
+      1235
+     ],
+     [
+      0,
+      3490,
+      279,
+      4703
+     ]
+    ]
+   },
+   "worldcover_built_up_share": 0.884
+  },
+  "madrid": {
+   "place": "madrid",
+   "country": "Spain",
+   "grid": [
+    512,
+    420
+   ],
+   "clear": 1.0,
+   "old": {
+    "download_s": 58.5,
+    "classify_s": 122.9,
+    "pixel_accuracy": 0.7488,
+    "built_up_share": 0.5462,
+    "built_up_iou": 0.7406,
+    "confusion": [
+     [
+      175941,
+      30554,
+      160052,
+      357
+     ],
+     [
+      253123,
+      1885276,
+      258315,
+      22503
+     ],
+     [
+      101105,
+      94353,
+      691948,
+      1259
+     ],
+     [
+      412,
+      1586,
+      1496,
+      4639
+     ]
+    ]
+   },
+   "new": {
+    "download_s": 58.5,
+    "classify_s": 8.2,
+    "pixel_accuracy": 0.8065,
+    "built_up_share": 0.7252,
+    "built_up_iou": 0.827,
+    "confusion": [
+     [
+      69114,
+      80219,
+      217436,
+      135
+     ],
+     [
+      23793,
+      2304018,
+      90179,
+      1227
+     ],
+     [
+      11368,
+      283423,
+      592922,
+      952
+     ],
+     [
+      14,
+      3052,
+      852,
+      4215
+     ]
+    ]
+   },
+   "worldcover_built_up_share": 0.6569
+  },
+  "berlin": {
+   "place": "berlin",
+   "country": "Germany",
+   "grid": [
+    512,
+    420
+   ],
+   "clear": 0.427,
+   "old": {
+    "download_s": 37.8,
+    "classify_s": 97.1,
+    "pixel_accuracy": 0.6157,
+    "built_up_share": 0.322,
+    "built_up_iou": 0.4871,
+    "confusion": [
+     [
+      58024,
+      3244,
+      75946,
+      892
+     ],
+     [
+      102947,
+      458844,
+      231048,
+      100629
+     ],
+     [
+      32188,
+      40435,
+      441516,
+      9373
+     ],
+     [
+      294,
+      4786,
+      3780,
+      11644
+     ]
+    ]
+   },
+   "new": {
+    "download_s": 37.8,
+    "classify_s": 6.4,
+    "pixel_accuracy": 0.5549,
+    "built_up_share": 0.3209,
+    "built_up_iou": 0.4427,
+    "confusion": [
+     [
+      43730,
+      5179,
+      85247,
+      3950
+     ],
+     [
+      17721,
+      429306,
+      153134,
+      293307
+     ],
+     [
+      3650,
+      66655,
+      387708,
+      65499
+     ],
+     [
+      0,
+      4513,
+      2476,
+      13515
+     ]
+    ]
+   },
+   "worldcover_built_up_share": 0.5671
+  }
+ },
+ "summary": {
+  "places": 8,
+  "old_pooled_accuracy": 0.7294,
+  "new_pooled_accuracy": 0.7674,
+  "old_mean_seconds": 145.5,
+  "new_mean_seconds": 41.8
+ }
+}

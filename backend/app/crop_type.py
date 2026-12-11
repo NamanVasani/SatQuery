@@ -413,10 +413,54 @@ def tested_classes(card: dict) -> set[str]:
     return {c for c, m in per_class.items() if m.get("support", 0) >= MIN_TEST_FIELDS}
 
 
-def predict_vector(vector: np.ndarray) -> list[tuple[str, float]]:
+def _named(names: list[str], prefix: str) -> list[int]:
+    return [i for i, f in enumerate(names) if f.startswith(prefix)]
+
+
+V3_EXTRA_NAMES = (
+    [f"ndvi_step_d{int(d):03d}" for d in GRID[1:]]
+    + [f"ndmi_minus_ndvi_d{int(d):03d}" for d in GRID]
+    + ["late_minus_early_ndvi", "peak_minus_mid_ndvi", "lat", "lon"]
+)
+
+
+def v3_features(X: np.ndarray, lon, lat) -> np.ndarray:
+    """v3 inputs = v2 features + curve steps, moisture-minus-greenness and the field's location.
+
+    X is (n, len(FEATURE_NAMES)); lon/lat are scalars or (n,) arrays. Location is a hint about the
+    local crop mix (the same box of India grows similar crops); it is known for every request.
+    """
+    X = np.atleast_2d(X)
+    nd = X[:, _named(FEATURE_NAMES, "ndvi_d")]
+    nm = X[:, _named(FEATURE_NAMES, "ndmi_d")]
+    n = len(X)
+    extra = np.column_stack(
+        [
+            np.diff(nd, axis=1),
+            nm - nd,
+            nd[:, 11:15].mean(1) - nd[:, 0:4].mean(1),
+            nd[:, 13:16].mean(1) - nd[:, 9:12].mean(1),
+            np.broadcast_to(np.asarray(lat, float), (n,)),
+            np.broadcast_to(np.asarray(lon, float), (n,)),
+        ]
+    )
+    return np.hstack([X, extra])
+
+
+def model_input(vector: np.ndarray, lon: float, lat: float, card: dict) -> np.ndarray:
+    """The row the loaded model expects (v2: base features; v3: base + extra + location)."""
+    if card.get("feature_set") == "v3":
+        return v3_features(vector.reshape(1, -1), lon, lat)
+    return vector.reshape(1, -1)
+
+
+def predict_vector(vector: np.ndarray, lon: float | None = None, lat: float | None = None) -> list[tuple[str, float]]:
     """Return (class, probability) sorted from most to least likely."""
     booster, card = load_model()
-    probs = booster.predict(vector.reshape(1, -1), num_threads=1)[0]
+    if card.get("feature_set") == "v3" and (lon is None or lat is None):
+        raise ValueError("This crop model needs the field location.")
+    row = model_input(vector, lon or 0.0, lat or 0.0, card)
+    probs = booster.predict(row, num_threads=1)[0]
     classes = card["classes"]
     return sorted(zip(classes, (float(p) for p in probs)), key=lambda kv: -kv[1])
 
@@ -555,7 +599,7 @@ def classify_point(client, lon: float, lat: float, season_year: int) -> dict:
         result = no_crop_result(base, built[1]["phenology"]["peak_ndvi"])
     else:
         vector, info = built
-        ranked = predict_vector(vector)
+        ranked = predict_vector(vector, lon, lat)
         top, confidence = ranked[0]
         tested = tested_classes(card)
         result = {

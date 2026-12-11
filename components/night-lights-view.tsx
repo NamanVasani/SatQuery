@@ -25,13 +25,39 @@ export type NightLightsReport = {
   brightest: SubArea[];
   darkest: SubArea[];
   blackouts: Blackout[];
-  maps: { first: { period: string; png: string }; last: { period: string; png: string } };
+  maps: {
+    first: { period: string; png: string };
+    last: { period: string; png: string };
+    growth?: { period: string; png: string };
+  };
+  legend?: { value: number; color: string }[];
+  growth?: {
+    from: string;
+    to: string;
+    brightness_change_pct: number | null;
+    lit_km2_from: number | null;
+    lit_km2_to: number | null;
+    lit_area_change_pct: number | null;
+    newly_lit_km2: number | null;
+    colour_scale_pct: number;
+  };
+  lit_threshold?: number;
+  capped_share?: number;
+  source?: string;
+  source_label?: string;
   bbox: number[];
   summary: string;
   caveats: string[];
   credit: string;
 };
-type Status = { token_configured: boolean; sample: boolean; first_year: number; latest_year: number; free_map?: FreeMap };
+type Status = {
+  token_configured: boolean;
+  sample: boolean;
+  mode?: "nasa" | "nasa_free" | "sample";
+  first_year: number;
+  latest_year: number;
+  free_map?: FreeMap;
+};
 type Box = [number, number, number, number];
 
 const years = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
@@ -92,6 +118,13 @@ export default function NightLightsView() {
           Copernicus quota.
         </span>
       </header>
+      {status?.mode === "nasa_free" && (
+        <div className={styles.banner} role="note">
+          <b>Free mode, real data.</b> No NASA token is needed: each year is built from NASA&apos;s daily Black Marble
+          night-light pictures (6 days per year). Numbers are real but rounded, and the very brightest city centres are
+          capped. An admin can add a free NASA Earthdata token for NASA&apos;s exact yearly files.
+        </div>
+      )}
       {status?.sample && (
         <div className={styles.banner} role="note">
           <b>Sample mode.</b> No NASA Earthdata token is set, so the numbers below are made-up sample data to show how
@@ -129,8 +162,9 @@ export default function NightLightsView() {
           </button>
         </div>
         <p className={styles.note}>
-          The first real run downloads NASA tiles (about 100 MB per year) and can take a few minutes; later runs for
-          the same years are instant from the cache.
+          {status?.mode === "nasa_free"
+            ? "Free mode reads 6 small NASA pictures per year, so 10 years take about half a minute the first time; later runs for the same years are instant from the cache."
+            : "The first real run downloads NASA tiles (about 100 MB per year) and can take a few minutes; later runs for the same years are instant from the cache."}
         </p>
         {error && <p className={styles.error} role="alert">{error}</p>}
       </div>
@@ -155,7 +189,19 @@ function NightLightsResult({ report }: { report: NightLightsReport }) {
           <div className={styles.stat}><b>{report.change_pct === null ? "n/a" : `${report.change_pct > 0 ? "+" : ""}${report.change_pct}%`}</b><span>change {report.series[0]?.period}–{last?.period}{tag}</span></div>
           <div className={styles.stat}><b>{last?.mean ?? "n/a"}</b><span>average brightness {last?.period} ({report.unit}){tag}</span></div>
           <div className={styles.stat}><b>{report.blackouts.length}</b><span>possible blackouts found{tag}</span></div>
+          {report.growth && report.growth.lit_km2_to !== null && (
+            <div className={styles.stat}>
+              <b>{report.growth.lit_km2_to.toLocaleString()} km²</b>
+              <span>
+                lit ground in {report.growth.to}
+                {report.growth.lit_area_change_pct !== null &&
+                  ` (${report.growth.lit_area_change_pct > 0 ? "+" : ""}${report.growth.lit_area_change_pct}% since ${report.growth.from})`}
+                {tag}
+              </span>
+            </div>
+          )}
         </div>
+        {report.source_label && <p className={styles.note}>Data: {report.source_label}.</p>}
       </div>
     </>
   );
@@ -189,10 +235,50 @@ function NightMaps({ box, freeMap, report }: { box: Box; freeMap: FreeMap; repor
           </figure>
         ))}
       </div>
-      <div className={styles.legend}>
-        <span>Dark</span><span className={measured ? styles.ramp : styles.rampNasa} aria-hidden="true" /><span>Bright city lights</span>
-        {measured && <span>· grey = no valid data</span>}
-      </div>
+      {measured && report.legend ? (
+        <div className={styles.legend} aria-label={`Brightness colour scale in ${report.unit}`}>
+          <span>Brightness ({report.unit}):</span>
+          {report.legend.map((stop) => (
+            <span key={stop.value} className={styles.legendStop}>
+              <i style={{ background: stop.color }} aria-hidden="true" />
+              {stop.value}
+            </span>
+          ))}
+          <span>· grey = no valid data</span>
+        </div>
+      ) : (
+        <div className={styles.legend}>
+          <span>Dark</span><span className={measured ? styles.ramp : styles.rampNasa} aria-hidden="true" /><span>Bright city lights</span>
+          {measured && <span>· grey = no valid data</span>}
+        </div>
+      )}
+      {measured && report.maps.growth && report.growth && (
+        <div className={styles.growth}>
+          <h3>What changed: {report.growth.from} → {report.growth.to}</h3>
+          {/* eslint-disable-next-line @next/next/no-img-element -- data-URI picture made by the API */}
+          <img
+            src={`data:image/png;base64,${report.maps.growth.png}`}
+            alt={`Map of where night lights got brighter or dimmer between ${report.growth.from} and ${report.growth.to}`}
+            width={1920}
+            height={1920}
+          />
+          <div className={styles.legend}>
+            <span className={styles.legendStop}><i style={{ background: "#c82828" }} aria-hidden="true" />Dimmer</span>
+            <span className={styles.legendStop}><i style={{ background: "#1e1e24" }} aria-hidden="true" />No change</span>
+            <span className={styles.legendStop}><i style={{ background: "#28be50" }} aria-hidden="true" />Brighter</span>
+            {report.source === "nasa_free" && (
+              <span className={styles.legendStop}><i style={{ background: "#96a0be" }} aria-hidden="true" />Too bright to compare (at the free-mode cap)</span>
+            )}
+            <span>(full colour = {report.growth.colour_scale_pct}% change or more)</span>
+          </div>
+          {report.growth.newly_lit_km2 !== null && (
+            <p className={styles.note}>
+              Newly lit ground (dark in {report.growth.from}, lit in {report.growth.to}): about{" "}
+              {report.growth.newly_lit_km2.toLocaleString()} km².
+            </p>
+          )}
+        </div>
+      )}
       {report?.sample && (
         <p className={styles.note}>
           NASA&apos;s free picture only exists for 2012 and 2016 and has no numbers. The numbers on this page are sample

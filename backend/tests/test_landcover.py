@@ -122,7 +122,7 @@ def test_satellite_analysis_uses_multispectral_and_preserves_scene(monkeypatch):
             assert request.width == request.height == 1920
             assert scene == source
             return rgb_tiff(), ProcessingProvenance(collection=scene.collection, time_from=scene.datetime, time_to=scene.datetime, mosaicking_order="fixture", sources=[], raster_sha256="a"*64)
-    monkeypatch.setattr(main, "analyze_multispectral", lambda data: {"answer":"fixture", "model":"multispectral", "model_sha256":"a"*64, "model_source":"fixture", "classes":[], "valid_fraction":1, "source_sha256":"a"*64, "preview_png":"fixture", "mask_png":"fixture", "preview_sha256":"a"*64, "mask_sha256":"a"*64, "preprocessing":"fixture", "limitations":[]})
+    monkeypatch.setattr(main, "analyze_multispectral", lambda data, bbox=None: {"answer":"fixture", "model":"multispectral", "model_sha256":"a"*64, "model_source":"fixture", "classes":[], "valid_fraction":1, "source_sha256":"a"*64, "preview_png":"fixture", "mask_png":"fixture", "preview_sha256":"a"*64, "mask_sha256":"a"*64, "preprocessing":"fixture", "limitations":[]})
     main.app.dependency_overrides[main.service] = lambda: Client()
     main.request_times.clear()
     try:
@@ -133,7 +133,16 @@ def test_satellite_analysis_uses_multispectral_and_preserves_scene(monkeypatch):
         assert response.status_code == 200
         assert response.json()["scene"]["id"] == source.id
         assert response.json()["raster"] is None
+        # The same scene and box again is answered from the result cache (no second download).
+        before = len(main.landcover_results)
+        again = TestClient(main.app).post("/api/analysis/landcover", json={
+            "west": 72.5, "south": 22.9, "east": 72.7, "north": 23.1,
+            "date_from": "2025-01-01", "date_to": "2025-03-31", "render": "ndvi", "width": 1024, "height": 1024,
+        })
+        assert again.status_code == 200 and again.json() == response.json()
+        assert len(main.landcover_results) == before and before >= 1
     finally:
+        main.landcover_results.clear()
         main.app.dependency_overrides.pop(main.service, None)
 
 

@@ -3,7 +3,10 @@ from __future__ import annotations
 import time
 import asyncio
 import logging
+import json
 import math
+from functools import lru_cache
+from pathlib import Path
 from email.utils import parsedate_to_datetime
 from datetime import datetime, timezone
 import httpx
@@ -35,6 +38,97 @@ QUERIES = {
     "shop_count": ("count", "shop=*", 1.0),
     "amenity_count": ("count", "amenity=*", 1.0),
 }
+
+
+OVERPASS_HISTORY_URLS = (
+    "https://overpass-api.de/api/interpreter",
+    "https://overpass.kumi.systems/api/interpreter",
+    "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+)
+OVERPASS_HISTORY_TIMEOUT = 80
+OVERPASS_RETRY_SECONDS = 5
+ID_YEARS_PATH = Path(__file__).resolve().parent / "osm_id_years.json"
+
+
+@lru_cache(maxsize=1)
+def id_years() -> dict[str, dict[int, int]]:
+    """First OSM id created on 1 January of each year, per element type (way, relation, node)."""
+    raw = json.loads(ID_YEARS_PATH.read_text())
+    return {kind: {int(y): int(v) for y, v in raw[kind].items()} for kind in ("way", "relation", "node")}
+
+
+def id_limit(kind: str, year: int) -> int | None:
+    """Ids below this existed on 1 January of `year`; None = no limit (year is newer than the table)."""
+    table = id_years()[kind]
+    if year in table:
+        return table[year]
+    if year < min(table):
+        return 0
+    return None
+
+
+def overpass_history_query(bbox, year_from: int, year_to: int) -> str:
+    """One Overpass query that counts today's mapped features by the year they were first added."""
+    west, south, east, north = bbox
+    box = f"{south},{west},{north},{east}"
+    lines = [
+        f"[out:json][timeout:{OVERPASS_HISTORY_TIMEOUT - 5}][maxsize:268435456];",
+        f'way["building"]["building"!="no"]({box})->.bw;',
+        f'rel["building"]["building"!="no"]({box})->.br;',
+        f'way["highway"]({box})->.hw;',
+        f'node["shop"]({box})->.sn;',
+        f'way["shop"]({box})->.sw;',
+        f'node["amenity"]({box})->.an;',
+        f'way["amenity"]({box})->.aw;',
+    ]
+
+    statement = {"way": "way", "relation": "rel", "node": "node"}
+
+    def keep(kind, src, dst, year):
+        limit = id_limit(kind, year)
+        cond = "" if limit is None else f"(if:id()<{limit})"
+        return f"{statement[kind]}.{src}{cond}->.{dst};"
+
+    for year in range(year_from, year_to + 1):
+        lines += [
+            keep("way", "bw", "a", year),
+            keep("relation", "br", "b", year),
+            keep("way", "hw", "c", year),
+            keep("node", "sn", "d", year),
+            keep("way", "sw", "e", year),
+            keep("node", "an", "f", year),
+            keep("way", "aw", "g", year),
+            f"make stat year={year},buildings=a.count(ways)+b.count(relations),road_m=c.sum(length()),"
+            "shops=d.count(nodes)+e.count(ways),amenities=f.count(nodes)+g.count(ways);out;",
+        ]
+    return "\n".join(lines)
+
+
+def parse_overpass_history(payload: dict, year_from: int, year_to: int) -> list[InfrastructureYear]:
+    """Turn the stat elements into yearly records; raises ValueError on anything odd."""
+    rows = {}
+    for element in payload["elements"]:
+        if element.get("type") != "stat":
+            continue
+        tags = element["tags"]
+        year = int(tags["year"])
+        values = [float(tags[k]) for k in ("buildings", "road_m", "shops", "amenities")]
+        if not all(math.isfinite(v) and v >= 0 for v in values) or year in rows:
+            raise ValueError("Invalid history value")
+        rows[year] = values
+    if set(rows) != set(range(year_from, year_to + 1)):
+        raise ValueError("Incomplete history coverage")
+    return [
+        InfrastructureYear(
+            year=year,
+            building_count=round(rows[year][0]),
+            building_area_km2=None,
+            road_length_km=round(rows[year][1] / 1000, 2),
+            shop_count=round(rows[year][2]),
+            amenity_count=round(rows[year][3]),
+        )
+        for year in range(year_from, year_to + 1)
+    ]
 
 
 def validate_feature_payload(payload):
@@ -194,7 +288,19 @@ class InfrastructureClient:
         self._local_jobs = asyncio.Semaphore(2)
 
     async def history(self, request: InfrastructureHistoryRequest) -> InfrastructureHistoryResponse:
-        """Count mapped buildings per year for an area."""
+        """Count mapped buildings per year for an area (ohsome with a key, else the free Overpass route)."""
+        try:
+            return await self._history_primary(request)
+        except HTTPException as exc:
+            key = self.settings.ohsome_api_key
+            if not (key and key.get_secret_value()) or exc.status_code != 504:
+                raise
+            # ohsome (keyed) ran past its 12-second budget: the free route still gives a useful answer.
+            # (A rejected key, quota or bad data is reported as it is, not hidden.)
+            logger.info("ohsome history failed (%s); using the free Overpass route", exc.status_code)
+            return await self._overpass_history(request)
+
+    async def _history_primary(self, request: InfrastructureHistoryRequest) -> InfrastructureHistoryResponse:
         cache_key = tuple(request.bbox) + (request.year_from, request.year_to)
         cached = self._cache.get(cache_key)
         if cached and time.monotonic() - cached[0] < 3600:
@@ -208,12 +314,13 @@ class InfrastructureClient:
         if use_v2:
             headers["Authorization"] = key.get_secret_value()
         elif datetime.now(timezone.utc) >= LEGACY_OHSOME_SUNSET:
-            raise HTTPException(
-                503,
-                # Operators: set OHSOME_API_KEY (free HeiGIT key) to switch this back on.
-                "Building-count history from OpenStreetMap is not available on this server yet. "
-                "The satellite change results are complete.",
-            )
+            # No ohsome key: use the free, keyless Overpass route (works for everyone).
+            # Operators can still set OHSOME_API_KEY (free HeiGIT key) for the full ohsome history.
+            result = await self._overpass_history(request)
+            if len(self._cache) >= 128:
+                self._cache.pop(next(iter(self._cache)))
+            self._cache[cache_key] = (time.monotonic(), result)
+            return result
         async with httpx.AsyncClient(timeout=90, headers=headers, follow_redirects=False) as client:
 
             async def fetch(metric: str, measure: str, osm_filter: str, divisor: float):
@@ -338,6 +445,53 @@ class InfrastructureClient:
             self._cache.pop(next(iter(self._cache)))
         self._cache[cache_key] = (time.monotonic(), result)
         return result
+
+    async def _overpass_history(self, request: InfrastructureHistoryRequest) -> InfrastructureHistoryResponse:
+        """Keyless building history: one Overpass query, years from OSM id order."""
+        query = overpass_history_query(request.bbox, request.year_from, request.year_to)
+        headers = {"User-Agent": "SatQuery-AI/0.1 (local research tool)", "Accept-Encoding": "identity"}
+        last_error = "no provider answered"
+        async with httpx.AsyncClient(timeout=OVERPASS_HISTORY_TIMEOUT, headers=headers) as client:
+            for url in OVERPASS_HISTORY_URLS:
+                if self._provider_after.get(url, 0) > time.monotonic():
+                    continue
+                try:
+                    response = await client.post(url, data={"data": query})
+                    if response.status_code in (429, 502, 503, 504):
+                        # The public server is often full for a few seconds: one gentle retry.
+                        await asyncio.sleep(OVERPASS_RETRY_SECONDS)
+                        response = await client.post(url, data={"data": query})
+                    if response.status_code in (429, 502, 503, 504):
+                        self._provider_after[url] = time.monotonic() + 20
+                        last_error = f"busy ({response.status_code})"
+                        continue
+                    response.raise_for_status()
+                    records = parse_overpass_history(response.json(), request.year_from, request.year_to)
+                except (httpx.HTTPError, ValueError, KeyError, TypeError) as exc:
+                    last_error = type(exc).__name__
+                    logger.info("overpass history via %s failed: %s", url, last_error)
+                    continue
+                return InfrastructureHistoryResponse(
+                    source="OpenStreetMap via the free Overpass API (no key) · year each map feature was first added",
+                    provider_url=url,
+                    retrieved_at=datetime.now(timezone.utc).isoformat(),
+                    records=records,
+                    method="osm_id_order",
+                    limitations=[
+                        "This is OpenStreetMap mapping history, not an official construction register.",
+                        "Free mode counts the buildings, roads, shops and amenities that are on the map today, by the "
+                        "year they were first added. Things deleted later are not counted, and a building added in "
+                        "2019 may have been built much earlier.",
+                        "Built-up area (km²) needs the optional ohsome key; free mode shows building counts and road length.",
+                        "Coverage and tagging completeness vary by place and year.",
+                    ],
+                )
+        logger.info("overpass history failed everywhere: %s", last_error)
+        raise HTTPException(
+            503,
+            "The free OpenStreetMap servers are busy right now, so building history could not load. "
+            "Try again in a minute. The satellite change results are complete.",
+        )
 
     async def features(self, request: InfrastructureFeaturesRequest) -> InfrastructureFeaturesResponse:
         """Return mapped roads and buildings for an area as GeoJSON."""

@@ -107,7 +107,7 @@ def test_bad_token_gives_plain_message(tmp_path):
     assert err.value.status == 401 and "NASA_EARTHDATA_TOKEN" in str(err.value)
 
 
-def test_no_token_means_sample_and_status_never_leaks_token(monkeypatch):
+def test_no_token_means_free_real_source_and_status_never_leaks_token(monkeypatch):
     from pydantic import SecretStr
 
     from app.config import get_settings
@@ -115,7 +115,10 @@ def test_no_token_means_sample_and_status_never_leaks_token(monkeypatch):
     settings = get_settings()
     monkeypatch.setattr(settings, "nasa_earthdata_token", None)
     monkeypatch.setattr(settings, "nightlights_sample", False)
+    assert isinstance(nl.get_source(), nl.GibsSource)
+    monkeypatch.setattr(settings, "nightlights_sample", True)
     assert isinstance(nl.get_source(), nl.SampleSource)
+    monkeypatch.setattr(settings, "nightlights_sample", False)
     monkeypatch.setattr(settings, "nasa_earthdata_token", SecretStr("secret-token-value"))
     assert isinstance(nl.get_source(), nl.BlackMarbleSource)
     body = TestClient(app).get("/api/nightlights/status").json()

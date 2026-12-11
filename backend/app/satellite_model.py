@@ -165,7 +165,7 @@ def onnx_model():
         ) from exc
 
 
-def analyze_multispectral(data):
+def analyze_multispectral(data, bbox=None):
     """Run the satellite model on a 7-band raster and summarise the result."""
     with MemoryFile(data) as memory, memory.open() as raster:
         if raster.count != 7:
@@ -176,7 +176,9 @@ def analyze_multispectral(data):
         raise HTTPException(422, "No clear valid pixels for satellite classification.")
     try:
         _, card = landcover_s2.load()
-        labels = landcover_s2.predict(refl, clear)
+        labels = (
+            landcover_s2.predict_for_bbox(refl, clear, bbox) if bbox is not None else landcover_s2.predict(refl, clear)
+        )
     except Exception as exc:
         raise HTTPException(
             503,
@@ -212,7 +214,7 @@ def analyze_multispectral(data):
         "preview_sha256": digest(preview),
         "mask_png": mask,
         "mask_sha256": digest(mask),
-        "preprocessing": "B02,B03,B04,B08,B11,B12 reflectance clipped [0,1]; NDVI, NDWI, MNDWI, NDBI, BSI, SWIR ratio, brightness and their 3x3 / 9x9 neighbourhood mean and spread; SCL classes 4,5,6,7 only; 3x3 smoothing of class probabilities.",
+        "preprocessing": "B02,B03,B04,B08,B11,B12 reflectance clipped [0,1]; NDVI, NDWI, MNDWI, NDBI, BSI, SWIR ratio, brightness and their 3x3 / 9x9 neighbourhood mean and spread; SCL classes 4,5,6,7 only; 3x3 smoothing of class probabilities. Classified on the training pixel size (about 28 m, 512 px per 0.13°) and drawn back on the Full HD grid by smoothly upsampling the class probabilities.",
         "limitations": [
             "Estimate from one Sentinel-2 look. It learnt from the ESA WorldCover 2021 map, so it repeats that map's own mistakes (ESA found about 3 in 4 of its pixels right).",
             "On places it never learnt from, "

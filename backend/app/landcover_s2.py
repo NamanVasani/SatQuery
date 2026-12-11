@@ -71,11 +71,75 @@ def load():
     return booster, card
 
 
-def predict(reflectance: np.ndarray, clear: np.ndarray) -> np.ndarray:
-    """Class index (0-3) for every pixel; probabilities are smoothed over 3 x 3 before argmax."""
+# Training grid: 512 pixels across a 0.13 degree box (about 28 m per pixel at the equator).
+# The neighbourhood features (3 x 3 and 9 x 9 windows = about 85 m and 250 m) only mean the
+# same thing when the app classifies on this same pixel size. Classifying a Full HD grid
+# (about 7 m per pixel) shrank those windows four times: dusty trees, dry fields and bare
+# ground then looked like roofs (Delhi, Ludhiana, Nairobi too built-up) and LightGBM had to
+# score 3.7 million pixels instead of about 0.26 million (the slow part).
+TRAIN_DEG_PER_PIXEL = 0.13 / 512
+MIN_GRID, MAX_GRID = 128, 1024
+
+
+def model_grid(bbox) -> tuple[int, int]:
+    """(width, height) in pixels that matches the training pixel size for this box."""
+    west, south, east, north = bbox
+    width = int(round((east - west) / TRAIN_DEG_PER_PIXEL))
+    height = int(round((north - south) / TRAIN_DEG_PER_PIXEL))
+    return (min(MAX_GRID, max(MIN_GRID, width)), min(MAX_GRID, max(MIN_GRID, height)))
+
+
+def probabilities(reflectance: np.ndarray, clear: np.ndarray) -> np.ndarray:
+    """Class probabilities (4, H, W), smoothed over 3 x 3."""
     booster, _ = load()
     features = feature_stack(reflectance, clear)
     n, h, w = features.shape
     probs = booster.predict(features.reshape(n, -1).T, num_threads=2).T.reshape(len(CLASSES), h, w)
-    probs = np.stack([_box_mean(p.astype("float32"), 3) for p in probs])
-    return probs.argmax(0).astype("uint8")
+    return np.stack([_box_mean(p.astype("float32"), 3) for p in probs])
+
+
+def predict(reflectance: np.ndarray, clear: np.ndarray) -> np.ndarray:
+    """Class index (0-3) for every pixel; probabilities are smoothed over 3 x 3 before argmax."""
+    return probabilities(reflectance, clear).argmax(0).astype("uint8")
+
+
+def upsample(array: np.ndarray, height: int, width: int, order: int = 1) -> np.ndarray:
+    """Resize (C, h, w) or (h, w) to the output size (order 1 = smooth, 0 = nearest)."""
+    from scipy.ndimage import zoom
+
+    if array.shape[-2:] == (height, width):
+        return array
+    factors = (height / array.shape[-2], width / array.shape[-1])
+    if array.ndim == 3:
+        factors = (1, *factors)
+    return zoom(array, factors, order=order, mode="nearest", grid_mode=True)
+
+
+def predict_full_hd(reflectance: np.ndarray, clear: np.ndarray, height: int, width: int) -> np.ndarray:
+    """Classify on the training grid, then draw smooth Full HD class edges.
+
+    Probabilities (not labels) are upsampled, so boundaries follow the model's confidence
+    instead of showing blocky 28 m squares.
+    """
+    probs = probabilities(reflectance, clear)
+    return upsample(probs, height, width, order=1).argmax(0).astype("uint8")
+
+
+def to_model_grid(reflectance: np.ndarray, clear: np.ndarray, bbox) -> tuple[np.ndarray, np.ndarray]:
+    """Nearest-neighbour resample of a Full HD download onto the training grid (as training read it)."""
+    width, height = model_grid(bbox)
+    h, w = clear.shape
+    if (h, w) == (height, width):
+        return reflectance, clear
+    rows = np.minimum(((np.arange(height) + 0.5) * h / height).astype(int), h - 1)
+    cols = np.minimum(((np.arange(width) + 0.5) * w / width).astype(int), w - 1)
+    return reflectance[:, rows][:, :, cols], clear[rows][:, cols]
+
+
+def predict_for_bbox(reflectance: np.ndarray, clear: np.ndarray, bbox) -> np.ndarray:
+    """What the app runs: classify on the training pixel size, draw on the download's own (Full HD) grid."""
+    small_refl, small_clear = to_model_grid(reflectance, clear, bbox)
+    if not small_clear.any():
+        small_clear = np.ones_like(small_clear)
+    h, w = clear.shape
+    return predict_full_hd(small_refl, small_clear, h, w)
