@@ -36,6 +36,27 @@ class Settings(BaseSettings):
     # Optional first-run admin seed (local development only; never commit these values).
     satquery_admin_email: str = ""
     satquery_admin_password: Optional[SecretStr] = None
+    # Copernicus processing is known to be refused until this date (YYYY-MM-DD, empty = unknown).
+    # Planet chat and the monsoon tracker do not start processing before it.
+    satellite_quota_blocked_until: str = ""
+    # Test/demo switch: planet chat and the monsoon tracker use clearly labelled sample values
+    # instead of Copernicus (no quota is spent). Never on in production.
+    satquery_sample_checks: bool = False
+    # Planet chat ("Ask the Earth") budget: places per question, per person per day, whole app per day.
+    planet_max_places: int = 10
+    planet_user_daily_places: int = 20
+    planet_global_daily_places: int = 100
+    # Monsoon tracker: months it runs in (1-12, comma separated), whether the weekly job is on,
+    # and the most flood checks the whole app may spend per ISO week.
+    monsoon_months: str = "6,7,8,9"
+    monsoon_scheduler: bool = True
+    monsoon_max_checks_per_week: int = 16
+    # Night lights (NASA Black Marble). A free NASA Earthdata download token; see docs/NIGHT_LIGHTS.md.
+    nasa_earthdata_token: Optional[SecretStr] = None
+    # NIGHTLIGHTS_SAMPLE=1 shows clearly labelled sample data instead of downloading from NASA.
+    nightlights_sample: bool = False
+    # Disk space for cached NASA tiles (gigabytes); oldest tiles are removed first.
+    nightlights_cache_gb: float = 4.0
     model_config = SettingsConfigDict(env_file=(".env", "API_KEY.env"), extra="ignore")
 
     @field_validator("ollama_url")

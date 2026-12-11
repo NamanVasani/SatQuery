@@ -18,6 +18,13 @@ ONNX_PATH = CHECKPOINT.parents[2] / "models/satellite-unet.onnx"
 ONNX_SHA256 = "644b29f046b4398ffb4fbeb08fbb775c9f5df56d9410ffbbbd19c14e4f705b4d"
 EXPORT_METADATA_SHA256 = "86b429d40facb737125bff14a8e8cb6409912bcfa54fb658cc516643a9b23439"
 CLASSES = ("other_land", "artificial_surface", "woody_vegetation", "water")
+# Plain names for people (the keys above stay as machine labels for grounding and saved reports).
+CLASS_TITLES = {
+    "other_land": "Other land (bare ground, grass, crops)",
+    "artificial_surface": "Built-up",
+    "woody_vegetation": "Trees and shrubs",
+    "water": "Water",
+}
 PALETTE = np.array([[125, 112, 90], [239, 159, 67], [57, 151, 77], [45, 119, 210]], dtype="uint8")
 
 
@@ -152,7 +159,7 @@ def onnx_model():
     except Exception as exc:
         raise HTTPException(
             503,
-            "Satellite ONNX artifact or normalization is unavailable or invalid. Verify the frozen export.",
+            "Land-cover estimates are not available on this server right now (the model files are missing or damaged). The other analyses still work.",
         ) from exc
 
 
@@ -175,6 +182,7 @@ def analyze_multispectral(data):
         {
             "id": i,
             "label": name,
+            "name": CLASS_TITLES[name],
             "fraction": round(float(counts[i] / clear.sum()), 4),
             "color": "#" + "".join(f"{v:02x}" for v in PALETTE[i]),
         }
@@ -187,7 +195,7 @@ def analyze_multispectral(data):
     digest = lambda uri: hashlib.sha256(base64.b64decode(uri.split(",", 1)[1])).hexdigest()
     return {
         "answer": "Model-estimated land cover: "
-        + ", ".join(f"{c['label']} {c['fraction']:.1%}" for c in classes)
+        + ", ".join(f"{c['name']} {c['fraction']:.1%}" for c in classes)
         + ".",
         "model": "Compact multispectral U-Net · Dynamic World",
         "model_sha256": SHA256,

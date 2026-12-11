@@ -30,6 +30,9 @@ type ProcessingProvenance = {
   sources: Array<{ id: number; datetime: string; data_path: string }>;
   raster_sha256: string;
   description: string;
+  provider?: string;
+  provider_label?: string;
+  attribution?: string;
 };
 function imageProvenance(response: Response): ProcessingProvenance {
   const header = response.headers.get("X-SatQuery-Provenance");
@@ -70,6 +73,7 @@ type LandcoverAnalysis = {
   classes: Array<{
     id: number;
     label: string;
+    name?: string | null;
     fraction: number;
     color: string;
   }>;
@@ -256,6 +260,25 @@ function useWorkspaceState() {
   const [searchNotice, setSearchNotice] = useState("");
   const imageRun = useRef(new AbortController());
   const imageJobs = useRef<Partial<Record<ImageSlot, () => Promise<void>>>>({});
+  // The quick picture comes first; the native 10 m picture (up to 4096 px) is fetched only when
+  // someone opens the zoom viewer, so a slow archive never leaves the result without an image.
+  const imageRequests = useRef<Partial<Record<ImageSlot, { endpoint: string; body: object }>>>({});
+  const hdImages = useRef<Partial<Record<ImageSlot, Promise<string | null>>>>({});
+  function loadHdImage(slot: ImageSlot): Promise<string | null> {
+    const saved = imageRequests.current[slot];
+    if (!saved) return Promise.resolve(null);
+    hdImages.current[slot] ??= apiFetch(`${API_URL}${saved.endpoint}`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...saved.body, native: true }),
+      signal: AbortSignal.timeout(300_000),
+    }).then(async (response) => {
+      if (!response.ok) throw new Error(String(response.status));
+      const url = URL.createObjectURL(await response.blob());
+      imageUrls.current.add(url);
+      return url;
+    }).catch(() => { delete hdImages.current[slot]; return null; });
+    return hdImages.current[slot]!;
+  }
   const imageUrls = useRef(new Set<string>());
   const activeRun = useRef<AbortController | null>(null);
   const [completedAt, setCompletedAt] = useState<string | null>(null);
@@ -509,6 +532,8 @@ function useWorkspaceState() {
 
   const imageData = useRef(new Map<string, Promise<string>>());
   function loadImage(slot: ImageSlot, label: string, endpoint: string, body: object) {
+    imageRequests.current[slot] = { endpoint, body };
+    delete hdImages.current[slot];
     const controller = imageRun.current;
     const runId = reportId.current;
     const job = async () => {
@@ -520,7 +545,7 @@ function useWorkspaceState() {
           method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify(body),
           // The server may wait up to 150 s for Copernicus to build a large picture.
-          signal: AbortSignal.timeout(180_000),
+          signal: AbortSignal.timeout(260_000),
         });
         if (!response.ok) throw new Error(`Image could not be loaded (${response.status})`);
         const source = imageProvenance(response);
@@ -553,7 +578,7 @@ function useWorkspaceState() {
     void job();
   }
 
-  async function request(url: string, init: RequestInit, timeout = 130_000) {
+  async function request(url: string, init: RequestInit, timeout = 240_000) {
     const controller = activeRun.current;
     try {
       return await apiFetch(url, {
@@ -790,7 +815,7 @@ function useWorkspaceState() {
       setStatus("complete");
       const imageBody = { ...searchBody, width: Number(resolution), height: Number(resolution), scene_id: selected.id };
       loadImage("image", "Natural-colour", "/api/satellite/image", imageBody);
-      // Only the original three indexes have a highlight map layer.
+      // Every optical question has a highlight map layer (NDVI, NDWI, NDBI, NDMI, MNDWI, BSI).
       if (isHighlightIndex(verified.statistics.index))
         loadImage("evidence", `${INDEX_LABELS[verified.statistics.index]} highlight`, "/api/satellite/image", { ...imageBody, render: verified.statistics.index });
     } catch (cause) {
@@ -956,7 +981,7 @@ function useWorkspaceState() {
     setTrace([]);
     clearResultImages();
     if (file && file.size > 50 * 1024 * 1024) {
-      setUploadResult("Rejected: file is larger than 50 MiB");
+      setUploadResult(`${file.name}: not analysed (see the reason below)`);
       setError("File is larger than 50 MiB");
       setStatus("error");
       return;
@@ -1030,7 +1055,8 @@ function useWorkspaceState() {
       const message = failureMessage(cause, "Land-cover analysis failed");
       setError(message);
       setStatus("error");
-      if (file) setUploadResult(`Rejected: ${message}`);
+      // The reason is shown once, in the red alert; the status line only names the file.
+      if (file) setUploadResult(`${file.name}: not analysed (see the reason below)`);
     }
   }
   // Save each completed run to Reports; re-save (same id) as late images arrive.
@@ -1100,7 +1126,7 @@ function useWorkspaceState() {
       answer = analysis.answer;
       details = [`Satellite image date: ${analysis.scene.datetime.slice(0, 10)} · cloud ${analysis.scene.cloud_cover.toFixed(1)}%`, `Data quality ${(analysis.confidence * 100).toFixed(0)}% · clear pixels ${(analysis.statistics.valid_fraction * 100).toFixed(1)}%`];
       limitations = plainLimitations(analysis.limitations);
-      credits = [COPERNICUS("Sentinel-2", year(analysis.scene.datetime))];
+      credits = [COPERNICUS("Sentinel-2", year(analysis.scene.datetime), analysis.provenance?.provider_label)];
       charts = [
         { title: `${label} coverage`, unit: "%", bars: [{ label, value: round(analysis.statistics.target_fraction * 100) }, { label: "Other", value: round((1 - analysis.statistics.target_fraction) * 100) }] },
         { title: `${label} index values`, unit: "", bars: [{ label: "Low (10%)", value: analysis.statistics.p10 }, { label: "Middle", value: analysis.statistics.median }, { label: "High (90%)", value: analysis.statistics.p90 }] },
@@ -1113,7 +1139,7 @@ function useWorkspaceState() {
       answer = changeAnalysis.answer;
       details = [`Compared ${before} with ${after} · data quality ${(changeAnalysis.confidence * 100).toFixed(0)}%`];
       limitations = plainLimitations(changeAnalysis.limitations);
-      credits = [COPERNICUS("Sentinel-2", `${before}, ${after}`), ...(infrastructureHistory ? [OSM] : [])];
+      credits = [COPERNICUS("Sentinel-2", `${before}, ${after}`, changeAnalysis.after_provenance?.provider_label), ...(infrastructureHistory ? [OSM] : [])];
       charts = [
         { title: "Changed area", unit: " km²", bars: [{ label: "Gain", value: round(changeAnalysis.estimated_gain_km2) }, { label: "Loss", value: round(changeAnalysis.estimated_loss_km2) }] },
         { title: `Average ${label.toLowerCase()} index`, unit: "", bars: [{ label: before, value: changeAnalysis.mean_before }, { label: after, value: changeAnalysis.mean_after }] },
@@ -1128,7 +1154,7 @@ function useWorkspaceState() {
           : `Radar image date: ${sarAnalysis.scene.datetime.slice(0, 10)} · clear pixels ${(stats.valid_fraction * 100).toFixed(1)}%`,
       ];
       limitations = plainLimitations(sarAnalysis.limitations);
-      credits = [COPERNICUS("Sentinel-1", year(sarAnalysis.scene.datetime))];
+      credits = [COPERNICUS("Sentinel-1", year(sarAnalysis.scene.datetime), sarAnalysis.provenance?.provider_label)];
       charts = [...(stats.target_label && stats.target_fraction != null ? [{ title: stats.target_label, unit: "%", bars: [
         { label: stats.target_label, value: round(stats.target_fraction * 100) },
         { label: "Other", value: round((1 - stats.target_fraction) * 100) },
@@ -1141,8 +1167,8 @@ function useWorkspaceState() {
     } else if (landcoverAnalysis) {
       answer = landcoverAnalysis.answer;
       limitations = plainLimitations(landcoverAnalysis.limitations);
-      credits = uploaded ? ["Image: your uploaded file."] : [COPERNICUS("Sentinel-2", year(landcoverAnalysis.scene?.datetime))];
-      charts = [{ title: "Land-cover share", unit: "%", bars: landcoverAnalysis.classes.map((item) => ({ label: item.label.replace(/_/g, " "), value: round(item.fraction * 100) })) }];
+      credits = uploaded ? ["Image: your uploaded file."] : [COPERNICUS("Sentinel-2", year(landcoverAnalysis.scene?.datetime), landcoverAnalysis.provenance?.provider_label)];
+      charts = [{ title: "Land-cover share", unit: "%", bars: landcoverAnalysis.classes.map((item) => ({ label: item.name || item.label.replace(/_/g, " "), value: round(item.fraction * 100) })) }];
       Object.assign(slotNames, { image: "Source image", evidence: "Land-cover classes" });
     } else return null;
     if (!uploaded) credits.push(NATURAL_EARTH);
@@ -1218,6 +1244,7 @@ function useWorkspaceState() {
     imageErrors,
     searchNotice,
     retryImage: (slot: ImageSlot) => { void imageJobs.current[slot]?.(); },
+    loadHdImage,
     imageUrl,
     beforeImageUrl,
     afterImageUrl,

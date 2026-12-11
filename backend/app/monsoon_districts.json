@@ -1,0 +1,181 @@
+{
+ "source": "Approximate 0.4 x 0.4 degree boxes (about 44 km) centred on each district headquarters; centre coordinates rounded from OpenStreetMap. These are NOT official district boundaries: a box can miss parts of a district and include neighbouring land or sea.",
+ "districts": [
+  {
+   "id": "dhemaji",
+   "name": "Dhemaji",
+   "state": "Assam",
+   "bbox": [
+    94.38,
+    27.28,
+    94.78,
+    27.68
+   ]
+  },
+  {
+   "id": "lakhimpur",
+   "name": "Lakhimpur",
+   "state": "Assam",
+   "bbox": [
+    93.9,
+    27.04,
+    94.3,
+    27.44
+   ]
+  },
+  {
+   "id": "morigaon",
+   "name": "Morigaon",
+   "state": "Assam",
+   "bbox": [
+    92.14,
+    26.05,
+    92.54,
+    26.45
+   ]
+  },
+  {
+   "id": "barpeta",
+   "name": "Barpeta",
+   "state": "Assam",
+   "bbox": [
+    90.8,
+    26.12,
+    91.2,
+    26.52
+   ]
+  },
+  {
+   "id": "dhubri",
+   "name": "Dhubri",
+   "state": "Assam",
+   "bbox": [
+    89.78,
+    25.82,
+    90.18,
+    26.22
+   ]
+  },
+  {
+   "id": "sitamarhi",
+   "name": "Sitamarhi",
+   "state": "Bihar",
+   "bbox": [
+    85.28,
+    26.4,
+    85.68,
+    26.8
+   ]
+  },
+  {
+   "id": "muzaffarpur",
+   "name": "Muzaffarpur",
+   "state": "Bihar",
+   "bbox": [
+    85.19,
+    25.92,
+    85.59,
+    26.32
+   ]
+  },
+  {
+   "id": "darbhanga",
+   "name": "Darbhanga",
+   "state": "Bihar",
+   "bbox": [
+    85.7,
+    25.95,
+    86.1,
+    26.35
+   ]
+  },
+  {
+   "id": "supaul",
+   "name": "Supaul",
+   "state": "Bihar",
+   "bbox": [
+    86.4,
+    25.92,
+    86.8,
+    26.32
+   ]
+  },
+  {
+   "id": "malda",
+   "name": "Malda",
+   "state": "West Bengal",
+   "bbox": [
+    87.94,
+    24.8,
+    88.34,
+    25.2
+   ]
+  },
+  {
+   "id": "gorakhpur",
+   "name": "Gorakhpur",
+   "state": "Uttar Pradesh",
+   "bbox": [
+    83.17,
+    26.56,
+    83.57,
+    26.96
+   ]
+  },
+  {
+   "id": "kendrapara",
+   "name": "Kendrapara",
+   "state": "Odisha",
+   "bbox": [
+    86.22,
+    20.3,
+    86.62,
+    20.7
+   ]
+  },
+  {
+   "id": "mumbai",
+   "name": "Mumbai",
+   "state": "Maharashtra",
+   "bbox": [
+    72.68,
+    18.88,
+    73.08,
+    19.28
+   ]
+  },
+  {
+   "id": "surat",
+   "name": "Surat",
+   "state": "Gujarat",
+   "bbox": [
+    72.63,
+    20.97,
+    73.03,
+    21.37
+   ]
+  },
+  {
+   "id": "ernakulam",
+   "name": "Ernakulam (Kochi)",
+   "state": "Kerala",
+   "bbox": [
+    76.08,
+    9.78,
+    76.48,
+    10.18
+   ]
+  },
+  {
+   "id": "alappuzha",
+   "name": "Alappuzha (Kuttanad)",
+   "state": "Kerala",
+   "bbox": [
+    76.2,
+    9.25,
+    76.6,
+    9.65
+   ]
+  }
+ ]
+}

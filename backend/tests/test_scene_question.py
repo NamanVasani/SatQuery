@@ -35,7 +35,7 @@ def test_uploaded_scene_question_preserves_source_and_limits(monkeypatch):
     response = client.post("/api/uploads/geotiff/question", data={"question":"What fraction is water?"}, files=files)
     assert response.status_code == 200
     result = response.json()
-    assert "water 100.0%" in result["answer"]
+    assert "water 100.0%" in result["answer"].lower()
     assert result["source_sha256"] and result["raster"]["filename"] == "source.tif"
     assert "not supplied" in result["caption"]
     assert client.post("/api/uploads/geotiff/question", data={"question":"Is the water safe?"}, files=files).status_code == 422

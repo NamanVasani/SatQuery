@@ -49,6 +49,9 @@ SLICK_VV_DB = -21.0
 CALM_SEA_DB = -20.0
 MIN_SEA_SHARE = 0.20
 MAX_SHIP_PIXELS = 400  # larger bright blobs are islands, platforms or coast, not boats
+# A boat is a few bright pixels in open water; along a coast, pier or dock wall most of the window around
+# the "object" is land. Bright points whose 31 x 31 neighbourhood is more than this share land are coast.
+SHIP_MAX_LAND_SHARE = 0.25
 
 TWO_DATE = ("flood_change", "forest_loss", "new_construction", "crop_activity", "surface_change")
 SEA = ("ships", "dark_slick")
@@ -209,6 +212,9 @@ def sea_masks(vv: np.ndarray, valid: np.ndarray) -> dict[str, np.ndarray | float
     sea = valid & (background < SEA_VV_DB) & np.isfinite(background)
     bright = sea & (vv > SHIP_VV_DB) & (vv - background >= SHIP_CONTRAST_DB)
     smooth = despeckle(vv, valid)
+    landish = valid & ~(smooth < SEA_VV_DB)
+    land_share = box_mean(landish.astype("float64"), valid, 31)
+    bright &= np.nan_to_num(land_share, nan=1.0) <= SHIP_MAX_LAND_SHARE
     sea_level = float(np.median(background[sea])) if sea.any() else float("nan")
     slick = sea & (smooth < SLICK_VV_DB) & (smooth <= sea_level - SLICK_CONTRAST_DB)
     return {"sea": sea, "bright": bright, "slick": slick, "sea_level": sea_level}

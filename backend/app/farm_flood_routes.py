@@ -3,6 +3,7 @@
 from fastapi import APIRouter, Depends, Request
 
 from .cdse import CDSEClient
+from .providers import ProviderClient
 from .config import Settings, get_settings
 from .farm_health import FarmHealthRequest, run_farm_health
 from .flood_check import FloodCheckRequest, run_flood_check
@@ -11,10 +12,11 @@ router = APIRouter()
 
 
 async def shared_client(request: Request, config: Settings = Depends(get_settings)) -> CDSEClient:
-    """The same Copernicus client main.py uses (one token, one scene cache)."""
+    """The same satellite client main.py uses: Copernicus plus the automatic backup providers
+    (one token, one scene cache). A plain CDSEClient here would switch the backups off."""
     state = request.app.state
     if not hasattr(state, "cdse"):
-        state.cdse = CDSEClient(config)
+        state.cdse = ProviderClient(config)
     return state.cdse
 
 

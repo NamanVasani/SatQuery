@@ -5,9 +5,11 @@ from pathlib import Path
 from collections import defaultdict, deque
 from ipaddress import ip_address
 import math
+import re
 import time
 import json
 from typing import Literal
+import httpx
 import numpy as np
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
@@ -17,11 +19,12 @@ from rasterio.errors import RasterioIOError
 from rasterio.io import MemoryFile
 from starlette.concurrency import run_in_threadpool
 from .landcover import analyze_rgb
+from . import crop_type
 from .upload_change import analyze_pair
 from .satellite_model import analyze_multispectral
 from .fusion import joint_statistics
 from .upload_fusion import FusionUploadSpec, analyze_uploaded_fusion
-from pydantic import ValidationError
+from pydantic import BaseModel, Field, model_validator, ValidationError
 from .scene_question import answer_scene, class_question, caption_question
 from .caption import caption_image
 from .vqa import answer_image, validate_question as validate_vqa_question
@@ -39,7 +42,6 @@ from . import cdse as cdse_messages
 from . import sar_change
 from . import key_store
 from .account_routes import _admin as admin_only
-from pydantic import BaseModel, Field
 from typing import Optional
 from datetime import date
 from .imagery import metres_per_pixel
@@ -47,13 +49,20 @@ from datetime import timedelta
 from .geocode import search_place
 from .scene_reasons import check_dates, no_scene_reason
 from fastapi.exceptions import RequestValidationError
-from . import accounts, demo
+from . import accounts, demo, quota_guard
 from .account_routes import MAX_REPORT_BYTES, router as account_router
+from .monsoon import router as monsoon_router
+from .planet_chat import router as planet_router
+from .city_report import router as city_report_router
+from .nightlights import router as nightlights_router
+from .flood_risk import router as flood_risk_router
 from .request_limits import UploadBodyLimit
 from .watch_routes import router as watch_router
 from . import watch
 from .assistant import QuestionInterpreter, QuestionPlan, QuestionRequest
 from .cdse import CDSEClient
+from . import providers
+from .providers import ProviderClient
 from .config import Settings, get_settings
 from .farm_flood_routes import router as farm_flood_router
 from .infrastructure import InfrastructureClient
@@ -122,7 +131,9 @@ def _demo_cors(request: Request, response):
     return response
 
 
-PUBLIC_API = frozenset({"/api/auth/login", "/api/auth/signup", "/api/auth/logout", "/api/auth/me"})
+PUBLIC_API = frozenset(
+    {"/api/auth/login", "/api/auth/signup", "/api/auth/logout", "/api/auth/me", "/api/monsoon/latest"}
+)
 CSRF_EXEMPT = frozenset({"/api/auth/login", "/api/auth/signup", "/api/auth/logout"})
 
 
@@ -205,7 +216,11 @@ async def local_security(request: Request, call_next):
             return JSONResponse({"detail": "This report is too large to save"}, status_code=413)
     if request.method != "OPTIONS" and request.url.path.startswith("/api/"):
         group = (
-            "auth"
+            # Every page load asks "who am I?": keep it out of the strict sign-in bucket so
+            # browsing quickly never looks like a password-guessing attack.
+            "session"
+            if request.url.path in ("/api/auth/me", "/api/auth/logout")
+            else "auth"
             if request.url.path.startswith("/api/auth/")
             else "reports"
             if request.url.path.startswith(("/api/reports", "/api/admin/"))
@@ -221,6 +236,7 @@ async def local_security(request: Request, call_next):
         )
         limit = {
             "auth": 30,
+            "session": 600,
             "reports": 600,
             "upload": 60,
             "image": 300,
@@ -355,13 +371,18 @@ async def unexpected_error(request: Request, exc: Exception):
 app.include_router(account_router)
 app.include_router(watch_router)
 app.include_router(farm_flood_router)
+app.include_router(planet_router)
+app.include_router(monsoon_router)
+app.include_router(nightlights_router)
+app.include_router(city_report_router)
+app.include_router(flood_risk_router)
 accounts.seed_admin_from_env()
 
 
 async def service(config: Settings = Depends(get_settings)) -> CDSEClient:
-    """Return the shared Copernicus client."""
+    """Return the shared satellite client (Copernicus with automatic backup providers)."""
     if not hasattr(app.state, "cdse"):
-        app.state.cdse = CDSEClient(config)
+        app.state.cdse = ProviderClient(config)
     return app.state.cdse
 
 
@@ -375,9 +396,53 @@ async def plan_question(
     request: QuestionRequest, interpreter: QuestionInterpreter = Depends(interpreter_service)
 ):
     """Turn a question into an analysis plan."""
-    if request.context_index:
-        return await interpreter.plan(request.question, context_index=request.context_index)
-    return await interpreter.plan(request.question)
+    try:
+        if request.context_index:
+            return await interpreter.plan(request.question, context_index=request.context_index)
+        return await interpreter.plan(request.question)
+    except HTTPException as exc:
+        hint = page_hint(request.question) if exc.status_code == 422 and isinstance(exc.detail, str) else ""
+        if hint:
+            raise HTTPException(422, f"{exc.detail} {hint}") from exc
+        raise
+
+
+# Questions AI Query cannot plan, but another page answers: point people there (deep QA P14).
+PAGE_HINTS = (
+    (
+        re.compile(r"\b(ships?|boats?|vessels?|tankers?|oil[ -]?(spill|slick))\b", re.I),
+        "Tip: open SAR Radar and pick the ships or oil-slick question for a sea area.",
+    ),
+    (
+        re.compile(
+            r"\bflood(ed|ing|s)?\b.*\b(now|today|this week|latest|currently)\b|\bis .* flooded\b", re.I
+        ),
+        "Tip: open Flood check to compare the latest radar picture with the dry season.",
+    ),
+    (
+        re.compile(r"\b(night ?lights?|electricity|blackouts?|power cut)\b", re.I),
+        "Tip: open Night lights for brightness at night over the years.",
+    ),
+    (
+        re.compile(r"\b(crop type|which crop|what crop|wheat|mustard|sugarcane)\b", re.I),
+        "Tip: open Crop type and click a field in India.",
+    ),
+    (
+        re.compile(r"\b(flood risk|likely to flood|chance of flood)\b", re.I),
+        "Tip: open Flood risk (sample regions in India).",
+    ),
+)
+
+
+def page_hint(question: str) -> str:
+    """A pointer to the page that answers this kind of question, or an 'ask in English' tip."""
+    for pattern, hint in PAGE_HINTS:
+        if pattern.search(question):
+            return hint
+    letters = [c for c in question if c.isalpha()]
+    if letters and sum(1 for c in letters if c.isascii()) < len(letters) / 2:
+        return "Tip: AI Query understands English questions, e.g. 'How green is Delhi?'."
+    return ""
 
 
 async def infrastructure_service() -> InfrastructureClient:
@@ -444,14 +509,77 @@ async def satellite_status(client: CDSEClient = Depends(service)):
         _satellite_status.update(value=value, expires=now + (300 if value["ok"] else 60))
     value = _satellite_status["value"]
     record = await run_in_threadpool(key_store.read_status)
-    if value.get("ok") and key_store.quota_blocked(record):
-        # Sign-in works but Copernicus refused the last processing call for quota.
+    known_block = quota_guard.blocked_until()
+    if value.get("ok") and (key_store.quota_blocked(record) or known_block):
+        # Sign-in works but Copernicus refused the last processing call for quota, or the operator
+        # configured SATELLITE_QUOTA_BLOCKED_UNTIL (sign-in still works while processing is refused).
+        reset = (
+            known_block.strftime("%d %B %Y").lstrip("0") if known_block else cdse_messages.quota_reset_date()
+        )
         value = {
             "ok": False,
             "state": "quota",
-            "message": cdse_messages.QUOTA_USED.format(reset=cdse_messages.quota_reset_date()),
+            "message": cdse_messages.QUOTA_USED.format(reset=reset),
+            "quota_blocked_until": known_block.isoformat() if known_block else None,
         }
+    value = await run_in_threadpool(_with_backup, value)
     return await run_in_threadpool(_key_details, value)
+
+
+def _with_backup(value: dict) -> dict:
+    """When Copernicus cannot process, analyses still run through the backup providers: say so."""
+    settings = providers.read_settings()
+    backups = [p for p in settings["order"] if p != providers.COPERNICUS]
+    value = {**value, "provider_order": settings["order"], "provider_forced": settings["force"]}
+    if (
+        value.get("ok")
+        or settings["force"] == providers.COPERNICUS
+        or not backups
+        or value.get("state") == "demo"
+    ):
+        return value
+    label = providers.PROVIDER_LABELS[settings["force"] or backups[0]]
+    reason = value.get("message", "")
+    if value.get("state") == "quota":
+        until = value.get("quota_blocked_until")
+        renews = (
+            date.fromisoformat(until).strftime("%d %B %Y").lstrip("0")
+            if until
+            else cdse_messages.quota_reset_date()
+        )
+        reason = f"The free Copernicus processing allowance is used up; it renews on {renews}."
+    # ok stays False (Copernicus itself is not working); backup_active tells the page analyses still run.
+    return {
+        **value,
+        "backup_active": True,
+        "backup_provider": label,
+        "message": f"{reason} Analyses still work: SatQuery automatically uses the free backup "
+        f"provider {label} for the same Copernicus Sentinel-1/Sentinel-2 data.",
+    }
+
+
+class ProviderSettings(BaseModel):
+    """Admin: order in which imagery providers are tried, and an optional forced provider."""
+
+    order: list[str]
+    force: Optional[str] = None
+
+
+@app.get("/api/admin/imagery-providers")
+async def admin_providers(request: Request):
+    """Admin: current provider order / forced provider, with names."""
+    admin_only(request)
+    settings = await run_in_threadpool(providers.read_settings)
+    return {**settings, "labels": providers.PROVIDER_LABELS}
+
+
+@app.put("/api/admin/imagery-providers")
+async def admin_providers_update(update: ProviderSettings, request: Request):
+    """Admin: choose the provider order or force one provider."""
+    admin_only(request)
+    await run_in_threadpool(providers.save_settings, update.order, update.force)
+    _satellite_status.clear()
+    return await admin_providers(request)
 
 
 class KeyUpdate(BaseModel):
@@ -527,9 +655,13 @@ async def admin_key_expiry(update: KeyExpiry, request: Request, client: CDSEClie
 
 
 def _cdse_client() -> CDSEClient:
-    """The shared Copernicus client (also used by the background place watcher)."""
+    """The shared satellite client (also used by the background place watcher).
+
+    Same object as ``service()``: Copernicus with the automatic backup providers. Building a
+    plain CDSEClient here would silently switch off the backups for the whole app whenever the
+    watcher or a place check happened to create the client first."""
     if not hasattr(app.state, "cdse"):
-        app.state.cdse = CDSEClient(settings)
+        app.state.cdse = ProviderClient(settings)
     return app.state.cdse
 
 
@@ -538,7 +670,8 @@ app.state.watch_client = _cdse_client
 
 async def _satellite_ok() -> bool:
     """Reuse the cached key check: the watcher skips its run while the key is broken."""
-    return bool((await satellite_status(_cdse_client())).get("ok"))
+    status = await satellite_status(_cdse_client())
+    return bool(status.get("ok") or status.get("backup_active"))
 
 
 async def _start_watcher() -> None:
@@ -609,7 +742,7 @@ async def image(request: ImageRequest, client: CDSEClient = Depends(service)):
         )
     if scene is None:
         await no_scene(client, request)
-    data, provenance = await client.image(request, scene)
+    data, provenance = await client.image(request, scene, **({"native": True} if request.native else {}))
     return Response(
         data,
         media_type="image/png",
@@ -1095,7 +1228,7 @@ async def sar_image(request: ImageRequest, client: CDSEClient = Depends(service)
         )
     if scene is None:
         await no_scene(client, request, "sentinel-1")
-    data, provenance = await client.sar_image(request, scene)
+    data, provenance = await client.sar_image(request, scene, **({"native": True} if request.native else {}))
     return Response(
         data,
         media_type="image/png",
@@ -1357,3 +1490,54 @@ async def analyze_landcover(request: ImageRequest, client: CDSEClient = Depends(
         }
     )
     return LandcoverAnalysisResponse(**result, scene=scene, provenance=provenance)
+
+
+# ---------------------------------------------------------------- crop type (own model)
+
+crop_jobs = asyncio.Semaphore(2)
+crop_type.CACHE_DIR = Path(__file__).resolve().parents[1] / "data" / "crop_type_cache"
+
+
+class CropTypeRequest(BaseModel):
+    lat: float
+    lon: float
+    season_year: int = Field(ge=2019, le=2100)
+
+    @model_validator(mode="after")
+    def inside_india(self):
+        """The crop model is trained on Indian fields only: say so plainly (deep QA P20)."""
+        if not (6.5 <= self.lat <= 37.5 and 68.0 <= self.lon <= 97.5):
+            raise ValueError("Crop type works only for fields in India. Click a field on the map of India.")
+        return self
+
+
+@app.get("/api/crop-type/model")
+async def crop_type_model():
+    """Model card: classes, measured accuracy, typical NDVI curves and caveats."""
+    try:
+        _, card = crop_type.load_model()
+    except crop_type.ModelMissing as exc:
+        raise HTTPException(503, str(exc)) from exc
+    public = {k: v for k, v in card.items() if k not in {"feature_names", "lightgbm_params"}}
+    return {**public, "latest_season": crop_type.latest_complete_season(), "caveats": crop_type.CAVEATS}
+
+
+@app.post("/api/crop-type/classify")
+async def crop_type_classify(request: CropTypeRequest):
+    """Predict the rabi-season crop at a point from Earth Search Sentinel-2 (no Copernicus quota)."""
+
+    def run():
+        with httpx.Client() as client:
+            return crop_type.classify_point(client, request.lon, request.lat, request.season_year)
+
+    try:
+        async with crop_jobs:
+            return await run_in_threadpool(run)
+    except crop_type.ModelMissing as exc:
+        raise HTTPException(503, str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    except (httpx.HTTPError, RasterioIOError) as exc:
+        raise HTTPException(
+            502, "Could not reach the free Sentinel-2 archive (Earth Search). Try again."
+        ) from exc

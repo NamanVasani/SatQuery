@@ -16,6 +16,13 @@ MODEL_SHA256 = "3c82806dfe6a582ba26642427ef5533595981ec2bb6d4d3a3c4a3f06ac4753c4
 MODEL_SOURCE = "https://github.com/PUTvision/qgis-plugin-deepness/tree/71d01437097dd6eba6f610a02077ed99261ae574/examples/deeplabv3_segmentation_landcover"
 MODEL_URL = "https://raw.githubusercontent.com/PUTvision/qgis-plugin-deepness/71d01437097dd6eba6f610a02077ed99261ae574/examples/deeplabv3_segmentation_landcover/deeplabv3_landcover_4c.onnx"
 CLASS_NAMES = ("background", "building", "woodland", "water", "road")
+CLASS_TITLES = {
+    "background": "Other / background",
+    "building": "Buildings",
+    "woodland": "Woodland",
+    "water": "Water",
+    "road": "Roads",
+}
 PALETTE = np.array(
     [[92, 104, 112], [239, 159, 67], [87, 171, 97], [75, 152, 224], [208, 201, 173]], dtype="uint8"
 )
@@ -33,11 +40,12 @@ def model_session():
     if not MODEL_PATH.is_file():
         raise HTTPException(
             503,
-            "The local land-cover model is missing. Run backend/.venv/bin/python scripts/setup_landcover.py.",
+            "Land-cover estimates are not available on this server right now (the model files are missing or damaged). The other analyses still work.",
         )
     if hashlib.sha256(MODEL_PATH.read_bytes()).hexdigest() != MODEL_SHA256:
         raise HTTPException(
-            503, "The land-cover model failed its integrity check. Run scripts/setup_landcover.py again."
+            503,
+            "Land-cover estimates are not available on this server right now (the model files are missing or damaged). The other analyses still work.",
         )
     try:
         import onnxruntime as ort
@@ -48,7 +56,8 @@ def model_session():
         return ort.InferenceSession(str(MODEL_PATH), sess_options=options, providers=["CPUExecutionProvider"])
     except Exception as exc:
         raise HTTPException(
-            503, "The local land-cover runtime is unavailable. Install backend/requirements.txt."
+            503,
+            "Land-cover estimates are not available on this server right now (the model files are missing or damaged). The other analyses still work.",
         ) from exc
 
 
@@ -128,6 +137,7 @@ def analyze_rgb(data: bytes) -> dict:
         {
             "id": i,
             "label": name,
+            "name": CLASS_TITLES[name],
             "fraction": round(float(counts[i] / valid.sum()), 4),
             "color": "#" + "".join(f"{value:02x}" for value in PALETTE[i]),
         }
@@ -137,7 +147,7 @@ def analyze_rgb(data: bytes) -> dict:
     mask = PALETTE[labels].transpose(2, 0, 1)
     answer = (
         "Model-estimated land cover among valid pixels: "
-        + ", ".join(f"{item['label']} {item['fraction'] * 100:.1f}%" for item in classes)
+        + ", ".join(f"{item['name']} {item['fraction'] * 100:.1f}%" for item in classes)
         + "."
     )
     preview_png = png_data_uri(np.concatenate((rgb, alpha)))

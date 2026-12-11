@@ -1,4 +1,4 @@
-import { Bot, FileDown, Layers3, MapPinned, Radio, Satellite, ScanSearch, Sprout, Upload, Waves } from "lucide-react";
+import { ShieldAlert, Bot, Building2, CloudRain, Earth, FileDown, Layers3, MapPinned, Moon, Radio, Satellite, ScanSearch, Sprout, Upload, Waves, Wheat } from "lucide-react";
 
 export const MODULES = [
   {
@@ -6,6 +6,18 @@ export const MODULES = [
     title: "AI Query",
     description: "Ask a question in your own words and get the answer.",
     icon: Bot,
+  },
+  {
+    href: "/planet",
+    title: "Ask the Earth",
+    description: "One question about many places, e.g. which big city lost the most greenery.",
+    icon: Earth,
+  },
+  {
+    href: "/monsoon",
+    title: "Monsoon floods",
+    description: "Weekly radar flood check of flood-prone Indian districts (June to September).",
+    icon: CloudRain,
   },
   {
     href: "/analysis",
@@ -44,10 +56,34 @@ export const MODULES = [
     icon: ScanSearch,
   },
   {
+    href: "/night-lights",
+    title: "Night lights",
+    description: "See how bright an area is at night over the years, and spot blackouts (NASA Black Marble).",
+    icon: Moon,
+  },
+  {
+    href: "/city-report",
+    title: "City report",
+    description: "Compare a city across two years: greenery, built-up, water, heat, night lights and a score.",
+    icon: Building2,
+  },
+  {
+    href: "/crop-type",
+    title: "Crop type",
+    description: "Our own model says which crop is growing in an Indian field, with confidence and its greenness curve.",
+    icon: Wheat,
+  },
+  {
+    href: "/flood-risk",
+    title: "Flood risk",
+    description: "See how likely an area is to flood in a heavy monsoon, from past flood maps (India sample regions).",
+    icon: ShieldAlert,
+  },
+  {
     href: "/uploads",
     title: "GeoTIFF Uploads",
     description:
-      "Analyze your own satellite or aerial image file. It stays on this computer.",
+      "Analyze your own satellite or aerial image file. It is not shared with anyone.",
     icon: Upload,
   },
   {

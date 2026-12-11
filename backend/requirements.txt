@@ -8,9 +8,13 @@ rasterio==1.4.3
 python-multipart==0.0.31
 numpy==2.0.2
 fpdf2==2.8.3
+# Reads NASA Black Marble night-light files (HDF5).
+h5py==3.16.0
 pillow==13.0.0
 onnxruntime==1.19.2
 torch==2.8.0
+# Crop-type classifier (backend/models/crop_type, trained by eval/crop_type).
+lightgbm==4.7.0
 
 starlette==1.8.0
 anyio==4.15.1

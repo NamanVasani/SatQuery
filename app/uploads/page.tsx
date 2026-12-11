@@ -12,7 +12,7 @@ export default function UploadsPage() {
       <header className="page-heading">
         <p>YOUR OWN IMAGES</p>
         <h1>GeoTIFF Uploads</h1>
-        <span>Analyze your own satellite or aerial image. The file stays on this computer.</span>
+        <span>Analyze your own satellite or aerial image. It goes only to this SatQuery server and is not shared.</span>
       </header>
       <div className="analysis-workspace">
         <section className="module-card analysis-controls">
@@ -48,7 +48,7 @@ export default function UploadsPage() {
             </p>
           )}
           <p className="module-note">
-            The file stays on this computer. Empty (no-data) parts of the image are ignored. Results
+            The file goes only to this SatQuery server and is not shared. Empty (no-data) parts of the image are ignored. Results
             are saved to Reports.
           </p>
           <p className="model-notice">

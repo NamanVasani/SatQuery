@@ -2,6 +2,7 @@
 import Image from 'next/image';
 import { useRef, useState } from 'react';
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import { BarChart2, PieChart as PieIcon, Activity } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -24,12 +25,19 @@ import type { AnalysisMode } from '@/lib/modules';
 import { plainLimitations } from '@/lib/plain-text';
 import { isHighlightIndex } from '@/lib/questions';
 
+// Leaflet needs the browser, so the deep-zoom viewer loads only on the client.
+const ZoomMap = dynamic(() => import('@/components/zoom-map'), { ssr: false, loading: () => <output className="image-failure">Loading zoom viewer…</output> });
+type BBox4 = [number, number, number, number];
+
 const INDEX_NAMES = { ndvi: 'Vegetation', ndwi: 'Surface water', ndbi: 'Built-up', mndwi: 'Open water', ndmi: 'Leaf moisture', bsi: 'Bare soil' } as const;
 // Colour key for the highlight pictures (matches the Copernicus evalscripts in backend/app/cdse.py).
-const HIGHLIGHT_KEY: Record<'ndvi' | 'ndwi' | 'ndbi', { from: string; to: string; label: string }> = {
+const HIGHLIGHT_KEY: Record<'ndvi' | 'ndwi' | 'ndbi' | 'ndmi' | 'mndwi' | 'bsi', { from: string; to: string; label: string }> = {
   ndvi: { from: '#59bf1f', to: '#00ff00', label: 'Vegetation (NDVI above 0.3): light to bright green = more plants' },
   ndwi: { from: '#0d73d9', to: '#00ccff', label: 'Water (NDWI above 0.2): darker to brighter blue = clearer water' },
   ndbi: { from: '#eb8519', to: '#ff4200', label: 'Built-up signal (NDBI above 0.1): orange to red-orange = stronger. Bare sand can also show here' },
+  ndmi: { from: '#f2c200', to: '#b35900', label: 'Dry plants (vegetation with NDMI below 0): yellow to brown = drier' },
+  mndwi: { from: '#1a8cff', to: '#00e5ff', label: 'Open water (MNDWI above 0): blue to cyan = clearer water' },
+  bsi: { from: '#d9a066', to: '#a0421c', label: 'Bare soil (BSI above 0.1, NDVI below 0.2): tan to red-brown = barer' },
 };
 
 export function HighlightLegend({ index }: { index: string }) {
@@ -45,8 +53,8 @@ export function HighlightLegend({ index }: { index: string }) {
 
 const INDEX_COLORS: Record<keyof typeof INDEX_NAMES, string> = { ndvi: '#10b981', ndwi: '#0ea5e9', ndbi: '#f97316', mndwi: '#0284c7', ndmi: '#65a30d', bsi: '#b45309' };
 
-export function EvidenceImage({ src, alt, slot }: { src?: string; alt: string; slot?: 'image' | 'before' | 'after' | 'evidence' | 'beforeEvidence' | 'afterEvidence' }) {
-  const { imageErrors, retryImage } = useSatQuery();
+export function EvidenceImage({ src, alt, slot, bbox, overlay }: { src?: string; alt: string; slot?: 'image' | 'before' | 'after' | 'evidence' | 'beforeEvidence' | 'afterEvidence'; bbox?: BBox4; overlay?: { src?: string; label: string } }) {
+  const { imageErrors, retryImage, loadHdImage } = useSatQuery();
   const [failed, setFailed] = useState(false);
   const [retry, setRetry] = useState(0);
   const [open, setOpen] = useState(false);
@@ -72,33 +80,45 @@ export function EvidenceImage({ src, alt, slot }: { src?: string; alt: string; s
       </button>
       <DialogContent className="image-lightbox">
         <DialogTitle>{alt}</DialogTitle>
+        {bbox ? (
+          <>
+            <DialogDescription>The picture sits on the map at its real place. Scroll or use + / − to zoom in until you see single 10 m satellite pixels; drag to move.</DialogDescription>
+            <div className="lightbox-controls"><a href={src} download={`satquery-${slot ?? 'evidence'}.png`}>Download picture</a></div>
+            <ZoomMap bbox={bbox} src={src} alt={alt} overlay={overlay?.src ? { src: overlay.src, label: overlay.label } : undefined}
+              loadHd={slot ? () => loadHdImage(slot) : undefined}
+              loadOverlayHd={slot === 'image' ? () => loadHdImage('evidence') : slot === 'before' ? () => loadHdImage('beforeEvidence') : slot === 'after' ? () => loadHdImage('afterEvidence') : undefined} />
+          </>
+        ) : (
+          <>
         <DialogDescription>Drag to move the picture. Zoom in (buttons or mouse wheel) to look closer.</DialogDescription>
-        <div className="lightbox-controls">
-          <button type="button" onClick={() => setZoom(value => Math.max(1, value - 0.5))} disabled={zoom <= 1}>Zoom out</button>
-          <span aria-live="polite">{Math.round(zoom * 100)}%</span>
-          <button type="button" onClick={() => setZoom(value => Math.min(8, value + 0.5))} disabled={zoom >= 8}>Zoom in</button>
-          <button type="button" onClick={reset}>Reset</button>
-          <a href={src} download={`satquery-${slot ?? 'evidence'}.png`}>Download picture</a>
-        </div>
-        <button type="button" className="lightbox-viewport" aria-label="Image viewport; use arrow keys or drag to pan"
-          onKeyDown={event => {
-            const directions: Record<string, [number, number]> = { ArrowLeft: [30, 0], ArrowRight: [-30, 0], ArrowUp: [0, 30], ArrowDown: [0, -30] };
-            const delta = directions[event.key];
-            if (delta) { event.preventDefault(); setPan(value => ({ x: value.x + delta[0], y: value.y + delta[1] })); }
-          }}
-          onPointerDown={event => { event.currentTarget.setPointerCapture(event.pointerId); drag.current = { x: event.clientX, y: event.clientY }; }}
-          onPointerMove={event => {
-            if (!drag.current) return;
-            const dx = event.clientX - drag.current.x, dy = event.clientY - drag.current.y;
-            setPan(value => ({ x: value.x + dx, y: value.y + dy }));
-            drag.current = { x: event.clientX, y: event.clientY };
-          }}
-          onWheel={event => { setZoom(value => Math.min(8, Math.max(1, value + (event.deltaY < 0 ? 0.5 : -0.5)))); }}
-          onPointerUp={() => { drag.current = null; }} onPointerCancel={() => { drag.current = null; }}>
-          <Image src={src} alt={alt} width={1024} height={1024} unoptimized draggable={false}
-            className={zoom >= 2 ? 'crisp' : undefined}
-            style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})` }} />
-        </button>
+          <div className="lightbox-controls">
+            <button type="button" onClick={() => setZoom(value => Math.max(1, value - 0.5))} disabled={zoom <= 1}>Zoom out</button>
+            <span aria-live="polite">{Math.round(zoom * 100)}%</span>
+            <button type="button" onClick={() => setZoom(value => Math.min(8, value + 0.5))} disabled={zoom >= 8}>Zoom in</button>
+            <button type="button" onClick={reset}>Reset</button>
+            <a href={src} download={`satquery-${slot ?? 'evidence'}.png`}>Download picture</a>
+          </div>
+          <button type="button" className="lightbox-viewport" aria-label="Image viewport; use arrow keys or drag to pan"
+            onKeyDown={event => {
+              const directions: Record<string, [number, number]> = { ArrowLeft: [30, 0], ArrowRight: [-30, 0], ArrowUp: [0, 30], ArrowDown: [0, -30] };
+              const delta = directions[event.key];
+              if (delta) { event.preventDefault(); setPan(value => ({ x: value.x + delta[0], y: value.y + delta[1] })); }
+            }}
+            onPointerDown={event => { event.currentTarget.setPointerCapture(event.pointerId); drag.current = { x: event.clientX, y: event.clientY }; }}
+            onPointerMove={event => {
+              if (!drag.current) return;
+              const dx = event.clientX - drag.current.x, dy = event.clientY - drag.current.y;
+              setPan(value => ({ x: value.x + dx, y: value.y + dy }));
+              drag.current = { x: event.clientX, y: event.clientY };
+            }}
+            onWheel={event => { setZoom(value => Math.min(8, Math.max(1, value + (event.deltaY < 0 ? 0.5 : -0.5)))); }}
+            onPointerUp={() => { drag.current = null; }} onPointerCancel={() => { drag.current = null; }}>
+            <Image src={src} alt={alt} width={1024} height={1024} unoptimized draggable={false}
+              className={zoom >= 2 ? 'crisp' : undefined}
+              style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})` }} />
+          </button>
+          </>
+        )}
       </DialogContent>
     </Dialog>
   );
@@ -109,7 +129,7 @@ function LandcoverCharts({
   bbox,
   validFraction,
 }: {
-  classes: Array<{ id: number; label: string; fraction: number; color: string }>;
+  classes: Array<{ id: number; label: string; name?: string | null; fraction: number; color: string }>;
   bbox?: number[] | null;
   validFraction: number;
 }) {
@@ -121,13 +141,13 @@ function LandcoverCharts({
   })() : null;
 
   const pieData = classes.map((c) => ({
-    name: c.label,
+    name: c.name || c.label.replace(/_/g, ' '),
     value: Number((c.fraction * 100).toFixed(1)),
     fill: c.color,
   }));
 
   const barData = classes.map((c) => ({
-    name: c.label,
+    name: c.name || c.label.replace(/_/g, ' '),
     hectares: Number((c.fraction * (totalAreaKm2 ?? 0) * 100).toFixed(1)),
     km2: Number((c.fraction * (totalAreaKm2 ?? 0)).toFixed(2)),
     percentage: Number((c.fraction * 100).toFixed(1)),
@@ -530,6 +550,7 @@ export default function EvidencePanel({
         )}
       </div>
     );
+  const areaBox = !uploaded && Array.isArray(resultQuery.bbox) && resultQuery.bbox.length === 4 ? (resultQuery.bbox as BBox4) : undefined;
   return (
     <div className="evidence-view">
       {Array.isArray(resultQuery.bbox) && resultQuery.bbox.length === 4 && (
@@ -559,6 +580,12 @@ export default function EvidencePanel({
       </div>
       {sarAnalysis && sarAnalysis.statistics.valid_fraction < .5 && <p className="model-notice" role="note">Only {(sarAnalysis.statistics.valid_fraction*100).toFixed(1)}% of this area has valid radar pixels. Dark areas in the image have no radar data; the answer only covers the rest. Try other dates for better coverage.</p>}
       {Object.entries(imageSources).map(([slot, source]) => <p className="module-note" key={`caption-${slot}`}>{slot} image taken: {[...new Set(source.sources.map(tile => tile.datetime.slice(0,10)))].join(", ")}</p>)}
+      {sarAnalysis?.before_scene && <p className="module-note">Compared with the earlier radar picture of {sarAnalysis.before_scene.datetime.slice(0, 10)}.</p>}
+      {(() => {
+        const used = analysis?.provenance ?? sarAnalysis?.provenance ?? changeAnalysis?.after_provenance ?? landcoverAnalysis?.provenance ?? Object.values(imageSources)[0];
+        const label = used?.provider_label ?? 'Copernicus Data Space (Sentinel Hub)';
+        return uploaded ? null : <p className="module-note provider-note">Imagery via {label} (Copernicus Sentinel data){used?.provider && used.provider !== 'copernicus' ? ' · backup provider, used because Copernicus processing is unavailable' : ''}.</p>;
+      })()}
       <fieldset className="result-view-controls">
         <legend className="sr-only">Result view</legend>
         {([['images', 'Images'], ['graphs', 'Graphs'], ['both', 'Images and graphs']] as const).map(([value, label]) => (
@@ -594,26 +621,22 @@ export default function EvidencePanel({
         <div className="comparison-images">
           <div className="result-image">
             <EvidenceImage
-                key={beforeImageUrl} src={beforeImageUrl} slot="before"
+                key={beforeImageUrl} src={beforeImageUrl} slot="before" bbox={areaBox} overlay={{ src: beforeEvidenceImageUrl, label: "highlight" }}
                 alt={`Sentinel-2 before scene from ${new Date(changeAnalysis.before_scene.datetime).getUTCFullYear()}`}
               />
             <div className="image-caption">
               BEFORE ·{' '}
-              {new Date(
-                changeAnalysis.before_scene.datetime,
-              ).toLocaleDateString()}
+              {changeAnalysis.before_scene.datetime.slice(0, 10)}
             </div>
           </div>
           <div className="result-image">
             <EvidenceImage
-                key={afterImageUrl} src={afterImageUrl} slot="after"
+                key={afterImageUrl} src={afterImageUrl} slot="after" bbox={areaBox} overlay={{ src: afterEvidenceImageUrl, label: "highlight" }}
                 alt={`Sentinel-2 after scene from ${new Date(changeAnalysis.after_scene.datetime).getUTCFullYear()}`}
               />
             <div className="image-caption">
               AFTER ·{' '}
-              {new Date(
-                changeAnalysis.after_scene.datetime,
-              ).toLocaleDateString()}
+              {changeAnalysis.after_scene.datetime.slice(0, 10)}
             </div>
           </div>
           {(['before', 'after'] as const).map((period) => {
@@ -622,7 +645,7 @@ export default function EvidencePanel({
             return (
               <div className="result-image" key={`${period}-evidence`}>
                 <EvidenceImage
-                  key={src} src={src} slot={`${period}Evidence`}
+                  key={src} src={src} slot={`${period}Evidence`} bbox={areaBox}
                   alt={`${signal} highlight, ${period}`}
                 />
                 <div className="image-caption">{period.toUpperCase()} · {signal.toUpperCase()} HIGHLIGHT</div>
@@ -633,17 +656,18 @@ export default function EvidencePanel({
         </div>
         </>
       ) : sarAnalysis ? (
-        <div className={sarAnalysis.map_png ? "comparison-images" : undefined}>
+        <div className={sarAnalysis.map_png ? "comparison-images" : "single-image"}>
           <div className="result-image">
             <EvidenceImage
-              key={imageUrl} src={imageUrl} slot="image"
+              key={imageUrl} src={imageUrl} slot="image" bbox={areaBox}
+              overlay={sarAnalysis.map_png ? { src: evidenceImageUrl, label: "radar findings" } : undefined}
               alt="Sentinel-1 radar image"
             />
             <div className="image-caption">RADAR IMAGE{sarAnalysis.scene ? ` · ${sarAnalysis.scene.datetime.slice(0, 10)}` : ''}</div>
           </div>
           {sarAnalysis.map_png && (
             <div className="result-image">
-              <EvidenceImage key={evidenceImageUrl} src={evidenceImageUrl} slot="evidence" alt="Radar findings map" />
+              <EvidenceImage key={evidenceImageUrl} src={evidenceImageUrl} slot="evidence" bbox={areaBox} alt="Radar findings map" />
               <div className="image-caption">
                 {sarAnalysis.before_scene ? `CHANGE ${sarAnalysis.before_scene.datetime.slice(0, 10)} → ${sarAnalysis.scene.datetime.slice(0, 10)}` : 'RADAR FINDINGS'}
               </div>
@@ -660,7 +684,8 @@ export default function EvidencePanel({
         <div className="comparison-images">
           <div className="result-image">
             <EvidenceImage
-                key={imageUrl} src={imageUrl} slot="image"
+                key={imageUrl} src={imageUrl} slot="image" bbox={areaBox}
+                overlay={isHighlightIndex(analysis.statistics.index) ? { src: evidenceImageUrl, label: `${INDEX_NAMES[analysis.statistics.index].toLowerCase()} highlight` } : undefined}
                 alt="Natural-colour satellite image"
               />
             <div className="image-caption">NATURAL COLOUR</div>
@@ -668,7 +693,7 @@ export default function EvidencePanel({
           {isHighlightIndex(analysis.statistics.index) && (
             <div className="result-image">
               <EvidenceImage
-                key={evidenceImageUrl} src={evidenceImageUrl} slot="evidence"
+                key={evidenceImageUrl} src={evidenceImageUrl} slot="evidence" bbox={areaBox}
                 alt={`${INDEX_NAMES[analysis.statistics.index]} highlight`}
               />
               <div className="image-caption">
@@ -679,7 +704,7 @@ export default function EvidencePanel({
           )}
         </div>
       ) : (
-        <div className="result-image">
+        <div className="result-image single-image">
           <div className="image-caption">NO IMAGE</div>
         </div>
       ))}
@@ -694,7 +719,7 @@ export default function EvidencePanel({
             <ul className="landcover-legend">
               {landcoverAnalysis.classes.map((item) => (
                 <li key={item.id}>
-                  <i style={{ backgroundColor: item.color }} /> {item.label}:{' '}
+                  <i style={{ backgroundColor: item.color }} /> {item.name || item.label.replace(/_/g, ' ')}:{' '}
                   {(item.fraction * 100).toFixed(1)}%
                 </li>
               ))}

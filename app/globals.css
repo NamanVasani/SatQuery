@@ -3078,3 +3078,115 @@ html, body { font-size: 16px; line-height: 1.5; }
 .image-failure { color: #e8eef7; text-align: center; font-size: 16px; line-height: 1.5; gap: 12px; }
 .image-failure button { color: #9cc2ff; text-decoration: underline; min-height: 44px; }
 .run-timer { margin-left: 8px; font-weight: 500; opacity: .9; }
+
+/* Deep-zoom result viewer (components/zoom-map.tsx) */
+.zoom-map { display: grid; gap: 8px; }
+.zoom-map-controls { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; font-size: 13px; }
+.zoom-map-controls label { display: inline-flex; gap: 6px; align-items: center; }
+.zoom-map-canvas { height: 70vh; width: 100%; background: #090d16; }
+/* Keep satellite pixels as sharp squares when zoomed past native resolution (no blur). */
+.zoom-map-image { image-rendering: pixelated; }
+.provider-order { display: grid; gap: 6px; padding-left: 20px; margin: 8px 0; }
+.provider-order li span { display: inline-block; min-width: 300px; }
+.provider-order button { margin-left: 8px; }
+/* Crop type page */
+.crop-page { overflow-y: auto; height: 100%; font-size: 16px; }
+.crop-layout { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 20px; }
+@media (max-width: 900px) { .crop-layout { grid-template-columns: 1fr; } }
+.crop-page .module-card { padding: 20px; border: 1px solid var(--border); border-radius: 12px; background: var(--card); margin-bottom: 20px; }
+.crop-map { height: 380px; width: 100%; border-radius: 10px; }
+.crop-form { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 14px; align-items: end; }
+.crop-form .run-button { grid-column: 1 / -1; min-height: 48px; font-size: 16px; }
+.crop-form input, .crop-form select { font-size: 16px; min-height: 44px; width: 100%; }
+.crop-examples { margin-top: 14px; }
+.crop-examples div { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.crop-examples button { font-size: 16px; min-height: 44px; padding: 6px 14px; border: 1px solid var(--border); border-radius: 8px; background: #fff; cursor: pointer; }
+.crop-error, .crop-warning { color: #b42318; font-weight: 600; }
+.crop-result h2 { font-size: 28px; margin: 4px 0 12px; }
+.crop-confidence { font-size: 18px; color: var(--muted-foreground); font-weight: 500; }
+.crop-season { color: var(--muted-foreground); margin: 0; }
+.crop-probs { list-style: none; padding: 0; margin: 0 0 12px; }
+.crop-probs li { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) 70px; gap: 10px; align-items: center; padding: 5px 0; }
+.crop-probs li span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.crop-bar { height: 14px; background: #e9eef5; border-radius: 7px; overflow: hidden; }
+.crop-bar i { display: block; height: 100%; }
+.crop-chart-box { height: 380px; }
+.crop-table { border-collapse: collapse; width: 100%; font-size: 16px; }
+.crop-table th, .crop-table td { text-align: left; padding: 8px; border-bottom: 1px solid var(--border); }
+.crop-caveats li { margin-bottom: 6px; }
+/* Flood risk page */
+.flood-page { font-size: 16px; }
+.flood-warning { display: flex; gap: 12px; align-items: flex-start; padding: 14px 18px; border-radius: 12px; background: #fff7ed; border: 1px solid #fdba74; color: #7c2d12; font-size: 16.5px; line-height: 1.5; }
+.flood-warning svg { flex: none; margin-top: 2px; }
+.flood-layout { display: grid; grid-template-columns: minmax(280px, 340px) 1fr; gap: 18px; align-items: stretch; }
+.flood-controls { display: flex; flex-direction: column; gap: 14px; }
+.flood-field { display: flex; flex-direction: column; gap: 6px; font-size: 16px; font-weight: 600; color: #22324a; }
+.flood-field select { font-size: 16px; min-height: 46px; padding: 0 10px; border-radius: 10px; border: 1px solid #c8d3e1; background: #fff; }
+.flood-legend { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; font-size: 16px; }
+.flood-swatch { display: inline-block; width: 18px; height: 18px; border-radius: 4px; vertical-align: -3px; margin-right: 6px; }
+.flood-swatch.high { background: rgb(220 38 38); }
+.flood-swatch.medium { background: rgb(245 159 0); }
+.flood-swatch.low { background: rgb(46 160 67 / 0.55); }
+.flood-map-wrap { position: relative; min-height: 520px; border-radius: 14px; overflow: hidden; border: 1px solid #d5dde8; }
+.flood-map { height: 100%; min-height: 520px; width: 100%; }
+.flood-overlay { image-rendering: pixelated; }
+.flood-busy { position: absolute; top: 12px; right: 12px; z-index: 500; background: #fff; padding: 8px 14px; border-radius: 10px; font-size: 16px; box-shadow: 0 2px 8px rgb(0 0 0 / 0.15); }
+.flood-results { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 18px; }
+.flood-results h2 { font-size: 20px; }
+.flood-results li, .flood-results p { font-size: 16px; line-height: 1.55; }
+.flood-results ol, .flood-results ul { padding-left: 20px; display: grid; gap: 8px; }
+.flood-answer.high { border-top: 5px solid rgb(220 38 38); }
+.flood-answer.medium { border-top: 5px solid rgb(245 159 0); }
+.flood-answer.low { border-top: 5px solid rgb(46 160 67); }
+.flood-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 12px 0; }
+.flood-stats div { display: flex; flex-direction: column; background: #f5f8fc; border-radius: 10px; padding: 10px 12px; }
+.flood-stats b { font-size: 26px; color: #0f1f36; }
+.flood-stats span { font-size: 16px; color: #4f6582; }
+.flood-up { color: #b91c1c; font-weight: 600; }
+.flood-down { color: #15803d; font-weight: 600; }
+@media (max-width: 860px) { .flood-layout { grid-template-columns: 1fr; } .flood-map-wrap, .flood-map { min-height: 420px; } }
+
+/* ---- Deep QA P12: body text, field labels and buttons are at least 16px. Uppercase eyebrow captions
+   (page-heading kicker, panel eyebrows, sidebar captions, table headers) and the imagery credit stay
+   small on purpose: they are labels, not reading text. ---- */
+.modules-app .topbar .account-menu span,
+.modules-app .topbar .account-menu button,
+.module-sidebar .selected-location p,
+.earth-globe > header > p,
+.earth-controls > span,
+.module-note,
+small.module-note,
+.observation-settings .date-grid label,
+.observation-settings .cloud-row span,
+.observation-settings .cloud-row b,
+.observation-settings .output-settings p,
+.resolution-toggle button,
+.output-settings .detail-hint,
+.question-picker legend span,
+.question-card span,
+.analysis-controls > button,
+.run-button,
+.module-field,
+.key-form .key-small,
+.admin-page td button,
+.history-controls label,
+.watch-state,
+.service-banner summary span,
+.service-banner summary b,
+.service-banner p,
+.infrastructure-history {
+  font-size: 16px !important;
+}
+
+/* ---- Deep QA P27: dialogs (zoom viewer, report viewer) sit above the sticky top bar (z-index 1000),
+   so their title and close button are never hidden behind it on phones. ---- */
+[data-slot="dialog-overlay"],
+[data-slot="dialog-content"] {
+  z-index: 1200;
+}
+
+/* ---- Deep QA P22: a single result picture is not stretched far beyond its pixels. ---- */
+.single-image,
+.module-page .single-image {
+  max-width: 640px;
+}

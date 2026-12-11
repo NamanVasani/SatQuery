@@ -18,6 +18,7 @@ SatQuery AI fetches live **Sentinel-2** (optical) and **Sentinel-1** (radar) dat
 | **Historical Change** | Compare two years side by side. Shows gain and loss in km². |
 | **SAR Radar** | Sentinel-1 radar, which sees through clouds and at night. One date: water / flood signal, calm water, vegetation-like signal, rough surfaces, ships or boats, oil-slick-like calm patches at sea. Two dates (FROM vs TO): flood extent change, forest loss, new construction, crop growth / harvest, ground surface change. Each answer has a %, a findings map and an honest caveat. |
 | **DL Land Cover** | A deep-learning model that maps water, trees, built-up and other land. |
+| **Flood risk** | A gradient-boosting model trained on 2000–2018 satellite flood maps: risk map, % high-risk land and top reasons for four India sample regions. Statistical risk, not a forecast. See [the model card](backend/ml/flood_risk/MODEL_CARD.md). |
 | **GeoTIFF Uploads** | Analyse your own image: ask questions, get a caption, compare two images. |
 | **Reports & Evidence** | Every run is saved automatically in your browser. Reopen it, download it as JSON, or delete it. |
 
@@ -209,6 +210,43 @@ to a browser and is never logged. The encryption passphrase comes from
 set `SATQUERY_SECRET_KEY` as a secret, otherwise saving keys from the page stays
 off and you update `CDSE_CLIENT_ID` / `CDSE_CLIENT_SECRET` there instead. If an
 expiry date is set, every page shows a reminder banner from 14 days before it.
+
+## Backup imagery providers (when Copernicus processing is used up)
+
+Copernicus Sentinel Hub has a monthly free processing allowance. When it is used up (or the key
+fails, or Sentinel Hub is down / times out), SatQuery reads **the same Copernicus Sentinel data**
+from free public archives instead, automatically:
+
+| Order | Provider | Data | Account |
+| --- | --- | --- | --- |
+| 1 | Copernicus Data Space (Sentinel Hub) | Sentinel-2 L2A, Sentinel-1 GRD (gamma0 terrain) | your key |
+| 2 | Microsoft Planetary Computer | `sentinel-2-l2a`, `sentinel-1-rtc` | none (anonymous SAS token) |
+| 3 | Element84 Earth Search (AWS Open Data) | `sentinel-2-l2a` COGs (optical only) | none |
+
+How it works (`backend/app/providers.py`): only the selected box is read from the Cloud-Optimised
+GeoTIFFs (HTTP range requests; an overview when the output is coarser than 10 m), reprojected onto
+the exact WGS84 grid Sentinel Hub would return, and mosaicked the same way — optical:
+least-cloudy scene first, only clear pixels (scene classes 4–7), radar: most recent first. The
+question logic, thresholds, pictures and answers are unchanged. Every result says which provider
+answered ("Imagery via Microsoft Planetary Computer (Copernicus Sentinel data)"), also in saved
+reports and the PDF. Downloaded windows are cached in memory, so the picture and the analysis of one
+run share downloads. The status banner says analyses still work via the backup provider.
+
+**Radar thresholds.** Sentinel Hub is asked for `GAMMA0_TERRAIN` backscatter orthorectified with
+the Copernicus 30 m DEM; Planetary Computer `sentinel-1-rtc` is also radiometrically
+terrain-corrected gamma0 (linear power, Copernicus DEM GLO-30). Both are converted with
+`10·log10` to dB, so the existing dB thresholds apply unchanged; live comparisons are in the PR
+that added this feature.
+
+**Admin → Imagery providers** lets an admin change the order or force one provider.
+
+**Sharp, zoomable pictures.** Result pictures are rendered at native 10 m resolution from the COG
+archives (up to 4096 px a side). Click a picture to open it on the map at its real place: zoom in
+until single 10 m pixels show (drawn as sharp squares, not blurred), with the highlight layer on top
+(toggle + opacity slider).
+
+Terms: Copernicus Sentinel data are free and open (attribution "Contains modified Copernicus
+Sentinel data"); Planetary Computer and Earth Search are free public mirrors of that data.
 
 ## Good to know
 

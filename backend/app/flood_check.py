@@ -23,6 +23,8 @@ Steps and thresholds (VV polarisation, terrain-flattened gamma0 in dB, 3 x 3 spe
 
 from __future__ import annotations
 
+import asyncio
+
 import base64
 import io
 import math
@@ -216,7 +218,24 @@ def image_request(bbox: list[float], first: date, last: date) -> ImageRequest:
 
 
 async def fetch_dem(client, bbox: list[float]) -> np.ndarray | None:
-    """Copernicus 30 m DEM heights on the analysis grid (one small processing call); None on any problem."""
+    """Copernicus 30 m DEM heights on the analysis grid; None on any problem.
+
+    When Copernicus processing is refused (quota) or a backup provider is forced, the same GLO-30
+    heights are read from Microsoft Planetary Computer instead of spending a refused call."""
+    from . import providers
+
+    if hasattr(client, "farm_indices"):  # ProviderClient: backups are configured
+        if not providers.copernicus_usable():
+            return await asyncio.to_thread(providers.dem_heights, bbox, GRID, GRID)
+        heights = await _copernicus_dem(client, bbox)
+        if heights is None and providers.backup_available():
+            heights = await asyncio.to_thread(providers.dem_heights, bbox, GRID, GRID)
+        return heights
+    return await _copernicus_dem(client, bbox)
+
+
+async def _copernicus_dem(client, bbox: list[float]) -> np.ndarray | None:
+    """One small Copernicus processing call for DEM heights; None on any problem."""
     body = {
         "input": {
             "bounds": {"bbox": bbox, "properties": {"crs": "http://www.opengis.net/def/crs/OGC/1.3/CRS84"}},

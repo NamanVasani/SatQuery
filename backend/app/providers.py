@@ -1,0 +1,1053 @@
+"""Backup imagery providers: free public Sentinel archives read as Cloud-Optimised GeoTIFFs.
+
+When Copernicus Data Space (Sentinel Hub) cannot process a request (monthly quota used up, key
+rejected, server error or timeout), the same Sentinel-2 / Sentinel-1 data is read from:
+
+* Microsoft Planetary Computer STAC (sentinel-2-l2a, sentinel-1-rtc) - free, anonymous SAS tokens.
+* Element84 Earth Search on AWS Open Data (sentinel-2-l2a COGs) - optical backup.
+
+Only the requested box is read (HTTP range requests, overviews when the output is coarser than
+10 m), reprojected onto the exact WGS84 grid Sentinel Hub would have returned, and mosaicked the
+same way (optical: least-cloudy first, SCL classes 4-7 only; radar: most recent first). The result
+feeds the unchanged question logic, so answers keep the same format and thresholds.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import hashlib
+import io
+import json
+import math
+import threading
+import time
+from collections import OrderedDict
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta, timezone
+
+import logging
+
+import httpx
+import numpy as np
+from fastapi import HTTPException
+from PIL import Image
+from rasterio.io import MemoryFile
+from rasterio.transform import from_bounds
+
+from . import key_store
+from .cdse import (
+    OPTICAL_BANDS,
+    OPTICAL_FILL_DAYS,
+    CDSEClient,
+    fill_window,
+)
+from .imagery import enhance_true_color, sharpen_png
+from .models import ImageRequest, ProcessingProvenance, Scene, SearchParams
+
+COPERNICUS = "copernicus"
+PLANETARY = "planetary"
+EARTH_SEARCH = "earth-search"
+PROVIDERS = (COPERNICUS, PLANETARY, EARTH_SEARCH)
+PROVIDER_LABELS = {
+    COPERNICUS: "Copernicus Data Space (Sentinel Hub)",
+    PLANETARY: "Microsoft Planetary Computer",
+    EARTH_SEARCH: "Element84 Earth Search (AWS Open Data)",
+}
+ATTRIBUTION = "Contains modified Copernicus Sentinel data {year}"
+PC_STAC = "https://planetarycomputer.microsoft.com/api/stac/v1"
+PC_SAS = "https://planetarycomputer.microsoft.com/api/sas/v1/token/{collection}"
+ES_STAC = "https://earth-search.aws.element84.com/v1"
+SETTINGS_NAME = "imagery_providers"
+# Largest side of a native-resolution picture (10 m pixels); bigger boxes are shown coarser.
+NATIVE_MAX_SIDE = 4096
+MAX_OPTICAL_ITEMS = 8
+MAX_SAR_ITEMS = 6
+# Sentinel-2 scene classes treated as clear (same as the Copernicus evalscripts).
+CLEAR_SCL = (4, 5, 6, 7)
+# Retry Copernicus this long after it refused processing for quota.
+QUOTA_RETRY_SECONDS = 1800
+# Seconds one backup provider may take for one raster (reads continue in the background and fill
+# the cache, so "Try again" is fast even when a slow connection hits this limit).
+BACKUP_TIMEOUT = 220
+
+# Asset keys per provider for the Sentinel-2 bands the app uses.
+S2_ASSETS = {
+    PLANETARY: {b: b for b in ("B02", "B03", "B04", "B08", "B11", "B12", "SCL")},
+    EARTH_SEARCH: {
+        "B02": "blue",
+        "B03": "green",
+        "B04": "red",
+        "B08": "nir",
+        "B11": "swir16",
+        "B12": "swir22",
+        "SCL": "scl",
+    },
+}
+
+ALL_FAILED = (
+    "No satellite provider could deliver this picture right now (Copernicus, Microsoft Planetary Computer "
+    "and Earth Search were all tried). Please try again in a few minutes, or choose other dates."
+)
+NO_PIXELS = (
+    "No clear satellite pixels were found for this area and these dates. Try a wider date range or a higher "
+    "cloud limit."
+)
+
+log = logging.getLogger("satquery.providers")
+_executor = ThreadPoolExecutor(max_workers=8, thread_name_prefix="cog")
+
+
+# ----------------------------------------------------------------------------------- settings
+def read_settings() -> dict:
+    """Admin choice of provider order and an optional forced provider."""
+    try:
+        value = json.loads(key_store._read(SETTINGS_NAME) or "{}")
+    except Exception:
+        value = {}
+    order = [p for p in value.get("order", []) if p in PROVIDERS]
+    order += [p for p in PROVIDERS if p not in order]
+    force = value.get("force") if value.get("force") in PROVIDERS else None
+    return {"order": order, "force": force}
+
+
+def save_settings(order: list[str], force: str | None) -> dict:
+    clean = [p for p in order if p in PROVIDERS]
+    if len(set(clean)) != len(clean) or set(clean) != set(PROVIDERS):
+        raise HTTPException(422, f"order must list each provider once: {', '.join(PROVIDERS)}")
+    if force is not None and force not in PROVIDERS:
+        raise HTTPException(422, "Unknown provider")
+    key_store._write(SETTINGS_NAME, json.dumps({"order": clean, "force": force}))
+    return read_settings()
+
+
+def provider_order(optical: bool = True) -> list[str]:
+    settings = read_settings()
+    order = [settings["force"]] if settings["force"] else settings["order"]
+    if not optical:
+        order = [
+            p for p in order if p != EARTH_SEARCH
+        ]  # Earth Search has no radiometric-terrain-corrected radar
+    return order
+
+
+def copernicus_quota_recent() -> bool:
+    status = key_store.read_status()
+    blocked = status.get("quota_blocked_at")
+    if not blocked or not key_store.quota_blocked(status):
+        return False
+    try:
+        age = (datetime.now(timezone.utc) - datetime.fromisoformat(blocked)).total_seconds()
+    except ValueError:
+        return False
+    return age < QUOTA_RETRY_SECONDS
+
+
+def copernicus_usable() -> bool:
+    """False when Copernicus processing is known to be refused or the admin forced a backup provider."""
+    from . import quota_guard
+
+    force = read_settings()["force"]
+    if force in (PLANETARY, EARTH_SEARCH):
+        return False
+    if force == COPERNICUS:
+        return True
+    return not copernicus_quota_recent() and quota_guard.blocked_until() is None
+
+
+def backup_available() -> bool:
+    """True when at least one backup provider may serve requests (admin did not force Copernicus)."""
+    settings = read_settings()
+    if settings["force"]:
+        return settings["force"] != COPERNICUS
+    return any(p != COPERNICUS for p in settings["order"])
+
+
+def dem_heights(bbox, width: int, height: int) -> np.ndarray | None:
+    """Copernicus GLO-30 heights (metres) on the request grid from Planetary Computer; None on any problem."""
+    try:
+        items = _stac_search(PC_STAC, {"collections": ["cop-dem-glo-30"], "bbox": list(bbox), "limit": 8})
+        out = np.full((height, width), np.nan, dtype="float32")
+        for item in items:
+            asset = item.get("assets", {}).get("data")
+            if not asset:
+                continue
+            values = read_window(
+                f"{asset['href']}?{SAS.get('cop-dem-glo-30')}", bbox, width, height, "bilinear"
+            )
+            if values is not None:
+                out = np.where(np.isnan(out), values, out)
+        return out if np.isfinite(out).any() else None
+    except Exception as exc:  # the terrain check is optional
+        log.warning("DEM backup failed: %s: %s", type(exc).__name__, str(exc)[:200])
+        return None
+
+
+def falls_back(exc: HTTPException) -> bool:
+    """Copernicus failures worth trying another provider for (not user mistakes like bad input)."""
+    return exc.status_code in (401, 403, 429, 500, 502, 503, 504)
+
+
+def label_provenance(
+    provenance: ProcessingProvenance, provider: str, year: int | None = None
+) -> ProcessingProvenance:
+    year = year or provenance.time_to.year
+    return provenance.model_copy(
+        update={
+            "provider": provider,
+            "provider_label": PROVIDER_LABELS[provider],
+            "attribution": f"Imagery via {PROVIDER_LABELS[provider]} ({ATTRIBUTION.format(year=year)})",
+        }
+    )
+
+
+# ----------------------------------------------------------------------------------- token + cache
+class _SasTokens:
+    def __init__(self):
+        self._tokens: dict[str, tuple[str, float]] = {}
+        self._lock = threading.Lock()
+
+    def get(self, collection: str) -> str:
+        with self._lock:
+            token, expiry = self._tokens.get(collection, ("", 0.0))
+            if token and time.time() < expiry - 300:
+                return token
+        response = httpx.get(PC_SAS.format(collection=collection), timeout=20)
+        response.raise_for_status()
+        payload = response.json()
+        token = payload["token"]
+        try:
+            expiry = datetime.fromisoformat(payload["msft:expiry"].replace("Z", "+00:00")).timestamp()
+        except (KeyError, ValueError):
+            expiry = time.time() + 1800
+        with self._lock:
+            self._tokens[collection] = (token, expiry)
+        return token
+
+
+SAS = _SasTokens()
+
+
+class _WindowCache:
+    """Small in-memory LRU of already-read windows (same box + size + asset), bounded by bytes."""
+
+    def __init__(self, limit_bytes: int = 600 * 1024 * 1024):
+        self.limit = limit_bytes
+        self.size = 0
+        self.items: OrderedDict[tuple, np.ndarray] = OrderedDict()
+        self.lock = threading.Lock()
+
+    def get(self, key):
+        with self.lock:
+            value = self.items.get(key)
+            if value is not None:
+                self.items.move_to_end(key)
+            return value
+
+    def put(self, key, value):
+        with self.lock:
+            if key in self.items:
+                return
+            self.items[key] = value
+            self.size += value[0].nbytes
+            while self.size > self.limit and self.items:
+                _, old = self.items.popitem(last=False)
+                self.size -= old[0].nbytes
+
+
+WINDOWS = _WindowCache()
+_INFLIGHT: dict = {}
+_INFLIGHT_LOCK = threading.Lock()
+
+
+# ----------------------------------------------------------------------------------- COG reads
+GDAL_ENV = dict(
+    GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR",
+    CPL_VSIL_CURL_ALLOWED_EXTENSIONS=".tif,.TIF,.tiff",
+    GDAL_HTTP_MAX_RETRY="3",
+    GDAL_HTTP_RETRY_DELAY="1",
+    GDAL_HTTP_TIMEOUT="60",
+    GDAL_INGESTED_BYTES_AT_OPEN="65536",
+    VSI_CACHE="TRUE",
+)
+
+
+def read_source(href: str, bbox, target_res_deg: float):
+    """Read (and cache) the raw source pixels covering the box: (data with NaN nodata, transform, crs).
+
+    Cached per asset + box + overview level, so the picture and the analysis of one run share downloads.
+    """
+    import rasterio
+    from rasterio.warp import transform_bounds
+
+    with rasterio.Env(**GDAL_ENV), rasterio.open(href) as src:
+        left, bottom, right, top = transform_bounds("EPSG:4326", src.crs, *bbox, densify_pts=21)
+        # Output pixel size in source units (metres); read a coarser overview only when it is >= 2x coarser.
+        target = target_res_deg * (right - left) / max(1e-12, bbox[2] - bbox[0])
+        level = 1
+        while level * 2 * abs(src.res[0]) <= target and level < 64:
+            level *= 2
+        key = (href.split("?")[0], tuple(bbox), level)
+        cached = WINDOWS.get(key)
+        if cached is not None:
+            return cached
+        # One download per window: a second caller (e.g. picture after prefetch) waits for the first.
+        with _INFLIGHT_LOCK:
+            gate = _INFLIGHT.setdefault(key, threading.Lock())
+        with gate:
+            cached = WINDOWS.get(key)
+            if cached is not None:
+                return cached
+            value = _download(src, bbox, left, bottom, right, top, level)
+            if value is not None:
+                WINDOWS.put(key, value)
+        with _INFLIGHT_LOCK:
+            _INFLIGHT.pop(key, None)
+        return value
+
+
+def _download(src, bbox, left, bottom, right, top, level):
+    from affine import Affine
+    from rasterio.enums import Resampling
+    from rasterio.windows import Window, from_bounds as window_from_bounds
+
+    window = window_from_bounds(left, bottom, right, top, src.transform)
+    col0, row0 = max(0, math.floor(window.col_off) - 2), max(0, math.floor(window.row_off) - 2)
+    col1 = min(src.width, math.ceil(window.col_off + window.width) + 2)
+    row1 = min(src.height, math.ceil(window.row_off + window.height) + 2)
+    if col1 <= col0 or row1 <= row0:
+        return None
+    window = Window(col0, row0, col1 - col0, row1 - row0)
+    out_h, out_w = max(1, round(window.height / level)), max(1, round(window.width / level))
+    data = src.read(1, window=window, out_shape=(out_h, out_w), resampling=Resampling.nearest)
+    data = data.astype("float32")
+    if src.nodata is not None:
+        data[data == src.nodata] = np.nan
+    transform = src.window_transform(window) * Affine.scale(window.width / out_w, window.height / out_h)
+    return (data, transform, src.crs)
+
+
+def read_window(
+    href: str,
+    bbox,
+    width: int,
+    height: int,
+    resampling: str = "nearest",
+    scale: float = 1.0,
+    offset: float = 0.0,
+) -> np.ndarray | None:
+    """Read one COG asset onto the exact WGS84 grid of the request (NaN where no data)."""
+    from rasterio.enums import Resampling
+    from rasterio.warp import reproject
+
+    source = read_source(href, bbox, (bbox[2] - bbox[0]) / width)
+    if source is None:
+        return None
+    data, transform, crs = source
+    dst = np.full((height, width), np.nan, dtype="float32")
+    reproject(
+        data,
+        dst,
+        src_transform=transform,
+        src_crs=crs,
+        src_nodata=np.nan,
+        dst_transform=from_bounds(*bbox, width, height),
+        dst_crs="EPSG:4326",
+        dst_nodata=np.nan,
+        resampling=getattr(Resampling, resampling),
+    )
+    if scale != 1.0 or offset != 0.0:
+        dst = dst * scale + offset
+    return dst
+
+
+def _band_scaling(asset: dict, item_props: dict) -> tuple[float, float]:
+    bands = asset.get("raster:bands") or []
+    if item_props.get("earthsearch:boa_offset_applied"):
+        # Earth Search already subtracted the 1000 offset from the pixels, yet still lists offset -0.1
+        # (checked live: same scene, Earth Search DN = Planetary Computer DN - 1000). Do not apply it twice.
+        return float(bands[0].get("scale", 0.0001)) if bands else 0.0001, 0.0
+    if bands and "scale" in bands[0]:
+        return float(bands[0].get("scale", 1.0)), float(bands[0].get("offset", 0.0))
+    # Processing baseline 04.00+ adds 1000 to every reflectance digital number.
+    baseline = str(item_props.get("s2:processing_baseline", "00.00"))
+    return 0.0001, -0.1 if baseline >= "04.00" else 0.0
+
+
+def _source(item: dict, provider: str, cloud: bool = True) -> dict:
+    props = item["properties"]
+    return {
+        "id": item["id"],
+        "datetime": props["datetime"],
+        "data_path": f"{provider}:{item.get('collection', '')}/{item['id']}",
+        "cloud_cover": min(100.0, max(0.0, float(props.get("eo:cloud_cover", 0)))) if cloud else None,
+    }
+
+
+def _sign(href: str, provider: str, collection: str) -> str:
+    if provider == PLANETARY:
+        return f"{href}?{SAS.get(collection)}"
+    if href.startswith("s3://"):
+        bucket, _, path = href[5:].partition("/")
+        return f"https://{bucket}.s3.amazonaws.com/{path}"
+    return href
+
+
+def mosaic_optical(
+    items: list[dict], provider: str, bands: tuple[str, ...], bbox, width, height, resampling: str = "nearest"
+):
+    """Least-cloudy-first mosaic of clear (SCL 4-7) pixels; returns ({band: reflectance}, mask, sources)."""
+    out = {b: np.full((height, width), np.nan, dtype="float32") for b in bands}
+    filled = np.zeros((height, width), dtype=bool)
+    sources = []
+    keys = S2_ASSETS[provider]
+    for item in items[:MAX_OPTICAL_ITEMS]:
+        if filled.all():
+            break
+        assets = item["assets"]
+        if any(keys[b] not in assets for b in (*bands, "SCL")):
+            continue
+        scl = read_window(_sign(assets[keys["SCL"]]["href"], provider, "sentinel-2-l2a"), bbox, width, height)
+        if scl is None:
+            continue
+        good = np.isin(scl, CLEAR_SCL) & ~filled
+        if not good.any():
+            continue
+        futures = {
+            b: _executor.submit(
+                read_window,
+                _sign(assets[keys[b]]["href"], provider, "sentinel-2-l2a"),
+                bbox,
+                width,
+                height,
+                resampling,
+                *_band_scaling(assets[keys[b]], item["properties"]),
+            )
+            for b in bands
+        }
+        values = {b: f.result() for b, f in futures.items()}
+        if any(v is None for v in values.values()):
+            continue
+        valid = good & np.all([np.isfinite(v) for v in values.values()], axis=0)
+        if not valid.any():
+            continue
+        for b in bands:
+            # Like Sentinel Hub's harmonised L2A: the -0.1 offset can push dark pixels below zero,
+            # which would blow up ratios (NDVI of 15 in dark forest); clamp reflectance at 0.
+            out[b][valid] = np.maximum(values[b][valid], 0)
+        filled |= valid
+        sources.append(_source(item, provider))
+    return out, filled, sources
+
+
+# Bands each picture needs (natural colour underlies every highlight map).
+PICTURE_BANDS = {
+    "true_color": ("B02", "B03", "B04"),
+    "ndvi": ("B02", "B03", "B04", "B08"),
+    "ndwi": ("B02", "B03", "B04", "B08"),
+    "ndbi": ("B02", "B03", "B04", "B08", "B11"),
+    "ndmi": ("B02", "B03", "B04", "B08", "B11"),
+    "mndwi": ("B02", "B03", "B04", "B08", "B11"),
+    "bsi": ("B02", "B03", "B04", "B08", "B11"),
+}
+
+
+def prefetch_picture_bands(items: list[dict], provider: str, sources: list[dict], bbox, width: int) -> None:
+    """After an analysis, start downloading the natural-colour bands in the background.
+
+    The result picture is requested right after the answer; with the same box and overview level it
+    then comes from the window cache instead of waiting for fresh downloads.
+    """
+    used = {s["id"] for s in sources}
+    keys = S2_ASSETS[provider]
+    for item in items:
+        if item["id"] not in used:
+            continue
+        for band in PICTURE_BANDS["ndvi"]:
+            asset = item["assets"].get(keys[band])
+            if asset:
+                _executor.submit(_quiet_prefetch, asset["href"], provider, bbox, width)
+
+
+def _quiet_prefetch(href: str, provider: str, bbox, width: int) -> None:
+    try:
+        read_source(_sign(href, provider, "sentinel-2-l2a"), bbox, (bbox[2] - bbox[0]) / width)
+    except Exception:
+        pass
+
+
+def mosaic_sar(items: list[dict], bbox, width, height, resampling: str = "nearest"):
+    """Most-recent-first mosaic of Sentinel-1 RTC gamma0 (linear) -> dB, like the Sentinel Hub evalscript."""
+    vv_db = np.full((height, width), np.nan, dtype="float32")
+    vh_db = np.full((height, width), np.nan, dtype="float32")
+    filled = np.zeros((height, width), dtype=bool)
+    sources = []
+    for item in items[:MAX_SAR_ITEMS]:
+        if filled.all():
+            break
+        assets = item["assets"]
+        if "vv" not in assets or "vh" not in assets:
+            continue
+        fv = _executor.submit(
+            read_window,
+            _sign(assets["vv"]["href"], PLANETARY, "sentinel-1-rtc"),
+            bbox,
+            width,
+            height,
+            resampling,
+        )
+        fh = _executor.submit(
+            read_window,
+            _sign(assets["vh"]["href"], PLANETARY, "sentinel-1-rtc"),
+            bbox,
+            width,
+            height,
+            resampling,
+        )
+        vv, vh = fv.result(), fh.result()
+        if vv is None or vh is None:
+            continue
+        valid = ~filled & np.isfinite(vv) & np.isfinite(vh) & (vv > 0) & (vh > 0)
+        if not valid.any():
+            continue
+        vv_db[valid] = 10 * np.log10(vv[valid])
+        vh_db[valid] = 10 * np.log10(vh[valid])
+        filled |= valid
+        sources.append(_source(item, PLANETARY, cloud=False))
+    return vv_db, vh_db, filled, sources
+
+
+# ----------------------------------------------------------------------------------- pictures
+def _tiff(stack: np.ndarray, bbox, dtype: str) -> bytes:
+    count, height, width = stack.shape
+    with MemoryFile() as memory:
+        with memory.open(
+            driver="GTiff",
+            width=width,
+            height=height,
+            count=count,
+            dtype=dtype,
+            crs="EPSG:4326",
+            transform=from_bounds(*bbox, width, height),
+        ) as ds:
+            ds.write(stack.astype(dtype))
+        return memory.read()
+
+
+def _png(rgba: np.ndarray) -> bytes:
+    buffer = io.BytesIO()
+    Image.fromarray(np.clip(rgba * 255 + 0.5, 0, 255).astype("uint8"), "RGBA").save(buffer, format="PNG")
+    return buffer.getvalue()
+
+
+def true_color_tiff(bands: dict, mask: np.ndarray, bbox) -> bytes:
+    rgb = [np.clip(np.nan_to_num(bands[b]) * 10000, 0, 65535) for b in ("B04", "B03", "B02")]
+    return _tiff(np.stack([*rgb, mask.astype("float32")]), bbox, "uint16")
+
+
+def _natural(b04, b03, b02):
+    g = 3.0
+    return [np.minimum(1, np.power(np.maximum(0, x * g), 0.85) * 0.8) for x in (b04, b03, b02)]
+
+
+# Highlight colours for the newer optical questions: (index threshold, span, colour at the threshold,
+# colour at threshold + span). Kept identical to cdse.VISUAL_EVALSCRIPTS.
+EXTRA_HIGHLIGHTS = {
+    "ndmi": (0.0, 0.3, (0.95, 0.76, 0.0), (0.70, 0.35, 0.0)),  # dry plants: yellow to brown
+    "mndwi": (0.0, 0.5, (0.10, 0.55, 1.0), (0.0, 0.90, 1.0)),  # open water: blue to cyan
+    "bsi": (0.10, 0.3, (0.85, 0.63, 0.40), (0.63, 0.26, 0.11)),  # bare soil: tan to red-brown
+}
+
+
+def _ratio(num: np.ndarray, den: np.ndarray) -> np.ndarray:
+    with np.errstate(divide="ignore", invalid="ignore"):
+        return np.where(den == 0, 0, num / den)
+
+
+def extra_highlight_rgba(render: str, b: dict, mask: np.ndarray) -> np.ndarray:
+    """Leaf moisture (NDMI < 0 among vegetation), open water (MNDWI > 0), bare soil (BSI > 0.1, NDVI < 0.2)."""
+    ndvi = _ratio(b["B08"] - b["B04"], b["B08"] + b["B04"])
+    if render == "ndmi":
+        value = -_ratio(b["B08"] - b["B11"], b["B08"] + b["B11"])  # drier = larger
+        hit = (ndvi > 0.3) & (value > 0)
+    elif render == "mndwi":
+        value = _ratio(b["B03"] - b["B11"], b["B03"] + b["B11"])
+        hit = value > 0
+    else:
+        value = _ratio(
+            (b["B11"] + b["B04"]) - (b["B08"] + b["B02"]), (b["B11"] + b["B04"]) + (b["B08"] + b["B02"])
+        )
+        hit = (value > 0.10) & (ndvi < 0.2)
+    cut, span, low, high = EXTRA_HIGHLIGHTS[render]
+    t = np.clip((value - cut) / span, 0, 1)
+    natural = _natural(b["B04"], b["B03"], b["B02"])
+    channels = [np.where(hit, low[i] + (high[i] - low[i]) * t, natural[i]) for i in range(3)]
+    alpha = mask & ((b["B08"] + b["B04"]) != 0)  # no-data pixels stay transparent, like the evalscripts
+    return np.stack([*channels, alpha.astype("float32")], axis=-1)
+
+
+def highlight_rgba(render: str, bands: dict, mask: np.ndarray) -> np.ndarray:
+    """numpy port of cdse.VISUAL_EVALSCRIPTS (same thresholds and colours)."""
+    b = {k: np.nan_to_num(v) for k, v in bands.items()}
+    if render in EXTRA_HIGHLIGHTS:
+        return extra_highlight_rgba(render, b, mask)
+    if render == "ndvi":
+        num, den, cut, span = b["B08"] - b["B04"], b["B08"] + b["B04"], 0.30, 0.55
+        colours = lambda t: (
+            np.maximum(0, 0.35 * (1 - t)),
+            np.minimum(1, 0.75 + 0.25 * t),
+            np.maximum(0, 0.12 * (1 - t)),
+        )
+    elif render == "ndwi":
+        num, den, cut, span = b["B03"] - b["B08"], b["B03"] + b["B08"], 0.20, 0.50
+        colours = lambda t: (
+            np.maximum(0, 0.05 * (1 - t)),
+            np.minimum(1, 0.45 + 0.35 * t),
+            np.minimum(1, 0.85 + 0.15 * t),
+        )
+    else:
+        num, den, cut, span = b["B11"] - b["B08"], b["B11"] + b["B08"], 0.10, 0.50
+        colours = lambda t: (
+            np.minimum(1, 0.92 + 0.08 * t),
+            np.maximum(0, 0.52 * (1 - t * 0.5)),
+            np.maximum(0, 0.10 * (1 - t)),
+        )
+    with np.errstate(divide="ignore", invalid="ignore"):
+        index = np.where(den == 0, 0, num / den)
+    t = np.clip((index - cut) / span, 0, 1)
+    hr, hg, hb = colours(t)
+    nr, ng, nb = _natural(b["B04"], b["B03"], b["B02"])
+    hit = index > cut
+    rgba = np.stack(
+        [
+            np.where(hit, hr, nr),
+            np.where(hit, hg, ng),
+            np.where(hit, hb, nb),
+            (mask & (den != 0)).astype("float32"),
+        ],
+        axis=-1,
+    )
+    return rgba
+
+
+def sar_rgba(vv: np.ndarray, vh: np.ndarray, mask: np.ndarray) -> np.ndarray:
+    """numpy port of cdse.SAR_VISUAL_EVALSCRIPT."""
+    r = np.clip((np.nan_to_num(vv, nan=-99) + 22) / 24, 0, 1)
+    g = np.clip((np.nan_to_num(vh, nan=-99) + 28) / 25, 0, 1)
+    return np.stack([r, g, np.clip(r - g + 0.35, 0, 1), mask.astype("float32")], axis=-1)
+
+
+def native_size(bbox) -> tuple[int, int]:
+    """Output size giving ~10 m pixels for the box, capped at NATIVE_MAX_SIDE on the longer side."""
+    west, south, east, north = bbox
+    mid = math.radians((south + north) / 2)
+    w_m = abs(east - west) * 111_320 * math.cos(mid)
+    h_m = abs(north - south) * 110_574
+    w, h = w_m / 10, h_m / 10
+    shrink = max(1.0, max(w, h) / NATIVE_MAX_SIDE)
+    return max(256, round(w / shrink)), max(256, round(h / shrink))
+
+
+# ----------------------------------------------------------------------------------- STAC
+def _stac_search(url: str, body: dict) -> list[dict]:
+    response = httpx.post(f"{url}/search", json=body, timeout=30)
+    response.raise_for_status()
+    features = response.json()["features"]
+    if not isinstance(features, list):
+        raise ValueError("bad STAC reply")
+    return features
+
+
+def _iso(value: datetime) -> str:
+    return value.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
+
+
+def optical_items(
+    provider: str, bbox, start: datetime, end: datetime, max_cloud: float, limit: int = 20
+) -> list[dict]:
+    url = PC_STAC if provider == PLANETARY else ES_STAC
+    items = _stac_search(
+        url,
+        {
+            "collections": ["sentinel-2-l2a"],
+            "bbox": list(bbox),
+            "datetime": f"{_iso(start)}/{_iso(end - timedelta(seconds=1))}",
+            "query": {"eo:cloud_cover": {"lte": max_cloud}},
+            # Same order as Copernicus: least cloudy first, newest first among equally clear scenes
+            # (deserts have dozens of 0% scenes; without the date tie-break the oldest ones filled the page).
+            "sortby": [
+                {"field": "properties.eo:cloud_cover", "direction": "asc"},
+                {"field": "properties.datetime", "direction": "desc"},
+            ],
+            "limit": limit,
+        },
+    )
+    return rank_optical_items(items, bbox)
+
+
+def _rings(geometry: dict | None) -> list[list]:
+    if not geometry:
+        return []
+    if geometry.get("type") == "Polygon":
+        return [geometry["coordinates"][0]]
+    if geometry.get("type") == "MultiPolygon":
+        return [polygon[0] for polygon in geometry["coordinates"]]
+    return []
+
+
+def _inside(x: float, y: float, ring: list) -> bool:
+    """Ray-casting point-in-polygon test (lon/lat degrees)."""
+    hit = False
+    for (x1, y1), (x2, y2) in zip(ring, ring[1:] + ring[:1]):
+        if (y1 > y) != (y2 > y) and x < (x2 - x1) * (y - y1) / ((y2 - y1) or 1e-12) + x1:
+            hit = not hit
+    return hit
+
+
+def covers_box(item: dict, bbox) -> bool:
+    """True when the scene footprint contains the whole box (corners and centre)."""
+    west, south, east, north = bbox
+    points = [
+        (west, south),
+        (west, north),
+        (east, south),
+        (east, north),
+        ((west + east) / 2, (south + north) / 2),
+    ]
+    rings = _rings(item.get("geometry"))
+    return bool(rings) and all(any(_inside(x, y, ring) for ring in rings) for x, y in points)
+
+
+def rank_optical_items(items: list[dict], bbox) -> list[dict]:
+    """Within each 10% cloud band: scenes covering the whole box first (no seams), then newest.
+
+    Copernicus sorts the same way (cloud ascending, newest first); ranking only by tile cloud % made a
+    partial tile win and another date fill the rest, which showed as a visible seam."""
+
+    def key(item: dict):
+        stamp = datetime.fromisoformat(item["properties"]["datetime"].replace("Z", "+00:00")).timestamp()
+        cloud = item["properties"].get("eo:cloud_cover", 100)
+        # Inside one band, tile cloud % (0.002% vs 3%) says little - cloudy pixels are masked anyway -
+        # so the newest picture wins.
+        return (int(cloud // 10), not covers_box(item, bbox), -stamp, cloud)
+
+    return sorted(items, key=key)
+
+
+def sar_items(bbox, start: datetime, end: datetime, limit: int = 20) -> list[dict]:
+    items = _stac_search(
+        PC_STAC,
+        {
+            "collections": ["sentinel-1-rtc"],
+            "bbox": list(bbox),
+            "datetime": f"{_iso(start)}/{_iso(end - timedelta(seconds=1))}",
+            "sortby": [{"field": "properties.datetime", "direction": "desc"}],
+            "limit": limit,
+        },
+    )
+    items = [
+        i
+        for i in items
+        if i["properties"].get("sar:instrument_mode", "IW") == "IW"
+        and {"VV", "VH"}.issubset(i["properties"].get("sar:polarizations", ["VV", "VH"]))
+    ]
+    return sorted(items, key=lambda i: i["properties"]["datetime"], reverse=True)
+
+
+def items_to_scenes(items: list[dict], collection: str) -> list[Scene]:
+    scenes = []
+    for item in items:
+        props = item["properties"]
+        try:
+            scenes.append(
+                Scene(
+                    id=item["id"],
+                    datetime=props["datetime"],
+                    cloud_cover=min(100, max(0, props.get("eo:cloud_cover", 0)))
+                    if collection == "sentinel-2-l2a"
+                    else 0,
+                    bbox=item["bbox"],
+                    collection=collection,
+                    relative_orbit=props.get("sat:relative_orbit"),
+                )
+            )
+        except Exception:
+            continue
+    return scenes
+
+
+# ----------------------------------------------------------------------------------- client
+class ProviderClient(CDSEClient):
+    """CDSEClient that falls back to Planetary Computer / Earth Search when Copernicus cannot process."""
+
+    def __init__(self, settings):
+        super().__init__(settings)
+        self.last_provider: str | None = None
+
+    # ---- search: Copernicus catalogue, else Planetary Computer, else Earth Search
+    async def search(self, params: SearchParams) -> list[Scene]:
+        force = read_settings()["force"]
+        if force != PLANETARY and force != EARTH_SEARCH:
+            try:
+                return await super().search(params)
+            except HTTPException as exc:
+                if not falls_back(exc) or force == COPERNICUS:
+                    raise
+        start = datetime.combine(params.date_from, datetime.min.time(), tzinfo=timezone.utc)
+        end = datetime.combine(params.date_to, datetime.min.time(), tzinfo=timezone.utc) + timedelta(days=1)
+        for provider in [p for p in provider_order() if p != COPERNICUS]:
+            try:
+                items = await asyncio.to_thread(
+                    optical_items, provider, params.bbox, start, end, params.max_cloud_cover, 10
+                )
+                return self._remember(items_to_scenes(items, "sentinel-2-l2a"))
+            except Exception:
+                continue
+        raise HTTPException(502, "Satellite catalogue search failed at every provider")
+
+    async def search_sar(self, params: SearchParams) -> list[Scene]:
+        force = read_settings()["force"]
+        if force != PLANETARY:
+            try:
+                return await super().search_sar(params)
+            except HTTPException as exc:
+                if not falls_back(exc) or force == COPERNICUS:
+                    raise
+        start = datetime.combine(params.date_from, datetime.min.time(), tzinfo=timezone.utc)
+        end = datetime.combine(params.date_to, datetime.min.time(), tzinfo=timezone.utc) + timedelta(days=1)
+        try:
+            items = await asyncio.to_thread(sar_items, params.bbox, start, end, 10)
+        except Exception as exc:
+            raise HTTPException(502, "Satellite radar catalogue search failed at every provider") from exc
+        return self._remember(items_to_scenes(items, "sentinel-1-grd"))
+
+    # ---- generic provider loop
+    async def _run(self, optical: bool, copernicus_call, backup_call, order: list[str] | None = None):
+        errors: list[HTTPException] = []
+        if order is None or read_settings()["force"]:
+            order = provider_order(optical)
+        for provider in order:
+            if provider == COPERNICUS:
+                if copernicus_quota_recent() and read_settings()["force"] != COPERNICUS:
+                    continue
+                try:
+                    result = await copernicus_call()
+                except HTTPException as exc:
+                    if not falls_back(exc) or read_settings()["force"] == COPERNICUS:
+                        raise
+                    errors.append(exc)
+                    continue
+                self.last_provider = COPERNICUS
+                return result, COPERNICUS
+            try:
+                result = await asyncio.wait_for(
+                    asyncio.to_thread(backup_call, provider), timeout=BACKUP_TIMEOUT
+                )
+            except HTTPException as exc:
+                if exc.status_code == 422:
+                    raise
+                errors.append(exc)
+                continue
+            except Exception as exc:  # network, GDAL read, timeout
+                log.warning(
+                    "Imagery provider %s failed: %s: %s", provider, type(exc).__name__, str(exc)[:300]
+                )
+                errors.append(HTTPException(502, f"{PROVIDER_LABELS[provider]} failed: {type(exc).__name__}"))
+                continue
+            self.last_provider = provider
+            return result, provider
+        if any(e.status_code == 422 for e in errors):
+            raise next(e for e in errors if e.status_code == 422)
+        raise HTTPException(503, ALL_FAILED)
+
+    def _optical_backup(
+        self, provider, request: ImageRequest, scene: Scene, bands, width, height, resampling="nearest"
+    ):
+        start, end = fill_window(request, scene, OPTICAL_FILL_DAYS)
+        items = optical_items(provider, request.bbox, start, end, request.max_cloud_cover)
+        values, mask, sources = mosaic_optical(
+            items, provider, bands, request.bbox, width, height, resampling
+        )
+        if not sources:
+            raise HTTPException(422, NO_PIXELS)
+        prefetch_picture_bands(items, provider, sources, request.bbox, width)
+        return values, mask, sources, start, end
+
+    def _sar_backup(self, request: ImageRequest, scene: Scene, width, height, resampling="nearest"):
+        start, end = fill_window(request, scene, 12)
+        items = sar_items(request.bbox, start, end)
+        vv, vh, mask, sources = mosaic_sar(items, request.bbox, width, height, resampling)
+        if not sources:
+            raise HTTPException(422, "No usable radar pixels were found for this area and these dates.")
+        return vv, vh, mask, sources, start, end
+
+    @staticmethod
+    def _provenance(collection, start, end, order, sources, raster: bytes, provider) -> ProcessingProvenance:
+        sources = [
+            s for s in sources if start <= datetime.fromisoformat(s["datetime"].replace("Z", "+00:00")) < end
+        ]
+        provenance = ProcessingProvenance(
+            collection=collection,
+            time_from=start,
+            time_to=end,
+            mosaicking_order=order,
+            sources=sources,
+            raster_sha256=hashlib.sha256(raster).hexdigest(),
+        )
+        return label_provenance(provenance, provider)
+
+    # ---- optical
+    async def image(self, request: ImageRequest, scene: Scene, native: bool = False):
+        def backup(provider):
+            width, height = native_size(request.bbox) if native else (request.width, request.height)
+            values, mask, sources, start, end = self._optical_backup(
+                provider, request, scene, PICTURE_BANDS[request.render], width, height, "cubic"
+            )
+            if request.render == "true_color":
+                data = enhance_true_color(true_color_tiff(values, mask, request.bbox))
+            else:
+                data = sharpen_png(_png(highlight_rgba(request.render, values, mask)))
+            return data, self._provenance("sentinel-2-l2a", start, end, "leastCC", sources, data, provider)
+
+        async def copernicus():
+            data, provenance = await CDSEClient.image(self, request, scene)
+            return data, label_provenance(provenance, COPERNICUS)
+
+        if native:
+            # Native 10 m pictures come from the COG archives first (no size limit, no quota).
+            order = [p for p in provider_order() if p != COPERNICUS] + [COPERNICUS]
+            return (await self._run(True, copernicus, backup, order))[0]
+        result, _ = await self._run(True, copernicus, backup)
+        return result
+
+    async def index_data(self, request: ImageRequest, scene: Scene, index: str):
+        pairs = {"ndvi": ("B08", "B04"), "ndwi": ("B03", "B08"), "ndbi": ("B11", "B08")}
+        if index not in pairs:
+            raise HTTPException(422, "Unsupported spectral index")
+
+        def backup(provider):
+            a, b = pairs[index]
+            values, mask, sources, start, end = self._optical_backup(
+                provider, request, scene, (a, b), request.width, request.height
+            )
+            with np.errstate(divide="ignore", invalid="ignore"):
+                den = values[a] + values[b]
+                result = np.where(den == 0, 0, (values[a] - values[b]) / den).astype("float32")
+            mask = mask & (den != 0) & np.isfinite(result)
+            raster = _tiff(np.stack([result, mask.astype("float32")]), request.bbox, "float32")
+            return (
+                result,
+                mask,
+                self._provenance("sentinel-2-l2a", start, end, "leastCC", sources, raster, provider),
+            )
+
+        async def copernicus():
+            values, mask, provenance = await CDSEClient.index_data(self, request, scene, index)
+            return values, mask, label_provenance(provenance, COPERNICUS)
+
+        result, _ = await self._run(True, copernicus, backup)
+        return result
+
+    async def band_data(self, request: ImageRequest, scene: Scene):
+        def backup(provider):
+            values, mask, sources, start, end = self._optical_backup(
+                provider, request, scene, OPTICAL_BANDS, request.width, request.height
+            )
+            raster = _tiff(
+                np.stack([values[b] for b in OPTICAL_BANDS] + [mask.astype("float32")]),
+                request.bbox,
+                "float32",
+            )
+            return (
+                values,
+                mask,
+                self._provenance("sentinel-2-l2a", start, end, "leastCC", sources, raster, provider),
+            )
+
+        async def copernicus():
+            bands, mask, provenance = await CDSEClient.band_data(self, request, scene)
+            return bands, mask, label_provenance(provenance, COPERNICUS)
+
+        result, _ = await self._run(True, copernicus, backup)
+        return result
+
+    async def multispectral_data(self, request: ImageRequest, scene: Scene):
+        names = ("B02", "B03", "B04", "B08", "B11", "B12")
+
+        def backup(provider):
+            values, mask, sources, start, end = self._optical_backup(
+                provider, request, scene, names, request.width, request.height
+            )
+            stack = np.stack(
+                [np.where(mask, np.nan_to_num(values[b]), 0) for b in names] + [mask.astype("float32")]
+            )
+            data = _tiff(stack, request.bbox, "float32")
+            return data, self._provenance("sentinel-2-l2a", start, end, "leastCC", sources, data, provider)
+
+        async def copernicus():
+            data, provenance = await CDSEClient.multispectral_data(self, request, scene)
+            return data, label_provenance(provenance, COPERNICUS)
+
+        result, _ = await self._run(True, copernicus, backup)
+        return result
+
+    async def farm_indices(self, request: ImageRequest, scene: Scene, evalscript: str) -> bytes:
+        """Farm health raster (NDVI, NDMI, clear mask as a 3-band float GeoTIFF) with backup providers."""
+
+        def backup(provider):
+            values, mask, _, _, _ = self._optical_backup(
+                provider, request, scene, ("B04", "B08", "B11"), request.width, request.height
+            )
+            b04, b08, b11 = (np.nan_to_num(values[b]) for b in ("B04", "B08", "B11"))
+            with np.errstate(divide="ignore", invalid="ignore"):
+                ndvi = np.where(b08 + b04 == 0, 0, (b08 - b04) / (b08 + b04))
+                ndmi = np.where(b08 + b11 == 0, 0, (b08 - b11) / (b08 + b11))
+            return _tiff(np.stack([ndvi, ndmi, mask.astype("float32")]), request.bbox, "float32")
+
+        async def copernicus():
+            data, _ = await CDSEClient._process(self, request, scene, evalscript, "image/tiff")
+            return data
+
+        result, _ = await self._run(True, copernicus, backup)
+        return result
+
+    # ---- radar
+    async def sar_data(self, request: ImageRequest, scene: Scene):
+        def backup(provider):
+            vv, vh, mask, sources, start, end = self._sar_backup(
+                request, scene, request.width, request.height
+            )
+            raster = _tiff(
+                np.stack([np.nan_to_num(vv), np.nan_to_num(vh), mask.astype("float32")]),
+                request.bbox,
+                "float32",
+            )
+            return (
+                vv,
+                vh,
+                mask,
+                self._provenance("sentinel-1-grd", start, end, "mostRecent", sources, raster, provider),
+            )
+
+        async def copernicus():
+            vv, vh, mask, provenance = await CDSEClient.sar_data(self, request, scene)
+            return vv, vh, mask, label_provenance(provenance, COPERNICUS)
+
+        result, _ = await self._run(False, copernicus, backup)
+        return result
+
+    async def sar_image(self, request: ImageRequest, scene: Scene, native: bool = False):
+        def backup(provider):
+            width, height = native_size(request.bbox) if native else (request.width, request.height)
+            vv, vh, mask, sources, start, end = self._sar_backup(request, scene, width, height, "bilinear")
+            data = sharpen_png(_png(sar_rgba(vv, vh, mask)))
+            return data, self._provenance("sentinel-1-grd", start, end, "mostRecent", sources, data, provider)
+
+        async def copernicus():
+            data, provenance = await CDSEClient.sar_image(self, request, scene)
+            return data, label_provenance(provenance, COPERNICUS)
+
+        if native:
+            order = [p for p in provider_order(False) if p != COPERNICUS] + [COPERNICUS]
+            return (await self._run(False, copernicus, backup, order))[0]
+        result, _ = await self._run(False, copernicus, backup)
+        return result

@@ -206,7 +206,9 @@ class InfrastructureClient:
         elif datetime.now(timezone.utc) >= LEGACY_OHSOME_SUNSET:
             raise HTTPException(
                 503,
-                "Mapping history now requires a free HeiGIT key configured as OHSOME_API_KEY on the local backend. Satellite results remain usable.",
+                # Operators: set OHSOME_API_KEY (free HeiGIT key) to switch this back on.
+                "Building-count history from OpenStreetMap is not available on this server yet. "
+                "The satellite change results are complete.",
             )
         async with httpx.AsyncClient(timeout=90, headers=headers, follow_redirects=False) as client:
 
@@ -238,7 +240,9 @@ class InfrastructureClient:
                 if response.status_code in (401, 403):
                     raise HTTPException(
                         502,
-                        "Mapping history rejected the configured HeiGIT key. Check OHSOME_API_KEY; satellite results remain usable.",
+                        # Operators: the OHSOME_API_KEY (HeiGIT) was rejected.
+                        "Building-count history from OpenStreetMap is not available right now. "
+                        "The satellite change results are complete.",
                     )
                 if response.status_code == 429:
                     raise HTTPException(

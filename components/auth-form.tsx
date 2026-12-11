@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { useAuth } from "@/components/auth-provider";
 
 export default function AuthForm({ mode }: { mode: "login" | "signup" }) {
@@ -9,12 +9,20 @@ export default function AuthForm({ mode }: { mode: "login" | "signup" }) {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  // Until the page's JavaScript runs, the form must not be sendable: a native submit would put the
+  // email and password into the address bar (GET query string).
+  const ready = useSyncExternalStore(
+    () => () => {},
+    () => true, // in the browser after hydration
+    () => false, // server render and hydration
+  );
   const login = mode === "login";
   return (
     <section className="module-card auth-card">
       <p className="panel-eyebrow">{login ? "WELCOME BACK" : "CREATE YOUR ACCOUNT"}</p>
       <h1>{login ? "Sign in" : "Sign up"}</h1>
       <form
+        method="post"
         onSubmit={async (event) => {
           event.preventDefault();
           setBusy(true);
@@ -47,7 +55,7 @@ export default function AuthForm({ mode }: { mode: "login" | "signup" }) {
           />
         </label>
         {!login && <p className="module-note">Use at least 8 characters.</p>}
-        <button className="run-button" type="submit" disabled={busy}>
+        <button className="run-button" type="submit" disabled={busy || !ready}>
           {busy ? "Please wait…" : login ? "Sign in" : "Create account"}
         </button>
       </form>
