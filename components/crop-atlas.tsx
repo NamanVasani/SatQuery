@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import type { Geometry } from "geojson";
 import { API_URL, apiError, apiFetch } from "@/lib/api";
+import { useSatQuery } from "@/components/satquery-provider";
 import { ATLAS_COLORS, type AtlasRegion } from "@/components/crop-atlas-map";
 
 const CropAtlasMap = dynamic(() => import("@/components/crop-atlas-map"), {
@@ -121,6 +122,7 @@ function StatusBadge({ status }: { status: Region["status"] }) {
 }
 
 export default function CropAtlas() {
+  const { saveExtraReport } = useSatQuery();
   const [crops, setCrops] = useState<Crop[]>([]);
   const [countries, setCountries] = useState<Country[]>([]);
   const [crop, setCrop] = useState("sugarcane");
@@ -165,6 +167,16 @@ export default function CropAtlas() {
       if (lvl === "adm2") await loadShapes(body.country.iso3, "adm2");
       setLevel(lvl);
       setResult(body);
+      void saveExtraReport({
+        module: "Crop map",
+        area: body.country.name,
+        question: `Where is ${body.crop.label} grown in ${body.country.name}?`,
+        answer: body.summary,
+        details: body.states.slice(0, 10).map((s) => `${s.name}: ${fmt(s.area_ha)} ha`),
+        limitations: body.caveats,
+        credits: Object.values(body.sources).map((s) => `${s.name} (${s.year}), ${s.licence}`),
+        images: body.fine ? { "Crop map": body.fine.png } : {},
+      }).catch(() => setError("The result is shown, but it could not be saved to Reports."));
       setShowAll(false);
       setCompareLevel("adm1");
       // Start the comparison with the two biggest growers, so it is useful straight away.

@@ -311,3 +311,34 @@ def test_full_detail_pass_has_a_total_budget(monkeypatch):
     asyncio.run(run_job(job, plan, measure, "user:9"))
     assert job["status"] in ("done", "partial")
     assert any("quick estimate" in r["message"] for r in job["places"])  # degraded clearly, not silently
+
+
+# --- Bug 5: a finished question is saved to Reports (even if the page was closed) ------------------
+
+
+def test_finished_question_becomes_a_valid_report(monkeypatch):
+    from app.account_routes import ReportIn
+
+    plan = _plan()
+    job = _job(plan)
+    job["id"] = "abc123def456"
+    job["plan"] = plan.model_dump()
+    asyncio.run(run_job(job, plan, sample_analyser, "user:1"))
+    report = planet_chat.report_from_job(job, "Which cities lost greenery?")
+    assert report["module"] == "Ask the Earth"
+    assert report["answer"] == job["summary"]
+    assert len(report["details"]) == 10 and report["details"][0].startswith("#1 ")
+    assert report["charts"][0]["bars"][0]["value"] == job["ranking"][0]["value_percent"]
+    ReportIn(**report)  # passes the same checks as a browser save
+
+    saved = []
+    monkeypatch.setattr(planet_chat.accounts, "save_report", lambda uid, rid, body: saved.append((uid, rid, body)))
+    asyncio.run(planet_chat.save_job_report(job, "Which cities lost greenery?", 7))
+    assert saved and saved[0][0] == 7 and saved[0][1] == "earth-abc123def456"
+    saved.clear()
+    asyncio.run(planet_chat.save_job_report(job, "q", None))  # signed-out / local: nothing to save
+    assert not saved
+
+
+def test_nothing_measured_is_not_saved():
+    assert planet_chat.report_from_job({"ranking": [], "summary": "", "places": []}, "q") is None

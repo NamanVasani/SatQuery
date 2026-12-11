@@ -1,6 +1,7 @@
 // Saved analyses ("Reports"). Signed-in users keep them on the SatQuery server,
 // one list per account. In demo mode they live only in this browser tab.
 import { API_URL, apiError, apiFetch } from "@/lib/api";
+import { pictureSource } from "@/lib/module-report";
 
 export type ReportChart = { title: string; unit: string; bars: Array<{ label: string; value: number }> };
 export type ReportInput = {
@@ -147,3 +148,27 @@ export const NATURAL_EARTH = "Place names and borders: Natural Earth (public dom
 export const COPERNICUS = (sensor: "Sentinel-1" | "Sentinel-2", years: string, via?: string) =>
   `Contains modified Copernicus ${sensor} data${years ? ` (${years})` : ""}, via ${via && !via.startsWith("Copernicus") ? `the backup provider ${via}` : "the Copernicus Data Space Ecosystem"}.`;
 export const OSM = "Map history: © OpenStreetMap contributors (ODbL).";
+
+/** Redraw a picture as a Full HD 1920x1920 PNG (fitted, not stretched) so every saved report picture has the same size. */
+export async function fullHdPicture(source: string): Promise<string> {
+  const data = await toDataUrl(pictureSource(source));
+  if (typeof document === "undefined") return data;
+  const image = new Image();
+  image.src = data;
+  await image.decode();
+  if (image.naturalWidth === 1920 && image.naturalHeight === 1920) return data;
+  const canvas = document.createElement("canvas");
+  canvas.width = 1920;
+  canvas.height = 1920;
+  const context = canvas.getContext("2d");
+  if (!context) return data;
+  // Fit the whole picture inside the square (no stretching), on a white background.
+  const scale = Math.min(1920 / image.naturalWidth, 1920 / image.naturalHeight);
+  const width = Math.round(image.naturalWidth * scale);
+  const height = Math.round(image.naturalHeight * scale);
+  context.fillStyle = "#ffffff";
+  context.fillRect(0, 0, 1920, 1920);
+  context.imageSmoothingQuality = "high";
+  context.drawImage(image, Math.round((1920 - width) / 2), Math.round((1920 - height) / 2), width, height);
+  return canvas.toDataURL("image/png");
+}

@@ -41,6 +41,7 @@ from pydantic import BaseModel, Field, model_validator
 from rasterio.io import MemoryFile
 
 from .models import ImageRequest, SearchParams
+from .country_check import CountryChecked
 
 FARM_EVALSCRIPT = """//VERSION=3
 function setup(){return {input:["B04","B08","B11","SCL","dataMask"],output:{bands:3,sampleType:"FLOAT32"}}}
@@ -70,7 +71,7 @@ ZONE_NAMES = [
 ]
 
 
-class FarmHealthRequest(BaseModel):
+class FarmHealthRequest(CountryChecked):
     """A field box and how many months back to look."""
 
     west: float = Field(ge=-180, le=180)

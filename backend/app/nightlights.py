@@ -35,6 +35,7 @@ from PIL import Image
 from pydantic import BaseModel, Field, field_validator
 
 from .config import get_settings
+from .country_check import CountryChecked
 
 log = logging.getLogger(__name__)
 
@@ -777,7 +778,7 @@ def latest_year() -> int:
     return date.today().year - 1
 
 
-class NightLightsRequest(BaseModel):
+class NightLightsRequest(CountryChecked):
     bbox: list[float] = Field(min_length=4, max_length=4)
     place: str = Field(default="", max_length=200)
     start_year: int = Field(default=FIRST_YEAR, ge=FIRST_YEAR)

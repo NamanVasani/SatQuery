@@ -744,6 +744,56 @@ def place_label(place: PlannedPlace) -> str:
     return city_label(place.name, (south + north) / 2, (west + east) / 2)
 
 
+
+def report_from_job(job: dict, question: str) -> dict | None:
+    """The Reports entry for a finished Ask the Earth question (None when nothing was measured)."""
+    ranking = job.get("ranking") or []
+    if not ranking and not job.get("summary"):
+        return None
+    plan = job.get("plan") or {}
+    names = [r.get("label") or r.get("name", "") for r in job.get("places", [])]
+    area = ", ".join(n for n in names if n)
+    details = [
+        f"#{r['rank']} {r.get('label') or r['name']}: {r['value_percent']:.1f}% ({r['km2']:.1f} km²)"
+        + (" — quick estimate" if r.get("detail") == "quick" else "")
+        for r in ranking
+    ][:12]
+    chart = {
+        "title": f"{plan.get('measure', 'Change')} {plan.get('before_year', '')}–{plan.get('after_year', '')}".strip()[:120],
+        "unit": "%",
+        "bars": [{"label": (r.get("label") or r["name"])[:60], "value": float(r["value_percent"])} for r in ranking[:12]],
+    }
+    answer = job.get("summary") or job.get("message") or "No place could be measured."
+    if job.get("status") in {"cancelled", "stopped", "partial", "failed"} and job.get("message"):
+        answer = f"{answer} ({job['message']})"
+    return {
+        "kind": "simple",
+        "module": "Ask the Earth",
+        "question": question[:500],
+        "area": (area or "Several places")[:300],
+        "answer": answer[:4000],
+        "details": details,
+        "limitations": [n for n in plan.get("notes", []) if isinstance(n, str)][:16],
+        "credits": ["Contains modified Copernicus Sentinel-2 data.", "Place names: Natural Earth and GeoNames (CC BY 4.0)."],
+        "charts": [chart] if chart["bars"] else [],
+        "images": {},
+        "data": {"sample_values": bool(job.get("sample_values"))},
+    }
+
+
+async def save_job_report(job: dict, question: str, user_id: int | None) -> None:
+    """Save the finished question to the asker's Reports, so it is kept even if the page was closed."""
+    if user_id is None:
+        return
+    report = report_from_job(job, question)
+    if report is None:
+        return
+    try:
+        await run_in_threadpool(accounts.save_report, user_id, f"earth-{job['id']}", report)
+    except Exception:  # saving must never break the question itself
+        log.exception("Could not save the Ask the Earth question to Reports")
+
+
 def public_job(job: dict) -> dict:
     return {k: v for k, v in job.items() if k != "owner"}
 
@@ -762,6 +812,8 @@ def analyser_service() -> Analyser:
 async def ask_the_earth(body: PlanetQuestion, request: Request):
     """Plan a many-place question and start analysing it in the background."""
     user_key = _user_key(request)
+    user = getattr(request.state, "user", None)
+    user_id = user["id"] if isinstance(user, dict) and isinstance(user.get("id"), int) else None
     _prune()
     if any(j["owner"] == user_key and j["status"] in ACTIVE for j in _jobs.values()):
         raise HTTPException(
@@ -809,6 +861,7 @@ async def ask_the_earth(body: PlanetQuestion, request: Request):
             _job_tasks.pop(job_id, None)
             if job["status"] in ACTIVE:  # never leave a job blocking the next question
                 finish_early(job, "stopped", "This question stopped.", plan)
+            await save_job_report(job, redact_question(body.question, get_settings())[0], user_id)
 
     task = asyncio.create_task(go())
     _tasks.add(task)

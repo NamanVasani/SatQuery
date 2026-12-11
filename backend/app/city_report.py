@@ -35,6 +35,7 @@ from PIL import Image
 from pydantic import BaseModel, Field, field_validator
 
 from . import nightlights
+from .country_check import CountryChecked
 
 log = logging.getLogger(__name__)
 
@@ -703,7 +704,7 @@ def default_years() -> tuple[int, int]:
     return end - 5, end
 
 
-class CityReportRequest(BaseModel):
+class CityReportRequest(CountryChecked):
     bbox: list[float] = Field(min_length=4, max_length=4)
     city: str = Field(default="", max_length=200)
     year_a: int = Field(default_factory=lambda: default_years()[0], ge=FIRST_YEAR)

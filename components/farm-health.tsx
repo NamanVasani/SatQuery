@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import BoxPicker from "@/components/box-picker";
 import type { FieldBox } from "@/components/field-map";
 import { API_URL, apiError, apiFetch } from "@/lib/api";
+import { useSatQuery } from "@/components/satquery-provider";
 import { farmTrend } from "@/lib/result-summary";
 import "@/app/farm-flood.css";
 
@@ -187,6 +188,7 @@ function ScoreMeter({ score, label, date, timeline }: { score: number; label: st
 }
 
 export default function FarmHealth() {
+  const { saveExtraReport, selectedOption } = useSatQuery();
   const [box, setBox] = useState<FieldBox | null>(null);
   const [months, setMonths] = useState(6);
   const [busy, setBusy] = useState(false);
@@ -201,12 +203,25 @@ export default function FarmHealth() {
       const response = await apiFetch(`${API_URL}/api/analysis/farm-health`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ west, south, east, north, months }),
+        body: JSON.stringify({ west, south, east, north, months, country: selectedOption?.country || undefined }),
         signal: AbortSignal.timeout(180_000),
       });
       const body = await response.json().catch(() => null);
       if (!response.ok) throw new Error(apiError(body, "The field check could not be completed. Please try again."));
-      setResult(body as FarmResult);
+      const farm = body as FarmResult;
+      setResult(farm);
+      void saveExtraReport({
+        module: "Farm health",
+        box,
+        question: `How healthy is this field over the last ${months} months?`,
+        answer: `Field health score ${farm.score}/100 (${farm.score_label}) on ${farm.latest_date}.`,
+        details: [
+          `Healthy ${Math.round(farm.patch_shares.healthy * 100)}%, weak ${Math.round(farm.patch_shares.weak * 100)}%, dry ${Math.round(farm.patch_shares.dry * 100)}%${farm.patch_shares.bare !== undefined ? `, bare ${Math.round(farm.patch_shares.bare * 100)}%` : ""} of the field.`,
+          ...farm.notes,
+        ],
+        limitations: farm.limitations,
+        images: { "Field health map": farm.patch_map_png },
+      }).catch(() => setError("The result is shown, but it could not be saved to Reports."));
     } catch (problem) {
       setError(
         problem instanceof Error && problem.name !== "TimeoutError"

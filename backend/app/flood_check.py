@@ -41,6 +41,7 @@ from .farm_health import QUOTA_MESSAGE, is_quota_error
 from .models import ImageRequest, SearchParams
 from .performance import count_processing_call
 from .sar_questions import LOW_VV_DB
+from .country_check import CountryChecked
 
 FLOOD_DROP_DB = 3.0
 REFERENCE_LAND_VV_DB = -15.0
@@ -57,7 +58,7 @@ function evaluatePixel(s){return [s.DEM,s.dataMask]}
 """
 
 
-class FloodCheckRequest(BaseModel):
+class FloodCheckRequest(CountryChecked):
     """An area, and optionally the dates to use."""
 
     west: float = Field(ge=-180, le=180)

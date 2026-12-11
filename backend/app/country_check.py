@@ -1,0 +1,98 @@
+"""Server-side country check for typed coordinates and boxes (bug: typed Karachi accepted with India chosen).
+
+The browser already refuses a map click outside the module's country. Requests may also carry the
+module's country code (ISO3, e.g. "IND"); the box centre must then lie inside that country's outline
+(the geoBoundaries ADM1 shapes already shipped for the crop atlas). Unknown codes are not checked,
+and a small margin keeps coastal and border places that the simplified outline cuts off.
+"""
+
+from __future__ import annotations
+
+import json
+from functools import lru_cache
+
+from . import crop_atlas
+
+MARGIN_DEGREES = 0.05  # about 5 km: simplified outlines trim coasts and borders a little
+
+
+def _inside_ring(lon: float, lat: float, ring: list) -> bool:
+    inside = False
+    j = len(ring) - 1
+    for i in range(len(ring)):
+        xi, yi = ring[i][0], ring[i][1]
+        xj, yj = ring[j][0], ring[j][1]
+        if (yi > lat) != (yj > lat) and lon < (xj - xi) * (lat - yi) / ((yj - yi) or 1e-12) + xi:
+            inside = not inside
+        j = i
+    return inside
+
+
+def _polygons(geometry: dict) -> list:
+    if geometry.get("type") == "Polygon":
+        return [geometry["coordinates"]]
+    if geometry.get("type") == "MultiPolygon":
+        return geometry["coordinates"]
+    return []
+
+
+@lru_cache(maxsize=64)
+def _country(iso3: str) -> tuple[str, tuple] | None:
+    try:
+        shapes = json.loads(crop_atlas.geometry(iso3, "adm1"))
+        name = crop_atlas.load()[1]["adm1"].get(iso3, {}).get("country", iso3)
+    except (crop_atlas.AtlasError, OSError, ValueError):
+        return None
+    return name, tuple(poly for item in shapes for poly in _polygons(item.get("g") or {}))
+
+
+def _point_inside(lon: float, lat: float, polygons: tuple) -> bool:
+    return any(
+        outer and _inside_ring(lon, lat, outer) and not any(_inside_ring(lon, lat, hole) for hole in holes)
+        for outer, *holes in polygons
+    )
+
+
+def outside_message(country: str | None, west: float, south: float, east: float, north: float) -> str:
+    """"" when the box centre is inside the country (or the country is unknown), else a plain message."""
+    code = (country or "").strip().upper()
+    if len(code) != 3 or not code.isalpha():
+        return ""
+    found = _country(code)
+    if not found or not found[1]:
+        return ""
+    name, polygons = found
+    lon, lat = (west + east) / 2, (south + north) / 2
+    m = MARGIN_DEGREES
+    if any(_point_inside(x, y, polygons) for x, y in ((lon, lat), (lon - m, lat), (lon + m, lat), (lon, lat - m), (lon, lat + m))):
+        return ""
+    return (
+        f"That spot ({lat:.4f}, {lon:.4f}) is outside {name}. Type or click a place inside {name}, "
+        "or change the country on this page."
+    )
+
+
+def check(country: str | None, west: float, south: float, east: float, north: float) -> None:
+    """Raise ValueError (a plain 422 from pydantic) when the box is outside the chosen country."""
+    message = outside_message(country, west, south, east, north)
+    if message:
+        raise ValueError(message)
+
+
+from pydantic import BaseModel, Field, model_validator  # noqa: E402
+
+
+class CountryChecked(BaseModel):
+    """Mixin for request bodies: an optional module country (ISO3) that the box must lie in."""
+
+    country: str | None = Field(default=None, max_length=3)
+
+    @model_validator(mode="after")
+    def box_inside_country(self):
+        box = getattr(self, "bbox", None)
+        if isinstance(box, (list, tuple)) and len(box) == 4:
+            west, south, east, north = box
+        else:
+            west, south, east, north = (getattr(self, k) for k in ("west", "south", "east", "north"))
+        check(self.country, west, south, east, north)
+        return self

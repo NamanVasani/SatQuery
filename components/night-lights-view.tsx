@@ -5,6 +5,7 @@ import PlacePicker from "@/components/place-picker";
 import TrendChart, { type Point } from "@/components/trend-chart";
 import { useSatQuery } from "@/components/satquery-provider";
 import { API_URL, apiError, apiFetch } from "@/lib/api";
+import { NATURAL_EARTH } from "@/lib/reports";
 import styles from "./insights.module.css";
 import type { FreeMap } from "@/components/night-lights-map";
 
@@ -63,7 +64,7 @@ type Box = [number, number, number, number];
 const years = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
 
 export default function NightLightsView() {
-  const { bbox, place, hasSelectedLocation } = useSatQuery();
+  const { bbox, place, hasSelectedLocation, saveExtraReport, selectedOption } = useSatQuery();
   const [status, setStatus] = useState<Status | null>(null);
   const [start, setStart] = useState(0);
   const [end, setEnd] = useState(0);
@@ -93,11 +94,28 @@ export default function NightLightsView() {
       const response = await apiFetch(`${API_URL}/api/nightlights/analyze`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ bbox, place, start_year: start, end_year: end, monthly_year: monthly ? monthlyYear : null }),
+        body: JSON.stringify({ bbox, place, country: selectedOption?.country || undefined, start_year: start, end_year: end, monthly_year: monthly ? monthlyYear : null }),
       });
       const body = await response.json().catch(() => null);
       if (!response.ok) throw new Error(apiError(body, "Night lights could not be measured. Try again."));
-      setReport(body as NightLightsReport);
+      const lights = body as NightLightsReport;
+      setReport(lights);
+      void saveExtraReport({
+        module: "Night lights",
+        question: `How have night lights changed from ${start} to ${end}?`,
+        answer: lights.summary,
+        details: [
+          ...lights.brightest.map((a) => `Brightest: ${a.name}`),
+          ...lights.darkest.map((a) => `Darkest: ${a.name}`),
+        ],
+        limitations: lights.caveats,
+        credits: [lights.credit, NATURAL_EARTH].filter(Boolean),
+        images: {
+          [`Night lights ${lights.maps.first.period}`]: lights.maps.first.png,
+          [`Night lights ${lights.maps.last.period}`]: lights.maps.last.png,
+          ...(lights.maps.growth ? { [`Growth ${lights.maps.growth.period}`]: lights.maps.growth.png } : {}),
+        },
+      }).catch(() => setError("The result is shown, but it could not be saved to Reports."));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Night lights could not be measured.");
     } finally {
