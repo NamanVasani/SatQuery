@@ -455,6 +455,24 @@ def in_india(lon: float, lat: float) -> bool:
     return 68.0 <= lon <= 97.5 and 6.5 <= lat <= 37.5
 
 
+def no_crop_result(base: dict, peak: float) -> dict:
+    """Nothing green all season (roof, road, water, bare ground): the classifier would still pick a crop,
+    so say plainly that nothing is growing here (deep QA P28)."""
+    keep = {
+        k: v
+        for k, v in base.items()
+        if k not in {"prediction", "prediction_label", "confidence", "probabilities"}
+    }
+    return {
+        **keep,
+        "status": "not_vegetated",
+        "peak_ndvi": peak,
+        "message": f"This spot never turned green this season (highest greenness NDVI {peak:.2f}; a growing crop "
+        f"reaches at least {NO_CROP_PEAK_NDVI:.2f}), so no crop is growing: it is fallow or bare ground, or a "
+        "building, road or water. To check a crop, click inside a green field.",
+    }
+
+
 def classify_point(client, lon: float, lat: float, season_year: int) -> dict:
     """Full pipeline: cache -> Earth Search -> features -> model. Raises ValueError for bad input."""
     if not (math.isfinite(lon) and math.isfinite(lat)) or not in_india(lon, lat):
@@ -464,6 +482,9 @@ def classify_point(client, lon: float, lat: float, season_year: int) -> dict:
     key = _cache_key(lon, lat, season_year)
     hit = cached(key)
     if hit is not None:
+        peak = (hit.get("phenology") or {}).get("peak_ndvi")
+        if hit.get("status") == "ok" and peak is not None and peak < NO_CROP_PEAK_NDVI:
+            hit = no_crop_result(hit, peak)  # answers cached before the no-crop rule
         return {**hit, "cached": True}
     booster, card = load_model()
     days, obs, used = fetch_series(client, lon, lat, season_year)
@@ -488,16 +509,7 @@ def classify_point(client, lon: float, lat: float, season_year: int) -> dict:
             f"(need {MIN_CLEAR_OBS}). No prediction made.",
         }
     elif built[1]["phenology"]["peak_ndvi"] < NO_CROP_PEAK_NDVI:
-        # Nothing green all season (roof, road, water, bare ground): the classifier would still pick
-        # a crop, so say plainly that this is not a growing field (deep QA P28).
-        result = {
-            **base,
-            "status": "not_vegetated",
-            "peak_ndvi": built[1]["phenology"]["peak_ndvi"],
-            "message": f"This spot never turned green this season (highest greenness NDVI "
-            f"{built[1]['phenology']['peak_ndvi']:.2f}; a growing crop reaches at least {NO_CROP_PEAK_NDVI:.2f}), so no crop is growing: "
-            "it is fallow or bare ground, or a building, road or water. To check a crop, click inside a green field.",
-        }
+        result = no_crop_result(base, built[1]["phenology"]["peak_ndvi"])
     else:
         vector, info = built
         ranked = predict_vector(vector)

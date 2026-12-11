@@ -672,7 +672,12 @@ def optical_items(
             "bbox": list(bbox),
             "datetime": f"{_iso(start)}/{_iso(end - timedelta(seconds=1))}",
             "query": {"eo:cloud_cover": {"lte": max_cloud}},
-            "sortby": [{"field": "properties.eo:cloud_cover", "direction": "asc"}],
+            # Same order as Copernicus: least cloudy first, newest first among equally clear scenes
+            # (deserts have dozens of 0% scenes; without the date tie-break the oldest ones filled the page).
+            "sortby": [
+                {"field": "properties.eo:cloud_cover", "direction": "asc"},
+                {"field": "properties.datetime", "direction": "desc"},
+            ],
             "limit": limit,
         },
     )
@@ -713,7 +718,7 @@ def covers_box(item: dict, bbox) -> bool:
 
 
 def rank_optical_items(items: list[dict], bbox) -> list[dict]:
-    """Within each 10% cloud band: scenes covering the whole box first (no seams), then least cloudy, then newest.
+    """Within each 10% cloud band: scenes covering the whole box first (no seams), then newest.
 
     Copernicus sorts the same way (cloud ascending, newest first); ranking only by tile cloud % made a
     partial tile win and another date fill the rest, which showed as a visible seam."""
@@ -721,7 +726,9 @@ def rank_optical_items(items: list[dict], bbox) -> list[dict]:
     def key(item: dict):
         stamp = datetime.fromisoformat(item["properties"]["datetime"].replace("Z", "+00:00")).timestamp()
         cloud = item["properties"].get("eo:cloud_cover", 100)
-        return (int(cloud // 10), not covers_box(item, bbox), cloud, -stamp)
+        # Inside one band, tile cloud % (0.002% vs 3%) says little - cloudy pixels are masked anyway -
+        # so the newest picture wins.
+        return (int(cloud // 10), not covers_box(item, bbox), -stamp, cloud)
 
     return sorted(items, key=key)
 

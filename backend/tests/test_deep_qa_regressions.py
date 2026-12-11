@@ -161,3 +161,13 @@ def test_crop_type_says_no_crop_where_nothing_grows(monkeypatch):
     monkeypatch.setattr(crop_type, "fetch_series", lambda *a: (days, obs, []))
     result = crop_type.classify_point(None, 75.853, 30.912, crop_type.latest_complete_season())
     assert result["status"] == "not_vegetated" and "no crop is growing" in result["message"]
+
+
+def test_crop_type_cached_old_answer_also_gets_the_no_crop_rule(monkeypatch):
+    """P28: an answer cached before the fix ('Wheat' at a city point) must not come back."""
+    from app import crop_type
+
+    old = {"status": "ok", "prediction": "wheat", "confidence": 0.566, "phenology": {"peak_ndvi": 0.07}}
+    monkeypatch.setattr(crop_type, "cached", lambda key: dict(old))
+    result = crop_type.classify_point(None, 75.853, 30.912, crop_type.latest_complete_season())
+    assert result["status"] == "not_vegetated" and "prediction" not in result and result["cached"]

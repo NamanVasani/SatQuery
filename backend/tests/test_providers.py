@@ -272,8 +272,9 @@ def test_backup_ranking_prefers_full_cover_then_newest():
     old_full = _item("old", 0.0, "2026-09-10T05:00:00Z", (66.5, 24.0, 67.5, 25.5))
     new_full = _item("new", 0.0, "2026-12-01T05:00:00Z", (66.5, 24.0, 67.5, 25.5))
     cloudy_full = _item("cloudy", 35.0, "2026-12-05T05:00:00Z", (66.5, 24.0, 67.5, 25.5))
-    ranked = providers.rank_optical_items([partial, cloudy_full, old_full, new_full], box)
-    assert [i["id"] for i in ranked] == ["new", "old", "partial", "cloudy"]
+    slightly_cloudy_newer = _item("newer3", 3.0, "2026-12-03T05:00:00Z", (66.5, 24.0, 67.5, 25.5))
+    ranked = providers.rank_optical_items([partial, cloudy_full, old_full, new_full, slightly_cloudy_newer], box)
+    assert [i["id"] for i in ranked] == ["newer3", "new", "old", "partial", "cloudy"]
     assert providers.covers_box(new_full, box) and not providers.covers_box(partial, box)
 
 

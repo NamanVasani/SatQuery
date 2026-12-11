@@ -3171,6 +3171,9 @@ small.module-note,
 .admin-page td button,
 .history-controls label,
 .watch-state,
+.service-banner summary span,
+.service-banner summary b,
+.service-banner p,
 .infrastructure-history {
   font-size: 16px !important;
 }
