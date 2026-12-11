@@ -1,7 +1,9 @@
 """Read rabi-season Sentinel-2 observations for labelled fields (Earth Search COGs, resumable).
-usage: 02_series.py fields.csv season_year out_dir [n_blocks]"""
+usage: fetch_series.py fields.csv season_year out_dir [n_blocks]
+Be gentle on a shared home connection: SATQ_FETCH_WORKERS (default 1) processes and
+SATQ_FETCH_PAUSE seconds (default 1.0) of rest after each scene, so the live app still gets bandwidth."""
 
-import sys, os, json, csv
+import sys, os, json, csv, time
 from collections import defaultdict
 from concurrent.futures import ProcessPoolExecutor, as_completed
 import pandas as pd, httpx
@@ -58,12 +60,13 @@ def work(sid):
         for p, v in zip(pts, vals):
             w.writerow([p[0], day, *v])
     os.replace(tmp, path)
+    time.sleep(float(os.environ.get("SATQ_FETCH_PAUSE", "1.0")))
     return sid, len(pts)
 
 
 if __name__ == "__main__":
     done = 0
-    with ProcessPoolExecutor(max_workers=4) as ex:
+    with ProcessPoolExecutor(max_workers=int(os.environ.get("SATQ_FETCH_WORKERS", "1"))) as ex:
         for f in as_completed([ex.submit(work, s) for s in plan["points"]]):
             try:
                 f.result()

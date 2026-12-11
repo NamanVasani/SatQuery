@@ -9,7 +9,8 @@ const CropMap = dynamic(() => import("@/components/crop-map"), {
   loading: () => <div className="map-loading">Loading map…</div>,
 });
 
-type ClassMetric = { precision: number; recall: number; f1: number; support: number };
+type ClassMetric = { precision: number; recall: number; f1: number; support: number; tested?: boolean };
+type Scored = { name: string; overall_accuracy: number; macro_f1: number; macro_f1_tested_classes?: number };
 type ModelCard = {
   version: string;
   classes: string[];
@@ -18,13 +19,22 @@ type ModelCard = {
   typical_curves: Record<string, number[]>;
   curve_days: number[];
   metrics: {
-    model: { overall_accuracy: number; macro_f1: number; per_class: Record<string, ClassMetric> };
-    baseline: { overall_accuracy: number; macro_f1: number; name: string };
+    model: {
+      overall_accuracy: number;
+      macro_f1: number;
+      macro_f1_tested_classes?: number;
+      per_class: Record<string, ClassMetric>;
+    };
+    baseline: Scored;
+    previous_model?: Scored;
   };
+  tested_classes?: string[];
+  min_test_fields_for_tested?: number;
+  split?: { test_fields: number; test_blocks: number };
   examples: { name: string; lat: number; lon: number; label: string; season_year: number }[];
   caveats: string[];
 };
-type Probability = { class: string; label: string; probability: number };
+type Probability = { class: string; label: string; probability: number; tested?: boolean };
 type Result = {
   status: "ok" | "insufficient_data" | "not_vegetated";
   message?: string;
@@ -33,6 +43,7 @@ type Result = {
   prediction_label?: string;
   confidence?: number;
   low_confidence?: boolean;
+  prediction_tested?: boolean;
   probabilities?: Probability[];
   ndvi_curve?: number[];
   curve_days?: number[];
@@ -53,6 +64,12 @@ const COLORS: Record<string, string> = {
   fallow: "#868e96",
 };
 const pct = (v: number) => `${(v * 100).toFixed(1)}%`;
+const MIN_TESTED = 10;
+
+function isTested(card: ModelCard, c: string) {
+  if (card.tested_classes) return card.tested_classes.includes(c);
+  return (card.metrics.model.per_class[c]?.support ?? 0) >= (card.min_test_fields_for_tested ?? MIN_TESTED);
+}
 
 function seasonDate(day: number, seasonYear: number) {
   const d = new Date(Date.UTC(seasonYear - 1, 10, 1 + day));
@@ -212,10 +229,19 @@ export default function CropType({ embedded = false }: { embedded?: boolean }) {
               {result.low_confidence && (
                 <p className="crop-warning">Low confidence: the model is unsure. Treat this as a guess.</p>
               )}
+              {result.prediction_tested === false && (
+                <p className="crop-warning">
+                  Not tested: too few fields of this crop in the held-out test areas to measure how often this answer
+                  is right. Do not rely on it.
+                </p>
+              )}
               <ul className="crop-probs">
                 {result.probabilities?.map((p) => (
                   <li key={p.class}>
-                    <span>{card.class_labels[p.class] ?? p.label}</span>
+                    <span>
+                      {card.class_labels[p.class] ?? p.label}
+                      {p.tested === false && <em className="crop-untested"> (not tested)</em>}
+                    </span>
                     <span className="crop-bar">
                       <i style={{ width: pct(p.probability), background: COLORS[p.class] }} />
                     </span>
@@ -264,11 +290,35 @@ export default function CropType({ embedded = false }: { embedded?: boolean }) {
         <section className="module-card crop-card">
           <h2>How good is the model? (measured on held-out areas)</h2>
           <p>
-            Overall accuracy <b>{pct(card.metrics.model.overall_accuracy)}</b>, macro F1{" "}
-            <b>{card.metrics.model.macro_f1.toFixed(2)}</b>. Simple baseline ({card.metrics.baseline.name}):{" "}
-            {pct(card.metrics.baseline.overall_accuracy)}, macro F1 {card.metrics.baseline.macro_f1.toFixed(2)}. Test fields
-            come from map areas the model never trained on.
+            Model version {card.version}. All rows below are scored on the same{" "}
+            {card.split ? `${card.split.test_fields} test fields in ${card.split.test_blocks} map areas` : "test fields"}{" "}
+            that no model trained on.
           </p>
+          <table className="crop-table">
+            <thead>
+              <tr><th>Model</th><th>Overall accuracy</th><th>Macro F1 (all classes)</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><b>This model (v{card.version})</b></td>
+                <td><b>{pct(card.metrics.model.overall_accuracy)}</b></td>
+                <td><b>{card.metrics.model.macro_f1.toFixed(2)}</b></td>
+              </tr>
+              {card.metrics.previous_model && (
+                <tr>
+                  <td>Previous {card.metrics.previous_model.name}</td>
+                  <td>{pct(card.metrics.previous_model.overall_accuracy)}</td>
+                  <td>{card.metrics.previous_model.macro_f1.toFixed(2)}</td>
+                </tr>
+              )}
+              <tr>
+                <td>Baseline: {card.metrics.baseline.name}</td>
+                <td>{pct(card.metrics.baseline.overall_accuracy)}</td>
+                <td>{card.metrics.baseline.macro_f1.toFixed(2)}</td>
+              </tr>
+            </tbody>
+          </table>
+          <h3>Per crop</h3>
           <table className="crop-table">
             <thead>
               <tr><th>Crop</th><th>Precision</th><th>Recall</th><th>F1</th><th>Test fields</th></tr>
@@ -279,8 +329,10 @@ export default function CropType({ embedded = false }: { embedded?: boolean }) {
                 return (
                   <tr key={c}>
                     <td>{card.class_labels[c]}</td>
-                    {m.support === 0 ? (
-                      <td colSpan={3}>Not tested (no fields of this crop in the held-out areas)</td>
+                    {!isTested(card, c) ? (
+                      <td colSpan={3}>
+                        Not tested ({m.support === 0 ? "no" : "too few"} fields of this crop in the held-out areas)
+                      </td>
                     ) : (
                       <>
                         <td>{pct(m.precision)}</td>

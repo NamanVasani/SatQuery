@@ -22,7 +22,7 @@ import numpy as np
 EARTH_SEARCH_URL = "https://earth-search.aws.element84.com/v1/search"
 COLLECTION = "sentinel-2-l2a"
 MODEL_DIR = Path(__file__).resolve().parents[1] / "models" / "crop_type"
-MODEL_PATH = MODEL_DIR / "model.txt"
+MODEL_PATH = MODEL_DIR / "model.joblib"  # v2 random forest (v1 was LightGBM model.txt)
 META_PATH = MODEL_DIR / "model_card.json"
 
 # Rabi season: 1 November of the previous year to 30 April of the season year.
@@ -68,11 +68,12 @@ AGRIFIELDNET_MAP = {
 }
 
 CAVEATS = [
-    "Trained on AgriFieldNet (CC-BY-4.0) ground labels from the 2021-22 rabi (winter) season in "
-    "Uttar Pradesh, Bihar, Odisha and Rajasthan. Other states, years and the kharif (monsoon) "
-    "season are outside the training data.",
-    "Cotton is not in any free Indian label set we could use, so the model cannot say 'cotton'. "
-    "Kharif crops (rice, cotton, most maize) are judged only from their rabi-season signal.",
+    "Trained on AgriFieldNet (CC-BY-4.0) ground labels from one season only, rabi (winter) 2021-22, "
+    "in eastern Uttar Pradesh and western Bihar. Other states (Punjab, West Bengal ...), other years "
+    "and the kharif (monsoon) season were never measured, so treat answers there as guesses.",
+    "Rice and maize are NOT TESTED: the held-out test areas had 0 rice and only 6 maize fields, too few "
+    "to measure. A 'Rice' or 'Maize' answer is marked 'not tested'. Cotton is not in any free Indian label "
+    "set we could use, so the model cannot say 'cotton'. Kharif crops are judged only from their rabi signal.",
     "Prediction uses one 20 m x 20 m Sentinel-2 pixel at the point you pick. "
     "Fields smaller than that, mixed fields and field edges are often wrong.",
     "Cloudy seasons leave gaps in the curve; with fewer than 4 clear dates no prediction is made.",
@@ -357,19 +358,59 @@ class ModelMissing(RuntimeError):
     """The trained model file is not available or failed its checksum."""
 
 
+class _Model:
+    """Uniform predict(X) -> class probabilities for a LightGBM booster or a scikit-learn forest."""
+
+    def __init__(self, inner, fmt: str, n_classes: int):
+        self.inner, self.fmt, self.n_classes = inner, fmt, n_classes
+
+    def num_feature(self) -> int:
+        return self.inner.num_feature() if self.fmt == "lightgbm" else int(self.inner.n_features_in_)
+
+    def predict(self, X, num_threads: int = 1):
+        if self.fmt == "lightgbm":
+            return self.inner.predict(X, num_threads=num_threads)
+        probs = np.zeros((len(X), self.n_classes))
+        probs[:, self.inner.classes_] = self.inner.predict_proba(X)
+        return probs
+
+
 @lru_cache(maxsize=1)
 def load_model():
-    """Load the LightGBM booster and its model card (checked against the stored SHA-256)."""
-    if not MODEL_PATH.is_file() or not META_PATH.is_file():
+    """Load the model and its card. The file must match the SHA-256 in the card before it is opened."""
+    if not META_PATH.is_file():
         raise ModelMissing("The crop-type model files are missing (backend/models/crop_type).")
     card = json.loads(META_PATH.read_text())
-    digest = hashlib.sha256(MODEL_PATH.read_bytes()).hexdigest()
-    if digest != card.get("model_sha256"):
+    path = MODEL_DIR / card.get("model_file", "model.txt")
+    if not path.is_file():
+        raise ModelMissing("The crop-type model files are missing (backend/models/crop_type).")
+    raw = path.read_bytes()
+    if hashlib.sha256(raw).hexdigest() != card.get("model_sha256"):
         raise ModelMissing("The crop-type model failed its integrity check.")
-    import lightgbm as lgb
+    fmt = card.get("model_format", "lightgbm")
+    if fmt == "lightgbm":
+        import lightgbm as lgb
 
-    booster = lgb.Booster(model_str=MODEL_PATH.read_text())
-    return booster, card
+        inner = lgb.Booster(model_str=raw.decode())
+    elif fmt == "sklearn_joblib":
+        import joblib
+
+        inner = joblib.load(path)  # only after the checksum above proved it is our own file
+        inner.n_jobs = 1
+    else:
+        raise ModelMissing(f"Unknown crop-type model format {fmt!r}.")
+    return _Model(inner, fmt, len(card["classes"])), card
+
+
+MIN_TEST_FIELDS = 10
+
+
+def tested_classes(card: dict) -> set[str]:
+    """Classes with enough held-out test fields to have a measured accuracy."""
+    if "tested_classes" in card:
+        return set(card["tested_classes"])
+    per_class = card.get("metrics", {}).get("model", {}).get("per_class", {})
+    return {c for c, m in per_class.items() if m.get("support", 0) >= MIN_TEST_FIELDS}
 
 
 def predict_vector(vector: np.ndarray) -> list[tuple[str, float]]:
@@ -480,13 +521,15 @@ def classify_point(client, lon: float, lat: float, season_year: int) -> dict:
     if season_year < 2019 or season_year > latest_complete_season():
         raise ValueError(f"Season year must be between 2019 and {latest_complete_season()}.")
     key = _cache_key(lon, lat, season_year)
+    booster, card = load_model()
     hit = cached(key)
     if hit is not None:
         peak = (hit.get("phenology") or {}).get("peak_ndvi")
         if hit.get("status") == "ok" and peak is not None and peak < NO_CROP_PEAK_NDVI:
             hit = no_crop_result(hit, peak)  # answers cached before the no-crop rule
-        return {**hit, "cached": True}
-    booster, card = load_model()
+        # A crop label from an older model is predicted again; "no crop" / "no data" do not depend on the model.
+        if hit.get("status") != "ok" or hit.get("model_version") == card.get("version"):
+            return {**hit, "cached": True}
     days, obs, used = fetch_series(client, lon, lat, season_year)
     start, end = season_window(season_year)
     base = {
@@ -514,6 +557,7 @@ def classify_point(client, lon: float, lat: float, season_year: int) -> dict:
         vector, info = built
         ranked = predict_vector(vector)
         top, confidence = ranked[0]
+        tested = tested_classes(card)
         result = {
             **base,
             "status": "ok",
@@ -521,8 +565,10 @@ def classify_point(client, lon: float, lat: float, season_year: int) -> dict:
             "prediction_label": CLASS_LABELS[top],
             "confidence": round(confidence, 4),
             "low_confidence": confidence < 0.5,
+            "prediction_tested": top in tested,
             "probabilities": [
-                {"class": c, "label": CLASS_LABELS[c], "probability": round(p, 4)} for c, p in ranked
+                {"class": c, "label": CLASS_LABELS[c], "probability": round(p, 4), "tested": c in tested}
+                for c, p in ranked
             ],
             "curve_days": [int(d) for d in GRID],
             **info,
