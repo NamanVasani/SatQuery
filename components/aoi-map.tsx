@@ -8,6 +8,7 @@ import type { GeoJsonObject } from "geojson";
 import { GeoJSON, MapContainer, Rectangle, TileLayer, useMap, useMapEvents } from "react-leaflet";
 import type { LatLngBoundsExpression, Layer } from "leaflet";
 import "leaflet/dist/leaflet.css";
+import { withLocal } from "@/lib/local-names";
 
 type BBox = [number, number, number, number];
 type FeatureProperties = Record<string, string | number | null>;
@@ -151,9 +152,12 @@ function ResizeSync() {
   return null;
 }
 
-function labelFeature(property: string, className: string) {
+function labelFeature(property: string, className: string, localProperty?: string) {
   return (feature: { properties?: FeatureProperties }, layer: Layer) => {
-    const value = feature.properties?.[property];
+    const english = feature.properties?.[property];
+    const local = localProperty ? feature.properties?.[localProperty] : undefined;
+    // English first, then the trusted local-script name when there is one: "Dubai (دبي)".
+    const value = typeof english === "string" ? withLocal(english, typeof local === "string" ? local : "") : english;
     if (typeof value === "string" && value) {
       // Leaflet renders a string tooltip as HTML: pass a text node so map data can never inject markup.
       const label = document.createElement("span");
@@ -236,7 +240,7 @@ function WorldLayers() {
         <GeoJSON
           data={visibleCountryLabels}
           style={{ opacity: 0, fillOpacity: 0 }}
-          onEachFeature={labelFeature("NAME", "country-label")}
+          onEachFeature={labelFeature("NAME", "country-label", "NAME_LOCAL")}
         />
       )}
       {zoom >= 4 && states && (
@@ -258,7 +262,7 @@ function WorldLayers() {
               fillOpacity: 0.8,
             })
           }
-          onEachFeature={labelFeature("name", "city-label")}
+          onEachFeature={labelFeature("name", "city-label", "name_local")}
         />
       )}
     </>

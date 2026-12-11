@@ -143,7 +143,7 @@ export function blobToDataUrl(blob: Blob): Promise<string> {
   });
 }
 
-export const NATURAL_EARTH = "Place names and borders: Natural Earth (public domain).";
+export const NATURAL_EARTH = "Place names and borders: Natural Earth (public domain). Local-script place names: GeoNames (geonames.org), CC BY 4.0.";
 export const COPERNICUS = (sensor: "Sentinel-1" | "Sentinel-2", years: string, via?: string) =>
   `Contains modified Copernicus ${sensor} data${years ? ` (${years})` : ""}, via ${via && !via.startsWith("Copernicus") ? `the backup provider ${via}` : "the Copernicus Data Space Ecosystem"}.`;
 export const OSM = "Map history: © OpenStreetMap contributors (ODbL).";

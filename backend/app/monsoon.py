@@ -30,6 +30,7 @@ from starlette.concurrency import run_in_threadpool
 
 from . import accounts, feature_db, providers, quota_guard
 from .config import get_settings
+from .names import bilingual, city_local_name
 
 log = logging.getLogger("satquery.monsoon")
 router = APIRouter()
@@ -195,6 +196,21 @@ def _record_result(run: dict, district_id: str, status: str, values: dict | None
 
 
 _running = asyncio.Lock()
+MONSOON_PARALLEL = 2
+DISTRICT_TIMEOUT_SECONDS = 300
+# Live progress of the run in progress (shown on the public page while a run is going).
+PROGRESS: dict = {"run_id": None, "total": 0, "done": 0, "reused": 0, "current": [], "started": None}
+
+
+def _week_result(week: str, district_id: str, sample: bool) -> dict | None:
+    """This week's earlier successful check of the district (a repeat run reuses it, no satellite call)."""
+    with _db() as db:
+        row = db.execute(
+            "SELECT flooded_km2, flooded_share, analysed_km2, latest_date FROM monsoon_results "
+            "WHERE week = ? AND district_id = ? AND status = 'ok' AND sample = ? ORDER BY checked_at DESC LIMIT 1",
+            (week, district_id, int(sample)),
+        ).fetchone()
+    return dict(row) if row else None
 
 
 async def run_monsoon(
@@ -245,32 +261,61 @@ async def run_monsoon(
             await run_in_threadpool(_record_run, run)
             return run
         await run_in_threadpool(_record_run, run)
-        stopped = False
-        for district in load_districts()["districts"]:
-            if stopped or run["checks_used"] >= left:
-                reason = "quota" if stopped else "weekly budget reached"
+        districts = load_districts()["districts"]
+        state = {"stopped": False, "reused": 0}
+        PROGRESS.update(run_id=run["id"], total=len(districts), done=0, reused=0, current=[], started=_now())
+
+        async def check_one(district: dict) -> None:
+            """One district: a reused result from earlier this week, or a new radar check with a time limit."""
+            name = district["name"]
+            earlier = await run_in_threadpool(_week_result, run["week"], district["id"], is_sample)
+            if earlier:
+                PROGRESS["reused"] += 1
+                state["reused"] += 1
+                await run_in_threadpool(_record_result, run, district["id"], "ok", earlier, "Reused this week's earlier check.")  # fmt: skip
+                return
+            if state["stopped"] or run["checks_used"] >= left:
+                reason = "quota" if state["stopped"] else "weekly budget reached"
                 await run_in_threadpool(_record_result, run, district["id"], "skipped", None, f"Not checked: {reason}.")  # fmt: skip
-                continue
+                return
             run["checks_used"] += 1
+            PROGRESS["current"].append(name)
             try:
-                values = await checker(district["bbox"])
+                values = await asyncio.wait_for(checker(district["bbox"]), timeout=DISTRICT_TIMEOUT_SECONDS)
+            except asyncio.TimeoutError:
+                await run_in_threadpool(_record_result, run, district["id"], "failed", None, f"Took longer than {DISTRICT_TIMEOUT_SECONDS} seconds (slow satellite server).")  # fmt: skip
+                return
             except HTTPException as exc:
                 if quota_guard.is_quota_error(exc):
                     run["checks_used"] -= 1
-                    stopped = True
+                    state["stopped"] = True
                     run["note"] = quota_guard.message(quota_guard.trip(today))
                     await run_in_threadpool(_record_result, run, district["id"], "skipped", None, "Not checked: quota.")  # fmt: skip
-                    continue
+                    return
                 detail = exc.detail if isinstance(exc.detail, str) else "The flood check failed."
                 await run_in_threadpool(_record_result, run, district["id"], "failed", None, detail)
-                continue
+                return
             except Exception:
                 log.exception("monsoon check failed for %s", district["id"])
                 await run_in_threadpool(_record_result, run, district["id"], "failed", None, "The flood check failed.")  # fmt: skip
-                continue
+                return
+            finally:
+                if name in PROGRESS["current"]:
+                    PROGRESS["current"].remove(name)
             await run_in_threadpool(_record_result, run, district["id"], "ok", values, "")
+
+        try:
+            # Two districts at a time: each check waits mostly on the satellite server, so this nearly
+            # halves a run without hammering the backup providers (which slow down past ~4 parallel reads).
+            for i in range(0, len(districts), MONSOON_PARALLEL):
+                batch = districts[i : i + MONSOON_PARALLEL]
+                await asyncio.gather(*(check_one(d) for d in batch))
+                PROGRESS["done"] = min(len(districts), i + len(batch))
+        finally:
+            PROGRESS.update(run_id=None, current=[])
+        stopped = state["stopped"]
         run["status"] = (
-            "partial" if stopped or run["checks_used"] < len(load_districts()["districts"]) else "done"
+            "partial" if stopped or run["checks_used"] + state["reused"] < len(districts) else "done"
         )
         run["finished_at"] = _now()
         await run_in_threadpool(_record_run, run)
@@ -358,6 +403,8 @@ def latest_view(today: date | None = None) -> dict:
         props = {
             "id": district["id"],
             "name": district["name"],
+            # "Mumbai (मुंबई)" when the built-in city list has a trusted local name of the same town.
+            "label": bilingual(district["name"], city_local_name((south + north) / 2, (west + east) / 2, district["name"], max_km=0)),
             "state": district["state"],
             "week": latest["week"] if latest else None,
             "flooded_km2": latest["flooded_km2"] if latest else None,
@@ -404,6 +451,11 @@ def latest_view(today: date | None = None) -> dict:
         "sample_values": any(f["properties"]["sample"] for f in features),
         "source": data["source"],
         "caveats": CAVEATS,
+        "running": (
+            {"done": PROGRESS["done"], "total": PROGRESS["total"], "reused": PROGRESS["reused"],
+             "checking": list(PROGRESS["current"]), "started_at": PROGRESS["started"]}
+            if PROGRESS["run_id"] else None
+        ),  # fmt: skip
     }
 
 
