@@ -3067,8 +3067,8 @@ html, body { font-size: 16px; line-height: 1.5; }
 .key-bad { color: #b42318; }
 .key-help { margin: 12px 0; font-size: 16px; }
 .key-help summary { cursor: pointer; color: #246bfe; min-height: 44px; display: flex; align-items: center; }
-.key-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; align-items: end; }
-.key-form label { display: grid; gap: 6px; font-size: 16px; }
+.key-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; align-items: start; }
+.key-form label { display: grid; gap: 6px; font-size: 16px; align-content: start; }
 .key-form input { min-height: 44px; padding: 8px 10px; border: 1px solid #c7d4e5; border-radius: 6px; font-size: 16px; background: #fff; }
 .key-actions { display: flex; flex-wrap: wrap; gap: 10px; grid-column: 1 / -1; }
 .key-actions button { min-height: 44px; padding: 0 16px; border-radius: 6px; border: 1px solid #246bfe; font-size: 16px; font-weight: 700; background: #fff; color: #246bfe; }
