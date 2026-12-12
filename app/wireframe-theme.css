@@ -1088,6 +1088,7 @@
 :root .map-row-controls { display: flex; flex-direction: column; gap: 14px; margin: 0; }
 :root .map-row-controls .place-picker { display: flex; flex-direction: column; gap: 12px; }
 :root .map-row-controls .module-note { display: none; }
+:root .map-row-controls .use-my-location .module-note { display: block; margin-top: 8px; font-size: 16px; color: var(--sq-text); }
 :root .map-row-controls label:not(.search-box) { display: grid; gap: 4px; font-size: 16px; }
 :root .map-row-controls select,
 :root .map-row-controls input { width: 100%; min-width: 0 !important; }
