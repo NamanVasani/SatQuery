@@ -3471,3 +3471,6 @@ small.module-note,
 .area-prompt p { margin: 0; flex: 1; }
 .area-prompt b { display: block; margin-bottom: 2px; font-size: 17px; }
 .area-prompt button { flex: none; border: 0; background: none; color: var(--sq-muted); cursor: pointer; padding: 2px; }
+
+.exact-spot-ask { border: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; font-size: 16px; }
+.exact-spot-ask p { flex-basis: 100%; margin: 0; color: var(--sq-text); }
