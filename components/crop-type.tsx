@@ -1,4 +1,5 @@
 "use client";
+import { notifyOutput } from "@/components/module-jobs";
 import { useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
@@ -133,7 +134,7 @@ export default function CropType({ embedded = false }: { embedded?: boolean }) {
       const body = await response.json().catch(() => null);
       if (!response.ok) throw new Error(apiError(body, "Crop-type prediction failed."));
       const crop = body as Result;
-      setResult(crop);
+      setResult(crop); notifyOutput("/crop-type");
       setResultSeason(season);
       const d = 0.0015;
       void saveExtraReport({
@@ -149,7 +150,7 @@ export default function CropType({ embedded = false }: { embedded?: boolean }) {
         credits: [COPERNICUS("Sentinel-2", ""), NATURAL_EARTH],
       }).catch(() => setError("The result is shown, but it could not be saved to Reports."));
     } catch (err) {
-      setError((err as Error).message);
+      setError((err as Error).message); notifyOutput("/crop-type", false, err instanceof Error ? err.message : "");;
     } finally {
       setBusy(false);
     }

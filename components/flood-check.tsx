@@ -1,4 +1,5 @@
 "use client";
+import { notifyOutput } from "@/components/module-jobs";
 
 import { useState } from "react";
 import { ScanSearch, Waves } from "lucide-react";
@@ -52,12 +53,12 @@ export default function FloodCheck() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ west, south, east, north, country: selectedOption?.country || undefined }),
-        signal: AbortSignal.timeout(240_000),
+        signal: AbortSignal.timeout(600_000),
       });
       const body = await response.json().catch(() => null);
       if (!response.ok) throw new Error(apiError(body, "The flood check could not be completed. Please try again."));
       const flood = body as FloodResult;
-      setResult(flood);
+      setResult(flood); notifyOutput("/flood");
       void saveExtraReport({
         module: "Flood check",
         box,
@@ -73,7 +74,7 @@ export default function FloodCheck() {
         problem instanceof Error && problem.name !== "TimeoutError"
           ? problem.message
           : "The satellite service took too long. Please try again.",
-      );
+      ); notifyOutput("/flood", false, problem instanceof Error ? problem.message : "");;
     } finally {
       setBusy(false);
     }

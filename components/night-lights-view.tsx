@@ -1,4 +1,5 @@
 "use client";
+import { notifyOutput } from "@/components/module-jobs";
 import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 import PlacePicker from "@/components/place-picker";
@@ -99,7 +100,7 @@ export default function NightLightsView() {
       const body = await response.json().catch(() => null);
       if (!response.ok) throw new Error(apiError(body, "Night lights could not be measured. Try again."));
       const lights = body as NightLightsReport;
-      setReport(lights);
+      setReport(lights); notifyOutput("/night-lights");
       void saveExtraReport({
         module: "Night lights",
         question: `How have night lights changed from ${start} to ${end}?`,
@@ -123,7 +124,7 @@ export default function NightLightsView() {
         },
       }).catch(() => setError("The result is shown, but it could not be saved to Reports."));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Night lights could not be measured.");
+      setError(err instanceof Error ? err.message : "Night lights could not be measured."); notifyOutput("/night-lights", false, err instanceof Error ? err.message : "");;
     } finally {
       setBusy(false);
     }

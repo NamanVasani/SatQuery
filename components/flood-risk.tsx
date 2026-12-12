@@ -1,4 +1,5 @@
 "use client";
+import { notifyOutput } from "@/components/module-jobs";
 import { useCallback, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { AlertTriangle, Waves } from "lucide-react";
@@ -91,7 +92,7 @@ export default function FloodRisk() {
       const body: unknown = await response.json();
       if (!response.ok) throw new Error(apiError(body, "Could not work out the flood risk for this area."));
       const risk = body as AreaResult;
-      setResult(risk);
+      setResult(risk); notifyOutput("/flood-risk");
       // The sample shown when the page opens is not saved; only areas the person picks go to Reports.
       if (save) void saveReportRef.current({
         module: "Flood risk",
@@ -106,7 +107,7 @@ export default function FloodRisk() {
       }).catch(() => setError("The result is shown, but it could not be saved to Reports."));
     } catch (err) {
       setResult(null);
-      setError((err as Error).message);
+      setError((err as Error).message); notifyOutput("/flood-risk", false, err instanceof Error ? err.message : "");;
     } finally {
       setBusy(false);
     }

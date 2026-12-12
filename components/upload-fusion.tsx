@@ -1,4 +1,5 @@
 "use client";
+import { notifyOutput } from "@/components/module-jobs";
 import { useEffect, useRef, useState } from "react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { API_URL, useSatQuery } from "./satquery-provider";
@@ -40,7 +41,7 @@ export default function UploadFusion() {
         const response = await apiFetch(`${API_URL}/api/uploads/geotiff/optical-sar`, {method: "POST", body: data, signal: AbortSignal.any([controller.signal, AbortSignal.timeout(120000)])});
         const payload = await response.json() as Result & {detail?: string};
         if (!response.ok) throw new Error(typeof payload.detail === "string" ? payload.detail : "Uploaded sensor comparison failed");
-        setResult(payload);
+        setResult(payload); notifyOutput("/uploads");
         void saveExtraReport({ module: "GeoTIFF Upload · Optical and radar", uploaded: true, question: "Do the optical and radar images both show water?",
           answer: payload.answer, limitations: plainLimitations(payload.limitations),
           images: { "Optical water signal": payload.optical_png, "Radar signal": payload.sar_png, "Both signals": payload.joint_png },
@@ -48,7 +49,7 @@ export default function UploadFusion() {
             { label: "Optical", value: Math.round(payload.statistics.optical_water_sensitive_fraction * 1000) / 10 },
             { label: "Low radar", value: Math.round(payload.statistics.low_backscatter_fraction * 1000) / 10 },
             { label: "Both", value: Math.round(payload.statistics.joint_signal_fraction * 1000) / 10 }] }] }).catch(() => undefined);
-      } catch (cause) { setError(cause instanceof Error ? cause.message : "Uploaded sensor comparison failed"); }
+      } catch (cause) { setError(cause instanceof Error ? cause.message : "Uploaded sensor comparison failed"); notifyOutput("/uploads", false, cause instanceof Error ? cause.message : "");; }
       finally { active.current = null; setBusy(false); }
     }}>
       <fieldset disabled={busy}>

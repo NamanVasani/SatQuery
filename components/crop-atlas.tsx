@@ -1,4 +1,5 @@
 "use client";
+import { notifyOutput } from "@/components/module-jobs";
 import { useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import type { Geometry } from "geojson";
@@ -168,7 +169,7 @@ export default function CropAtlas() {
       await loadShapes(body.country.iso3, "adm1");
       if (lvl === "adm2") await loadShapes(body.country.iso3, "adm2");
       setLevel(lvl);
-      setResult(body);
+      setResult(body); notifyOutput("/crop-type");
       void saveExtraReport({
         module: "Crop map",
         area: body.country.name,
@@ -184,7 +185,7 @@ export default function CropAtlas() {
       // Start the comparison with the two biggest growers, so it is useful straight away.
       setCompare(body.states.slice(0, 2).map((s) => s.id));
     } catch (err) {
-      setError((err as Error).message);
+      setError((err as Error).message); notifyOutput("/crop-type", false, err instanceof Error ? err.message : "");;
     } finally {
       setBusy(false);
     }

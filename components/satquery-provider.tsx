@@ -1,7 +1,8 @@
 "use client";
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import { dropWorkspace, handOff, hasHandoff, notifyOutput, publishWorkspace, subscribeHandoffs, takeHandoff, useWorkspaceAt } from "@/components/module-jobs";
 import { geometryBBox, matchPlaces } from "@/lib/geography";
 import { findCountry, type CountryGeometry } from "@/lib/country-shape";
 import { locationKey, readLocations, writeLocations } from "@/lib/module-location";
@@ -263,19 +264,22 @@ const nearbyBBox = (longitude: number, latitude: number, delta: number): BBox =>
   Math.min(90, latitude + delta * 0.82),
 ];
 
-function useWorkspaceState() {
+function useWorkspaceState(pagePath: string) {
   const router = useRouter();
-  const pathname = usePathname();
+  // The page this workspace belongs to (each module page has its own, kept alive in the background).
+  const pathname = pagePath;
   // Each module page keeps its OWN country / place / box (Naman: choosing Pakistan in Farm health
   // must not change Optical Analysis). The slice is keyed by the page path and remembered per page.
   const moduleKey = locationKey(pathname);
+  // Each workspace belongs to one fixed page (kept-pages keys it by path), so the key never changes.
   const moduleKeyRef = useRef(moduleKey);
-  moduleKeyRef.current = moduleKey;
   // The provider only renders in the browser after sign-in, so saved places can be read at once.
   const [locations, setLocations] = useState<Record<string, ModuleLocation>>(readSavedLocations);
   useEffect(() => {
-    writeSavedLocations(locations);
-  }, [locations]);
+    // Save only this page's place: other pages' workspaces save their own (no stale overwrite).
+    const own = locations[moduleKey];
+    if (own) writeSavedLocations({ [moduleKey]: own });
+  }, [locations, moduleKey]);
   const loc = locations[moduleKey] ?? DEFAULT_LOCATION;
   const patchLocation = useCallback((patch: Partial<ModuleLocation>, key = moduleKeyRef.current) => {
     setLocations((all) => ({ ...all, [key]: { ...(all[key] ?? DEFAULT_LOCATION), ...patch } }));
@@ -337,7 +341,7 @@ function useWorkspaceState() {
     hdImages.current[slot] ??= apiFetch(`${API_URL}${saved.endpoint}`, {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ ...saved.body, native: true }),
-      signal: AbortSignal.timeout(300_000),
+      signal: AbortSignal.timeout(600_000),
     }).then(async (response) => {
       if (!response.ok) throw new Error(String(response.status));
       const url = URL.createObjectURL(await response.blob());
@@ -605,6 +609,8 @@ function useWorkspaceState() {
   }, []);
 
   const imageData = useRef(new Map<string, Promise<string>>());
+  // Pictures still on their way for this run: the pop-up waits for them (whole output, not half).
+  const [imagesLoading, setImagesLoading] = useState(0);
   function loadImage(slot: ImageSlot, label: string, endpoint: string, body: object) {
     imageRequests.current[slot] = { endpoint, body };
     delete hdImages.current[slot];
@@ -613,13 +619,14 @@ function useWorkspaceState() {
     const job = async () => {
       if (controller.signal.aborted) return;
       setImageErrors(errors => ({ ...errors, [slot]: undefined }));
+      setImagesLoading(n => n + 1);
       try {
         // Not cancelled when a new run starts: a late image still completes this run's report.
         const response = await apiFetch(`${API_URL}${endpoint}`, {
           method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify(body),
           // The server may wait up to 150 s for Copernicus to build a large picture.
-          signal: AbortSignal.timeout(260_000),
+          signal: AbortSignal.timeout(600_000),
         });
         if (!response.ok) throw new Error(`Image could not be loaded (${response.status})`);
         const source = imageProvenance(response);
@@ -646,13 +653,16 @@ function useWorkspaceState() {
         if (!controller.signal.aborted) setImageErrors(errors => ({ ...errors,
           [slot]: cause instanceof Error ? cause.message : "Image unavailable",
         }));
+      } finally {
+        setImagesLoading(n => Math.max(0, n - 1));
       }
     };
     imageJobs.current[slot] = job;
     void job();
   }
 
-  async function request(url: string, init: RequestInit, timeout = 240_000) {
+  // 10 minutes: the backup satellite provider can need several minutes for Full HD pictures.
+  async function request(url: string, init: RequestInit, timeout = 600_000) {
     const controller = activeRun.current;
     try {
       return await apiFetch(url, {
@@ -683,7 +693,7 @@ function useWorkspaceState() {
     reportId.current = newReportId();
     setCompletedAt(null);
     setHistoryError("");
-    const deadline = window.setTimeout(() => controller.abort(new Error("Analysis timed out. Retry with a smaller area or shorter window.")), 300_000);
+    const deadline = window.setTimeout(() => controller.abort(new Error("Analysis timed out. Retry with a smaller area or shorter window.")), 660_000);
     try {
       await work();
     } catch (cause) {
@@ -756,37 +766,48 @@ function useWorkspaceState() {
       const destination = ANALYSIS_ROUTES[plan.mode];
       if (typeof destination !== "string") throw new Error("Unsupported analysis plan");
       setQueryPlan(plan);
-      // The AI Query answer opens on the matching analysis page: that page shows the area you asked about.
-      patchLocation({ ...loc, locationError: "" }, locationKey(destination));
+      // The AI Query answer opens on the matching analysis page, which runs it in its OWN workspace
+      // (so AI Query is free again at once and other modules keep running).
+      handOff(locationKey(destination), {
+        plan,
+        location: { ...loc, locationError: "" },
+        question,
+        planMs: Math.round(performance.now() - started),
+      });
+      setStatus("ready");
       router.push(destination);
-      const planStep: TraceStep = {
-        name: `Local LLM plan · ${plan.model}`,
-        duration_ms: Math.round(performance.now() - started),
-        status: "complete",
-      };
-      if (plan.mode === "change") {
-        const before = String(plan.before_year ?? Number(beforeYear));
-        const after = String(plan.after_year ?? Number(afterYear));
-        setBeforeYear(before);
-        setAfterYear(after);
-        setChangeIndex(plan.index);
-        await runChangeAnalysis(before, after, plan.index, plan);
-      } else if (plan.mode === "landcover") {
-        await runLandcover(undefined, plan);
-      } else if (plan.mode === "sar") {
-        // Free wording: the radar tool decides from the words and refuses what it cannot measure.
-        await runSarAnalysis(undefined, plan);
-      } else {
-        if (plan.index === "ndvi" || plan.index === "ndwi" || plan.index === "ndbi")
-          setChangeIndex(plan.index);
-        await runAnalysis(plan.index, plan);
-      }
-      setTrace((steps) => [planStep, ...steps]);
     } catch (cause) {
       setError(failureMessage(cause, "Could not understand the question. Try rewording it."));
       setStatus("error");
     }
   }
+  // AI Query sent a plan to this page: take the place and question first, run on the next render.
+  const [planToRun, setPlanToRun] = useState<{ plan: QueryPlan; planMs: number } | null>(null);
+  const statusRef = useRef(status);
+  useEffect(() => { statusRef.current = status; }, [status]);
+  useEffect(() => {
+    const check = () => {
+      if (!hasHandoff(moduleKey) || statusRef.current === "searching") return;
+      const h = takeHandoff(moduleKey);
+      if (!h) return;
+      patchLocation(h.location as Partial<ModuleLocation>, moduleKey);
+      setQuestion(h.question);
+      setPlanToRun({ plan: h.plan as QueryPlan, planMs: h.planMs });
+    };
+    queueMicrotask(check);
+    return subscribeHandoffs(() => queueMicrotask(check));
+  }, [moduleKey, patchLocation]);
+  // The run functions change every render; the effect below reads the newest ones from this ref.
+  const runPlanRef = useRef<(plan: QueryPlan, planMs: number) => void>(() => undefined);
+  const ranPlan = useRef<object | null>(null);
+  useEffect(() => {
+    if (!planToRun || ranPlan.current === planToRun) return;
+    ranPlan.current = planToRun;
+    // Wait until every effect of this render has run, so runPlanRef holds the run function that
+    // already sees the place AI Query handed over (not the default area).
+    const job = planToRun;
+    queueMicrotask(() => runPlanRef.current(job.plan, job.planMs));
+  }, [planToRun]);
   // The API accepts at most a 366-day window; keep the most recent part of a longer range.
   function observationWindow() {
     const start = new Date(`${dateTo}T00:00:00Z`);
@@ -1167,7 +1188,7 @@ function useWorkspaceState() {
   const builtReports = useRef(new Map<string, { input: ReportInput; slotNames: Partial<Record<ImageSlot, string>> }>());
   const [reportSaveError, setReportSaveError] = useState("");
   const buildReportRef = useRef<() => Promise<ReportInput | null>>(async () => null);
-  useEffect(() => { buildReportRef.current = buildReport; });
+
   const pendingSave = useRef<(() => void) | null>(null);
   useEffect(() => {
     if (status !== "complete" || !completedAt || !resultQuery || !reportId.current) return;
@@ -1299,6 +1320,45 @@ function useWorkspaceState() {
       data: { query: resultQuery, scene, completed_at: completedAt, analysis, change: changeAnalysis, sar: sarAnalysis ? { ...sarAnalysis, map_png: undefined } : null, landcover: landcoverAnalysis ? { ...landcoverAnalysis, preview_png: undefined, mask_png: undefined, reference: landcoverAnalysis.reference ? { ...landcoverAnalysis.reference, map_png: undefined } : null } : null, history: infrastructureHistory },
     };
   }
+  const notifiedRun = useRef<string | null>(null);
+  useEffect(() => {
+    if (pathname === "/query") return;
+    const runId = reportId.current;
+    if (!runId || notifiedRun.current === runId) return;
+    if (status === "complete" && imagesLoading === 0) {
+      notifiedRun.current = runId;
+      notifyOutput(pathname, true);
+    } else if (status === "error") {
+      notifiedRun.current = runId;
+      notifyOutput(pathname, false, error);
+    }
+  }, [status, imagesLoading, error, pathname]);
+  useEffect(() => { runPlanRef.current = (plan: QueryPlan, planMs: number) => {
+    const planStep: TraceStep = { name: `Local LLM plan · ${plan.model}`, duration_ms: planMs, status: "complete" };
+    // Same start step as a button click: new report id, one run at a time, time limit.
+    void execute(async () => {
+      if (plan.mode === "change") {
+        const before = String(plan.before_year ?? Number(beforeYear));
+        const after = String(plan.after_year ?? Number(afterYear));
+        setBeforeYear(before);
+        setAfterYear(after);
+        setChangeIndex(plan.index);
+        await runChangeAnalysis(before, after, plan.index, plan);
+      } else if (plan.mode === "landcover") {
+        await runLandcover(undefined, plan);
+      } else if (plan.mode === "sar") {
+        // Free wording: the radar tool decides from the words and refuses what it cannot measure.
+        await runSarAnalysis(undefined, plan);
+      } else {
+        if (plan.index === "ndvi" || plan.index === "ndwi" || plan.index === "ndbi")
+          setChangeIndex(plan.index);
+        await runAnalysis(plan.index, plan);
+      }
+      setTrace((steps) => [planStep, ...steps]);
+    });
+  }; });
+
+  useEffect(() => { buildReportRef.current = buildReport; });
   return {
     place,
     setPlace,
@@ -1395,13 +1455,34 @@ function useWorkspaceState() {
 
 const WorkspaceContext = createContext<ReturnType<typeof useWorkspaceState> | null>(null);
 
-export function SatQueryProvider({ children }: { children: ReactNode }) {
-  const workspace = useWorkspaceState();
+/** Which page a component belongs to (a kept-alive hidden page is not the open page). */
+export const PagePathContext = createContext<string | null>(null);
+
+export function SatQueryProvider({ children, pagePath }: { children: ReactNode; pagePath: string }) {
+  const key = locationKey(pagePath);
+  const workspace = useWorkspaceState(key);
+  useLayoutEffect(() => {
+    publishWorkspace(key, workspace);
+  });
+  useEffect(() => () => dropWorkspace(key), [key]);
   return <WorkspaceContext.Provider value={workspace}>{children}</WorkspaceContext.Provider>;
+}
+
+/** The open page's workspace, for the top bar (which sits outside every page). */
+export function useOpenPageWorkspace() {
+  return useWorkspaceAt<ReturnType<typeof useWorkspaceState>>(locationKey(usePathname()));
 }
 
 export function useSatQuery() {
   const workspace = useContext(WorkspaceContext);
   if (!workspace) throw new Error("SatQuery workspace provider is missing");
   return workspace;
+}
+
+/** Pop-up helper for panels shared by several pages: names the page the panel sits on. */
+export function usePageNotify() {
+  const own = useContext(PagePathContext);
+  const live = usePathname();
+  const path = locationKey(own ?? live);
+  return useCallback((ok = true, detail = "") => notifyOutput(path, ok, detail), [path]);
 }

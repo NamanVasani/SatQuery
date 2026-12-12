@@ -1,4 +1,5 @@
 "use client";
+import { notifyOutput } from "@/components/module-jobs";
 import { useEffect, useRef, useState } from "react";
 import { EvidenceImage } from "./evidence-panel";
 import { API_URL, useSatQuery } from "./satquery-provider";
@@ -29,14 +30,14 @@ export default function UploadPair() {
         const response = await apiFetch(`${API_URL}/api/uploads/geotiff/change`, { method: "POST", body: data, signal: AbortSignal.any([controller.signal, AbortSignal.timeout(120000)]) });
         const payload = await response.json() as PairResult & { detail?: string };
         if (!response.ok) throw new Error(typeof payload.detail === "string" ? payload.detail : "Pair analysis failed");
-        setResult(payload);
+        setResult(payload); notifyOutput("/uploads");
         const asked = data.get("question");
         void saveExtraReport({ module: "GeoTIFF Upload · Compare two images", uploaded: true,
           question: typeof asked === "string" && asked.trim() ? asked.trim() : "What changed between the two images?",
           answer: payload.answer, details: payload.change_answer ? [payload.change_answer] : [], limitations: plainLimitations([...payload.limitations, ...(payload.change_vqa_limitations ?? [])]),
           images: { Before: payload.before_png, After: payload.after_png, Change: payload.change_png },
           charts: [{ title: "Land-cover change", unit: " points", bars: payload.experimental_class_changes.map(row => ({ label: PAIR_CLASS_NAMES[row.label] ?? row.label.replace(/_/g, " "), value: Math.round(row.delta_percentage_points * 10) / 10 })) }] }).catch(() => undefined);
-      } catch (cause) { setError(cause instanceof Error ? cause.message : "Pair analysis failed"); }
+      } catch (cause) { setError(cause instanceof Error ? cause.message : "Pair analysis failed"); notifyOutput("/uploads", false, cause instanceof Error ? cause.message : "");; }
       finally { active.current = null; setBusy(false); }
     }}>
       <label className="module-field">Before<input className="file-picker" type="file" name="before" accept=".tif,.tiff" required disabled={busy} /></label>
