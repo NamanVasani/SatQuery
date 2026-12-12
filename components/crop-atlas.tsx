@@ -51,7 +51,9 @@ type FineMap = {
 };
 type Shape = { id: number; g: Geometry };
 
-const fmt = (v: number) => Math.round(v).toLocaleString("en-IN");
+// Lakh grouping (19,06,763) only for India; other countries read 1,906,763.
+const localeFor = (iso3: string) => (!iso3 || iso3 === "IND" ? "en-IN" : "en-US");
+const fmt = (v: number, locale = "en-IN") => Math.round(v).toLocaleString(locale);
 const STATUS_TEXT = { grown: "Grown now", suitable: "Suitable, little grown", little: "Little / none" } as const;
 
 async function getJson<T>(url: string, init?: RequestInit): Promise<T> {
@@ -172,7 +174,7 @@ export default function CropAtlas() {
         area: body.country.name,
         question: `Where is ${body.crop.label} grown in ${body.country.name}?`,
         answer: body.summary,
-        details: body.states.slice(0, 10).map((s) => `${s.name}: ${fmt(s.area_ha)} ha`),
+        details: body.states.slice(0, 10).map((s) => `${s.name}: ${fmt(s.area_ha, localeFor(body.country.iso3))} ha`),
         limitations: body.caveats,
         credits: Object.values(body.sources).map((s) => `${s.name} (${s.year}), ${s.licence}`),
         images: body.fine ? { "Crop map": body.fine.png } : {},
@@ -199,6 +201,8 @@ export default function CropAtlas() {
   }
 
   const iso = result?.country.iso3 ?? "";
+  const numberLocale = localeFor(iso);
+  const num = (v: number) => fmt(v, numberLocale);
   const mapRegions = result ? (level === "adm2" ? result.districts : result.states) : [];
   const unitName = result?.country.has_districts ? "State" : "State / province";
   const grownStates = useMemo(() => result?.states.filter((s) => s.status === "grown") ?? [], [result]);
@@ -262,7 +266,7 @@ export default function CropAtlas() {
             </h2>
             <p className="atlas-summary-text">{result.summary}</p>
             <p>
-              Total area about <b>{fmt(result.total_area_ha)} ha</b>. Grown now in <b>{result.counts.states_grown}</b>{" "}
+              Total area about <b>{num(result.total_area_ha)} ha</b>. Grown now in <b>{result.counts.states_grown}</b>{" "}
               {unitName.toLowerCase()}s
               {result.country.has_districts && <> and <b>{result.counts.districts_grown}</b> districts</>}
               {result.crop.has_suitability && (
@@ -297,6 +301,7 @@ export default function CropAtlas() {
               outline={level === "adm2" ? shapes[`${iso}_adm1`] ?? null : null}
               regions={mapRegions}
               cropLabel={result.crop.label}
+              numberLocale={numberLocale}
             />
           </section>
 
@@ -343,9 +348,9 @@ export default function CropAtlas() {
                   {grownStates.map((s) => (
                     <tr key={s.id}>
                       <td>{s.name}</td>
-                      <td>{fmt(s.area_ha)}</td>
+                      <td>{num(s.area_ha)}</td>
                       <td>{(s.share * 100).toFixed(1)}%</td>
-                      {result.crop.has_production && <td>{s.production_t == null ? "-" : fmt(s.production_t)}</td>}
+                      {result.crop.has_production && <td>{s.production_t == null ? "-"  : num(s.production_t)}</td>}
                     </tr>
                   ))}
                 </tbody>
@@ -366,7 +371,7 @@ export default function CropAtlas() {
                         <tr key={s.id}>
                           <td>{s.name}</td>
                           <td>{Math.round((s.suitable_share ?? 0) * 100)}%</td>
-                          <td>{fmt(s.area_ha)}</td>
+                          <td>{num(s.area_ha)}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -388,7 +393,7 @@ export default function CropAtlas() {
                     <tr key={d.id}>
                       <td>{d.name}</td>
                       <td>{d.state}</td>
-                      <td>{fmt(d.area_ha)}</td>
+                      <td>{num(d.area_ha)}</td>
                       <td><StatusBadge status={d.status} /></td>
                     </tr>
                   ))}
@@ -397,7 +402,7 @@ export default function CropAtlas() {
                       <tr key={d.id}>
                         <td>{d.name}</td>
                         <td>{d.state}</td>
-                        <td>{fmt(d.area_ha)}</td>
+                        <td>{num(d.area_ha)}</td>
                         <td><StatusBadge status={d.status} /></td>
                       </tr>
                     ))}
@@ -457,7 +462,7 @@ export default function CropAtlas() {
                   <tbody>
                     <tr><td>Area grown (ha, ~2020)</td>{compared.map((r) => (
                       <td key={r.id}>
-                        {fmt(r.area_ha)}
+                        {num(r.area_ha)}
                         <span className="atlas-bar" aria-hidden="true"><i style={{ width: `${(r.area_ha / compareMax) * 100}%` }} /></span>
                       </td>))}</tr>
                     <tr><td>Rank in {result.country.name}</td>{compared.map((r) => <td key={r.id}>{ranked.get(r.id)} of {comparePool.length}</td>)}</tr>
@@ -467,7 +472,7 @@ export default function CropAtlas() {
                       <tr><td>Land rated suitable (no irrigation)</td>{compared.map((r) => <td key={r.id}>{r.suitable_share == null ? "-" : `${Math.round(r.suitable_share * 100)}%`}</td>)}</tr>
                     )}
                     {result.crop.has_production && compareLevel === "adm1" && (
-                      <tr><td>Production (t, 2010)</td>{compared.map((r) => <td key={r.id}>{r.production_t == null ? "-" : fmt(r.production_t)}</td>)}</tr>
+                      <tr><td>Production (t, 2010)</td>{compared.map((r) => <td key={r.id}>{r.production_t == null ? "-" : num(r.production_t)}</td>)}</tr>
                     )}
                     <tr><td>Status</td>{compared.map((r) => <td key={r.id}><StatusBadge status={r.status} /></td>)}</tr>
                   </tbody>

@@ -49,8 +49,8 @@ function Comparison({ beforeSrc, afterSrc, beforeDate, afterDate, large = false 
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={beforeSrc} alt={`Before, true colour, ${beforeDate}`} draggable={false} />
       </div>
-      <span className="before-after-label before">BEFORE · {beforeDate}</span>
-      <span className="before-after-label after">AFTER · {afterDate}</span>
+      <span className="before-after-label before">Before · {beforeDate}</span>
+      <span className="before-after-label after">After · {afterDate}</span>
       <input
         className="before-after-range"
         type="range"

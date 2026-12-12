@@ -137,3 +137,22 @@ def test_public_endpoint_needs_no_sign_in_but_admin_run_does(monkeypatch):
     csrf = client.get("/api/auth/me").json().get("csrf", "")
     refused = client.post("/api/admin/monsoon/run", headers={accounts.CSRF_HEADER: csrf})
     assert refused.status_code == 403
+
+
+def test_slow_districts_show_a_plain_reason_and_mark_the_run_partial():
+    """Retest bug: 10 of 16 districts timed out and the table only showed "–" with no reason."""
+    calls = []
+
+    async def check(bbox):
+        calls.append(bbox)
+        if len(calls) % 2 == 0:
+            raise HTTPException(504, "The satellite server is slow right now")
+        return {"flooded_km2": 1.0, "flooded_share": 0.01, "analysed_km2": 10.0, "latest_date": "2026-07-14"}
+
+    run = asyncio.run(monsoon.run_monsoon("admin", checker=check, today=JULY))
+    assert run["status"] == "partial" and "could not be checked" in run["note"]
+    view = monsoon.latest_view(JULY)
+    problems = [f["properties"]["problem"] for f in view["features"] if f["properties"]["flooded_km2"] is None]
+    assert problems and all("satellite server is slow" in p and "next run" in p for p in problems)
+    assert all(not f["properties"]["problem"] for f in view["features"] if f["properties"]["flooded_km2"] is not None)
+    assert "could not be checked" in view["last_run"]["note"]

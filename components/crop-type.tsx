@@ -169,7 +169,7 @@ export default function CropType({ embedded = false }: { embedded?: boolean }) {
   return (
     <div className={embedded ? "crop-model-tab" : "module-page crop-page"}>
       <header className="page-heading">
-        <p>OWN MODEL · SENTINEL-2 TIME SERIES</p>
+        <p>Own model · Sentinel-2 time series</p>
         <h1>Crop type</h1>
         <span>
           Pick a field in India. We read every clear Sentinel-2 image of that spot over one rabi (winter) season,

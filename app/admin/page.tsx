@@ -36,7 +36,7 @@ export default function AdminPage() {
     return (
       <section className="module-page">
         <header className="page-heading">
-          <p>ADMIN</p>
+          <p>Admin</p>
           <h1>Admin</h1>
           <span>Only the admin account can open this page.</span>
         </header>
@@ -45,7 +45,7 @@ export default function AdminPage() {
   return (
     <section className="module-page admin-page">
       <header className="page-heading">
-        <p>ADMIN</p>
+        <p>Admin</p>
         <h1>Admin</h1>
         <span>Satellite key, imagery providers and user accounts.</span>
       </header>

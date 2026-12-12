@@ -15,7 +15,7 @@ export default function QueryPage() {
   return (
     <section className="module-page">
       <header className="page-heading">
-        <p>ASK IN YOUR OWN WORDS</p>
+        <p>Ask in your own words</p>
         <h1>AI Query</h1>
         <span>
           Ask a question about the selected area. SatQuery opens the right page
@@ -43,7 +43,7 @@ export default function QueryPage() {
               </p>
             </div>
             <div className="suggestions">
-              <p>TRY A QUESTION</p>
+              <p>Try a question</p>
               {[
                 'How green is this area right now?',
                 'Compare water between 2020 and 2024',

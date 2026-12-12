@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from datetime import date, datetime
-from typing import Literal, Optional, Union
+from typing import ClassVar, Literal, Optional, Union
 from pydantic import AwareDatetime, BaseModel, Field, model_validator
 from .country_check import CountryChecked
 
@@ -197,6 +197,7 @@ class SpectralAnalysisResponse(BaseModel):
 class ChangeRequest(CountryChecked):
     """Request to compare an index between two date ranges."""
 
+    land_only: ClassVar[bool] = True
     west: float = Field(ge=-180, le=180)
     south: float = Field(ge=-90, le=90)
     east: float = Field(ge=-180, le=180)

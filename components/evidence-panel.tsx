@@ -543,7 +543,8 @@ function SarCharts({
           <div className="metric-chip">
             <span className="metric-chip-dot" style={{ backgroundColor: '#246bfe' }} />
             <span>Your question · {stats.target_label}:</span>
-            <span className="metric-chip-val">{(stats.target_fraction * 100).toFixed(1)}%</span>
+            {/* Ships are counted objects: "4 objects", never "0.0%" next to "about 4 ships". */}
+            <span className="metric-chip-val">{sar.question_id === 'ships' && typeof sar.extra?.object_count === 'number' ? `${sar.extra.object_count} object${sar.extra.object_count === 1 ? '' : 's'}` : `${(stats.target_fraction * 100).toFixed(1)}%`}</span>
           </div>
         )}
         {surfaceData.map((item) => (
@@ -644,6 +645,8 @@ export default function EvidencePanel({
     infrastructureAfter,
     infrastructureHistory,
     describeBBox,
+    bbox: currentBox,
+    place: currentPlace,
     historyError,
     reportSaveError,
   } = useSatQuery();
@@ -700,7 +703,7 @@ export default function EvidencePanel({
   return (
     <div className="evidence-view">
       {Array.isArray(resultQuery.bbox) && resultQuery.bbox.length === 4 && (
-        <p className="area-description"><b>Analysed area:</b> {describeBBox(resultQuery.bbox as [number, number, number, number]).summary}.</p>
+        <p className="area-description"><b>Analysed area:</b> {describeBBox(resultQuery.bbox as [number, number, number, number], (resultQuery.bbox as number[]).every((value, index) => value === currentBox[index]) ? currentPlace : '').summary}.</p>
       )}
       {searchNotice && <output className="module-note">{searchNotice}</output>}
       <div className="result-status">
@@ -747,7 +750,7 @@ export default function EvidencePanel({
               key={imageUrl} src={imageUrl} slot="image"
               alt={uploaded ? "Your uploaded image" : "Natural-colour satellite image"}
             />
-            <div className="image-caption">IMAGE</div>
+            <div className="image-caption">Image</div>
           </div>
           <div className="result-image nodata-hatch">
             <EvidenceImage
@@ -784,7 +787,7 @@ export default function EvidencePanel({
                 alt={`Sentinel-2 before scene from ${new Date(changeAnalysis.before_scene.datetime).getUTCFullYear()}`}
               />
             <div className="image-caption">
-              BEFORE ·{' '}
+              Before ·{' '}
               {changeAnalysis.before_scene.datetime.slice(0, 10)}
             </div>
           </div>
@@ -794,7 +797,7 @@ export default function EvidencePanel({
                 alt={`Sentinel-2 after scene from ${new Date(changeAnalysis.after_scene.datetime).getUTCFullYear()}`}
               />
             <div className="image-caption">
-              AFTER ·{' '}
+              After ·{' '}
               {changeAnalysis.after_scene.datetime.slice(0, 10)}
             </div>
           </div>
@@ -807,7 +810,7 @@ export default function EvidencePanel({
                   key={src} src={src} slot={`${period}Evidence`} bbox={areaBox}
                   alt={`${signal} highlight, ${period}`}
                 />
-                <div className="image-caption">{period.toUpperCase()} · {signal.toUpperCase()} HIGHLIGHT</div>
+                <div className="image-caption">{period === 'before' ? 'Before' : period === 'after' ? 'After' : period} · {signal} highlight</div>
               </div>
             );
           })}
@@ -822,13 +825,13 @@ export default function EvidencePanel({
               overlay={sarAnalysis.map_png ? { src: evidenceImageUrl, label: "radar findings" } : undefined}
               alt="Sentinel-1 radar image"
             />
-            <div className="image-caption">RADAR IMAGE{sarAnalysis.scene ? ` · ${sarAnalysis.scene.datetime.slice(0, 10)}` : ''}</div>
+            <div className="image-caption">Radar image{sarAnalysis.scene ? ` · ${sarAnalysis.scene.datetime.slice(0, 10)}` : ''}</div>
           </div>
           {sarAnalysis.map_png && (
             <div className="result-image">
               <EvidenceImage key={evidenceImageUrl} src={evidenceImageUrl} slot="evidence" bbox={areaBox} alt="Radar findings map" />
               <div className="image-caption">
-                {sarAnalysis.before_scene ? `CHANGE ${sarAnalysis.before_scene.datetime.slice(0, 10)} → ${sarAnalysis.scene.datetime.slice(0, 10)}` : 'Radar findings'}
+                {sarAnalysis.before_scene ? `Change ${sarAnalysis.before_scene.datetime.slice(0, 10)} → ${sarAnalysis.scene.datetime.slice(0, 10)}` : 'Radar findings'}
               </div>
               <ul className="highlight-legend" aria-label="Colour key">
                 {(sarAnalysis.map_legend ?? []).map((item) => (
@@ -856,7 +859,7 @@ export default function EvidencePanel({
                 alt={`${INDEX_NAMES[analysis.statistics.index]} highlight`}
               />
               <div className="image-caption">
-                {INDEX_NAMES[analysis.statistics.index].toUpperCase()} HIGHLIGHT
+                {INDEX_NAMES[analysis.statistics.index]} highlight
               </div>
             </div>
           )}
@@ -906,7 +909,7 @@ export default function EvidencePanel({
       ) : changeAnalysis ? (
         <>
           <div className="answer-card verified">
-            <p>CHANGE RESULT · {INDEX_NAMES[changeAnalysis.index].toUpperCase()}</p>
+            <p>Change result · {INDEX_NAMES[changeAnalysis.index]}</p>
             <h2>{changeAnalysis.answer}</h2>
             <span>
               Estimated gain {changeAnalysis.estimated_gain_km2.toFixed(2)} km² ·
@@ -943,7 +946,7 @@ export default function EvidencePanel({
         <>
           <div className="answer-card verified">
             <p>
-              {(analysis.statistics.target_label ?? INDEX_NAMES[analysis.statistics.index]).toUpperCase()} RESULT
+              {(analysis.statistics.target_label ?? INDEX_NAMES[analysis.statistics.index])} result
             </p>
             <h2>{analysis.answer}</h2>
             <span>

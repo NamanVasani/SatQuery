@@ -72,6 +72,12 @@ def no_scene_reason(params: SearchParams, any_scene_exists: bool | None, mission
             "south, or try Radar Analysis."
         )
     if any_scene_exists is False:
+        from .country_check import OPEN_SEA_MESSAGE, on_land  # local: country_check imports models
+
+        # Same plain open-sea message on every module (bug: Radar and Land cover said "... or a very short
+        # date range" while Optical said "open sea").
+        if not on_land(params.west, params.south, params.east, params.north):
+            return OPEN_SEA_MESSAGE
         return (
             "No satellite picture exists for this spot in these dates. This usually means open ocean far from "
             "land (Sentinel satellites mostly photograph land and coasts) or a very short date range. Move the "

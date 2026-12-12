@@ -73,14 +73,14 @@ function ReportView({ report, onClose }: { report: SavedReport; onClose: () => v
     <section className="module-card result-panel report-view" aria-labelledby="open-report-heading">
       <div className="report-view-header">
         <div>
-          <p className="panel-eyebrow">{report.module.toUpperCase()}</p>
+          <p className="panel-eyebrow">{report.module.charAt(0).toUpperCase() + report.module.slice(1)}</p>
           <h2 id="open-report-heading">{report.question}</h2>
           <span className="module-note">{new Date(report.created_at).toLocaleString()} · {report.area}</span>
         </div>
         <button type="button" onClick={onClose}>Close</button>
       </div>
       <div className="answer-card verified">
-        <p>ANSWER</p>
+        <p>Answer</p>
         <h2>{report.answer}</h2>
         {report.details.map((line) => <span key={line}>{line}</span>)}
       </div>
@@ -98,7 +98,7 @@ function ReportView({ report, onClose }: { report: SavedReport; onClose: () => v
           {Object.entries(report.images).map(([name, src]) => (
             <div className="result-image" key={name}>
               <EvidenceImage src={src} alt={name} />
-              <div className="image-caption">{name.toUpperCase()}</div>
+              <div className="image-caption">{name.charAt(0).toUpperCase() + name.slice(1)}</div>
             </div>
           ))}
         </div>

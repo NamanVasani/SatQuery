@@ -25,14 +25,14 @@ from concurrent.futures import ThreadPoolExecutor
 from collections import deque
 from datetime import date, timedelta
 from pathlib import Path
-from typing import Optional
+from typing import ClassVar, Optional
 
 import httpx
 import numpy as np
 from fastapi import APIRouter, HTTPException, Response
 from fastapi.concurrency import run_in_threadpool
 from PIL import Image
-from pydantic import BaseModel, Field, field_validator
+from pydantic import Field, field_validator
 
 from . import nightlights
 from .country_check import CountryChecked
@@ -485,7 +485,10 @@ def build_notes(
         )
     d_green = b["greenery_pct"] - a["greenery_pct"]
     if d_green <= -1 and green_loss.sum() > 20:
-        notes.append(f"Greenery fell {abs(d_green):.1f} points, mostly in the {direction_of(green_loss)}.")
+        where_lost = direction_of(green_loss)
+        # Bug: "mostly in the all around" when the loss is spread evenly.
+        spread = "spread all around the area" if where_lost == "all around" else f"mostly in the {where_lost}"
+        notes.append(f"Greenery fell {abs(d_green):.1f} points, {spread}.")
     elif d_green >= 1:
         notes.append(f"Greenery rose {d_green:.1f} points.")
     lakes = water_bodies(masks_a["water"], masks_b["water"], clear_both)
@@ -705,6 +708,7 @@ def default_years() -> tuple[int, int]:
 
 
 class CityReportRequest(CountryChecked):
+    land_only: ClassVar[bool] = True
     bbox: list[float] = Field(min_length=4, max_length=4)
     city: str = Field(default="", max_length=200)
     year_a: int = Field(default_factory=lambda: default_years()[0], ge=FIRST_YEAR)

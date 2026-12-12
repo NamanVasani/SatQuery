@@ -79,7 +79,7 @@ export default function FloodRisk() {
   const [error, setError] = useState("");
   const region = regions.find((item) => item.id === regionId);
 
-  const run = useCallback(async (box: Box) => {
+  const run = useCallback(async (box: Box, save = true) => {
     setBusy(true);
     setError("");
     try {
@@ -92,9 +92,11 @@ export default function FloodRisk() {
       if (!response.ok) throw new Error(apiError(body, "Could not work out the flood risk for this area."));
       const risk = body as AreaResult;
       setResult(risk);
-      void saveReportRef.current({
+      // The sample shown when the page opens is not saved; only areas the person picks go to Reports.
+      if (save) void saveReportRef.current({
         module: "Flood risk",
         box,
+        area: `Part of ${risk.region_name}, India, centred ${((box[1] + box[3]) / 2).toFixed(2)}°N, ${((box[0] + box[2]) / 2).toFixed(2)}°E`,
         question: `How likely is this part of ${risk.region_name} to flood?`,
         answer: `Flood risk is ${risk.level}: ${Math.round(risk.share_high * 100)}% of the area is high risk, ${Math.round(risk.share_medium * 100)}% medium.`,
         details: risk.reasons.map((r) => `${r.label} ${r.direction} the risk (${r.area_value} here vs ${r.region_value} in the region).`),
@@ -111,11 +113,11 @@ export default function FloodRisk() {
   }, []);
 
   const startRegion = useCallback(
-    (next: Region, boxSize: number) => {
+    (next: Region, boxSize: number, save = true) => {
       const [lon, lat] = START[next.id] ?? [(next.bbox[0] + next.bbox[2]) / 2, (next.bbox[1] + next.bbox[3]) / 2];
       const box = boxAround(lon, lat, boxSize, next.bbox);
       setArea(box);
-      void run(box);
+      void run(box, save);
     },
     [run],
   );
@@ -129,7 +131,7 @@ export default function FloodRisk() {
         setRegions(data.regions);
         setModel(data.model);
         const first = data.regions.find((item) => item.id === "assam") ?? data.regions[0];
-        if (first) startRegion(first, 0.5);
+        if (first) startRegion(first, 0.5, false);
       })
       .catch((err: Error) => setError(err.message));
   }, [startRegion]);
@@ -144,7 +146,7 @@ export default function FloodRisk() {
   return (
     <section className="module-page flood-page">
       <header className="page-heading">
-        <p>PREDICTION MODEL · INDIA SAMPLE REGIONS</p>
+        <p>Prediction model · India sample regions</p>
         <h1>Flood risk</h1>
         <span>Will this area flood in a heavy monsoon? A machine-learning model trained on 2000–2018 satellite flood maps shows how likely each 1 km cell is to flood, and why.</span>
       </header>

@@ -108,7 +108,13 @@ export default function NightLightsView() {
           ...lights.brightest.map((a) => `Brightest: ${a.name}`),
           ...lights.darkest.map((a) => `Darkest: ${a.name}`),
         ],
-        limitations: lights.caveats,
+        // A pale last-year map is the free-mode ceiling, not a drawing bug: say so in the PDF too.
+        limitations: [
+          ...(lights.capped_share !== undefined && lights.capped_share >= 0.2
+            ? [`${Math.round(lights.capped_share * 100)}% of the ${end} map is at the free-mode brightness ceiling (38.2 nW/cm²/sr), so that map looks flat and pale. This is a limit of the free NASA pictures, not a drawing error; an admin can add a free NASA Earthdata token for full detail.`]
+            : []),
+          ...lights.caveats,
+        ],
         credits: [lights.credit, NATURAL_EARTH].filter(Boolean),
         images: {
           [`Night lights ${lights.maps.first.period}`]: lights.maps.first.png,

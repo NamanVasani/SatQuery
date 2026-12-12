@@ -724,7 +724,12 @@ function useWorkspaceState() {
       setError("This question names multiple places. Choose one location and ask separately for each area.");
       return;
     }
-    if (namedCities.length && !namedCities.some(option => option.label.replace(/ — city$/, "") === place)) {
+    // The named city counts as selected when its centre is inside the chosen box (bug: "Pune (पुणे), Maharashtra"
+    // from the world search did not equal the built-in label "Pune (पुणे), India", so Pune was refused).
+    const [qWest, qSouth, qEast, qNorth] = bbox;
+    const cityInBox = (option: { center: [number, number] }) =>
+      option.center[0] >= qSouth && option.center[0] <= qNorth && option.center[1] >= qWest && option.center[1] <= qEast;
+    if (namedCities.length && !namedCities.some(option => option.label.replace(/ — city$/, "") === place || cityInBox(option))) {
       setError(`This question names ${namedCities[0].label.split(",")[0]}. Select that location before running the analysis.`);
       return;
     }

@@ -314,8 +314,17 @@ async def run_monsoon(
         finally:
             PROGRESS.update(run_id=None, current=[])
         stopped = state["stopped"]
+        with _db() as db:
+            failed = db.execute(
+                "SELECT COUNT(*) FROM monsoon_results WHERE run_id = ? AND status = 'failed'", (run["id"],)
+            ).fetchone()[0]
+        if failed and not run["note"]:
+            run["note"] = (
+                f"{failed} of {len(districts)} districts could not be checked this time (the satellite server was "
+                "slow or failed); they are tried again in the next run."
+            )
         run["status"] = (
-            "partial" if stopped or run["checks_used"] + state["reused"] < len(districts) else "done"
+            "partial" if stopped or failed or run["checks_used"] + state["reused"] < len(districts) else "done"
         )
         run["finished_at"] = _now()
         await run_in_threadpool(_record_run, run)
@@ -375,6 +384,14 @@ router.add_event_handler("shutdown", stop_scheduler)
 # ----------------------------------------------------------------------------- read side
 
 
+def failure_note(failure, latest) -> str:
+    """Plain reason a district has no fresh number, or "" when its newest result is good."""
+    if not failure or (latest and latest["checked_at"] >= failure["checked_at"]):
+        return ""
+    reason = (failure["message"] or "The flood check failed.").rstrip(".")
+    return f"Not checked in the last run: {reason}. The next run tries again."
+
+
 def latest_view(today: date | None = None) -> dict:
     """Public summary: each district's latest weekly result and the change from the week before."""
     today = today or date.today()
@@ -389,6 +406,15 @@ def latest_view(today: date | None = None) -> dict:
             "ORDER BY finished_at DESC LIMIT 1"
         ).fetchone()
         last_ok = db.execute("SELECT MAX(checked_at) FROM monsoon_results WHERE status = 'ok'").fetchone()
+        # Newest failure per district, shown when it is newer than the district's last good result
+        # (bug: 10 of 16 districts timed out and the table only showed "–" with no reason).
+        failures = {
+            row["district_id"]: row
+            for row in db.execute(
+                "SELECT district_id, checked_at, message FROM monsoon_results WHERE status = 'failed' "
+                "ORDER BY checked_at ASC"
+            ).fetchall()
+        }
     by_district: dict[str, list] = {}
     for row in rows:
         weeks = by_district.setdefault(row["district_id"], [])
@@ -416,6 +442,7 @@ def latest_view(today: date | None = None) -> dict:
             else None,
             "previous_week": previous["week"] if previous else None,
             "sample": bool(latest["sample"]) if latest else False,
+            "problem": failure_note(failures.get(district["id"]), latest),
         }
         features.append(
             {

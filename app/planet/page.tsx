@@ -170,7 +170,7 @@ export default function PlanetPage() {
   return (
     <section className="module-page planet-page">
       <header className="page-heading">
-        <p>MANY PLACES, ONE QUESTION</p>
+        <p>Many places, one question</p>
         <h1>Ask the Earth</h1>
         <span>
           Ask about up to {budget?.max_places_per_question ?? 10} places at once. Each place is measured with the same

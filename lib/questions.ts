@@ -46,11 +46,11 @@ export const SAR_QUESTIONS: ReadonlyArray<QuestionCard<SarQuestionId>> = [
   { id: 'open_water', label: 'How much calm open water is there?', description: 'Dark in both radar channels: a stricter water reading (VV below -17, VH below -24 dB).' },
   { id: 'vegetation', label: 'How much of this area gives a vegetation-like radar signal?', description: 'Signal from leaves and stems: crops, scrub, trees (VH -18 to -12 dB, VV below -6 dB).' },
   { id: 'rough_surface', label: 'How much of this area has rough surfaces (buildings, rocks, rough ground)?', description: 'Bright radar: buildings, rocks, rough ground, some tree canopy (VV above -8 dB).' },
-  { id: 'flood_change', label: 'How did the water / flood extent change between my dates?', description: 'Compares radar near FROM and near TO: newly dark (flooded) and no-longer-dark ground (VV change 3 dB+).' },
+  { id: 'flood_change', label: 'How did the water / flood extent change between my dates?', description: 'Compares radar near your From and To dates: newly dark (flooded) and no-longer-dark ground (VV change 3 dB+).' },
   { id: 'forest_loss', label: 'Was forest or tall vegetation cleared between my dates?', description: 'Forest-like radar (VH above -16 dB) that dropped by 3 dB or more.' },
   { id: 'new_construction', label: 'Is there new construction between my dates?', description: 'Ground that became much brighter (VV up 5 dB+, now very bright): new walls, roofs, metal.' },
   { id: 'crop_activity', label: 'Where did crops grow or get harvested between my dates?', description: 'Field-like radar with VH up (growth) or down (harvest, ploughing) by 3 dB or more.' },
-  { id: 'surface_change', label: 'Where did the ground surface change (landslide, earthworks)?', description: 'Land whose VV changed by 3 dB or more between FROM and TO; rain can do this too.' },
+  { id: 'surface_change', label: 'Where did the ground surface change (landslide, earthworks)?', description: 'Land whose VV changed by 3 dB or more between your From and To dates; rain can do this too.' },
   { id: 'ships', label: 'How many ships or boats are on the water?', description: 'Bright points on dark sea (VV above -8 dB and 10 dB brighter than the water around). Needs a coast, port or lake.' },
   { id: 'dark_slick', label: 'Are there oil-slick-like calm patches at sea?', description: 'Patches 4 dB+ darker than windy sea around them. A lead to check, never proof of oil.' },
 ];

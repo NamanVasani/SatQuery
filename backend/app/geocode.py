@@ -42,7 +42,9 @@ def _box(
     return {
         "bbox": [round(w, 5), round(s, 5), round(e, 5), round(n, 5)],
         "center": [round(lat, 5), round(lon, 5)],
-        "trimmed": (north - south) > max_side or (east - west) > max_side,
+        # Only the 2-degree processing limit counts as "trimmed"; a city's own smaller box is on purpose
+        # (bug: "Dubai ... is larger than the 2° limit" for a 40 km city box).
+        "trimmed": (north - south) > MAX_SIDE_DEG or (east - west) > MAX_SIDE_DEG,
     }
 
 
@@ -209,3 +211,47 @@ async def search_place(query: str, transport: httpx.AsyncBaseTransport | None = 
         while len(_cache) > CACHE_SIZE:
             _cache.popitem(last=False)
         return places
+
+
+NOMINATIM_REVERSE_URL = "https://nominatim.openstreetmap.org/reverse"
+
+
+async def name_coordinates(place: dict, transport: httpx.AsyncBaseTransport | None = None) -> dict:
+    """Give a typed "lat, lon" box a real place name ("Maasvlakte, Rotterdam, South Holland, Netherlands").
+
+    Only the typed coordinates are sent (the same text the person typed). Open sea, or any failure,
+    keeps the plain coordinates label, so a search never fails because of this lookup."""
+    global _last_call
+    lat, lon = place["center"]
+    key = f"reverse:{lat:.3f},{lon:.3f}"
+    if key in _cache:
+        cached = _cache[key]
+        return {**place, **cached[0]} if cached else place
+    async with _lock:
+        wait = 1.0 - (time.monotonic() - _last_call)
+        if wait > 0:
+            await asyncio.sleep(wait)
+        try:
+            async with httpx.AsyncClient(timeout=6, headers={"User-Agent": USER_AGENT}, transport=transport) as client:
+                response = await client.get(
+                    NOMINATIM_REVERSE_URL,
+                    params={
+                        "lat": lat,
+                        "lon": lon,
+                        "zoom": 10,
+                        "format": "jsonv2",
+                        "accept-language": "en",
+                        "namedetails": 1,
+                        "addressdetails": 1,
+                    },
+                )
+            item = response.json() if response.status_code == 200 else {}
+        except (httpx.HTTPError, ValueError):
+            return place
+        finally:
+            _last_call = time.monotonic()
+    named = []
+    if isinstance(item, dict) and item.get("name") and not item.get("error"):
+        named = [{"label": english_label(item)[:200], "coordinates": place["label"]}]
+    _cache[key] = named
+    return {**place, **named[0]} if named else place

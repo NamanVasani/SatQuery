@@ -3,7 +3,7 @@ export default function ReportsPage() {
   return (
     <section className="module-page reports-page">
       <header className="page-heading">
-        <p>YOUR RESULTS</p>
+        <p>Your results</p>
         <h1>Reports</h1>
         <span>Every analysis you ran, with its answer, images and graphs. Open one, download it as a PDF, or delete it.</span>
       </header>

@@ -629,29 +629,33 @@ async def run_job(job: dict, plan: PlanetPlan, analyser: Analyser, user_key: str
     # 2. Quick pass (light grid) for a first ranking; analysers without a size do one full pass only.
     first_size, first_limit = (PREVIEW_SIZE, PREVIEW_TIMEOUT_SECONDS) if two_pass else (FULL_SIZE, FULL_TIMEOUT_SECONDS)
     first_detail = "quick" if two_pass else "full"
-    for i, row in enumerate(todo):
-        if stopped or i >= granted:
-            row["status"] = "skipped"
-            row["message"] = (
-                "Not analysed: satellite quota used up." if stopped else "Not analysed: daily budget reached."
-            )
-            continue
-        row["status"] = "running"
-        used += 1
-        step = "Quick estimate" if two_pass else "Measuring"
-        progress(f"{step}: {row.get('label') or row['name']} ({i + 1} of {len(todo)}).")
-        measured = await measure(row, first_size, first_limit)
-        if measured is None:
-            if row.pop("quota", False):
-                used -= 1  # refused before processing: give the place back
+    # Places not started are given back even when the person cancels (bug: a cancelled 10-place
+    # question with nothing measured still used 10 of the 20 daily places).
+    try:
+        for i, row in enumerate(todo):
+            if stopped or i >= granted:
                 row["status"] = "skipped"
-            else:
-                row["status"] = "failed"
-            continue
-        _store(row, plan, measured, first_detail)
-        row["status"] = "done"
-        _rank(job, plan)
-    await run_in_threadpool(release, user_key, granted - used)
+                row["message"] = (
+                    "Not analysed: satellite quota used up." if stopped else "Not analysed: daily budget reached."
+                )
+                continue
+            row["status"] = "running"
+            used += 1
+            step = "Quick estimate" if two_pass else "Measuring"
+            progress(f"{step}: {row.get('label') or row['name']} ({i + 1} of {len(todo)}).")
+            measured = await measure(row, first_size, first_limit)
+            if measured is None:
+                if row.pop("quota", False):
+                    used -= 1  # refused before processing: give the place back
+                    row["status"] = "skipped"
+                else:
+                    row["status"] = "failed"
+                continue
+            _store(row, plan, measured, first_detail)
+            row["status"] = "done"
+            _rank(job, plan)
+    finally:
+        release(user_key, granted - used)
 
     # 3. Full-detail pass: replace each quick estimate with the full 1920 x 1920 measurement.
     if two_pass and not stopped:
