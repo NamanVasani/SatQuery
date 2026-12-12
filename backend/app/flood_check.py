@@ -40,6 +40,7 @@ from PIL import Image
 from pydantic import Field, model_validator
 from rasterio.io import MemoryFile
 
+from .box_limits import too_big
 from .farm_health import QUOTA_MESSAGE, is_quota_error
 from .models import ImageRequest, SearchParams
 from .performance import count_processing_call
@@ -80,7 +81,7 @@ class FloodCheckRequest(CountryChecked):
         """Check the box and the optional reference dates."""
         if self.west >= self.east or self.south >= self.north:
             raise ValueError("Area box must satisfy west < east and south < north")
-        if self.east - self.west > MAX_AREA_DEGREES or self.north - self.south > MAX_AREA_DEGREES:
+        if too_big(self.west, self.south, self.east, self.north, MAX_AREA_DEGREES):
             raise ValueError("Area is too large for a flood check: draw a box under about 50 km per side.")
         if (self.reference_from is None) != (self.reference_to is None):
             raise ValueError("Give both reference dates or neither")

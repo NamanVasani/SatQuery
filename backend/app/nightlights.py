@@ -32,7 +32,7 @@ import numpy as np
 from fastapi import APIRouter, HTTPException
 from fastapi.concurrency import run_in_threadpool
 from PIL import Image
-from pydantic import Field, field_validator
+from pydantic import BaseModel, Field, field_validator
 
 from .config import get_settings
 from .country_check import CountryChecked
@@ -387,8 +387,20 @@ class GibsSource:
         return None
 
     def grid(self, product: str, period, bbox) -> Optional[np.ndarray]:
+        row0, row1, col0, col1 = grid_window(bbox)
+        snapped = (col0 / PIXELS_PER_DEGREE - 180, 90 - row1 / PIXELS_PER_DEGREE,
+                   col1 / PIXELS_PER_DEGREE - 180, 90 - row0 / PIXELS_PER_DEGREE)
+        # Same cache key as before the whole-country view, so cached areas stay valid.
+        key = json.dumps(["gibs", product, period, [round(v, 4) for v in bbox]])
+        return self.grid_sized(product, period, snapped, col1 - col0, row1 - row0, key)
+
+    def grid_sized(
+        self, product: str, period, bbox, width: int, height: int, cache_key: str = ""
+    ) -> Optional[np.ndarray]:
+        """Radiance on a width x height grid over exactly this box (coarser than native for a whole country)."""
         year, month = period
-        key = hashlib.sha256(json.dumps(["gibs", product, period, [round(v, 4) for v in bbox]]).encode()).hexdigest()[:24]
+        cache_key = cache_key or json.dumps(["gibs", product, period, [round(v, 4) for v in bbox], width, height])
+        key = hashlib.sha256(cache_key.encode()).hexdigest()[:24]
         cached = self.cache_dir / "areas" / f"{key}.npy"
         if cached.exists():
             return np.load(cached)
@@ -401,14 +413,10 @@ class GibsSource:
         # A yearly value needs most of the year: the current year is not finished yet.
         if not days or (month is None and len(days) < 4):
             return None
-        row0, row1, col0, col1 = grid_window(bbox)
-        height, width = row1 - row0, col1 - col0
-        snapped = (col0 / PIXELS_PER_DEGREE - 180, 90 - row1 / PIXELS_PER_DEGREE,
-                   col1 / PIXELS_PER_DEGREE - 180, 90 - row0 / PIXELS_PER_DEGREE)
         from concurrent.futures import ThreadPoolExecutor
 
         with ThreadPoolExecutor(self.workers) as pool:
-            grids = [g for g in pool.map(lambda d: self._day(d, snapped, width, height), days) if g is not None]
+            grids = [g for g in pool.map(lambda d: self._day(d, bbox, width, height), days) if g is not None]
         if len(grids) < (3 if month is None else 1):
             return None
         stack = np.stack(grids)
@@ -620,7 +628,7 @@ def summary_text(
     else:
         trend = "brighter" if change > 5 else "dimmer" if change < -5 else "about as bright"
         parts.append(
-            f"{who} was {trend} at night in {last['period']} than in {first['period']} "
+            f"{who} was {trend} at night in {last['period']} {'as' if trend == 'about as bright' else 'than'} in {first['period']} "
             f"({change:+.1f}%, from {first['mean']} to {last['mean']} {UNIT})."
         )
     if brightest:
@@ -771,6 +779,198 @@ def change_between(bbox, year_a: int, year_b: int, source=None) -> dict:
     return out
 
 
+# ---------------------------------------------------------------- whole country
+
+COUNTRY_LONG_SIDE = FULL_HD  # the whole-country picture is 1920 px on its long side
+COUNTRY_MAX_POINTS = 200_000  # outline size limit (Russia's outline has about 11,000 points)
+
+
+def geometry_polygons(geometry: dict) -> list:
+    """Polygons ([outer, *holes] rings of [lon, lat]) of a GeoJSON Polygon / MultiPolygon."""
+    kind, coords = geometry.get("type"), geometry.get("coordinates") or []
+    if kind == "Polygon":
+        return [coords]
+    if kind == "MultiPolygon":
+        return list(coords)
+    return []
+
+
+def geometry_bounds(polygons: list) -> tuple[float, float, float, float]:
+    lons = [pt[0] for poly in polygons for pt in poly[0]]
+    lats = [pt[1] for poly in polygons for pt in poly[0]]
+    return min(lons), min(lats), max(lons), max(lats)
+
+
+def country_grid_size(bbox) -> tuple[int, int]:
+    """Width, height of the whole-country grid: 1920 px on the long side, never finer than NASA's 15" grid."""
+    west, south, east, north = bbox
+    span = max(east - west, north - south)
+    per_degree = min(COUNTRY_LONG_SIDE / span, PIXELS_PER_DEGREE)
+    return max(1, round((east - west) * per_degree)), max(1, round((north - south) * per_degree))
+
+
+def country_mask(polygons: list, bbox, width: int, height: int) -> np.ndarray:
+    """True for grid cells inside the country (holes such as enclaves are left out)."""
+    from PIL import ImageDraw
+
+    west, south, east, north = bbox
+    sx, sy = width / (east - west), height / (north - south)
+    img = Image.new("1", (width, height), 0)
+    draw = ImageDraw.Draw(img)
+    for outer, *holes in polygons:
+        if len(outer) >= 3:
+            draw.polygon([((x - west) * sx, (north - y) * sy) for x, y, *_ in outer], fill=1)
+        for hole in holes:
+            if len(hole) >= 3:
+                draw.polygon([((x - west) * sx, (north - y) * sy) for x, y, *_ in hole], fill=0)
+    return np.asarray(img, dtype=bool)
+
+
+def country_grid(source, product: str, period, bbox, width: int, height: int) -> Optional[np.ndarray]:
+    """Coarse radiance grid of the whole box. Free NASA pictures are asked for at this size directly."""
+    if hasattr(source, "grid_sized"):
+        return source.grid_sized(product, period, bbox, width, height)
+    grid = source.grid(product, period, bbox)
+    if grid is None:
+        return None
+    rows = (np.arange(height) * grid.shape[0] // height).clip(0, grid.shape[0] - 1)
+    cols = (np.arange(width) * grid.shape[1] // width).clip(0, grid.shape[1] - 1)
+    return grid[np.ix_(rows, cols)]
+
+
+def grid_lit_km2(grid: np.ndarray, bbox) -> float | None:
+    """Lit ground in km² on any regular lon/lat grid (each row uses its own latitude)."""
+    valid = np.isfinite(grid)
+    if not valid.any():
+        return None
+    west, south, east, north = bbox
+    height, width = grid.shape
+    lats = north - (np.arange(height) + 0.5) * (north - south) / height
+    cell_km2 = (111.32 * (east - west) / width) * (110.57 * (north - south) / height) * np.cos(np.radians(lats))
+    lit = (np.nan_to_num(grid) > LIT_THRESHOLD).sum(axis=1)
+    return round(float((lit * cell_km2).sum()), 1)
+
+
+def country_png(grid: np.ndarray, inside: np.ndarray, vmax: float) -> str:
+    """Night-lights picture of the country as a base64 PNG: transparent outside the border."""
+    values = np.nan_to_num(grid, nan=0.0)
+    rgb = _ramp(np.log1p(values) / math.log1p(vmax), RAMP)
+    rgb[~np.isfinite(grid)] = [70, 70, 70]
+    alpha = np.where(inside, 255, 0)[..., None]
+    rgba = np.concatenate([rgb, alpha], axis=-1).astype("uint8")
+    img = Image.fromarray(rgba, "RGBA")
+    height, width = grid.shape
+    scale = COUNTRY_LONG_SIDE / max(width, height)
+    if scale > 1:  # small countries: still a Full HD picture on the long side
+        img = img.resize((round(width * scale), round(height * scale)), Image.NEAREST)
+    buf = io.BytesIO()
+    img.save(buf, "PNG", optimize=True)
+    return base64.b64encode(buf.getvalue()).decode()
+
+
+def analyse_country(
+    geometry: dict, name: str, start_year: int, end_year: int, source=None
+) -> dict:
+    """Night lights of a whole country on a coarser grid, measured and drawn only inside its border."""
+    source = source or get_source()
+    if getattr(source, "kind", "") == "nasa":
+        # A whole country needs dozens of 100 MB NASA files per year; NASA's free daily pictures cover it.
+        source = GibsSource(Path(__file__).resolve().parents[1] / "data" / "cache" / "nightlights_free", workers=6)
+    polygons = geometry_polygons(geometry)
+    if not polygons:
+        raise NightLightsError("The country outline is missing.", status=422)
+    bbox = geometry_bounds(polygons)
+    width, height = country_grid_size(bbox)
+    inside = country_mask(polygons, bbox, width, height)
+    if not inside.any():
+        raise NightLightsError("The country outline is too small to measure.", status=422)
+    series, grids, missing = [], {}, []
+    for year in range(start_year, end_year + 1):
+        grid = country_grid(source, ANNUAL, (year, None), bbox, width, height)
+        if grid is None:
+            missing.append(str(year))
+            continue
+        grid = np.where(inside, grid, np.nan)
+        grids[year] = grid
+        valid = stats(grid)
+        # valid_fraction is the share of the country (not of the box) that had clear data.
+        valid["valid_fraction"] = round(float(np.isfinite(grid).sum() / inside.sum()), 3)
+        series.append({"period": str(year), **valid, "lit_km2": grid_lit_km2(grid, bbox)})
+    if not grids:
+        raise NightLightsError(
+            "NASA has no night-light pictures for these years yet. Pick earlier years.", status=404
+        )
+    years = sorted(grids)
+    first_grid, last_grid = grids[years[0]], grids[years[-1]]
+    change = pct_change(series[0]["mean"], series[-1]["mean"])
+    parts = sub_areas(last_grid, bbox)
+    first_parts = {(p["row"], p["col"]): p["mean"] for p in sub_areas(first_grid, bbox)}
+    for p in parts:
+        p["change_pct"] = pct_change(first_parts.get((p["row"], p["col"])), p["mean"])
+    parts = [p for p in parts if p["mean"] is not None]
+    ranked = sorted(parts, key=lambda p: p["mean"], reverse=True)
+    brightest = ranked[:3]
+    darkest = [p for p in ranked[::-1] if p not in brightest][:3]
+    blackouts = find_blackouts(series, window=2)
+    vmax = max(max(float(np.nanpercentile(np.nan_to_num(g), 99.5)) for g in (first_grid, last_grid)), 1.0)
+    sample = getattr(source, "kind", "") == "sample"
+    free = getattr(source, "kind", "") == "nasa_free"
+    first_label, last_label = str(years[0]), str(years[-1])
+    pixel_km = 111.32 * (bbox[2] - bbox[0]) / width
+    lit_first, lit_last = series[0].get("lit_km2"), series[-1].get("lit_km2")
+    growth = {
+        "from": first_label,
+        "to": last_label,
+        "brightness_change_pct": change,
+        "lit_km2_from": lit_first,
+        "lit_km2_to": lit_last,
+        "lit_area_change_pct": pct_change(lit_first, lit_last),
+        "newly_lit_km2": None,
+        "colour_scale_pct": 0,
+    }
+    capped = float(np.mean(np.nan_to_num(last_grid[inside]) >= GIBS_TOP_VALUE)) if free else 0.0
+    who = name or "This country"
+    caveats = [
+        f"Whole-country view: each square of this picture is about {pixel_km:.1f} km wide (NASA's own grid is "
+        "about 0.46 km), so towns blur together. Pick a state, city or your own box for street-level detail.",
+        *CAVEATS,
+        *(FREE_CAVEATS if free else []),
+    ]
+    return {
+        "source": source.kind,
+        "sample": sample,
+        "scope": "country",
+        "country_name": name,
+        "pixel_km": round(pixel_km, 2),
+        "product": "NASA Black Marble daily gap-filled radiance (VNP46A2 family), whole-country view",
+        "layer": RADIANCE,
+        "unit": UNIT,
+        "bbox": list(bbox),
+        "series": series,
+        "monthly": [],
+        "missing_periods": missing,
+        "change_pct": change,
+        "sub_areas": parts,
+        "brightest": brightest,
+        "darkest": darkest,
+        "blackouts": blackouts,
+        "maps": {
+            "first": {"period": first_label, "png": country_png(first_grid, inside, vmax)},
+            "last": {"period": last_label, "png": country_png(last_grid, inside, vmax)},
+        },
+        "legend": legend(vmax),
+        "growth": growth,
+        "lit_threshold": LIT_THRESHOLD,
+        "capped_share": round(capped, 3),
+        "source_label": SOURCE_LABELS.get(getattr(source, "kind", ""), ""),
+        "summary": summary_text(who, series, change, brightest, darkest, blackouts, sample) + _lit_sentence(growth),
+        "caveats": caveats,
+        "free_map": FREE_MAP,
+        "credit": "Night lights: NASA Black Marble daily gap-filled radiance (VNP46A2 family) via NASA GIBS, "
+        "free and open, no key.",
+    }
+
+
 # ---------------------------------------------------------------- API
 
 
@@ -843,6 +1043,51 @@ async def nightlights_analyze(request: NightLightsRequest):
     try:
         return await run_in_threadpool(
             analyse, tuple(request.bbox), start, end, request.monthly_year, request.place.strip()
+        )
+    except NightLightsError as exc:
+        raise HTTPException(exc.status, str(exc)) from exc
+
+
+class CountryLightsRequest(BaseModel):
+    """Whole-country night lights: the country code and the same outline the map shows."""
+
+    country: str = Field(min_length=3, max_length=3)
+    name: str = Field(default="", max_length=120)
+    geometry: dict
+    start_year: int = Field(default=FIRST_YEAR, ge=FIRST_YEAR)
+    end_year: int = Field(default_factory=latest_year)
+
+    @field_validator("geometry")
+    @classmethod
+    def valid_geometry(cls, value: dict) -> dict:
+        polygons = geometry_polygons(value)
+        if not polygons:
+            raise ValueError("The country outline must be a Polygon or MultiPolygon.")
+        points = 0
+        for poly in polygons:
+            for ring in poly:
+                for pt in ring:
+                    if not (isinstance(pt, (list, tuple)) and len(pt) >= 2):
+                        raise ValueError("The country outline has a broken point.")
+                    lon, lat = pt[0], pt[1]
+                    if not (-180 <= lon <= 180 and -90 <= lat <= 90):
+                        raise ValueError("The country outline is outside the map.")
+                    points += 1
+        if points > COUNTRY_MAX_POINTS:
+            raise ValueError("The country outline is too detailed.")
+        return value
+
+
+@router.post("/api/nightlights/country")
+async def nightlights_country(request: CountryLightsRequest):
+    start, end = request.start_year, min(request.end_year, latest_year())
+    if start > end:
+        raise HTTPException(422, "The start year must be before the end year.")
+    if end - start + 1 > MAX_YEARS:
+        raise HTTPException(422, f"Pick at most {MAX_YEARS} years.")
+    try:
+        return await run_in_threadpool(
+            analyse_country, request.geometry, request.name.strip(), start, end
         )
     except NightLightsError as exc:
         raise HTTPException(exc.status, str(exc)) from exc
