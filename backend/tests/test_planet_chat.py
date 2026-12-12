@@ -343,3 +343,25 @@ def test_finished_question_becomes_a_valid_report(monkeypatch):
 
 def test_nothing_measured_is_not_saved():
     assert planet_chat.report_from_job({"ranking": [], "summary": "", "places": []}, "q") is None
+
+
+def test_cancelled_question_gives_back_the_places_it_never_started():
+    """Retest bug: cancelling a 10-place question with nothing measured still used 10 of 20 daily places."""
+    started = asyncio.Event()
+
+    async def slow(place, plan):
+        started.set()
+        await asyncio.sleep(60)
+
+    plan = _plan()
+
+    async def scenario():
+        task = asyncio.create_task(run_job(_job(plan), plan, slow, "user:cancel"))
+        await started.wait()
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+
+    asyncio.run(scenario())
+    # Only the one place being measured when cancelled counts.
+    assert planet_chat.budget_status("user:cancel")["your_places_left_today"] == 20 - 1

@@ -3421,4 +3421,5 @@ small.module-note,
    Map attribution stays small (legal credit line, not UI text). ---- */
 .nav-caption, .selected-location > span, .explorer-controls .panel-eyebrow, .earth-globe > header > span, .detail-hint,
 .suggestions > p, .report-history-actions button, .report-history span, .admin-table th, .module-note,
-.coordinate-box, .coordinate-box span, .coordinate-box code, .area-description, .image-caption { font-size: 16px !important; }
+.coordinate-box, .coordinate-box span, .coordinate-box code, .area-description, .image-caption,
+.earth-home .page-heading > span, .globe-country-search button { font-size: 16px !important; }
