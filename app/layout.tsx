@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
+import "./wireframe-theme.css";
+import { THEME_BOOT_SCRIPT } from "@/components/theme-switch";
 import { AuthProvider } from "@/components/auth-provider";
 import AppFrame from "@/components/app-frame";
 
@@ -38,7 +40,10 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
+    <html lang="en" data-theme="terra" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
+      </head>
       <body className={`${geistSans.variable} ${geistMono.variable} antialiased`}>
         <AuthProvider>
           <AppFrame>{children}</AppFrame>

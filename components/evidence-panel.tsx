@@ -239,7 +239,7 @@ function LandcoverCharts({
                 />
                 <Tooltip
                   formatter={(val) => [val != null ? `${String(val)}%` : '', 'Fraction']}
-                  contentStyle={{ fontSize: '15px', borderRadius: '4px', background: '#fff', border: '1px solid #d8e3f0' }}
+                  contentStyle={{ fontSize: '16px', borderRadius: '8px', background: 'var(--sq-surface)', border: '1px solid var(--sq-border)', color: 'var(--sq-text)' }}
                 />
               </PieChart>
             </ResponsiveContainer>
@@ -250,12 +250,12 @@ function LandcoverCharts({
           <div style={{ width: '100%', height: 240 }}>
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={barData} layout="vertical" margin={{ top: 5, right: 20, left: 20, bottom: 5 }}>
-                <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#e2e8f0" />
-                <XAxis type="number" tick={{ fontSize: 14 }} unit={hasArea ? " ha" : "%"} stroke="#64748b" />
-                <YAxis dataKey="name" type="category" tick={{ fontSize: 14 }} width={110} stroke="#64748b" />
+                <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="var(--sq-border)" />
+                <XAxis type="number" tick={{ fontSize: 14 }} unit={hasArea ? " ha" : "%"} stroke="var(--sq-muted)" />
+                <YAxis dataKey="name" type="category" tick={{ fontSize: 14 }} width={110} stroke="var(--sq-muted)" />
                 <Tooltip
                   formatter={(val) => [val != null ? `${String(val)}${hasArea ? ' ha' : '%'}` : '', hasArea ? 'Estimated Area' : 'Class Fraction']}
-                  contentStyle={{ fontSize: '15px', borderRadius: '4px', background: '#fff', border: '1px solid #d8e3f0' }}
+                  contentStyle={{ fontSize: '16px', borderRadius: '8px', background: 'var(--sq-surface)', border: '1px solid var(--sq-border)', color: 'var(--sq-text)' }}
                 />
                 <Bar dataKey={hasArea ? "hectares" : "percentage"} radius={[0, 4, 4, 0]} fill="#246bfe" />
               </BarChart>
@@ -321,10 +321,10 @@ function ChangeCharts({
           <div style={{ width: '100%', height: 240 }}>
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={comparisonData} margin={{ top: 10, right: 10, left: 0, bottom: 5 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                <XAxis dataKey="metric" tick={{ fontSize: 14 }} stroke="#64748b" />
-                <YAxis tick={{ fontSize: 14 }} stroke="#64748b" />
-                <Tooltip contentStyle={{ fontSize: '15px', borderRadius: '4px', background: '#fff', border: '1px solid #d8e3f0' }} />
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--sq-border)" />
+                <XAxis dataKey="metric" tick={{ fontSize: 14 }} stroke="var(--sq-muted)" />
+                <YAxis tick={{ fontSize: 14 }} stroke="var(--sq-muted)" />
+                <Tooltip contentStyle={{ fontSize: '16px', borderRadius: '8px', background: 'var(--sq-surface)', border: '1px solid var(--sq-border)', color: 'var(--sq-text)' }} />
                 <Legend wrapperStyle={{ fontSize: '15px' }} />
                 <Bar dataKey="Before" fill="#3b82f6" radius={[4, 4, 0, 0]} />
                 <Bar dataKey="After" fill="#10b981" radius={[4, 4, 0, 0]} />
@@ -338,9 +338,9 @@ function ChangeCharts({
           <div style={{ width: '100%', height: 240 }}>
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={areaData} margin={{ top: 10, right: 10, left: 0, bottom: 5 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                <XAxis dataKey="metric" tick={{ fontSize: 14 }} stroke="#64748b" />
-                <YAxis tick={{ fontSize: 14 }} unit=" km²" stroke="#64748b" />
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--sq-border)" />
+                <XAxis dataKey="metric" tick={{ fontSize: 14 }} stroke="var(--sq-muted)" />
+                <YAxis tick={{ fontSize: 14 }} unit=" km²" stroke="var(--sq-muted)" />
                 <Tooltip formatter={(value) => [value == null ? '' : `${String(value)} km²`, 'Area']} />
                 <Bar dataKey="km2" fill="#10b981" radius={[4, 4, 0, 0]} />
               </BarChart>
@@ -354,11 +354,11 @@ function ChangeCharts({
           <div style={{ width: '100%', height: 240 }}>
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={trajectoryData} margin={{ top: 10, right: 15, left: 0, bottom: 5 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                <XAxis dataKey="year" tick={{ fontSize: 14 }} stroke="#64748b" />
-                <YAxis yAxisId="left" tick={{ fontSize: 14 }} stroke="#64748b" />
-                {hasHistory && <YAxis yAxisId="right" orientation="right" unit={hasFootprint ? ' km²' : ' km'} tick={{ fontSize: 14 }} stroke="#64748b" />}
-                <Tooltip contentStyle={{ fontSize: '15px', borderRadius: '4px', background: '#fff', border: '1px solid #d8e3f0' }} />
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--sq-border)" />
+                <XAxis dataKey="year" tick={{ fontSize: 14 }} stroke="var(--sq-muted)" />
+                <YAxis yAxisId="left" tick={{ fontSize: 14 }} stroke="var(--sq-muted)" />
+                {hasHistory && <YAxis yAxisId="right" orientation="right" unit={hasFootprint ? ' km²' : ' km'} tick={{ fontSize: 14 }} stroke="var(--sq-muted)" />}
+                <Tooltip contentStyle={{ fontSize: '16px', borderRadius: '8px', background: 'var(--sq-surface)', border: '1px solid var(--sq-border)', color: 'var(--sq-text)' }} />
                 <Legend wrapperStyle={{ fontSize: '15px' }} />
                 {hasHistory ? (
                   <>
@@ -429,12 +429,12 @@ function SpectralCharts({
         <div style={{ width: '100%', height: 220 }}>
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={distributionData} margin={{ top: 10, right: 10, left: 0, bottom: 5 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-              <XAxis dataKey="bracket" tick={{ fontSize: 14 }} stroke="#64748b" />
-              <YAxis tick={{ fontSize: 14 }} stroke="#64748b" />
+              <CartesianGrid strokeDasharray="3 3" stroke="var(--sq-border)" />
+              <XAxis dataKey="bracket" tick={{ fontSize: 14 }} stroke="var(--sq-muted)" />
+              <YAxis tick={{ fontSize: 14 }} stroke="var(--sq-muted)" />
               <Tooltip
                 formatter={(val) => [val != null ? String(val) : '', 'Index value']}
-                contentStyle={{ fontSize: '15px', borderRadius: '4px', background: '#fff', border: '1px solid #d8e3f0' }}
+                contentStyle={{ fontSize: '16px', borderRadius: '8px', background: 'var(--sq-surface)', border: '1px solid var(--sq-border)', color: 'var(--sq-text)' }}
               />
               <Bar dataKey="value" fill={color} radius={[4, 4, 0, 0]} />
             </BarChart>
@@ -503,12 +503,12 @@ function SarCharts({
           <div style={{ width: '100%', height: 240 }}>
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={barData} margin={{ top: 10, right: 10, left: 0, bottom: 5 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                <XAxis dataKey="band" tick={{ fontSize: 14 }} stroke="#64748b" />
-                <YAxis tick={{ fontSize: 14 }} unit=" dB" stroke="#64748b" />
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--sq-border)" />
+                <XAxis dataKey="band" tick={{ fontSize: 14 }} stroke="var(--sq-muted)" />
+                <YAxis tick={{ fontSize: 14 }} unit=" dB" stroke="var(--sq-muted)" />
                 <Tooltip
                   formatter={(val) => [val != null ? `${String(val)} dB` : '', 'Brightness']}
-                  contentStyle={{ fontSize: '15px', borderRadius: '4px', background: '#fff', border: '1px solid #d8e3f0' }}
+                  contentStyle={{ fontSize: '16px', borderRadius: '8px', background: 'var(--sq-surface)', border: '1px solid var(--sq-border)', color: 'var(--sq-text)' }}
                 />
                 <Bar dataKey="db" radius={[4, 4, 0, 0]} fill="#3b82f6" />
               </BarChart>
@@ -531,7 +531,7 @@ function SarCharts({
                 />
                 <Tooltip
                   formatter={(val) => [val != null ? `${String(val)}%` : '', 'Coverage']}
-                  contentStyle={{ fontSize: '15px', borderRadius: '4px', background: '#fff', border: '1px solid #d8e3f0' }}
+                  contentStyle={{ fontSize: '16px', borderRadius: '8px', background: 'var(--sq-surface)', border: '1px solid var(--sq-border)', color: 'var(--sq-text)' }}
                 />
               </PieChart>
             </ResponsiveContainer>
@@ -702,41 +702,83 @@ export default function EvidencePanel({
   const areaBox = !uploaded && Array.isArray(resultQuery.bbox) && resultQuery.bbox.length === 4 ? (resultQuery.bbox as BBox4) : undefined;
   return (
     <div className="evidence-view">
-      {Array.isArray(resultQuery.bbox) && resultQuery.bbox.length === 4 && (
-        <p className="area-description"><b>Analysed area:</b> {describeBBox(resultQuery.bbox as [number, number, number, number], (resultQuery.bbox as number[]).every((value, index) => value === currentBox[index]) ? currentPlace : '').summary}.</p>
+      {landcoverAnalysis ? (
+        <>
+          <div className="answer-card verified">
+            <p>{landcoverAnalysis.reference ? 'Land cover: official map and latest-date estimate' : 'Land-cover estimate'}</p>
+            <h2>{landcoverAnalysis.answer}</h2>
+            {landcoverAnalysis.reference && <WorldCoverReferenceCard analysis={landcoverAnalysis} />}
+            <span>
+              Clear pixels used: {(landcoverAnalysis.valid_fraction * 100).toFixed(1)}%.
+            </span>
+            {landcoverAnalysis.valid_fraction < 0.995 && (
+              <p className="nodata-note" role="note">
+                <span className="nodata-swatch" aria-hidden="true" />
+                Striped grey = no satellite data here (only clouds or no clear picture on your dates). These parts are left out of the percentages. Pick a longer date range to fill them.
+              </p>
+            )}
+            <ul className="landcover-legend">
+              {landcoverAnalysis.classes.map((item) => (
+                <li key={item.id}>
+                  <i style={{ backgroundColor: item.color }} /> {item.name || item.label.replace(/_/g, ' ')}:{' '}
+                  {(item.fraction * 100).toFixed(1)}%
+                </li>
+              ))}
+            </ul>
+            {landcoverAnalysis.raster && (
+              <span>
+                Uploaded file: {landcoverAnalysis.raster.filename}
+              </span>
+            )}
+          </div>
+        </>
+      ) : changeAnalysis ? (
+        <>
+          <div className="answer-card verified">
+            <p>Change result · {INDEX_NAMES[changeAnalysis.index]}</p>
+            <h2>{changeAnalysis.answer}</h2>
+            <span>
+              Estimated gain {changeAnalysis.estimated_gain_km2.toFixed(2)} km² ·
+              loss {changeAnalysis.estimated_loss_km2.toFixed(2)} km² · data
+              quality {(changeAnalysis.confidence * 100).toFixed(0)}%.
+            </span>
+          </div>
+        </>
+      ) : sarAnalysis ? (
+        <>
+          <div className="answer-card verified">
+            <p>Radar result</p>
+            <h2>{sarAnalysis.answer}</h2>
+            <span>
+              Average radar brightness {sarAnalysis.statistics.mean_vv_db.toFixed(2)} dB (VV) ·{' '}
+              {sarAnalysis.statistics.mean_vh_db.toFixed(2)} dB (VH) · area with radar data{' '}
+              {(sarAnalysis.statistics.valid_fraction * 100).toFixed(1)}%.
+            </span>
+          </div>
+        </>
+      ) : analysis ? (
+        <>
+          <div className="answer-card verified">
+            <p>
+              {(analysis.statistics.target_label ?? INDEX_NAMES[analysis.statistics.index])} result
+            </p>
+            <h2>{analysis.answer}</h2>
+            <span>
+              Data quality {(analysis.confidence * 100).toFixed(0)}% · clear
+              pixels {(analysis.statistics.valid_fraction * 100).toFixed(1)}%.
+            </span>
+          </div>
+        </>
+      ) : (
+        <div className="answer-card simulated">
+          <p>No result</p>
+          <h2>Pick a question above, then run the analysis.</h2>
+        </div>
       )}
-      {searchNotice && <output className="module-note">{searchNotice}</output>}
-      <div className="result-status">
-        <i />
-        <span>
-          {landcoverAnalysis
-            ? 'Land-cover estimate'
-            : changeAnalysis
-              ? 'Change result'
-              : sarAnalysis
-                ? 'Radar result'
-                : 'Satellite result'}
-        </span>
-        <b>
-          {changeAnalysis
-            ? `${new Date(changeAnalysis.before_scene.datetime).getUTCFullYear()} → ${new Date(changeAnalysis.after_scene.datetime).getUTCFullYear()}`
-            : sarAnalysis
-              ? `${(sarAnalysis.confidence * 100).toFixed(0)}% data quality`
-              : scene
-                ? `${scene.cloud_cover.toFixed(1)}% cloud`
-                : ''}
-        </b>
-      </div>
-      {sarAnalysis && sarAnalysis.statistics.valid_fraction < .5 && <p className="model-notice" role="note">Only {(sarAnalysis.statistics.valid_fraction*100).toFixed(1)}% of this area has valid radar pixels. Dark areas in the image have no radar data; the answer only covers the rest. Try other dates for better coverage.</p>}
-      {Object.entries(imageSources).map(([slot, source]) => <p className="module-note" key={`caption-${slot}`}>{slot} image taken: {[...new Set(source.sources.map(tile => tile.datetime.slice(0,10)))].join(", ")}</p>)}
-      {sarAnalysis?.before_scene && <p className="module-note">Compared with the earlier radar picture of {sarAnalysis.before_scene.datetime.slice(0, 10)}.</p>}
-      {(() => {
-        const used = analysis?.provenance ?? sarAnalysis?.provenance ?? changeAnalysis?.after_provenance ?? landcoverAnalysis?.provenance ?? Object.values(imageSources)[0];
-        const label = used?.provider_label ?? 'Copernicus Data Space (Sentinel Hub)';
-        return uploaded ? null : <p className="module-note provider-note">Imagery via {label} (Copernicus Sentinel data){used?.provider && used.provider !== 'copernicus' ? ' · backup provider, used because Copernicus processing is unavailable' : ''}.</p>;
-      })()}
       {analysis && !changeAnalysis && !sarAnalysis && !landcoverAnalysis && <OpticalGlance analysis={analysis} bbox={areaBox} />}
       {changeAnalysis && <ChangeGlance change={changeAnalysis} />}
+      {searchNotice && <output className="module-note">{searchNotice}</output>}
+      {sarAnalysis && sarAnalysis.statistics.valid_fraction < .5 && <p className="model-notice" role="note">Only {(sarAnalysis.statistics.valid_fraction*100).toFixed(1)}% of this area has valid radar pixels. Dark areas in the image have no radar data; the answer only covers the rest. Try other dates for better coverage.</p>}
       <fieldset className="result-view-controls">
         <legend className="sr-only">Result view</legend>
         {([['images', 'Images'], ['graphs', 'Graphs'], ['both', 'Images and graphs']] as const).map(([value, label]) => (
@@ -870,103 +912,48 @@ export default function EvidencePanel({
           <div className="image-caption">No image</div>
         </div>
       ))}
-      {landcoverAnalysis ? (
-        <>
-          <div className="answer-card verified">
-            <p>{landcoverAnalysis.reference ? 'Land cover: official map and latest-date estimate' : 'Land-cover estimate'}</p>
-            <h2>{landcoverAnalysis.answer}</h2>
-            {landcoverAnalysis.reference && <WorldCoverReferenceCard analysis={landcoverAnalysis} />}
-            <span>
-              Clear pixels used: {(landcoverAnalysis.valid_fraction * 100).toFixed(1)}%.
-            </span>
-            {landcoverAnalysis.valid_fraction < 0.995 && (
-              <p className="nodata-note" role="note">
-                <span className="nodata-swatch" aria-hidden="true" />
-                Striped grey = no satellite data here (only clouds or no clear picture on your dates). These parts are left out of the percentages. Pick a longer date range to fill them.
-              </p>
-            )}
-            <ul className="landcover-legend">
-              {landcoverAnalysis.classes.map((item) => (
-                <li key={item.id}>
-                  <i style={{ backgroundColor: item.color }} /> {item.name || item.label.replace(/_/g, ' ')}:{' '}
-                  {(item.fraction * 100).toFixed(1)}%
-                </li>
-              ))}
-            </ul>
-            <ul>
-              {plainLimitations(landcoverAnalysis.limitations).map((limitation) => (
-                <li key={limitation}>{limitation}</li>
-              ))}
-            </ul>
-            {landcoverAnalysis.raster && (
-              <span>
-                Uploaded file: {landcoverAnalysis.raster.filename}
-              </span>
-            )}
-          </div>
-          {view !== 'images' && (<LandcoverCharts validFraction={landcoverAnalysis.valid_fraction} classes={landcoverAnalysis.classes} bbox={resultQuery?.bbox as number[] | null} />)}
-        </>
-      ) : changeAnalysis ? (
-        <>
-          <div className="answer-card verified">
-            <p>Change result · {INDEX_NAMES[changeAnalysis.index]}</p>
-            <h2>{changeAnalysis.answer}</h2>
-            <span>
-              Estimated gain {changeAnalysis.estimated_gain_km2.toFixed(2)} km² ·
-              loss {changeAnalysis.estimated_loss_km2.toFixed(2)} km² · data
-              quality {(changeAnalysis.confidence * 100).toFixed(0)}%.
-            </span>
-            <ul>
-              {plainLimitations(changeAnalysis.limitations).map((limitation) => (
-                <li key={limitation}>{limitation}</li>
-              ))}
-            </ul>
-          </div>
-          {view !== 'images' && (<ChangeCharts change={changeAnalysis} history={infrastructureHistory} />)}
-        </>
-      ) : sarAnalysis ? (
-        <>
-          <div className="answer-card verified">
-            <p>Radar result</p>
-            <h2>{sarAnalysis.answer}</h2>
-            <span>
-              Average radar brightness {sarAnalysis.statistics.mean_vv_db.toFixed(2)} dB (VV) ·{' '}
-              {sarAnalysis.statistics.mean_vh_db.toFixed(2)} dB (VH) · area with radar data{' '}
-              {(sarAnalysis.statistics.valid_fraction * 100).toFixed(1)}%.
-            </span>
-            <ul>
-              {plainLimitations(sarAnalysis.limitations).map((limitation) => (
-                <li key={limitation}>{limitation}</li>
-              ))}
-            </ul>
-          </div>
-          {view !== 'images' && (<SarCharts sar={sarAnalysis} />)}
-        </>
-      ) : analysis ? (
-        <>
-          <div className="answer-card verified">
-            <p>
-              {(analysis.statistics.target_label ?? INDEX_NAMES[analysis.statistics.index])} result
-            </p>
-            <h2>{analysis.answer}</h2>
-            <span>
-              Data quality {(analysis.confidence * 100).toFixed(0)}% · clear
-              pixels {(analysis.statistics.valid_fraction * 100).toFixed(1)}%.
-            </span>
-            <ul>
-              {plainLimitations(analysis.limitations).map((limitation) => (
-                <li key={limitation}>{limitation}</li>
-              ))}
-            </ul>
-          </div>
-          {view !== 'images' && (<SpectralCharts analysis={analysis} />)}
-        </>
-      ) : (
-        <div className="answer-card simulated">
-          <p>No result</p>
-          <h2>Pick a question above, then run the analysis.</h2>
-        </div>
+      {view !== 'images' && (landcoverAnalysis ? (<LandcoverCharts validFraction={landcoverAnalysis.valid_fraction} classes={landcoverAnalysis.classes} bbox={resultQuery?.bbox as number[] | null} />) : changeAnalysis ? (<ChangeCharts change={changeAnalysis} history={infrastructureHistory} />) : sarAnalysis ? (<SarCharts sar={sarAnalysis} />) : analysis ? (<SpectralCharts analysis={analysis} />) : null)}
+      <details className="result-details">
+        <summary>Details · area, limitations, sources</summary>
+        <div className="result-details-body">
+      {Array.isArray(resultQuery.bbox) && resultQuery.bbox.length === 4 && (
+        <p className="area-description"><b>Analysed area:</b> {describeBBox(resultQuery.bbox as [number, number, number, number], (resultQuery.bbox as number[]).every((value, index) => value === currentBox[index]) ? currentPlace : '').summary}.</p>
       )}
+      <div className="result-status">
+        <i />
+        <span>
+          {landcoverAnalysis
+            ? 'Land-cover estimate'
+            : changeAnalysis
+              ? 'Change result'
+              : sarAnalysis
+                ? 'Radar result'
+                : 'Satellite result'}
+        </span>
+        <b>
+          {changeAnalysis
+            ? `${new Date(changeAnalysis.before_scene.datetime).getUTCFullYear()} → ${new Date(changeAnalysis.after_scene.datetime).getUTCFullYear()}`
+            : sarAnalysis
+              ? `${(sarAnalysis.confidence * 100).toFixed(0)}% data quality`
+              : scene
+                ? `${scene.cloud_cover.toFixed(1)}% cloud`
+                : ''}
+        </b>
+      </div>
+      {Object.entries(imageSources).map(([slot, source]) => <p className="module-note" key={`caption-${slot}`}>{slot} image taken: {[...new Set(source.sources.map(tile => tile.datetime.slice(0,10)))].join(", ")}</p>)}
+      {sarAnalysis?.before_scene && <p className="module-note">Compared with the earlier radar picture of {sarAnalysis.before_scene.datetime.slice(0, 10)}.</p>}
+      {(() => {
+        const used = analysis?.provenance ?? sarAnalysis?.provenance ?? changeAnalysis?.after_provenance ?? landcoverAnalysis?.provenance ?? Object.values(imageSources)[0];
+        const label = used?.provider_label ?? 'Copernicus Data Space (Sentinel Hub)';
+        return uploaded ? null : <p className="module-note provider-note">Imagery via {label} (Copernicus Sentinel data){used?.provider && used.provider !== 'copernicus' ? ' · backup provider, used because Copernicus processing is unavailable' : ''}.</p>;
+      })()}
+          <ul className="result-limitations">
+            {plainLimitations((landcoverAnalysis ?? changeAnalysis ?? sarAnalysis ?? analysis)?.limitations ?? []).map((limitation) => (
+              <li key={limitation}>{limitation}</li>
+            ))}
+          </ul>
+        </div>
+      </details>
       {changeAnalysis && infrastructureBefore && infrastructureAfter && (
         <div className="infrastructure-history">
           <p>Mapped buildings and roads (OpenStreetMap{infrastructureHistory?.method === 'ohsome' ? ', exact history from ohsome' : ', free mode'})</p>
