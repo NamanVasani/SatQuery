@@ -56,10 +56,10 @@ export function ReportChartView({ chart }: { chart: ReportChart }) {
       <div style={{ width: '100%', height: 170 }}>
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={data} margin={{ top: 10, right: 10, left: 0, bottom: 5 }}>
-            <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-            <XAxis dataKey="label" tick={{ fontSize: 14 }} stroke="#64748b" />
-            <YAxis tick={{ fontSize: 14 }} stroke="#64748b" />
-            <Tooltip formatter={(value) => [`${String(value)}${chart.unit}`, chart.title]} contentStyle={{ fontSize: '15px', borderRadius: '4px', background: '#fff', border: '1px solid #d8e3f0' }} />
+            <CartesianGrid strokeDasharray="3 3" stroke="var(--sq-border)" />
+            <XAxis dataKey="label" tick={{ fontSize: 14 }} stroke="var(--sq-muted)" />
+            <YAxis tick={{ fontSize: 14 }} stroke="var(--sq-muted)" />
+            <Tooltip formatter={(value) => [`${String(value)}${chart.unit}`, chart.title]} contentStyle={{ fontSize: '15px', borderRadius: '4px', background: 'var(--sq-surface)', border: '1px solid var(--sq-border)', color: 'var(--sq-text)' }} />
             <Bar dataKey="value" radius={[4, 4, 0, 0]} />
           </BarChart>
         </ResponsiveContainer>
@@ -136,8 +136,7 @@ export default function ReportHistory() {
     try { await work(); } catch (cause) { setError(cause instanceof Error ? cause.message : 'Something went wrong. Try again.'); } finally { setBusy(''); }
   };
   return (
-    <>
-      <div ref={viewRef}>{opened && <ReportView report={opened} onClose={() => setOpened(null)} />}</div>
+    <div className="layout-a-grid reports-layout">
       <section className="module-card report-history" aria-labelledby="history-heading">
         <h2 id="history-heading">Your analyses</h2>
         <p className="module-note">
@@ -185,6 +184,19 @@ export default function ReportHistory() {
           </ul>
         )}
       </section>
-    </>
+      <div ref={viewRef} className="layout-a-result">
+        {opened ? (
+          <ReportView report={opened} onClose={() => setOpened(null)} />
+        ) : (
+          <section className="module-card">
+            <h2>Open report</h2>
+            <div className="module-empty">
+              <p>No report open.</p>
+              <span>Press “Open” on any analysis in the list to see its answer, images and graphs here.</span>
+            </div>
+          </section>
+        )}
+      </div>
+    </div>
   );
 }

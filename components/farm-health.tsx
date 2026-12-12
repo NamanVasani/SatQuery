@@ -100,7 +100,7 @@ function SeasonChart({ timeline }: { timeline: Point[] }) {
         <title id="season-chart-title">Field greenness and leaf moisture by month</title>
         {[0, 0.25, 0.5, 0.75, 1].map((v) => (
           <g key={v}>
-            <line x1={pad.l} x2={W - pad.r} y1={y(v)} y2={y(v)} stroke="#d8e3f0" strokeWidth="1" />
+            <line x1={pad.l} x2={W - pad.r} y1={y(v)} y2={y(v)} stroke="var(--sq-border)" strokeWidth="1" />
             <text x={pad.l - 8} y={y(v) + 5} textAnchor="end" className="chart-axis">
               {v.toFixed(2)}
             </text>
