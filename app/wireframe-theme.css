@@ -1058,3 +1058,13 @@
 :root .earth-home .globe-country-search button {
   font-size: 16px !important;
 }
+:root .globe-workspace .location-gate button {
+  font-size: 16px !important;
+}
+@media (max-width: 760px) {
+  :root .globe-workspace .location-gate button {
+    padding-left: 10px;
+    padding-right: 10px;
+    white-space: nowrap;
+  }
+}
