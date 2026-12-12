@@ -150,7 +150,7 @@ export default function FloodRisk() {
     if (!region) return;
     const [w, so, e, n] = region.bbox;
     if (lon < w || lon > e || lat < so || lat > n) {
-      setCoordProblem(`That point is outside the ${region.name} model region. Type a point inside the dashed region.`);
+      setCoordProblem(`That point is outside the ${region.name} region. Type a point inside the dashed region.`);
       return;
     }
     setCoordProblem("");
@@ -160,9 +160,9 @@ export default function FloodRisk() {
   return (
     <section className="module-page flood-page">
       <header className="page-heading">
-        <p>Prediction model · India sample regions</p>
+        <p>Flood risk · India sample regions</p>
         <h1>Flood risk</h1>
-        <span>Will this area flood in a heavy monsoon? A machine-learning model trained on 2000–2018 satellite flood maps shows how likely each 1 km cell is to flood, and why.</span>
+        <span>Will this area flood in a heavy monsoon? Learning from 2000–2018 satellite flood maps, SatQuery shows how likely each 1 km cell is to flood, and why.</span>
       </header>
 
       <div className="flood-warning" role="note">
@@ -281,39 +281,17 @@ export default function FloodRisk() {
                 </li>
               ))}
             </ol>
-            <p className="module-note">Reasons are SHAP values: how much each input pushed the model up or down in this area, averaged over about 5 km blocks.</p>
+            <p className="module-note">Each reason shows whether it pushes the flood risk in this area up or down.</p>
           </section>
 
           <section className="module-card flood-model">
-            <h2>How good is the model?</h2>
+            <h2>How reliable is it?</h2>
             {model && (
               <ul>
-                <li>Tested on areas it never saw (whole 55 km blocks held out).</li>
+                <li>Checked on places it had never seen.</li>
                 <li>
-                  Ranking quality (ROC-AUC): <b>{model.roc_auc.toFixed(2)}</b> vs <b>{model.baseline_roc_auc.toFixed(2)}</b> for a simple “low ground near a river” rule.
+                  Of all land that really flooded, it marks <b>{pct(model.recall_high)}</b> as high risk; <b>{pct(model.precision_high)}</b> of the land it marks high risk really flooded.
                 </li>
-                <li>
-                  Of all cells that really flooded, it marks <b>{pct(model.recall_high)}</b> as high risk; <b>{pct(model.precision_high)}</b> of its high-risk cells really flooded.
-                </li>
-                {model.held_out_regions && model.held_out_regions.length > 0 && (
-                  <li>
-                    Harder test, a whole region it never saw (trained on the other {model.held_out_regions.length - 1}):
-                    <table className="flood-heldout">
-                      <thead>
-                        <tr><th scope="col">Region</th><th scope="col">Model</th><th scope="col">Simple rule</th></tr>
-                      </thead>
-                      <tbody>
-                        {model.held_out_regions.map((item) => (
-                          <tr key={item.id}>
-                            <th scope="row">{item.name}</th>
-                            <td><b>{item.roc_auc.toFixed(2)}</b></td>
-                            <td>{item.baseline_roc_auc.toFixed(2)}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </li>
-                )}
               </ul>
             )}
             <h2>Limits</h2>

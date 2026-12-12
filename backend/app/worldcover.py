@@ -22,7 +22,7 @@ COLLECTION = "esa-worldcover"
 YEAR = 2021
 VERSION = "2.0.0"
 SOURCE_URL = "https://esa-worldcover.org/en"
-CITATION = "ESA WorldCover 10 m 2021 v200 (Zanaga et al. 2022), © ESA WorldCover project, CC BY 4.0"
+CITATION = "ESA WorldCover 2021, © ESA WorldCover project, CC BY 4.0"
 # ESA's own validation of the 2021 map (WorldCover 2021 v200 product validation report: 76.7% global overall accuracy).
 OFFICIAL_ACCURACY = 0.767
 

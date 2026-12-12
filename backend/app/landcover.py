@@ -146,7 +146,7 @@ def analyze_rgb(data: bytes) -> dict:
     alpha = (valid.astype("uint8") * 255)[None]
     mask = PALETTE[labels].transpose(2, 0, 1)
     answer = (
-        "Model-estimated land cover among valid pixels: "
+        "Estimated land cover: "
         + ", ".join(f"{item['name']} {item['fraction'] * 100:.1f}%" for item in classes)
         + "."
     )

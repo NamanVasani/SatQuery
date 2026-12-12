@@ -23,7 +23,7 @@ import { useSatQuery } from '@/components/satquery-provider';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import BeforeAfterSlider from '@/components/before-after-slider';
 import type { AnalysisMode } from '@/lib/modules';
-import { plainLimitations } from '@/lib/plain-text';
+import { plainAnswer, plainLimitations } from '@/lib/plain-text';
 import { isHighlightIndex } from '@/lib/questions';
 import { changeGlance, formatKm2, opticalGlance } from '@/lib/result-summary';
 
@@ -34,12 +34,12 @@ type BBox4 = [number, number, number, number];
 const INDEX_NAMES = { ndvi: 'Vegetation', ndwi: 'Surface water', ndbi: 'Built-up', mndwi: 'Open water', ndmi: 'Leaf moisture', bsi: 'Bare soil' } as const;
 // Colour key for the highlight pictures (matches the Copernicus evalscripts in backend/app/cdse.py).
 const HIGHLIGHT_KEY: Record<'ndvi' | 'ndwi' | 'ndbi' | 'ndmi' | 'mndwi' | 'bsi', { from: string; to: string; label: string }> = {
-  ndvi: { from: '#59bf1f', to: '#00ff00', label: 'Vegetation (NDVI above 0.3): light to bright green = more plants' },
-  ndwi: { from: '#0d73d9', to: '#00ccff', label: 'Water (NDWI above 0.2): darker to brighter blue = clearer water' },
-  ndbi: { from: '#eb8519', to: '#ff4200', label: 'Built-up signal (NDBI above 0.1): orange to red-orange = stronger. Bare sand can also show here' },
-  ndmi: { from: '#f2c200', to: '#b35900', label: 'Dry plants (vegetation with NDMI below 0): yellow to brown = drier' },
-  mndwi: { from: '#1a8cff', to: '#00e5ff', label: 'Open water (MNDWI above 0): blue to cyan = clearer water' },
-  bsi: { from: '#d9a066', to: '#a0421c', label: 'Bare soil (BSI above 0.1, NDVI below 0.2): tan to red-brown = barer' },
+  ndvi: { from: '#59bf1f', to: '#00ff00', label: 'Vegetation: light to bright green = more plants' },
+  ndwi: { from: '#0d73d9', to: '#00ccff', label: 'Water: darker to brighter blue = clearer water' },
+  ndbi: { from: '#eb8519', to: '#ff4200', label: 'Built-up signal: orange to red-orange = stronger. Bare sand can also show here' },
+  ndmi: { from: '#f2c200', to: '#b35900', label: 'Dry plants: yellow to brown = drier' },
+  mndwi: { from: '#1a8cff', to: '#00e5ff', label: 'Open water: blue to cyan = clearer water' },
+  bsi: { from: '#d9a066', to: '#a0421c', label: 'Bare soil: tan to red-brown = barer' },
 };
 
 export function HighlightLegend({ index }: { index: string }) {
@@ -158,7 +158,7 @@ function WorldCoverReferenceCard({
       <table className="worldcover-compare">
         <caption>Same four groups side by side</caption>
         <thead>
-          <tr><th scope="col">Group</th><th scope="col">Official map {ref.year}</th><th scope="col">Our model {date}</th><th scope="col">Difference</th></tr>
+          <tr><th scope="col">Group</th><th scope="col">Official map {ref.year}</th><th scope="col">SatQuery estimate {date}</th><th scope="col">Difference</th></tr>
         </thead>
         <tbody>
           {MODEL_GROUP_NAMES.map((name, i) => {
@@ -706,10 +706,10 @@ export default function EvidencePanel({
         <>
           <div className="answer-card verified">
             <p>{landcoverAnalysis.reference ? 'Land cover: official map and latest-date estimate' : 'Land-cover estimate'}</p>
-            <h2>{landcoverAnalysis.answer}</h2>
+            <h2>{plainAnswer(landcoverAnalysis.answer)}</h2>
             {landcoverAnalysis.reference && <WorldCoverReferenceCard analysis={landcoverAnalysis} />}
             <span>
-              Clear pixels used: {(landcoverAnalysis.valid_fraction * 100).toFixed(1)}%.
+              Clear area used: {(landcoverAnalysis.valid_fraction * 100).toFixed(1)}%.
             </span>
             {landcoverAnalysis.valid_fraction < 0.995 && (
               <p className="nodata-note" role="note">
@@ -736,7 +736,7 @@ export default function EvidencePanel({
         <>
           <div className="answer-card verified">
             <p>Change result · {INDEX_NAMES[changeAnalysis.index]}</p>
-            <h2>{changeAnalysis.answer}</h2>
+            <h2>{plainAnswer(changeAnalysis.answer)}</h2>
             <span>
               Estimated gain {changeAnalysis.estimated_gain_km2.toFixed(2)} km² ·
               loss {changeAnalysis.estimated_loss_km2.toFixed(2)} km² · data
@@ -748,10 +748,9 @@ export default function EvidencePanel({
         <>
           <div className="answer-card verified">
             <p>Radar result</p>
-            <h2>{sarAnalysis.answer}</h2>
+            <h2>{plainAnswer(sarAnalysis.answer)}</h2>
             <span>
-              Average radar brightness {sarAnalysis.statistics.mean_vv_db.toFixed(2)} dB (VV) ·{' '}
-              {sarAnalysis.statistics.mean_vh_db.toFixed(2)} dB (VH) · area with radar data{' '}
+              Area with radar data{' '}
               {(sarAnalysis.statistics.valid_fraction * 100).toFixed(1)}%.
             </span>
           </div>
@@ -762,10 +761,10 @@ export default function EvidencePanel({
             <p>
               {(analysis.statistics.target_label ?? INDEX_NAMES[analysis.statistics.index])} result
             </p>
-            <h2>{analysis.answer}</h2>
+            <h2>{plainAnswer(analysis.answer)}</h2>
             <span>
               Data quality {(analysis.confidence * 100).toFixed(0)}% · clear
-              pixels {(analysis.statistics.valid_fraction * 100).toFixed(1)}%.
+              area {(analysis.statistics.valid_fraction * 100).toFixed(1)}%.
             </span>
           </div>
         </>
@@ -799,7 +798,7 @@ export default function EvidencePanel({
               key={evidenceImageUrl} src={evidenceImageUrl} slot="evidence"
               alt="Estimated land-cover classes; listed below"
             />
-            <div className="image-caption">{landcoverAnalysis.reference ? `Our model · ${landcoverModelDates(landcoverAnalysis)}` : 'Land-cover classes'}</div>
+            <div className="image-caption">{landcoverAnalysis.reference ? `SatQuery estimate · ${landcoverModelDates(landcoverAnalysis)}` : 'Land-cover classes'}</div>
           </div>
           {landcoverAnalysis.reference && (
             <div className="result-image nodata-hatch">
@@ -944,8 +943,7 @@ export default function EvidencePanel({
       {sarAnalysis?.before_scene && <p className="module-note">Compared with the earlier radar picture of {sarAnalysis.before_scene.datetime.slice(0, 10)}.</p>}
       {(() => {
         const used = analysis?.provenance ?? sarAnalysis?.provenance ?? changeAnalysis?.after_provenance ?? landcoverAnalysis?.provenance ?? Object.values(imageSources)[0];
-        const label = used?.provider_label ?? 'Copernicus Data Space (Sentinel Hub)';
-        return uploaded ? null : <p className="module-note provider-note">Imagery via {label} (Copernicus Sentinel data){used?.provider && used.provider !== 'copernicus' ? ' · backup provider, used because Copernicus processing is unavailable' : ''}.</p>;
+        return uploaded ? null : <p className="module-note provider-note">Pictures: Copernicus Sentinel data{used?.provider && used.provider !== 'copernicus' ? ' (from a backup source)' : ''}.</p>;
       })()}
           <ul className="result-limitations">
             {plainLimitations((landcoverAnalysis ?? changeAnalysis ?? sarAnalysis ?? analysis)?.limitations ?? []).map((limitation) => (
@@ -956,7 +954,7 @@ export default function EvidencePanel({
       </details>
       {changeAnalysis && infrastructureBefore && infrastructureAfter && (
         <div className="infrastructure-history">
-          <p>Mapped buildings and roads (OpenStreetMap{infrastructureHistory?.method === 'ohsome' ? ', exact history from ohsome' : ', free mode'})</p>
+          <p>Mapped buildings and roads (OpenStreetMap)</p>
           {infrastructureHistory?.explanation && <p className="history-explanation">{infrastructureHistory.explanation}</p>}
           <div className="history-year-grid">
             <section>

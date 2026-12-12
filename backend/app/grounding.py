@@ -82,7 +82,7 @@ def ground_mask(mask_uri, classes, target, bbox):
         "grounding_source_mask_sha256": hashlib.sha256(
             base64.b64decode(mask_uri.split(",", 1)[1])
         ).hexdigest(),
-        "answer": f"Model-predicted {target.replace('_',' ')} occupies {fraction:.1%} of valid pixels; the selected-class mask is highlighted.",
+        "answer": f"Estimated {target.replace('_',' ')} covers {fraction:.1%} of the image; it is highlighted.",
         "grounding_limitations": [
             "Mask selects a broad predicted land-cover class. Bounds contain all selected pixels and are not individual-object detections.",
             "Model errors and source resolution limit grounding accuracy; no arbitrary object or phrase grounding is claimed.",

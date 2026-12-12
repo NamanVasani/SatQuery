@@ -95,7 +95,7 @@ export default function CityReportView() {
         <h1>City growth report card</h1>
         <span>
           Pick a city and two years. You get greenery, built-up land, water, summer ground heat and night lights for
-          both years, a score out of 100 and a PDF. It uses free Landsat and NASA data, not the Copernicus quota.
+          both years, a score out of 100 and a PDF. It uses free Landsat and NASA data.
         </span>
       </header>
       <div className="layout-a-grid">
@@ -124,7 +124,7 @@ export default function CityReportView() {
             </button>
           )}
         </div>
-        <p className={styles.note}>The area must be city-sized (under about 65 km across). The first run reads two Landsat pictures and takes about a minute; repeats are instant.</p>
+        <p className={styles.note}>The area must be city-sized (under about 65 km across). The first run takes about a minute; repeats are instant.</p>
         {error && <p className={styles.error} role="alert">{error}</p>}
       </div>
       <div className="layout-a-result">

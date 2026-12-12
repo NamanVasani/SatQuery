@@ -15,10 +15,10 @@ def test_exact_history_reports_footprint_share_and_flags_imports():
     share = 2.21 / box_area_km2(bbox)
     assert f"{share:.1%}" in text
     assert "2024→2025 (+3,906)" in text and "bulk import" in text
-    assert "exact OpenStreetMap history" in text
+    assert "what was on OpenStreetMap on each date" in text
 
 
 def test_free_mode_has_no_area_and_no_false_jump():
     records = [year(2020, 1000), year(2021, 1100)]
     text = history_explanation(records, [0, 0, 0.1, 0.1], exact=False)
-    assert "km²" not in text and "Sudden" not in text and "Free mode" in text
+    assert "km²" not in text and "Sudden" not in text and "by the year they were added" in text

@@ -966,7 +966,7 @@ async def analyze_change(request: ChangeRequest, client: CDSEClient = Depends(se
         estimated_gain_km2=round(gain_km2, 3),
         estimated_loss_km2=round(loss_km2, 3),
         limitations=[
-            "Change is derived from spectral-index pixels, not cadastral building counts. Areas use spherical WGS84 row weights and exclude invalid pixels.",
+            "Change is measured from the colours of the land, not by counting buildings.",
             "Different seasons, shadows, atmospheric conditions, and bare soil can create apparent change; inspect both source scenes.",
         ],
     )
@@ -1504,12 +1504,12 @@ def landcover_reference(reference: dict, codes, labels, clear, scene, provenance
     agree = worldcover.agreement(codes, labels, clear) if labels is not None and codes is not None else None
     date = picture_dates(scene, provenance) or "the latest clear date"
     note = (
-        f"The official map shows {reference['year']}; our model looks at the Sentinel-2 picture of {date}. "
+        f"The official map shows {reference['year']}; SatQuery's estimate looks at the Sentinel-2 picture of {date}. "
         "Differences come from real change since then (new buildings, floods, harvests) and from mistakes of "
-        f"either map (ESA measured {reference['official_accuracy']:.0%} of WorldCover pixels right worldwide)."
+        "either map."
     )
     if agree is not None:
-        note += f" On this box the two agree on {agree:.0%} of pixels (same four groups)."
+        note += f" In this area the two agree on {agree:.0%} of the land (same four groups)."
     return {**reference, "model_agreement": agree, "note": note}
 
 
@@ -1523,9 +1523,9 @@ def landcover_answer(reference: dict, model_classes: list[dict], scene, provenan
             diffs.append(f"{name.lower()} {official:.0%} → {latest:.0%}")
     date = picture_dates(scene, provenance) or "latest date"
     tail = (
-        f" Our model on the {date} picture differs most for: " + "; ".join(diffs) + "."
+        f" SatQuery's estimate for the {date} picture differs most for: " + "; ".join(diffs) + "."
         if diffs
-        else f" Our model on the {date} picture agrees within 5 points for all four groups."
+        else f" SatQuery's estimate for the {date} picture agrees within 5 points for all four groups."
     )
     return f"Official ESA WorldCover {reference['year']}: {top}." + tail
 
@@ -1535,7 +1535,7 @@ async def landcover_reference_only(request: ImageRequest):
     """The official ESA WorldCover map for the box alone (fast: shown while our model still runs)."""
     reference, _ = await run_in_threadpool(worldcover.reference, tuple(request.bbox), 1920)
     if reference is None:
-        raise HTTPException(503, "The official ESA WorldCover map could not be read right now. Our model estimate still works.")
+        raise HTTPException(503, "The official ESA WorldCover map could not be read right now. SatQuery's own estimate still works.")
     return reference
 
 

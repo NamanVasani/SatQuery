@@ -37,6 +37,38 @@ _LOCAL_PART = re.compile(r" \(([^()]*)\)")
 _GLYPHS: set[int] | None = None
 
 
+
+# Saved answers can carry formula details (index names, thresholds, "valid pixels");
+# the PDF shows them in plain words, the same way the web page does (lib/plain-text.ts).
+_PLAIN_REWRITES = [
+    (r"\s*\([^()]*\b(?:NDVI|NDBI|NDWI|MNDWI|BSI|NDMI|EVI2?|VV|VH|dB|SHAP|grid)\b[^()]*\)", ""),
+    (r"\s*The [A-Z0-9]+ mean is -?[\d.]+\.", ""),
+    (r"mean [A-Z0-9]+ changed from -?[\d.]+ to -?[\d.]+\.\s*", ""),
+    (r" beyond the [\d.]+ threshold", ""),
+    (r"exceed the RGB difference threshold", "changed colour clearly"),
+    (r"\bof (?:common |jointly )?valid (?:sampled )?pixels\b", "of the area"),
+    (r"of the area in the selected area", "of the selected area"),
+    (r"\bof clear pixels\b", "of the clear area"),
+    (r"\bclear pixels\b", "clear area"),
+    (r"\bClear pixels\b", "Clear area"),
+    (r"\bvalid pixels\b", "the area"),
+    (r"Model-(?:estimated|predicted) land cover(?: among the area)?", "Estimated land cover"),
+    (r"\bModel-(?:estimated|predicted)\b", "Estimated"),
+    (r"\bOur model\b", "SatQuery's estimate"),
+    (r"\bour model\b", "SatQuery's estimate"),
+    (r"\b[A-Z]{3,5} alone\b", "the colour test alone"),
+    (r"\b(?:NDVI|NDBI|NDWI|MNDWI|BSI|NDMI) ", ""),
+    (r" +([.,;:])", r"\1"),
+]
+
+
+def plain_answer(text: object) -> str:
+    """Rewrite one result sentence without formula details."""
+    out = str(text or "")
+    for pattern, replacement in _PLAIN_REWRITES:
+        out = re.sub(pattern, replacement, out)
+    return out.strip()
+
 def _glyphs() -> set[int]:
     """Code points the bundled fonts (DejaVu Sans + Noto Sans Devanagari) can draw."""
     global _GLYPHS
@@ -217,14 +249,14 @@ def render_pdf(report: dict, images: list[tuple[str, str, bytes]]) -> bytes:
     pdf.set_draw_color(*BLUE)
     top = pdf.get_y()
     pdf.set_x(pdf.l_margin + 3)
-    pdf.multi_cell(pdf.epw - 3, 6.5, _text(report.get("answer", "")), fill=True, align="L", padding=(2.5, 3, 2.5, 3), new_x="LMARGIN", new_y="NEXT")
+    pdf.multi_cell(pdf.epw - 3, 6.5, _text(plain_answer(report.get("answer", ""))), fill=True, align="L", padding=(2.5, 3, 2.5, 3), new_x="LMARGIN", new_y="NEXT")
     pdf.set_line_width(1.2)
     pdf.line(pdf.l_margin + 0.6, top, pdf.l_margin + 0.6, pdf.get_y())
     pdf.ln(2)
     for line in report.get("details", []):
         pdf.set_font(FONT, size=9)
         pdf.set_text_color(*MUTED)
-        pdf.multi_cell(0, 5, _text(line), new_x="LMARGIN", new_y="NEXT")
+        pdf.multi_cell(0, 5, _text(plain_answer(line)), new_x="LMARGIN", new_y="NEXT")
     pdf.set_text_color(*INK)
     if images:
         _heading(pdf, "Images")

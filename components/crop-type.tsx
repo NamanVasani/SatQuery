@@ -70,13 +70,6 @@ const COLORS: Record<string, string> = {
   fallow: "#868e96",
 };
 const pct = (v: number) => `${(v * 100).toFixed(1)}%`;
-const MIN_TESTED = 10;
-
-function isTested(card: ModelCard, c: string) {
-  if (card.tested_classes) return card.tested_classes.includes(c);
-  return (card.metrics.model.per_class[c]?.support ?? 0) >= (card.min_test_fields_for_tested ?? MIN_TESTED);
-}
-
 function seasonDate(day: number, seasonYear: number) {
   const d = new Date(Date.UTC(seasonYear - 1, 10, 1 + day));
   return d.toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
@@ -99,7 +92,7 @@ export default function CropType({ embedded = false }: { embedded?: boolean }) {
     apiFetch(`${API_URL}/api/crop-type/model`)
       .then(async (response) => {
         const body = await response.json().catch(() => null);
-        if (!response.ok) throw new Error(apiError(body, "The crop-type model is not available."));
+        if (!response.ok) throw new Error(apiError(body, "Crop type is not available right now."));
         setCard(body as ModelCard);
         if ((body as ModelCard).latest_season) setSeason((body as ModelCard).latest_season);
       })
@@ -171,11 +164,11 @@ export default function CropType({ embedded = false }: { embedded?: boolean }) {
   return (
     <div className={embedded ? "crop-model-tab" : "module-page crop-page"}>
       <header className="page-heading">
-        <p>Own model · Sentinel-2 time series</p>
+        <p>Sentinel-2 · one season</p>
         <h1>Crop type</h1>
         <span>
           Pick a field in India. We read every clear Sentinel-2 image of that spot over one rabi (winter) season,
-          build its greenness curve and let our own trained model say which crop it looks like.
+          build its greenness curve and say which crop it looks like.
         </span>
       </header>
 
@@ -194,10 +187,10 @@ export default function CropType({ embedded = false }: { embedded?: boolean }) {
               Longitude
               <input type="number" step="any" value={lon ?? ""} onChange={(e) => setLon(e.target.value === "" ? null : Number(e.target.value))} required />
             </label>
-              <p className="selected-area-summary">This model reads one point (your field), so there is no box size or corners to draw: click the map or type the latitude and longitude.</p>
+              <p className="selected-area-summary">This check reads one point (your field), so there is no box size or corners to draw: click the map or type the latitude and longitude.</p>
           {card && card.examples.length > 0 && (
             <div className="crop-examples">
-              <b>Try a labelled test field</b> (never seen in training):
+              <b>Try a labelled test field</b> (a field with a known crop):
               <div>
                 {card.examples.map((ex) => (
                   <button
@@ -266,7 +259,7 @@ export default function CropType({ embedded = false }: { embedded?: boolean }) {
                 {result.prediction_label} <span className="crop-confidence">{pct(result.confidence ?? 0)} confidence</span>
               </h2>
               {result.low_confidence && (
-                <p className="crop-warning">Low confidence: the model is unsure. Treat this as a guess.</p>
+                <p className="crop-warning">Low confidence: SatQuery is unsure. Treat this as a guess.</p>
               )}
               {result.prediction_tested === false && (
                 <p className="crop-warning">
@@ -332,65 +325,11 @@ export default function CropType({ embedded = false }: { embedded?: boolean }) {
 
       {card && (
         <section className="module-card crop-card">
-          <h2>How good is the model? (measured on held-out areas)</h2>
+          <h2>How reliable is it?</h2>
           <p>
-            Model version {card.version}. All rows below are scored on the same{" "}
-            {card.split ? `${card.split.test_fields} test fields in ${card.split.test_blocks} map areas` : "test fields"}{" "}
-            that no model trained on.
+            On test fields it had never seen, it named the right crop <b>{pct(card.metrics.model.overall_accuracy)}</b> of the time.
           </p>
-          <table className="crop-table">
-            <thead>
-              <tr><th>Model</th><th>Overall accuracy</th><th>Macro F1 (all classes)</th></tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td><b>This model (v{card.version})</b></td>
-                <td><b>{pct(card.metrics.model.overall_accuracy)}</b></td>
-                <td><b>{card.metrics.model.macro_f1.toFixed(2)}</b></td>
-              </tr>
-              {card.metrics.previous_model && (
-                <tr>
-                  <td>Previous {card.metrics.previous_model.name}</td>
-                  <td>{pct(card.metrics.previous_model.overall_accuracy)}</td>
-                  <td>{card.metrics.previous_model.macro_f1.toFixed(2)}</td>
-                </tr>
-              )}
-              <tr>
-                <td>Baseline: {card.metrics.baseline.name}</td>
-                <td>{pct(card.metrics.baseline.overall_accuracy)}</td>
-                <td>{card.metrics.baseline.macro_f1.toFixed(2)}</td>
-              </tr>
-            </tbody>
-          </table>
-          <h3>Per crop</h3>
-          <table className="crop-table">
-            <thead>
-              <tr><th>Crop</th><th>Precision</th><th>Recall</th><th>F1</th><th>Test fields</th></tr>
-            </thead>
-            <tbody>
-              {card.classes.map((c) => {
-                const m = card.metrics.model.per_class[c];
-                return (
-                  <tr key={c}>
-                    <td>{card.class_labels[c]}</td>
-                    {!isTested(card, c) ? (
-                      <td colSpan={3}>
-                        Not tested ({m.support === 0 ? "no" : "too few"} fields of this crop in the held-out areas)
-                      </td>
-                    ) : (
-                      <>
-                        <td>{pct(m.precision)}</td>
-                        <td>{pct(m.recall)}</td>
-                        <td>{m.f1.toFixed(2)}</td>
-                      </>
-                    )}
-                    <td>{m.support}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-          <h3>Honest caveats</h3>
+          <h3>Limits</h3>
           <ul className="crop-caveats">
             {card.caveats.map((c) => <li key={c}>{c}</li>)}
           </ul>

@@ -1,4 +1,5 @@
 "use client";
+import { plainAnswer } from "@/lib/plain-text";
 import "../planet.css";
 import { useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
@@ -277,7 +278,7 @@ export default function PlanetPage() {
           <h2>Result</h2>
           {job?.sample_values && <p className="planet-banner">Sample values for testing: not real satellite measurements.</p>}
           {job?.message && <p className="planet-banner">{job.message}</p>}
-          {job?.summary && <p className="planet-summary">{job.summary}</p>}
+          {job?.summary && <p className="planet-summary">{plainAnswer(job.summary)}</p>}
           {job && <BoxMap boxes={boxes} bounds={bounds} />}
           {job && job.ranking.length > 0 && (
             <>

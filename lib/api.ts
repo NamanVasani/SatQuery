@@ -1,3 +1,4 @@
+import { plainError } from "./plain-text.ts";
 // One place for talking to the SatQuery API: the base URL, the sign-in cookie
 // (sent with every request) and the CSRF token the API wants on every write.
 
@@ -30,11 +31,11 @@ export async function apiFetch(url: string, init: RequestInit = {}) {
 
 export function apiError(payload: unknown, fallback: string): string {
   if (!payload || typeof payload !== "object" || !("detail" in payload)) return fallback;
-  if (typeof payload.detail === "string") return payload.detail;
+  if (typeof payload.detail === "string") return plainError(payload.detail);
   if (Array.isArray(payload.detail))
     return (
       payload.detail
-        .map((item) => (typeof item?.msg === "string" ? item.msg.replace(/^Value error, /, "") : fallback))
+        .map((item) => (typeof item?.msg === "string" ? plainError(item.msg.replace(/^Value error, /, "")) : fallback))
         .join("; ") || fallback
     );
   return fallback;

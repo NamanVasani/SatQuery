@@ -58,7 +58,7 @@ CAVEATS = [
     "This is a statistical risk based on where floods happened in past satellite-mapped events (2000–2018). It is not a forecast for this year.",
     "Not for insurance, legal, property or evacuation decisions. Follow IMD, CWC and your state disaster authority for warnings.",
     "Past flood maps come from MODIS satellites (250 m) and miss floods hidden by clouds or lasting under a day, so some risky places may show as low.",
-    "Each cell is about 1 km. Local drains, embankments and new construction are not in the model.",
+    "Each cell is about 1 km. Local drains, embankments and new construction are not taken into account.",
     "Only seven sample regions of India are covered so far (Assam, Bihar, Kerala, Gujarat, eastern Uttar Pradesh, West Bengal, Odisha).",
 ]
 

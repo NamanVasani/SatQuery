@@ -232,7 +232,7 @@ export default function EarthGlobe({
         target="_blank"
         rel="noopener noreferrer"
       >
-        Earth imagery: NASA Blue Marble · historical mosaic
+        Earth imagery: NASA Blue Marble
       </a>
     </div>
   );

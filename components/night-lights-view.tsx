@@ -139,7 +139,7 @@ export default function NightLightsView() {
         // A pale last-year map is the free-mode ceiling, not a drawing bug: say so in the PDF too.
         limitations: [
           ...(lights.capped_share !== undefined && lights.capped_share >= 0.2
-            ? [`${Math.round(lights.capped_share * 100)}% of the ${end} map is at the free-mode brightness ceiling (38.2 nW/cm²/sr), so that map looks flat and pale. This is a limit of the free NASA pictures, not a drawing error; an admin can add a free NASA Earthdata token for full detail.`]
+            ? [`${Math.round(lights.capped_share * 100)}% of the ${end} map is at the brightest level the free NASA pictures can show, so that map looks flat and pale.`]
             : []),
           ...lights.caveats,
         ],
@@ -166,21 +166,19 @@ export default function NightLightsView() {
         <h1>Night-lights economy view</h1>
         <span>
           How bright an area is at night, year by year, from NASA&apos;s Black Marble satellite product. Brighter usually
-          means more electricity, people and activity; a sudden drop can mean a blackout. It does not use the
-          Copernicus quota.
+          means more electricity, people and activity; a sudden drop can mean a blackout.
         </span>
       </header>
       {status?.mode === "nasa_free" && (
         <div className={styles.banner} role="note">
-          <b>Free mode, real data.</b> No NASA token is needed: each year is built from NASA&apos;s daily Black Marble
-          night-light pictures (6 days per year). Numbers are real but rounded, and the very brightest city centres are
-          capped. An admin can add a free NASA Earthdata token for NASA&apos;s exact yearly files.
+          <b>Real NASA data.</b> Each year is built from NASA&apos;s daily night-light pictures. Numbers are real but
+          rounded, and the very brightest city centres are capped.
         </div>
       )}
       {status?.sample && (
         <div className={styles.banner} role="note">
-          <b>Sample mode.</b> No NASA Earthdata token is set, so the numbers below are made-up sample data to show how
-          the page works. An admin can add a free NASA Earthdata token to show real measurements.
+          <b>Sample mode.</b> The numbers below are made-up sample data to show how the page works, not real
+          measurements.
         </div>
       )}
       <div className="layout-a-grid">
@@ -222,10 +220,10 @@ export default function NightLightsView() {
         )}
         <p className={styles.note}>
           {wholeCountry
-            ? "A whole country reads 6 NASA pictures per year at country scale, so 10 years take about a minute the first time; later runs are instant from the cache."
+            ? "A whole country takes about a minute the first time; later runs for the same years are instant."
             : status?.mode === "nasa_free"
-            ? "Free mode reads 6 small NASA pictures per year, so 10 years take about half a minute the first time; later runs for the same years are instant from the cache."
-            : "The first real run downloads NASA tiles (about 100 MB per year) and can take a few minutes; later runs for the same years are instant from the cache."}
+            ? "10 years take about half a minute the first time; later runs for the same years are instant."
+            : "The first run can take a few minutes; later runs for the same years are instant."}
         </p>
         {error && <p className={styles.error} role="alert">{error}</p>}
       </div>
@@ -358,7 +356,7 @@ function NightMaps({ box, freeMap, report }: { box: Box; freeMap: FreeMap; repor
       <p className={styles.note}>
         {measured
           ? "The coloured box is your area, measured by NASA Black Marble. Around it you see NASA's free night-lights picture."
-          : "This map is real: NASA's Black Marble night-lights picture (free, no key). The dashed blue box is your area. Zoom with the mouse wheel or + / −."}
+          : "This map is real: NASA's Black Marble night-lights picture. The dashed blue box is your area. Zoom with the mouse wheel or + / −."}
       </p>
       <div className={styles.maps}>
         {panels.map((p) => (
@@ -415,7 +413,7 @@ function NightMaps({ box, freeMap, report }: { box: Box; freeMap: FreeMap; repor
       {report?.sample && (
         <p className={styles.note}>
           NASA&apos;s free picture only exists for 2012 and 2016 and has no numbers. The numbers on this page are sample
-          data until a NASA Earthdata token is added.
+          data.
         </p>
       )}
       <p className={styles.note}>{freeMap.credit}.</p>

@@ -3,7 +3,7 @@ import { notifyOutput } from "@/components/module-jobs";
 import { useEffect, useRef, useState } from "react";
 import { EvidenceImage } from "./evidence-panel";
 import { API_URL, useSatQuery } from "./satquery-provider";
-import { plainLimitations } from "@/lib/plain-text";
+import { plainAnswer, plainLimitations } from "@/lib/plain-text";
 import { apiFetch } from "@/lib/api";
 
 type PairResult = { answer: string; before_png: string; after_png: string; change_png: string; limitations: string[]; experimental_class_changes: {label:string; before_fraction:number; after_fraction:number; delta_percentage_points:number}[]; change_answer?:string; change_vqa_error?:string; change_vqa_limitations?:string[] };
@@ -20,7 +20,7 @@ export default function UploadPair() {
   useEffect(() => () => active.current?.abort(), []);
   return <section className="module-card specialist-panel upload-fusion">
     <h2>Compare aligned RGB GeoTIFFs</h2>
-    <p>Upload before and after images on the same pixel grid. Combined upload limit: 50 MiB. This measures RGB differences.</p>
+    <p>Upload a before and an after image of exactly the same place (up to 50 MB together). SatQuery shows where the colours changed.</p>
     <form onSubmit={async event => {
       event.preventDefault();
       const data = new FormData(event.currentTarget);
@@ -47,7 +47,7 @@ export default function UploadPair() {
     </form>
     {busy && <button onClick={() => active.current?.abort(new Error("Pair analysis cancelled"))}>Cancel pair analysis</button>}
     {error && <p role="alert">{error}</p>}
-    {result && <div aria-live="polite"><p>{result.answer}</p>
+    {result && <div aria-live="polite"><p>{plainAnswer(result.answer)}</p>
       {result.change_answer && <p>{result.change_answer}</p>}
       {result.change_vqa_error && <p role="alert">Change answer unavailable: {result.change_vqa_error} The measured differences below still apply.</p>}
       <h3>Estimated land-cover changes</h3>
