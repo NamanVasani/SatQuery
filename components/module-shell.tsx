@@ -1,4 +1,5 @@
 "use client";
+import { AreaPrompt } from "@/components/area-prompt";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { AlertTriangle, Home, Info, LogOut, Menu, Satellite, ShieldCheck, X } from "lucide-react";
@@ -154,6 +155,7 @@ export default function ModuleShell({ children }: { children: ReactNode }) {
           </div>
         </aside>
         <main className="module-main">{children}</main>
+        <AreaPrompt />
       </div>
     </div>
   );

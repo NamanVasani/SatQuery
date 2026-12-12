@@ -3448,3 +3448,26 @@ small.module-note,
   font-size: 16px;
   color: var(--sq-warning);
 }
+
+.area-prompt {
+  position: fixed;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2000;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  width: min(620px, calc(100vw - 32px));
+  padding: 14px 16px;
+  border: 2px solid var(--sq-warning);
+  border-radius: 14px;
+  background: var(--sq-surface);
+  color: var(--sq-text);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.25);
+  font-size: 16px;
+}
+.area-prompt > svg { flex: none; color: var(--sq-warning); margin-top: 2px; }
+.area-prompt p { margin: 0; flex: 1; }
+.area-prompt b { display: block; margin-bottom: 2px; font-size: 17px; }
+.area-prompt button { flex: none; border: 0; background: none; color: var(--sq-muted); cursor: pointer; padding: 2px; }

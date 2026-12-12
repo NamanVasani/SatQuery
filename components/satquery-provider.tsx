@@ -1369,6 +1369,8 @@ function useWorkspaceState(pagePath: string) {
     retryLocations: () => setLocationRetry(value => value + 1),
     hasSelectedLocation,
     setHasSelectedLocation,
+    // A real area (state, city, typed or drawn box), not just a whole country.
+    areaReady: hasSelectedLocation && selectedKind !== "country",
     showGlobe,
     setShowGlobe,
     mapAccessApproved,

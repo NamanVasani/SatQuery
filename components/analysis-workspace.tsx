@@ -1,4 +1,5 @@
 'use client';
+import { askForArea } from '@/lib/area-guard';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { ScanSearch, Sparkles } from 'lucide-react';
@@ -33,7 +34,7 @@ export default function AnalysisWorkspace({ mode }: { mode: AnalysisMode }) {
   const workspace = useSatQuery();
   const {
     status,
-    hasSelectedLocation,
+    areaReady,
     error,
     beforeYear,
     afterYear,
@@ -67,7 +68,8 @@ export default function AnalysisWorkspace({ mode }: { mode: AnalysisMode }) {
     (item) => item.href === ANALYSIS_ROUTES[mode],
   )!;
   const run = () => {
-    if (status === 'searching' || !hasSelectedLocation) return;
+    if (status === 'searching') return;
+    if (!areaReady) return askForArea();
     setQueryPlan(null);
     if (mode === 'change') void runChangeAnalysis();
     else if (mode === 'sar')
@@ -131,7 +133,7 @@ export default function AnalysisWorkspace({ mode }: { mode: AnalysisMode }) {
           <Button
             className="run-button"
             onClick={run}
-            disabled={status === 'searching' || !hasSelectedLocation}
+            disabled={status === 'searching'}
           >
             {status === 'searching' ? (
               <>

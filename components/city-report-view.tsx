@@ -1,4 +1,5 @@
 "use client";
+import { askForArea } from "@/lib/area-guard";
 import { notifyOutput } from "@/components/module-jobs";
 import { useState } from "react";
 import PlacePicker from "@/components/place-picker";
@@ -33,7 +34,7 @@ const YEARS = Array.from({ length: LAST - 1985 + 1 }, (_, i) => LAST - i);
 const signed = (v: number | null | undefined, unit: string) => (v === null || v === undefined ? "n/a" : `${v > 0 ? "+" : ""}${v}${unit}`);
 
 export default function CityReportView() {
-  const { bbox, place, hasSelectedLocation, saveExtraReport, selectedOption } = useSatQuery();
+  const { bbox, place, areaReady, saveExtraReport, selectedOption } = useSatQuery();
   const [yearA, setYearA] = useState(LAST - 5);
   const [yearB, setYearB] = useState(LAST);
   const [busy, setBusy] = useState<"" | "build" | "pdf">("");
@@ -43,6 +44,7 @@ export default function CityReportView() {
   const body = () => JSON.stringify({ bbox, city, country: selectedOption?.country || undefined, year_a: yearA, year_b: yearB });
 
   const build = async () => {
+    if (!areaReady) return askForArea();
     setBusy("build");
     setError("");
     try {
@@ -113,7 +115,7 @@ export default function CityReportView() {
               {YEARS.map((y) => <option key={y}>{y}</option>)}
             </select>
           </label>
-          <button className={styles.button} type="button" onClick={build} disabled={!!busy || !hasSelectedLocation}>
+          <button className={styles.button} type="button" onClick={build} disabled={!!busy}>
             {busy === "build" ? "Making the report…" : "Make report card"}
           </button>
           {report && (
