@@ -87,28 +87,29 @@ export default function FloodCheck() {
         <span>Is my area flooded? Compares the latest Sentinel-1 radar pass with a dry-season picture of the same place.</span>
       </header>
       <div className="farm-flood-grid">
-        <section className="module-card">
-          <h2>1. Choose the area</h2>
-          <BoxPicker
-            box={box}
-            setBox={(next) => {
-              setBox(next);
-              setResult(null);
-            }}
-            sizes={SIZES}
-            defaultSize={10000}
-            maxDegrees={0.5}
-            noun="area"
-            overlay={result ? { png: result.flood_map_png, bbox: result.bbox } : null}
-            disabled={busy}
-          />
-          {result && (
-            <div className="map-legend">
-              <span><i style={{ background: "#06b6d4" }} /> New water (likely flood)</span>
-              <span><i style={{ background: "#1e3a8a" }} /> Water in both pictures</span>
-              <span><i style={{ background: "rgba(120,120,120,.6)" }} /> Steep ground, not checked</span>
-            </div>
-          )}
+        <BoxPicker
+          box={box}
+          setBox={(next) => {
+            setBox(next);
+            setResult(null);
+          }}
+          sizes={SIZES}
+          defaultSize={10000}
+          maxDegrees={0.5}
+          noun="area"
+          overlay={result ? { png: result.flood_map_png, bbox: result.bbox } : null}
+          disabled={busy}
+          mapExtra={result && (
+          <div className="map-legend">
+            <span><i style={{ background: "#06b6d4" }} /> New water (likely flood)</span>
+            <span><i style={{ background: "#1e3a8a" }} /> Water in both pictures</span>
+            <span><i style={{ background: "rgba(120,120,120,.6)" }} /> Steep ground, not checked</span>
+          </div>
+        )}
+        />
+        <section className="module-card farm-flood-run">
+          <h2>2. Check</h2>
+
           <Button className="run-button" onClick={() => void run()} disabled={!box || busy}>
             {busy ? (
               <>
@@ -128,7 +129,7 @@ export default function FloodCheck() {
           )}
         </section>
         <section className="module-card" aria-label="Flood check result">
-          <h2>2. Result</h2>
+          <h2>3. Result</h2>
           {!result ? (
             <p className="module-note">Choose an area and press “Check for flooding”. The result appears here.</p>
           ) : (

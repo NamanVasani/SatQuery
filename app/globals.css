@@ -3442,3 +3442,9 @@ small.module-note,
 .output-toast-close:hover { background: var(--sq-border); }
 @keyframes output-toast-in { from { transform: translateY(12px); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .output-toast { animation: none; } }
+
+.small-box-note {
+  margin: 8px 0 0;
+  font-size: 16px;
+  color: var(--sq-warning);
+}

@@ -1,4 +1,5 @@
 "use client";
+import MapRow from "@/components/map-row";
 import { notifyOutput } from "@/components/module-jobs";
 import { useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
@@ -181,16 +182,10 @@ export default function CropType({ embedded = false }: { embedded?: boolean }) {
       {cardError && <p className="crop-error" role="alert">{cardError}</p>}
 
       <div className="crop-layout">
-        <section className="module-card crop-picker">
-          <CropMap
-            lat={lat}
-            lon={lon}
-            onPick={(a, b) => {
-              setLat(Number(a.toFixed(5)));
-              setLon(Number(b.toFixed(5)));
-            }}
-          />
-          <form onSubmit={classify} className="crop-form">
+        <MapRow
+          label="Choose your field"
+          side={
+            <div className="map-row-controls crop-point-controls">
             <label className="module-field">
               Latitude
               <input type="number" step="any" value={lat ?? ""} onChange={(e) => setLat(e.target.value === "" ? null : Number(e.target.value))} required />
@@ -199,21 +194,7 @@ export default function CropType({ embedded = false }: { embedded?: boolean }) {
               Longitude
               <input type="number" step="any" value={lon ?? ""} onChange={(e) => setLon(e.target.value === "" ? null : Number(e.target.value))} required />
             </label>
-            <label className="module-field">
-              Rabi season
-              <select value={season} onChange={(e) => setSeason(Number(e.target.value))} aria-label="Rabi season">
-                {seasons.map((y) => (
-                  <option key={y} value={y}>
-                    {y - 1}-{String(y).slice(2)}
-                    {y === 2022 ? " (training season)" : ""}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <button className="run-button" type="submit" disabled={busy || !card}>
-              {busy ? "Reading Sentinel-2 images… (up to a minute)" : "Predict crop"}
-            </button>
-          </form>
+              <p className="selected-area-summary">This model reads one point (your field), so there is no box size or corners to draw: click the map or type the latitude and longitude.</p>
           {card && card.examples.length > 0 && (
             <div className="crop-examples">
               <b>Try a labelled test field</b> (never seen in training):
@@ -234,6 +215,38 @@ export default function CropType({ embedded = false }: { embedded?: boolean }) {
               </div>
             </div>
           )}
+            </div>
+          }
+          map={
+            <div className="map-row-mapbox">
+          <CropMap
+            lat={lat}
+            lon={lon}
+            onPick={(a, b) => {
+              setLat(Number(a.toFixed(5)));
+              setLon(Number(b.toFixed(5)));
+            }}
+          />
+            </div>
+          }
+        />
+        <section className="module-card crop-picker">
+          <form onSubmit={classify} className="crop-form">
+            <label className="module-field">
+              Rabi season
+              <select value={season} onChange={(e) => setSeason(Number(e.target.value))} aria-label="Rabi season">
+                {seasons.map((y) => (
+                  <option key={y} value={y}>
+                    {y - 1}-{String(y).slice(2)}
+                    {y === 2022 ? " (training season)" : ""}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button className="run-button" type="submit" disabled={busy || !card}>
+              {busy ? "Reading Sentinel-2 images… (up to a minute)" : "Predict crop"}
+            </button>
+          </form>
           {error && <p className="crop-error" role="alert">{error}</p>}
         </section>
 

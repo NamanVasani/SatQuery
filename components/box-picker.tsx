@@ -1,8 +1,9 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { Crosshair, MapPin, PencilLine, Search } from "lucide-react";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { Crosshair, PencilLine, Search } from "lucide-react";
+import MapRow, { CoordinateInputs, SelectedAreaSummary } from "@/components/map-row";
 import { useSatQuery } from "@/components/satquery-provider";
 import type { FieldBox } from "@/components/field-map";
 import { geometryBBox } from "@/lib/geography";
@@ -45,6 +46,7 @@ export default function BoxPicker({
   noun,
   overlay,
   disabled,
+  mapExtra,
 }: {
   box: FieldBox | null;
   setBox: (box: FieldBox | null) => void;
@@ -55,12 +57,13 @@ export default function BoxPicker({
   noun: string;
   overlay?: { png: string; bbox: FieldBox } | null;
   disabled?: boolean;
+  /** Shown under the map (e.g. the result legend). */
+  mapExtra?: ReactNode;
 }) {
   const { bbox, hasSelectedLocation, place, setPlace, placeOptions, resolvePlace, selectedOption, countryShapes, moduleKey } = useSatQuery();
   const listId = useId();
   const [drawing, setDrawing] = useState(false);
   const [size, setSize] = useState(defaultSize ?? sizes[0].metres);
-  const [coords, setCoords] = useState("");
   const [problem, setProblem] = useState("");
   // This page's own country (never shared with other modules).
   const countryCode = selectedOption?.country ?? "";
@@ -170,92 +173,134 @@ export default function BoxPicker({
     if (match.country !== countryCode) setBox(null);
     resolvePlace(match.label, true);
   };
-  const fromCoords = () => {
-    const match = coords.match(/(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)/);
-    if (!match) {
-      setProblem("Type the centre as latitude, longitude — for example 23.0225, 72.5714.");
-      return;
-    }
-    const lat = Number(match[1]);
-    const lon = Number(match[2]);
-    if (Math.abs(lat) > 90 || Math.abs(lon) > 180) {
-      setProblem("Latitude must be between -90 and 90 and longitude between -180 and 180.");
-      return;
-    }
-    accept(boxAround(lon, lat, size));
-  };
-  return (
-    <div className="box-picker">
-      <div className="box-picker-row">
-        <label className="box-country">
-          <span>Country</span>
-          <span className="box-country-input">
-            <Search size={18} aria-hidden="true" />
-            <input
-              list={listId}
-              value={countryText}
-              onChange={(event) => {
-                setCountryDraft(event.target.value);
-                if (countries.some((option) => clean(option.label) === event.target.value)) chooseCountry(event.target.value);
-              }}
-              onKeyDown={(event) => {
-                if (event.key === "Enter") {
-                  event.preventDefault();
-                  chooseCountry(event.currentTarget.value);
-                }
-              }}
-              placeholder={countries.length ? "Type a country, e.g. India" : "Loading countries…"}
-              aria-label={`Country for this ${noun} check`}
-              disabled={disabled}
-            />
-          </span>
-          <datalist id={listId}>
-            {countries.map((option) => (
-              <option key={option.label} value={clean(option.label)}>
-                {clean(option.label)}
+  const sizeSelect = (
+    <label className="box-size">
+      <span>Box size (how big an area)</span>
+      <select
+        value={size}
+        onChange={(event) => {
+          const metres = Number(event.target.value);
+          setSize(metres);
+          // Resize the box already placed, around the same centre.
+          if (box) accept(boxAround((box[0] + box[2]) / 2, (box[1] + box[3]) / 2, metres));
+        }}
+        disabled={disabled}
+      >
+        {sizes.map((item) => (
+          <option key={item.metres} value={item.metres}>
+            {item.label}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+  const side = (
+    <div className="box-picker map-row-controls">
+      <label className="box-country">
+        <span>Country</span>
+        <span className="box-country-input">
+          <Search size={18} aria-hidden="true" />
+          <input
+            list={listId}
+            value={countryText}
+            onChange={(event) => {
+              setCountryDraft(event.target.value);
+              if (countries.some((option) => clean(option.label) === event.target.value)) chooseCountry(event.target.value);
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                event.preventDefault();
+                chooseCountry(event.currentTarget.value);
+              }
+            }}
+            placeholder={countries.length ? "Type a country, e.g. India" : "Loading countries…"}
+            aria-label={`Country for this ${noun} check`}
+            disabled={disabled}
+          />
+        </span>
+        <datalist id={listId}>
+          {countries.map((option) => (
+            <option key={option.label} value={clean(option.label)}>
+              {clean(option.label)}
+            </option>
+          ))}
+        </datalist>
+      </label>
+      {countryCode && extraRegions.length > 0 && (
+        <label className="box-state">
+          <span>State / province (optional)</span>
+          <select
+            value={pickedRegion?.name ?? ""}
+            onChange={(event) => {
+              const region = extraRegions.find((item) => item.name === event.target.value);
+              setRegionPick(region ? { code: countryCode, ...region } : null);
+              setPlace(region ? `${region.name}, ${countryName}` : countryName);
+            }}
+            disabled={disabled}
+          >
+            <option value="">Whole {countryName}</option>
+            {extraRegions.map((item) => (
+              <option key={item.name} value={item.name}>
+                {item.name}
               </option>
             ))}
-          </datalist>
+          </select>
         </label>
-        {countryCode && extraRegions.length > 0 && (
-          <label className="box-state">
-            <span>State / province (optional)</span>
-            <select
-              value={pickedRegion?.name ?? ""}
-              onChange={(event) => {
-                const region = extraRegions.find((item) => item.name === event.target.value);
-                setRegionPick(region ? { code: countryCode, ...region } : null);
-                setPlace(region ? `${region.name}, ${countryName}` : countryName);
-              }}
-              disabled={disabled}
-            >
-              <option value="">Whole {countryName}</option>
-              {extraRegions.map((item) => (
-                <option key={item.name} value={item.name}>
-                  {item.name}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-        {countryCode && states.length > 0 && (
-          <label className="box-state">
-            <span>State / region (optional)</span>
-            <select
-              value={selectedOption?.kind === "state" ? selectedOption.label : ""}
-              onChange={(event) => resolvePlace(event.target.value || countryOption?.label || "")}
-              disabled={disabled}
-            >
-              <option value="">Whole {countryName}</option>
-              {states.map((option) => (
-                <option key={option.label} value={option.label}>
-                  {clean(option.label).replace(`, ${option.countryName}`, "")}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-      </div>
+      )}
+      {countryCode && states.length > 0 && (
+        <label className="box-state">
+          <span>State / region (optional)</span>
+          <select
+            value={selectedOption?.kind === "state" ? selectedOption.label : ""}
+            onChange={(event) => resolvePlace(event.target.value || countryOption?.label || "")}
+            disabled={disabled}
+          >
+            <option value="">Whole {countryName}</option>
+            {states.map((option) => (
+              <option key={option.label} value={option.label}>
+                {clean(option.label).replace(`, ${option.countryName}`, "")}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {sizeSelect}
+      <CoordinateInputs
+        box={box}
+        disabled={disabled}
+        onProblem={setProblem}
+        onBox={accept}
+        onCentre={(lon, lat) => accept(boxAround(lon, lat, size))}
+      />
+      <button
+        type="button"
+        className="secondary-button"
+        aria-pressed={drawing}
+        onClick={() => setDrawing((value) => !value)}
+        disabled={disabled}
+      >
+        <PencilLine size={18} /> {drawing ? "Tap two opposite corners on the map…" : `Draw my own ${noun} corners`}
+      </button>
+      {hasSelectedLocation && selectedOption?.kind !== "country" && (
+        <button
+          type="button"
+          className="secondary-button"
+          onClick={() => accept(boxAround(centre[0], centre[1], size))}
+          disabled={disabled}
+        >
+          <Crosshair size={18} /> Centre of {place || "selected area"}
+        </button>
+      )}
+      <SelectedAreaSummary box={box} noun={noun} />
+      {problem && (
+        <p className="api-error" role="alert">
+          {problem}
+        </p>
+      )}
+    </div>
+  );
+  const map = (
+    <div className="map-row-mapbox">
       {!countryCode && (
         <p className="box-step-hint">Step 1: choose the country for this {noun} check. The map then shows only that country.</p>
       )}
@@ -263,6 +308,9 @@ export default function BoxPicker({
         <p className="box-step-hint">
           Zoom in and click your {noun} inside {countryName}. A box of the chosen size appears around the spot.
         </p>
+      )}
+      {countryCode && box && (
+        <p className="box-step-hint">Click elsewhere to move the {noun}, change the box size, or draw your own corners.</p>
       )}
       <FieldMap
         key={countryCode || "world"}
@@ -289,79 +337,10 @@ export default function BoxPicker({
                 accept(boxAround(lon, lat, size));
               }
         }
-        onOutside={() => setProblem(`That spot is outside ${countryName || "the chosen country"}. Click inside the country, or change the country above.`)}
+        onOutside={() => setProblem(`That spot is outside ${countryName || "the chosen country"}. Click inside the country, or change the country.`)}
       />
-      <div className="box-picker-row">
-        <label className="box-size">
-          <span>Box size</span>
-          <select
-            value={size}
-            onChange={(event) => {
-              const metres = Number(event.target.value);
-              setSize(metres);
-              // Resize the box already placed, around the same centre.
-              if (box) accept(boxAround((box[0] + box[2]) / 2, (box[1] + box[3]) / 2, metres));
-            }}
-            disabled={disabled}
-          >
-            {sizes.map((item) => (
-              <option key={item.metres} value={item.metres}>
-                {item.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="box-coords">
-          <span>Centre (lat, lon)</span>
-          <input
-            value={coords}
-            onChange={(event) => setCoords(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") fromCoords();
-            }}
-            placeholder="23.0225, 72.5714"
-            disabled={disabled}
-          />
-        </label>
-        <button type="button" className="secondary-button" onClick={fromCoords} disabled={disabled}>
-          <MapPin size={18} /> Use these
-        </button>
-      </div>
-      <div className="box-picker-row">
-        <button
-          type="button"
-          className="secondary-button"
-          aria-pressed={drawing}
-          onClick={() => setDrawing((value) => !value)}
-          disabled={disabled}
-        >
-          <PencilLine size={18} /> {drawing ? "Tap two opposite corners…" : `Draw my own ${noun} corners`}
-        </button>
-        {hasSelectedLocation && selectedOption?.kind !== "country" && (
-          <button
-            type="button"
-            className="secondary-button"
-            onClick={() => accept(boxAround(centre[0], centre[1], size))}
-            disabled={disabled}
-          >
-            <Crosshair size={18} /> Centre of {place || "selected area"}
-          </button>
-        )}
-      </div>
-      <p className="module-note">
-        {box ? (
-          <>
-            <b>Chosen {noun}:</b> {boxSizeText(box)} · {box.map((v) => v.toFixed(4)).join(", ")}. Click elsewhere to move it, or change the box size.
-          </>
-        ) : (
-          `Click a spot on the map, or press “Draw” and tap two opposite corners.`
-        )}
-      </p>
-      {problem && (
-        <p className="api-error" role="alert">
-          {problem}
-        </p>
-      )}
+      {mapExtra}
     </div>
   );
+  return <MapRow side={side} map={map} label={`Choose your ${noun}`} />;
 }

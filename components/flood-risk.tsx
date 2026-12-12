@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { AlertTriangle, Waves } from "lucide-react";
 import { API_URL, apiError, apiFetch } from "@/lib/api";
+import MapRow, { CoordinateInputs, SelectedAreaSummary } from "@/components/map-row";
 import { useSatQuery } from "@/components/satquery-provider";
 
 const FloodRiskMap = dynamic(() => import("@/components/flood-risk-map"), {
@@ -144,6 +145,18 @@ export default function FloodRisk() {
     void run(box);
   };
 
+  const [coordProblem, setCoordProblem] = useState("");
+  const typedPoint = (lon: number, lat: number) => {
+    if (!region) return;
+    const [w, so, e, n] = region.bbox;
+    if (lon < w || lon > e || lat < so || lat > n) {
+      setCoordProblem(`That point is outside the ${region.name} model region. Type a point inside the dashed region.`);
+      return;
+    }
+    setCoordProblem("");
+    pick(lon, lat);
+  };
+
   return (
     <section className="module-page flood-page">
       <header className="page-heading">
@@ -160,9 +173,11 @@ export default function FloodRisk() {
       </div>
 
       <div className="flood-layout">
-        <section className="module-card flood-controls">
-          <Waves size={28} aria-hidden />
-          <h2>Pick an area</h2>
+        <MapRow
+          label="Pick an area"
+          side={
+            <div className="map-row-controls flood-controls">
+          <h2><Waves size={22} aria-hidden /> Pick an area</h2>
           <label className="flood-field">
             Region
             <select value={regionId} onChange={(event) => {
@@ -194,13 +209,25 @@ export default function FloodRisk() {
               ))}
             </select>
           </label>
-          <p className="module-note">Click anywhere on the map inside the dashed region to check that area.</p>
+          <CoordinateInputs
+            box={area}
+            disabled={busy || !region}
+            onProblem={setCoordProblem}
+            onCentre={typedPoint}
+            onBox={(box) => typedPoint((box[0] + box[2]) / 2, (box[1] + box[3]) / 2)}
+          />
+          <p className="box-step-hint">Click inside the dashed region on the map. Typed corners use their centre (fixed area sizes).</p>
+          <SelectedAreaSummary box={area} />
+          {coordProblem && <p className="api-error" role="alert">{coordProblem}</p>}
           <ul className="flood-legend" aria-label="Map colours">
             <li><i className="flood-swatch high" /> High risk (≥ {pct(result?.thresholds.high ?? 0.5)} chance)</li>
             <li><i className="flood-swatch medium" /> Medium ({pct(result?.thresholds.medium ?? 0.2)}–{pct(result?.thresholds.high ?? 0.5)})</li>
             <li><i className="flood-swatch low" /> Low (below {pct(result?.thresholds.medium ?? 0.2)})</li>
           </ul>
-        <div className="flood-map-wrap">
+            </div>
+          }
+          map={
+        <div className="flood-map-wrap map-row-mapbox">
           {region && area ? (
             <FloodRiskMap region={region.bbox} area={area} overlay={result ? { url: result.overlay_png, bounds: result.bounds } : null} onPick={pick} />
           ) : (
@@ -208,7 +235,8 @@ export default function FloodRisk() {
           )}
           {busy && <div className="flood-busy">Working out the risk…</div>}
         </div>
-        </section>
+          }
+        />
 
       <div className="layout-a-result">
       {error && (

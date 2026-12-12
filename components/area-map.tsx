@@ -1,10 +1,11 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
+import MapRow, { CoordinateInputs, SelectedAreaSummary } from "@/components/map-row";
 import { PencilLine } from "lucide-react";
 import { useSatQuery } from "@/components/satquery-provider";
-import { boxAround, boxSizeText } from "@/components/box-picker";
+import { boxAround } from "@/components/box-picker";
 import type { FieldBox } from "@/components/field-map";
 import { geometryBBox } from "@/lib/geography";
 import { WORLD_VIEW, boxOutsideCountry, findCountry } from "@/lib/country-shape";
@@ -31,7 +32,7 @@ const MAX_DEGREES = 2;
  * grey outside the border, panning kept inside, clicks outside refused. A click puts a box of the
  * chosen size there; "Draw" marks two corners. Each page keeps its own country (provider memory).
  */
-export default function AreaMap() {
+export default function AreaMap({ before }: { before?: ReactNode }) {
   const { bbox, setBbox, setPlace, setHasSelectedLocation, hasSelectedLocation, selectedOption, placeOptions, countryShapes, status, describeBBox } =
     useSatQuery();
   const busy = status === "searching";
@@ -74,10 +75,46 @@ export default function AreaMap() {
     setPlace(describeBBox(next).label);
   };
 
-  return (
-    <div className="box-picker area-map">
+  const resize = (metres: number) => {
+    setSize(metres);
+    // Keep the box in step with the size choice (your own box only, not a country sample box).
+    if (box && !isSampleBox) accept(boxAround((box[0] + box[2]) / 2, (box[1] + box[3]) / 2, metres));
+  };
+  const side = (
+    <div className="box-picker area-map map-row-controls">
+      {before}
+      <label className="box-size">
+        <span>Box size (how big an area)</span>
+        <select value={size} onChange={(event) => resize(Number(event.target.value))} disabled={busy}>
+          {SIZES.map((item) => (
+            <option key={item.metres} value={item.metres}>
+              {item.label}
+            </option>
+          ))}
+        </select>
+      </label>
+      <CoordinateInputs
+        box={box && !isSampleBox ? box : null}
+        disabled={busy}
+        onProblem={setProblem}
+        onBox={accept}
+        onCentre={(lon, lat) => accept(boxAround(lon, lat, size))}
+      />
+      <button type="button" className="secondary-button" aria-pressed={drawing} onClick={() => setDrawing((value) => !value)} disabled={busy || !countryCode}>
+        <PencilLine size={18} /> {drawing ? "Tap two opposite corners on the map…" : "Draw my own corners"}
+      </button>
+      <SelectedAreaSummary box={box} />
+      {problem && (
+        <p className="api-error" role="alert">
+          {problem}
+        </p>
+      )}
+    </div>
+  );
+  const map = (
+    <div className="map-row-mapbox">
       {!countryCode ? (
-        <p className="box-step-hint">Step 1: type a country (or any city or place) in the search box above. The map then shows only that country.</p>
+        <p className="box-step-hint">Step 1: type a country (or any city or place) in the search box. The map then shows only that country.</p>
       ) : (
         <p className="box-step-hint">Click inside {countryName || "the country"} to put a {SIZES.find((s) => s.metres === size)?.label} box there, or draw your own.</p>
       )}
@@ -106,29 +143,9 @@ export default function AreaMap() {
                 accept(boxAround(lon, lat, size));
               }
         }
-        onOutside={() => setProblem(`That spot is outside ${countryName || "the chosen country"}. Click inside the country, or change the country above.`)}
+        onOutside={() => setProblem(`That spot is outside ${countryName || "the chosen country"}. Click inside the country, or change the country.`)}
       />
-      <div className="box-picker-row">
-        <label className="box-size">
-          <span>Box size for a click</span>
-          <select value={size} onChange={(event) => setSize(Number(event.target.value))} disabled={busy}>
-            {SIZES.map((item) => (
-              <option key={item.metres} value={item.metres}>
-                {item.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <button type="button" className="secondary-button" aria-pressed={drawing} onClick={() => setDrawing((value) => !value)} disabled={busy || !countryCode}>
-          <PencilLine size={18} /> {drawing ? "Tap two opposite corners…" : "Draw my own corners"}
-        </button>
-      </div>
-      {box && !isSampleBox && <p className="module-note">Chosen box: {boxSizeText(box)}.</p>}
-      {problem && (
-        <p className="api-error" role="alert">
-          {problem}
-        </p>
-      )}
     </div>
   );
+  return <MapRow side={side} map={map} />;
 }

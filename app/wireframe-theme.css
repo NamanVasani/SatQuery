@@ -1068,3 +1068,117 @@
     white-space: nowrap;
   }
 }
+
+/* ---------- Map row layout: row 1 = settings box | map, row 2 = questions, row 3 = result ---------- */
+:root :is(.analysis-workspace, .farm-flood-grid, .flood-layout, .crop-layout, .planet-grid, .layout-a-grid):not(.reports-layout) {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+}
+:root .analysis-workspace.layout-a > .analysis-controls { position: static; }
+:root .crop-layout > :nth-child(n + 3) { grid-column: auto; }
+:root .map-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 24px;
+  align-items: stretch;
+  min-width: 0;
+}
+:root .map-row > .module-card { min-width: 0; margin: 0; padding: 24px; }
+:root .map-row-side { overflow: visible; }
+:root .map-row-controls { display: flex; flex-direction: column; gap: 14px; margin: 0; }
+:root .map-row-controls .place-picker { display: flex; flex-direction: column; gap: 12px; }
+:root .map-row-controls .module-note { display: none; }
+:root .map-row-controls label:not(.search-box) { display: grid; gap: 4px; font-size: 16px; }
+:root .map-row-controls select,
+:root .map-row-controls input { width: 100%; min-width: 0 !important; }
+:root .map-row-controls > .secondary-button { justify-content: center; width: 100%; }
+:root .map-row-mapbox { display: flex; flex-direction: column; gap: 12px; height: 100%; }
+:root .map-row-mapbox .leaflet-root.field-map,
+:root .map-row-mapbox .field-map.map-loading { height: 560px; flex: 1 1 auto; min-height: 520px; }
+:root .map-row-mapbox .box-step-hint { font-size: 16px; }
+:root .map-row-mapbox .map-legend { margin: 0; }
+:root .coordinate-inputs { display: grid; gap: 10px; }
+:root .coordinate-input-row { display: flex; gap: 8px; }
+:root .coordinate-input-row input { flex: 1 1 auto; }
+:root .coordinate-input-row .secondary-button { flex: 0 0 auto; }
+:root .selected-area-summary {
+  display: grid;
+  gap: 6px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--sq-soft);
+  font-size: 16px;
+}
+:root .selected-area-summary dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 0; }
+:root .selected-area-summary dt { color: var(--sq-muted); }
+:root .selected-area-summary dd { margin: 0; overflow-wrap: anywhere; }
+:root .selected-area-summary.is-empty span { color: var(--sq-muted); }
+/* Row 2: question cards as a grid of boxes; settings + run button in their own box. */
+:root .analysis-workspace.layout-a > .analysis-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 20px 24px;
+  align-items: start;
+}
+:root .analysis-workspace.layout-a > .analysis-controls > * { grid-column: 1 / -1; }
+:root .analysis-workspace.layout-a > .analysis-controls .question-grid,
+:root .question-picker .question-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+:root .run-box {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 16px 24px;
+  align-items: start;
+  padding: 18px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--sq-soft) 60%, transparent);
+}
+:root .run-box > .run-button { align-self: end; }
+:root .run-box > :not(.advanced-settings, .run-button) { grid-column: 1 / -1; }
+@media (max-width: 1100px) {
+  :root .analysis-workspace.layout-a > .analysis-controls .question-grid,
+  :root .question-picker .question-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
+  :root .map-row { grid-template-columns: minmax(0, 1fr); }
+  :root .map-row-side { max-height: none; overflow: visible; }
+  :root .map-row-mapbox .leaflet-root.field-map,
+  :root .map-row-mapbox .field-map.map-loading { height: 380px; min-height: 380px; }
+  :root .analysis-workspace.layout-a > .analysis-controls .question-grid,
+  :root .question-picker .question-grid,
+  :root .run-box { grid-template-columns: minmax(0, 1fr); }
+}
+:root .farm-flood-run { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 16px 24px; align-items: end; }
+:root .farm-flood-run > :is(h2, h3, .module-note, .api-error) { grid-column: 1 / -1; margin: 0; }
+:root .farm-flood-run > .box-picker-row { margin: 0; }
+:root .farm-flood-run > .box-picker-row label, :root .farm-flood-run select { width: 100%; }
+:root .farm-flood-run:not(:has(select)) > .run-button { grid-column: 1 / -1; max-width: 520px; }
+@media (max-width: 760px) { :root .farm-flood-run { grid-template-columns: minmax(0, 1fr); } }
+/* Night lights / City report row 2: years and run button laid out across the width. */
+:root .layout-a-run > div[class*="row"] { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+:root .layout-a-run > div[class*="row"] > button { grid-column: auto; }
+/* Crop type (point model), monsoon, flood risk inside the map row. */
+:root .map-row-mapbox .crop-map { height: 560px; min-height: 520px; }
+:root .map-row-mapbox .box-map { height: 560px; min-height: 520px; flex: 1 1 auto; }
+:root .map-row .flood-map-wrap { min-height: 560px; }
+:root .crop-point-controls .crop-examples > div { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+:root .crop-picker .crop-form { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); margin-top: 0; }
+:root .crop-picker .crop-form .run-button { grid-column: auto; }
+:root .atlas-form { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; }
+:root .atlas-form > :not(.atlas-field, .run-button) { grid-column: 1 / -1; }
+@media (max-width: 760px) {
+  :root .map-row-mapbox .crop-map, :root .map-row-mapbox .box-map { height: 380px; min-height: 380px; }
+  :root .map-row .flood-map-wrap { min-height: 400px; }
+  :root .crop-picker .crop-form, :root .atlas-form { grid-template-columns: minmax(0, 1fr); }
+}
+:root .coordinate-input-row .secondary-button { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; min-height: 46px; padding: 6px 14px; font-size: 16px; border-radius: 10px; }
+:root .flood-layout .flood-results { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+:root .flood-layout .flood-results > .flood-model { grid-column: 1 / -1; }
+:root .flood-layout .flood-results > .flood-model > ul:first-of-type { columns: 2; column-gap: 32px; }
+:root .output-toast-open { font-size: 16px; }
+@media (max-width: 760px) {
+  :root .flood-layout .flood-results { grid-template-columns: minmax(0, 1fr); }
+  :root .flood-layout .flood-results > .flood-model > ul:first-of-type { columns: 1; }
+}
+:root .map-row-controls .coordinate-box { display: none; }
+:root .farm-flood-page .stat-row { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+:root .farm-flood-page .season-chart svg { max-height: 380px; }

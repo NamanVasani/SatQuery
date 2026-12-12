@@ -16,10 +16,7 @@ export default function PlacesPage() {
         </span>
       </header>
       <div className="analysis-workspace">
-        <section className="module-card analysis-controls">
-          <h2>Choose an area</h2>
-          <PlacePicker map />
-        </section>
+        <PlacePicker map />
         <section className="module-card">
           {demo ? (
             <p className="module-note">Watching places needs a SatQuery account, so it is turned off in the demo.</p>

@@ -242,30 +242,30 @@ export default function FarmHealth() {
         <span>Choose your country, click your field on the map, and see how green and well-watered the crop has been this season, month by month.</span>
       </header>
       <div className="farm-flood-grid">
-        <section className="module-card">
-          <h2>1. Mark your field</h2>
-          <BoxPicker
-            box={box}
-            setBox={(next) => {
-              setBox(next);
-              setResult(null);
-            }}
-            sizes={SIZES}
-            defaultSize={1000}
-            maxDegrees={0.05}
-            noun="field"
-            overlay={result ? { png: result.patch_map_png, bbox: result.bbox } : null}
-            disabled={busy}
-          />
-          {result && (
-            <div className="map-legend">
-              <span><i style={{ background: "rgba(34,160,80,.6)" }} /> Healthy</span>
-              <span><i style={{ background: "#dc2626" }} /> Weak greenness</span>
-              <span><i style={{ background: "#f59e0b" }} /> Dry leaves</span>
-              <span><i style={{ background: "#7f1d1d" }} /> Weak and dry</span>
-              {(result.patch_shares.bare ?? 0) > 0 && <span><i style={{ background: "rgba(120,113,108,.8)" }} /> Bare / no crop</span>}
-            </div>
-          )}
+        <BoxPicker
+          box={box}
+          setBox={(next) => {
+            setBox(next);
+            setResult(null);
+          }}
+          sizes={SIZES}
+          defaultSize={1000}
+          maxDegrees={0.05}
+          noun="field"
+          overlay={result ? { png: result.patch_map_png, bbox: result.bbox } : null}
+          disabled={busy}
+          mapExtra={result && (
+          <div className="map-legend">
+            <span><i style={{ background: "rgba(34,160,80,.6)" }} /> Healthy</span>
+            <span><i style={{ background: "#dc2626" }} /> Weak greenness</span>
+            <span><i style={{ background: "#f59e0b" }} /> Dry leaves</span>
+            <span><i style={{ background: "#7f1d1d" }} /> Weak and dry</span>
+            {(result.patch_shares.bare ?? 0) > 0 && <span><i style={{ background: "rgba(120,113,108,.8)" }} /> Bare / no crop</span>}
+          </div>
+        )}
+        />
+        <section className="module-card farm-flood-run">
+          <h2>2. Season and check</h2>
           <div className="box-picker-row">
             <label className="box-size">
               <span>Season length</span>
@@ -297,7 +297,7 @@ export default function FarmHealth() {
           )}
         </section>
         <section className="module-card" aria-label="Farm health result">
-          <h2>2. Crop health</h2>
+          <h2>3. Crop health</h2>
           {!result ? (
             <p className="module-note">Mark your field and press “Check crop health”. The result appears here.</p>
           ) : (
