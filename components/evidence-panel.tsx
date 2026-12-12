@@ -543,7 +543,8 @@ function SarCharts({
           <div className="metric-chip">
             <span className="metric-chip-dot" style={{ backgroundColor: '#246bfe' }} />
             <span>Your question · {stats.target_label}:</span>
-            <span className="metric-chip-val">{(stats.target_fraction * 100).toFixed(1)}%</span>
+            {/* Ships are counted objects: "4 objects", never "0.0%" next to "about 4 ships". */}
+            <span className="metric-chip-val">{sar.question_id === 'ships' && typeof sar.extra?.object_count === 'number' ? `${sar.extra.object_count} object${sar.extra.object_count === 1 ? '' : 's'}` : `${(stats.target_fraction * 100).toFixed(1)}%`}</span>
           </div>
         )}
         {surfaceData.map((item) => (
