@@ -52,13 +52,13 @@ export default function CountryLightsMap({
       aria-label={label}
     >
       <FitCountry box={box} />
-      {/* Country shape (shown at once when a country is chosen, under the picture after a run). */}
-      <GeoJSON
+      {/* Country shape (shown at once when a country is chosen; removed once the night picture arrives so it cannot cover it). */}
+      {!png && <GeoJSON
         key={`fill-${west},${south}`}
         data={shape}
         style={{ color: "transparent", weight: 0, fillColor: "#05081a", fillOpacity: 1 }}
         interactive={false}
-      />
+      />}
       {png && <ImageOverlay key={png.slice(-32)} url={`data:image/png;base64,${png}`} bounds={[[south, west], [north, east]]} />}
       <GeoJSON
         key={`line-${west},${south}`}
