@@ -787,7 +787,7 @@ export default function EvidencePanel({
                 alt={`Sentinel-2 before scene from ${new Date(changeAnalysis.before_scene.datetime).getUTCFullYear()}`}
               />
             <div className="image-caption">
-              BEFORE ·{' '}
+              Before ·{' '}
               {changeAnalysis.before_scene.datetime.slice(0, 10)}
             </div>
           </div>
@@ -797,7 +797,7 @@ export default function EvidencePanel({
                 alt={`Sentinel-2 after scene from ${new Date(changeAnalysis.after_scene.datetime).getUTCFullYear()}`}
               />
             <div className="image-caption">
-              AFTER ·{' '}
+              After ·{' '}
               {changeAnalysis.after_scene.datetime.slice(0, 10)}
             </div>
           </div>

@@ -485,7 +485,10 @@ def build_notes(
         )
     d_green = b["greenery_pct"] - a["greenery_pct"]
     if d_green <= -1 and green_loss.sum() > 20:
-        notes.append(f"Greenery fell {abs(d_green):.1f} points, mostly in the {direction_of(green_loss)}.")
+        where_lost = direction_of(green_loss)
+        # Bug: "mostly in the all around" when the loss is spread evenly.
+        spread = "spread all around the area" if where_lost == "all around" else f"mostly in the {where_lost}"
+        notes.append(f"Greenery fell {abs(d_green):.1f} points, {spread}.")
     elif d_green >= 1:
         notes.append(f"Greenery rose {d_green:.1f} points.")
     lakes = water_bodies(masks_a["water"], masks_b["water"], clear_both)

@@ -160,3 +160,9 @@ def test_flood_share_is_rounded_the_same_in_answer_and_tile():
     assert percent_text(0.0015) == "0.2"
     assert percent_text(0.00151) == "0.2"
     assert "About 0.2% of the checked land" in verdict(0.00151, 0.15, "2026-12-05", "2026-04-26")
+
+
+def test_city_report_never_says_mostly_in_the_all_around():
+    source = (ROOT / "backend" / "app" / "city_report.py").read_text()
+    assert 'f"Greenery fell {abs(d_green):.1f} points, mostly in the {direction_of(green_loss)}."' not in source
+    assert "spread all around the area" in source
