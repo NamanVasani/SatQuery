@@ -3423,3 +3423,4 @@ small.module-note,
 .suggestions > p, .report-history-actions button, .report-history span, .admin-table th, .module-note,
 .coordinate-box, .coordinate-box span, .coordinate-box code, .area-description, .image-caption,
 .earth-home .page-heading > span, .globe-country-search button { font-size: 16px !important; }
+.monsoon-problem { display: block; font-size: 16px; color: #92400e; margin-top: 4px; font-weight: 400; }

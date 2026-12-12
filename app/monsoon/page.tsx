@@ -25,6 +25,7 @@ type Props = {
   change_km2: number | null;
   previous_week: string | null;
   sample: boolean;
+  problem?: string;
 };
 type Latest = {
   features: { properties: Props; geometry: { coordinates: number[][][] } }[];
@@ -157,6 +158,7 @@ export default function MonsoonPage() {
               <span>Last updated: {data.last_updated ? new Date(data.last_updated).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : "no check stored yet"}</span>
               <span>Weekly budget: {data.weekly_budget} district checks</span>
             </p>
+            {data.last_run?.note && <p className="module-note" role="status">Last run: {data.last_run.note}</p>}
             <BoxMap boxes={boxes} bounds={[[7, 68], [30, 97]]} />
             <div className="planet-legend">
               {SCALE.map((s) => (
@@ -188,6 +190,7 @@ export default function MonsoonPage() {
                     <td>
                       <i className="planet-swatch" style={{ background: colorFor(p.flooded_percent) }} />
                       {p.label || p.name}, {p.state}
+                      {p.problem && <small className="monsoon-problem">{p.problem}</small>}
                     </td>
                     <td className="num">{p.flooded_km2 === null ? "–" : p.flooded_km2.toFixed(1)}</td>
                     <td className="num">{p.flooded_percent === null ? "–" : `${p.flooded_percent.toFixed(1)}%`}</td>
