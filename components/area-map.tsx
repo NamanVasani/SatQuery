@@ -33,7 +33,7 @@ const MAX_DEGREES = 2;
  * chosen size there; "Draw" marks two corners. Each page keeps its own country (provider memory).
  */
 export default function AreaMap({ before }: { before?: ReactNode }) {
-  const { bbox, setBbox, setPlace, setHasSelectedLocation, hasSelectedLocation, selectedOption, placeOptions, countryShapes, status, describeBBox } =
+  const { bbox, pickBox, hasSelectedLocation, selectedOption, placeOptions, countryShapes, status, describeBBox } =
     useSatQuery();
   const busy = status === "searching";
   const [size, setSize] = useState(10_000);
@@ -69,10 +69,8 @@ export default function AreaMap({ before }: { before?: ReactNode }) {
       return;
     }
     setProblem("");
-    setBbox(next);
-    setHasSelectedLocation(true);
     // "Ahmedabad (અમદાવાદ), Gujarat, India", or "Area 12 km from Surat (સુરત), Gujarat, India".
-    setPlace(describeBBox(next).label);
+    pickBox(next, describeBBox(next).label);
   };
 
   const resize = (metres: number) => {

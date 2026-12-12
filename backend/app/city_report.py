@@ -34,6 +34,7 @@ from fastapi.concurrency import run_in_threadpool
 from PIL import Image
 from pydantic import Field, field_validator
 
+from .box_limits import too_big
 from . import nightlights
 from .country_check import CountryChecked
 
@@ -720,7 +721,7 @@ class CityReportRequest(CountryChecked):
         west, south, east, north = value
         if not (-180 <= west < east <= 180 and -90 <= south < north <= 90):
             raise ValueError("The area must be west, south, east, north in degrees.")
-        if east - west > MAX_SPAN_DEGREES or north - south > MAX_SPAN_DEGREES:
+        if too_big(west, south, east, north, MAX_SPAN_DEGREES):
             raise ValueError(
                 f"A city report needs an area under {MAX_SPAN_DEGREES:g}° (about 65 km) on each side. Pick a city."
             )

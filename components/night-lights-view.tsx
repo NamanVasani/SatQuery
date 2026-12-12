@@ -8,9 +8,15 @@ import TrendChart, { type Point } from "@/components/trend-chart";
 import { useSatQuery } from "@/components/satquery-provider";
 import { API_URL, apiError, apiFetch } from "@/lib/api";
 import { NATURAL_EARTH } from "@/lib/reports";
+import { geometryBBox } from "@/lib/geography";
+import type { CountryGeometry } from "@/lib/country-shape";
 import styles from "./insights.module.css";
 import type { FreeMap } from "@/components/night-lights-map";
 
+const CountryLightsMap = dynamic(() => import("@/components/country-lights-map"), {
+  ssr: false,
+  loading: () => <output className="night-map-canvas">Loading map…</output>,
+});
 const NightLightsMap = dynamic(() => import("@/components/night-lights-map"), {
   ssr: false,
   loading: () => <output className="night-map-canvas">Loading map…</output>,
@@ -20,6 +26,10 @@ type SubArea = { name: string; mean: number; change_pct: number | null };
 type Blackout = { period: string; drop_pct: number; recovered_by: string | null };
 export type NightLightsReport = {
   sample: boolean;
+  /** "country" = whole-country view, cut out along the border. */
+  scope?: "country";
+  country_name?: string;
+  pixel_km?: number;
   unit: string;
   series: (Point & { valid_fraction: number })[];
   monthly: Point[];
@@ -66,7 +76,14 @@ type Box = [number, number, number, number];
 const years = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
 
 export default function NightLightsView() {
-  const { bbox, place, hasSelectedLocation, areaReady, saveExtraReport, selectedOption } = useSatQuery();
+  const { bbox, place, hasSelectedLocation, areaReady, saveExtraReport, selectedOption, countryShapes } = useSatQuery();
+  // Only a country chosen (no state, city or own box): this page then shows the whole country.
+  const countryShape = selectedOption?.kind === "country" ? (countryShapes[selectedOption.country] ?? null) : null;
+  const wholeCountry = Boolean(
+    countryShape && selectedOption && selectedOption.bbox.every((value, index) => value === bbox[index]),
+  );
+  const countryName = selectedOption?.countryName || place;
+  const countryBox = countryShape ? (geometryBBox(countryShape.coordinates) as Box | null) : null;
   const [status, setStatus] = useState<Status | null>(null);
   const [start, setStart] = useState(0);
   const [end, setEnd] = useState(0);
@@ -90,22 +107,30 @@ export default function NightLightsView() {
   }, []);
 
   const run = async () => {
-    if (!areaReady) return askForArea();
+    // A country on its own is enough here (whole-country view); otherwise a state, city or box is needed.
+    if (!wholeCountry && !areaReady) return askForArea();
     setBusy(true);
     setError("");
+    setReport(null);
     try {
-      const response = await apiFetch(`${API_URL}/api/nightlights/analyze`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ bbox, place, country: selectedOption?.country || undefined, start_year: start, end_year: end, monthly_year: monthly ? monthlyYear : null }),
-      });
+      const response = wholeCountry && countryShape && selectedOption
+        ? await apiFetch(`${API_URL}/api/nightlights/country`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ country: selectedOption.country, name: countryName, geometry: countryShape, start_year: start, end_year: end }),
+          })
+        : await apiFetch(`${API_URL}/api/nightlights/analyze`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ bbox, place, country: selectedOption?.country || undefined, start_year: start, end_year: end, monthly_year: monthly ? monthlyYear : null }),
+          });
       const body = await response.json().catch(() => null);
       if (!response.ok) throw new Error(apiError(body, "Night lights could not be measured. Try again."));
       const lights = body as NightLightsReport;
       setReport(lights); notifyOutput("/night-lights");
       void saveExtraReport({
         module: "Night lights",
-        question: `How have night lights changed from ${start} to ${end}?`,
+        question: `How have night lights changed from ${start} to ${end}${lights.scope === "country" ? ` across ${countryName}` : ""}?`,
         answer: lights.summary,
         details: [
           ...lights.brightest.map((a) => `Brightest: ${a.name}`),
@@ -176,12 +201,12 @@ export default function NightLightsView() {
             </select>
           </label>
           <label className={styles.check}>
-            <input type="checkbox" checked={monthly} onChange={(e) => setMonthly(e.target.checked)} disabled={busy} />
+            <input type="checkbox" checked={monthly && !wholeCountry} onChange={(e) => setMonthly(e.target.checked)} disabled={busy || wholeCountry} />
             Check every month of
           </label>
           <label className={styles.field}>
             <span className="sr-only">Month year</span>
-            <select value={monthlyYear} onChange={(e) => setMonthlyYear(Number(e.target.value))} disabled={busy || !monthly}>
+            <select value={monthlyYear} onChange={(e) => setMonthlyYear(Number(e.target.value))} disabled={busy || !monthly || wholeCountry}>
               {range.map((y) => <option key={y}>{y}</option>)}
             </select>
           </label>
@@ -189,22 +214,47 @@ export default function NightLightsView() {
             {busy ? "Measuring night lights…" : "Show night lights"}
           </button>
         </div>
+        {wholeCountry && (
+          <p className={styles.note}>
+            Whole {countryName}: the picture covers the entire country, cut out along its border. Month by month
+            needs a state, a city or your own box on the map.
+          </p>
+        )}
         <p className={styles.note}>
-          {status?.mode === "nasa_free"
+          {wholeCountry
+            ? "A whole country reads 6 NASA pictures per year at country scale, so 10 years take about a minute the first time; later runs are instant from the cache."
+            : status?.mode === "nasa_free"
             ? "Free mode reads 6 small NASA pictures per year, so 10 years take about half a minute the first time; later runs for the same years are instant from the cache."
             : "The first real run downloads NASA tiles (about 100 MB per year) and can take a few minutes; later runs for the same years are instant from the cache."}
         </p>
         {error && <p className={styles.error} role="alert">{error}</p>}
       </div>
       <div className="layout-a-result">
-      {!report && !(status?.free_map && hasSelectedLocation) && (
+      {!report && wholeCountry && countryShape && countryBox && (
+        <div className={styles.card}>
+          <h2>{countryName}</h2>
+          <p className={styles.note}>
+            {busy
+              ? `Measuring night lights across ${countryName}…`
+              : `Press “Show night lights” to see the night-lights picture of the whole country for ${end || "the newest full year"}.`}
+          </p>
+          <div className={styles.maps}>
+            <figure>
+              <CountryLightsMap geometry={countryShape} box={countryBox} label={`Map of ${countryName}`} />
+              <figcaption>{countryName}: the whole country</figcaption>
+            </figure>
+          </div>
+        </div>
+      )}
+      {!report && !wholeCountry && !(status?.free_map && hasSelectedLocation) && (
         <div className={styles.card}>
           <h2>Result</h2>
           <div className="module-empty"><p>{busy ? "Measuring night lights…" : "Your result will appear here."}</p><span>Choose an area and years, then press “Show night lights”.</span></div>
         </div>
       )}
       {report && <NightLightsResult report={report} />}
-      {status?.free_map && hasSelectedLocation && (
+      {report?.scope === "country" && countryShape && <CountryMaps report={report} geometry={countryShape} />}
+      {status?.free_map && hasSelectedLocation && !wholeCountry && report?.scope !== "country" && (
         <NightMaps box={(report?.bbox as Box | undefined) ?? box} freeMap={status.free_map} report={report} />
       )}
       {report && <NightLightsDetails report={report} />}
@@ -250,6 +300,43 @@ function NightLightsResult({ report }: { report: NightLightsReport }) {
         )}
       </div>
     </>
+  );
+}
+
+function CountryMaps({ report, geometry }: { report: NightLightsReport; geometry: CountryGeometry }) {
+  const name = report.country_name || "the country";
+  const box = report.bbox as Box;
+  const panels = report.maps.first.period === report.maps.last.period ? [report.maps.last] : [report.maps.first, report.maps.last];
+  return (
+    <div className={styles.card}>
+      <h2>Night lights of {name}, {report.maps.last.period}</h2>
+      <p className={styles.note}>
+        Picture from {panels.map((p) => p.period).join(" and ")} (yearly NASA Black Marble values). Only {name} is
+        drawn; zoom with the mouse wheel or + / −.
+        {report.pixel_km ? ` Each square is about ${report.pixel_km} km wide.` : ""}
+      </p>
+      <div className={styles.maps}>
+        {panels.map((p) => (
+          <figure key={p.period}>
+            <CountryLightsMap geometry={geometry} box={box} png={p.png} label={`Night lights of ${name} in ${p.period}`} />
+            <figcaption>{name}, {p.period}</figcaption>
+          </figure>
+        ))}
+      </div>
+      {report.legend && (
+        <div className={styles.legend} aria-label={`Brightness colour scale in ${report.unit}`}>
+          <span>Brightness ({report.unit}):</span>
+          {report.legend.map((stop) => (
+            <span key={stop.value} className={styles.legendStop}>
+              <i style={{ background: stop.color }} aria-hidden="true" />
+              {stop.value}
+            </span>
+          ))}
+          <span>· grey = no valid data</span>
+        </div>
+      )}
+      <p className={styles.note}>{report.credit}</p>
+    </div>
   );
 }
 

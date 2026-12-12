@@ -11,6 +11,7 @@ import { WORLD_VIEW, boxOutsideCountry } from "@/lib/country-shape";
 import { savedRegion } from "@/lib/module-location";
 import { API_URL, apiFetch } from "@/lib/api";
 import { englishOnly } from "@/lib/local-names";
+import { boxTooBig } from "@/lib/area-guard";
 
 const FieldMap = dynamic(() => import("@/components/field-map"), {
   ssr: false,
@@ -148,7 +149,7 @@ export default function BoxPicker({
 
   const centre: [number, number] = [(bbox[0] + bbox[2]) / 2, (bbox[1] + bbox[3]) / 2];
   const accept = (next: FieldBox) => {
-    if (next[2] - next[0] > maxDegrees || next[3] - next[1] > maxDegrees) {
+    if (boxTooBig(next, maxDegrees)) {
       setProblem(`That box is too big for a ${noun} check. Draw a smaller one.`);
       return;
     }
