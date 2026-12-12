@@ -96,11 +96,9 @@ export default function AnalysisWorkspace({ mode }: { mode: AnalysisMode }) {
         </p>
       )}
       <div className="analysis-workspace layout-a">
+        <PlacePicker map />
         <section className="module-card analysis-controls">
-          <h2>Configure analysis</h2>
-          <div className="analysis-settings">
-            <PlacePicker map />
-          </div>
+          <h2>Questions</h2>
           {mode === 'current' && (
             <QuestionPicker
               label="Optical question"
@@ -125,6 +123,7 @@ export default function AnalysisWorkspace({ mode }: { mode: AnalysisMode }) {
               Set From before the event and To after it, at least 24 days apart.
             </p>
           )}
+          <div className="run-box">
           <details className="advanced-settings" open={mode === 'change' || undefined}>
             <summary>{mode === 'change' ? 'Years and settings' : 'Advanced settings'}</summary>
             <ObservationSettings mode={mode} />
@@ -156,6 +155,7 @@ export default function AnalysisWorkspace({ mode }: { mode: AnalysisMode }) {
               {error}
             </p>
           )}
+          </div>
           {mode !== 'current' && mode !== 'sar' && (
             <Link className="module-link" href="/query">
               Ask in your own words instead →

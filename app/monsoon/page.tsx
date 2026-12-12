@@ -3,6 +3,7 @@ import "../planet.css";
 import { useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
+import MapRow from "@/components/map-row";
 import { CloudRain } from "lucide-react";
 import { API_URL, apiError, apiFetch } from "@/lib/api";
 import { useAuth } from "@/components/auth-provider";
@@ -137,7 +138,10 @@ export default function MonsoonPage() {
       )}
       {data && (
         <div className="planet-grid">
-          <section className="module-card">
+          <MapRow
+            label="Monsoon flood status"
+            side={
+              <div className="map-row-controls">
             <h2>
               <CloudRain size={20} />
               Newly flooded land by district
@@ -159,7 +163,6 @@ export default function MonsoonPage() {
               <span>Weekly budget: {data.weekly_budget} district checks</span>
             </p>
             {data.last_run?.note && <output className="module-note">Last run: {data.last_run.note}</output>}
-            <BoxMap boxes={boxes} bounds={[[7, 68], [30, 97]]} />
             <div className="planet-legend">
               {SCALE.map((s) => (
                 <span key={s.label}>
@@ -172,7 +175,14 @@ export default function MonsoonPage() {
                 No check yet
               </span>
             </div>
-          </section>
+              </div>
+            }
+            map={
+              <div className="map-row-mapbox">
+            <BoxMap boxes={boxes} bounds={[[7, 68], [30, 97]]} />
+              </div>
+            }
+          />
           <section className="module-card">
             <h2>Districts</h2>
             <table className="planet-table">

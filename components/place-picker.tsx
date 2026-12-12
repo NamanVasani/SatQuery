@@ -37,7 +37,7 @@ export default function PlacePicker({ map = false }: { map?: boolean }) {
     [placeOptions, country, refineKind],
   );
   const countryLabel = placeOptions.find((option) => option.kind === 'country' && option.country === country)?.label;
-  return (
+  const controls = (
     <div className="place-picker">
       <label className="search-box">
         <Search size={16} />
@@ -119,7 +119,8 @@ export default function PlacePicker({ map = false }: { map?: boolean }) {
         </p>
       )}
       {locationDataError && <div className="api-error" role="alert">{locationDataError} <button type="button" onClick={retryLocations}>Retry location data</button></div>}
-      {map && <AreaMap />}
     </div>
   );
+  // Map modules: these controls go in the left box of row 1, the map on the right.
+  return map ? <AreaMap before={controls} /> : controls;
 }

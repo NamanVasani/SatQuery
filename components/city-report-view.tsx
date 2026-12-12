@@ -97,9 +97,9 @@ export default function CityReportView() {
         </span>
       </header>
       <div className="layout-a-grid">
-      <div className={`${styles.card} layout-a-controls`}>
-        <h2>Choose city and years</h2>
-        <PlacePicker map />
+      <PlacePicker map />
+      <div className={`${styles.card} layout-a-controls layout-a-run`}>
+        <h2>Years</h2>
         <div className={styles.row}>
           <label className={styles.field}>
             Earlier year

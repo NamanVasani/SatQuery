@@ -23,11 +23,7 @@ export default function QueryPage() {
         </span>
       </header>
       <div className="analysis-workspace">
-        <section className="module-card analysis-controls">
-          <h2>Area & observation</h2>
-          <PlacePicker map />
-          <ObservationSettings mode="current" />
-        </section>
+        <PlacePicker map />
         <section className="module-card query-view">
           <div className="query-settings">
             <div className="agent-intro">
@@ -72,6 +68,10 @@ export default function QueryPage() {
               />
             </label>
           </div>
+          <details className="advanced-settings">
+            <summary>Advanced settings</summary>
+            <ObservationSettings mode="current" />
+          </details>
           <button
             className="query-submit"
             type="button"
