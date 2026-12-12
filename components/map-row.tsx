@@ -149,6 +149,12 @@ export function SelectedAreaSummary({ box, noun = "area", extra }: { box: FieldB
         <dt>Centre</dt>
         <dd>{lat.toFixed(4)}, {lon.toFixed(4)}</dd>
       </dl>
+      {(w < 2000 || h < 2000) && (
+        <p className="small-box-note">
+          Small box: the satellite sees 10 m per pixel, so pictures of an area this small look soft.
+          Choose 2 km or bigger for sharper pictures.
+        </p>
+      )}
       {extra}
     </div>
   );
