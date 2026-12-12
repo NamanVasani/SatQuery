@@ -1,4 +1,5 @@
 "use client";
+import { plainError } from "@/lib/plain-text";
 import { Upload } from "lucide-react";
 import EvidencePanel from "@/components/evidence-panel";
 import UploadPair from "@/components/upload-pair";
@@ -19,8 +20,7 @@ export default function UploadsPage() {
           <Upload size={28} />
           <h2>Choose a GeoTIFF</h2>
           <p className="module-note">
-            Use a .tif or .tiff up to 50 MiB, with a CRS, georeferencing and three 8-bit RGB bands.
-            A fourth alpha band is optional.
+            Use a map-referenced colour (RGB) .tif or .tiff image, up to 50 MB.
           </p>
           <label className="module-field" htmlFor="geotiff-file">
             Choose your image file
@@ -44,7 +44,7 @@ export default function UploadsPage() {
           )}
           {error && (
             <p className="api-error" role="alert">
-              {error}
+              {plainError(error)}
             </p>
           )}
           <p className="module-note">

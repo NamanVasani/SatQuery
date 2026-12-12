@@ -58,23 +58,21 @@ CAVEATS = [
     "Brightness is light seen from space at about 1:30 am, not money: it tracks electrification, "
     "population and activity, but it is not GDP and should not be read as income.",
     "NASA's Black Marble product already removes moonlight, clouds, stray light and the atmosphere, "
-    "and these values use the snow-free composite. Some cloudy months still have gaps (shown as fewer valid pixels).",
-    "Each pixel is about 460 m wide, so single streets or small villages blur together.",
+    "and these values use the snow-free composite. Some cloudy months still have gaps.",
+    "Detail is about 460 m, so single streets or small villages blur together.",
     "Bright sources that are not economic (gas flares, fires, fishing boats, festivals) can raise the numbers.",
     "LED street lights look dimmer to this sensor than old orange lamps, so a switch to LEDs can look like a small drop.",
 ]
 
 
 FREE_CAVEATS = [
-    "Free mode (no NASA token): each year is the middle value of 6 days of NASA's daily Black Marble picture, "
-    "read back into numbers with NASA's colour table. Values are rounded to bins of 0.1–0.6 nW/cm²/sr, and "
-    "anything brighter than 38.2 is counted as 38.2, so the very brightest city centres can look flatter than they are.",
-    "Free-mode numbers are not checked against NASA's yearly file (that check needs the token). Use them for "
-    "trends and comparisons, not exact values.",
+    "Each year is built from a few days of NASA's daily night-light pictures. Values are rounded, and the very "
+    "brightest city centres are capped, so they can look flatter than they are.",
+    "Use these numbers for trends and comparisons, not exact values.",
 ]
 SOURCE_LABELS = {
-    "nasa": "Real NASA measurements (Black Marble yearly files, with token)",
-    "nasa_free": "Real NASA measurements, free mode (Black Marble daily pictures, no token)",
+    "nasa": "Real NASA measurements (yearly)",
+    "nasa_free": "Real NASA measurements (daily pictures)",
     "sample": "Sample data (not real)",
 }
 
@@ -747,10 +745,9 @@ def analyse(
         "caveats": CAVEATS + (FREE_CAVEATS if free else []),
         "free_map": FREE_MAP,
         "credit": (
-            "Night lights: NASA Black Marble daily gap-filled radiance (VNP46A2 family) via NASA GIBS, "
-            "free and open, no key."
+            "Night lights: NASA Black Marble (free and open NASA data)."
             if free
-            else "Night lights: NASA Black Marble (VNP46), LAADS DAAC, NASA Earth Science Data (free and open)."
+            else "Night lights: NASA Black Marble, NASA Earth Science Data (free and open)."
         ),
     }
 
@@ -809,7 +806,7 @@ FREE_MAP = {
     "template": GIBS_BLACK_MARBLE,
     "years": [2012, 2016],
     "max_native_zoom": 8,
-    "credit": "Night-lights picture: NASA Black Marble via NASA GIBS (free, no key)",
+    "credit": "Night-lights picture: NASA Black Marble",
 }
 
 router = APIRouter()

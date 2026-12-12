@@ -304,8 +304,8 @@ def sar_limitations(target: SarTarget) -> list[str]:
         return [CHANGE_LIMITATIONS[target], "Check conclusions against optical imagery when you can."]
     first = {
         "surface_water": "Radar brightness is not an object label: smooth roads, runways, wet soil, dry sand, "
-        "slopes and radar speckle can look like water. When a cloud-free optical picture of the same weeks exists, "
-        "dark pixels that look like dry sand or bare soil in it are removed.",
+        "slopes and radar noise can look like water. When a cloud-free optical picture of the same weeks exists, "
+        "dark spots that look like dry sand or bare soil in it are removed.",
         "open_water": "Very calm water is dark in both channels; wind-roughened water or flooded fields with plants "
         "sticking out can be missed.",
         "vegetation": "Radar sees the structure of plants, not their greenness: buildings at an angle to the satellite "

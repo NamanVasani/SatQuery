@@ -3,7 +3,7 @@ import { notifyOutput } from "@/components/module-jobs";
 import { useEffect, useRef, useState } from "react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { API_URL, useSatQuery } from "./satquery-provider";
-import { plainLimitations } from "@/lib/plain-text";
+import { plainAnswer, plainLimitations } from "@/lib/plain-text";
 import { apiFetch } from "@/lib/api";
 import { EvidenceImage } from "./evidence-panel";
 
@@ -25,7 +25,7 @@ export default function UploadFusion() {
   useEffect(() => () => active.current?.abort(), []);
   return <section className="module-card specialist-panel upload-fusion">
     <h2>Compare uploaded optical and SAR images</h2>
-    <p>Use co-registered GeoTIFFs, up to 50 MiB combined. Optical green/NIR bands must already be calibrated reflectance [0,1]; SAR must be calibrated power or dB. Raw sensor DN and amplitude require provider calibration first.</p>
+    <p>Use two GeoTIFFs of exactly the same place, up to 50 MB together: an optical image (values from 0 to 1) and a calibrated radar image.</p>
     <form onSubmit={async event => {
       event.preventDefault();
       const fields = new FormData(event.currentTarget);
@@ -74,7 +74,7 @@ export default function UploadFusion() {
     {busy && <button onClick={() => active.current?.abort(new Error("Uploaded sensor comparison cancelled"))}>Cancel uploaded sensor comparison</button>}
     {error && <p role="alert">{error}</p>}
     {result && <div aria-live="polite">
-      <p>{result.answer}</p><p>{result.question_interpretation}</p>
+      <p>{plainAnswer(result.answer)}</p><p>{result.question_interpretation}</p>
       <p>Mean NDWI {result.statistics.mean_ndwi.toFixed(3)} · {result.declared_metadata.polarization} {result.statistics.mean_backscatter_db.toFixed(2)} dB · {result.statistics.joint_valid_pixels} common valid sampled pixels ({(result.statistics.joint_valid_fraction*100).toFixed(1)}% coverage).</p>
       <fieldset aria-label="Uploaded sensor result view">{[["images", "Images"], ["graphs", "Graphs"], ["both", "Images and graphs"]].map(([value, label]) => <button type="button" key={value} aria-pressed={view === value} onClick={() => setView(value)}>{label}</button>)}</fieldset>
       {view !== "images" && <figure><figcaption>Water-sensitive signals among common valid sampled pixels (%)</figcaption><ResponsiveContainer width="100%" height={230}><BarChart layout="vertical" data={[

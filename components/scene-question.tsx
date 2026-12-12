@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { API_URL, usePageNotify, useSatQuery } from "./satquery-provider";
 import { apiFetch } from "@/lib/api";
 import { EvidenceImage } from "./evidence-panel";
-import { plainLimitations } from "@/lib/plain-text";
+import { plainAnswer, plainLimitations } from "@/lib/plain-text";
 
 type Result = {answer: string; caption: string; preview_png: string; mask_png: string; limitations: string[]; vqa_limitations?:string[]; vqa_error?:string; grounding_limitations?:string[]; caption_hypothesis?:string; caption_error?:string; caption_limitations?:string[]};
 export default function SceneQuestion({ uploaded = false }: {uploaded?: boolean}) {
@@ -45,7 +45,7 @@ export default function SceneQuestion({ uploaded = false }: {uploaded?: boolean}
     }}>{busy ? "Analyzing scene…" : "Answer scene question"}</button>
     {busy && <button onClick={() => active.current?.abort(new Error("Scene analysis cancelled"))}>Cancel scene analysis</button>}
     {error && <p role="alert">{error}</p>}
-    {result && <div aria-live="polite"><p>{result.answer}</p><p>{result.caption}</p>
+    {result && <div aria-live="polite"><p>{plainAnswer(result.answer)}</p><p>{result.caption}</p>
       {result.caption_hypothesis && <p><strong>Possible description: </strong>{result.caption_hypothesis}</p>}
       {result.caption_error && <p role="alert">Description unavailable: {result.caption_error} Class estimates remain visible.</p>}
       {result.vqa_error && <p role="alert">Answer unavailable: {result.vqa_error} Class estimates remain visible.</p>}

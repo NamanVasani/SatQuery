@@ -4,7 +4,7 @@ import { notifyOutput } from "@/components/module-jobs";
 import { useEffect, useRef, useState } from "react";
 import { API_URL, useSatQuery } from "./satquery-provider";
 import { apiFetch } from "@/lib/api";
-import { plainLimitations } from "@/lib/plain-text";
+import { plainAnswer, plainLimitations } from "@/lib/plain-text";
 
 type Result = { answer: string; acquisition_gap_hours: number; statistics: { mean_ndwi: number; mean_vv_db: number; mean_vh_db: number; joint_valid_pixels: number }; limitations: string[] };
 
@@ -36,7 +36,7 @@ export default function FusionPanel() {
     }}>{busy ? "Checking…" : "Check water with both"}</button>
     {busy && <button onClick={() => active.current?.abort(new Error("Check cancelled"))}>Cancel</button>}
     {error && <p role="alert">{error}</p>}
-    {result && <div aria-live="polite"><p>{result.answer}</p>
+    {result && <div aria-live="polite"><p>{plainAnswer(result.answer)}</p>
       <p>NDWI {result.statistics.mean_ndwi.toFixed(3)} · VV {result.statistics.mean_vv_db.toFixed(2)} dB · VH {result.statistics.mean_vh_db.toFixed(2)} dB</p>
       <p>Images taken {result.acquisition_gap_hours.toFixed(1)} hours apart</p>
       {plainLimitations(result.limitations).map(text => <p key={text}>{text}</p>)}

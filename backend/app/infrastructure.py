@@ -165,9 +165,9 @@ def history_explanation(records: list[InfrastructureYear], bbox, exact: bool) ->
             "mapping campaign or a bulk import of buildings, not construction in that year."
         )
     if exact:
-        text += " Counts are exact OpenStreetMap history from ohsome (what was on the map on each date)."
+        text += " Counts show what was on OpenStreetMap on each date."
     else:
-        text += " Free mode: today's buildings counted by the year they were first added (no footprint area)."
+        text += " Counts are today's mapped buildings, by the year they were added to the map."
     return text
 
 

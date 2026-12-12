@@ -1,4 +1,5 @@
 "use client";
+import { plainAnswer } from "@/lib/plain-text";
 import { askForArea } from "@/lib/area-guard";
 import { notifyOutput } from "@/components/module-jobs";
 
@@ -136,7 +137,7 @@ export default function FloodCheck() {
             <p className="module-note">Choose an area and press “Check for flooding”. The result appears here.</p>
           ) : (
             <>
-              <p className={`flood-answer ${result.flooded ? "is-flooded" : ""}`}>{result.answer}</p>
+              <p className={`flood-answer ${result.flooded ? "is-flooded" : ""}`}>{plainAnswer(result.answer)}</p>
               <div className="stat-row">
                 <div className="stat-tile">
                   <span>New water</span>

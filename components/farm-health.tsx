@@ -48,7 +48,7 @@ const STATUS_TEXT: Record<Point["status"], string> = {
   ok: "",
   too_cloudy: "Too cloudy",
   no_scene: "No clear picture",
-  not_processed: "Not processed (allowance)",
+  not_processed: "Not checked",
 };
 
 function monthName(month: string) {
@@ -291,7 +291,7 @@ export default function FarmHealth() {
               </>
             )}
           </Button>
-          <p className="module-note">Uses one Sentinel-2 picture per month (the least cloudy), so a 6-month check costs about 6 small satellite requests.</p>
+          <p className="module-note">Uses the clearest Sentinel-2 picture of each month.</p>
           {error && (
             <p className="api-error" role="alert">
               {error}

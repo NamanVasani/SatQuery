@@ -203,7 +203,7 @@ def analyze_multispectral(data, bbox=None, keep_labels=False):
     extra = {"_labels": labels, "_clear": clear} if keep_labels else {}
     return {
         **extra,
-        "answer": "Model-estimated land cover: "
+        "answer": "Estimated land cover: "
         + ", ".join(f"{c['name']} {c['fraction']:.1%}" for c in classes)
         + ".",
         "model": "Gradient-boosted Sentinel-2 classifier · ESA WorldCover 2021 labels",
@@ -218,11 +218,7 @@ def analyze_multispectral(data, bbox=None, keep_labels=False):
         "mask_sha256": digest(mask),
         "preprocessing": "B02,B03,B04,B08,B11,B12 reflectance clipped [0,1]; NDVI, NDWI, MNDWI, NDBI, BSI, SWIR ratio, brightness and their 3x3 / 9x9 neighbourhood mean and spread; SCL classes 4,5,6,7 only; 3x3 smoothing of class probabilities. Classified on the training pixel size (about 28 m, 512 px per 0.13°) and drawn back on the Full HD grid by smoothly upsampling the class probabilities.",
         "limitations": [
-            "Estimate from one Sentinel-2 look. It learnt from the ESA WorldCover 2021 map, so it repeats that map's own mistakes (ESA found about 3 in 4 of its pixels right).",
-            "On places it never learnt from, "
-            + f"{card['holdout']['pixel_accuracy']:.0%} of pixels agree with WorldCover. Of the pixels it calls built-up, "
-            + f"{card['holdout']['precision']['artificial_surface']:.0%} are built-up in WorldCover, and it finds "
-            + f"{card['holdout']['recall']['artificial_surface']:.0%} of WorldCover's built-up land.",
-            "Each pixel is about 28 m for a city box, so thin roads, single houses and small gardens mix with what is around them. Very dry fields and bare ground can still look like roofs.",
+            "Estimate from one Sentinel-2 picture. It follows the official ESA WorldCover map, so it can repeat that map's mistakes.",
+            "Details are about 28 m for a city box, so thin roads, single houses and small gardens mix with what is around them. Very dry fields and bare ground can still look like roofs.",
         ],
     }

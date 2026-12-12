@@ -52,7 +52,7 @@ QUESTIONS: dict[str, OpticalQuestion] = {
             0.30,
             "above",
             "Vegetation",
-            "Cloud, shadow, season, mixed pixels, and the 10 m Sentinel-2 resolution can affect the measurement.",
+            "Cloud, shadow, season, mixed land, and the 10 m Sentinel-2 resolution can affect the measurement.",
         ),
         OpticalQuestion(
             "dense_vegetation",
@@ -80,7 +80,7 @@ QUESTIONS: dict[str, OpticalQuestion] = {
             0.20,
             "above",
             "Surface water",
-            "Cloud, shadow, season, mixed pixels, and the 10 m Sentinel-2 resolution can affect the measurement.",
+            "Cloud, shadow, season, mixed land, and the 10 m Sentinel-2 resolution can affect the measurement.",
         ),
         OpticalQuestion(
             "open_water",

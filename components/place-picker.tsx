@@ -112,7 +112,7 @@ export default function PlacePicker({ map = false }: { map?: boolean }) {
             ` This ${selectedOption.kind} is larger than the 2° (~220 km) satellite processing limit, so a sample box at its centre is used. Pick a ${selectedOption.kind === 'country' ? (selectedOption.country === 'IND' ? 'state' : 'city') : 'city'} below, or search a smaller place above.`}
         </p>
       )}
-      <small className="module-note">Press Enter to search. Names not in the built-in list are looked up on OpenStreetMap (only the typed name is sent).</small>
+      <small className="module-note">Press Enter to search. Other names are looked up on OpenStreetMap.</small>
       {locationError && (
         <p className="api-error" role="alert">
           {locationError}

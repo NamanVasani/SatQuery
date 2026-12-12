@@ -548,7 +548,7 @@ def build_report(bbox, city: str, year_a: int, year_b: int, source=None, lights_
     try:
         lights = nightlights.change_between(bbox, year_a, year_b, lights_source)
     except nightlights.NightLightsError as exc:
-        lights = {"change_pct": None, "note": f"Night lights unavailable: {exc}"}
+        lights = {"change_pct": None, "note": "Night lights could not be read for this city right now."}
 
     def delta(key):
         return None if a[key] is None or b[key] is None else round(b[key] - a[key], 1)
@@ -587,20 +587,19 @@ def build_report(bbox, city: str, year_a: int, year_b: int, source=None, lights_
         "scenes": {"a": data_a["meta"], "b": data_b["meta"]},
         "images": {"a": true_colour_png(la), "b": true_colour_png(lb)},
         "method": (
-            f"Landsat 30 m surface reflectance, one clear summer scene per year. Greenery = NDVI > {GREEN_NDVI}; "
-            f"water = MNDWI > {WATER_MNDWI}; built-up = NDBI > {BUILT_NDBI} and NDVI < {BUILT_MAX_NDVI}; "
-            "shares are of cloud-free pixels. Summer heat = mean Landsat surface temperature (ground, not air)."
+            "One clear summer Landsat picture per year (30 m detail). Greenery, water and built-up land are "
+            "measured from the picture's colours on its cloud-free part. Summer heat is the ground temperature, not the air."
         ),
         "caveats": [
             "One satellite picture per year: a wet or dry year, or a different month, changes greenery and water.",
-            "Bare soil and dry fields can look like built-up land in spectral indices; treat built-up as an estimate.",
+            "Bare soil and dry fields can look like built-up land from space; treat built-up as an estimate.",
             "Land-surface temperature is how hot the ground and roofs are, not the air temperature.",
             "Night lights are not GDP (see the Night lights page for details).",
         ],
         "credits": [
             "Landsat Collection 2 Level-2: courtesy of the U.S. Geological Survey (public domain), "
             "via Microsoft Planetary Computer.",
-            "Night lights: NASA Black Marble (VNP46A4), LAADS DAAC (free and open NASA data).",
+            "Night lights: NASA Black Marble (free and open NASA data).",
         ],
         "generated": date.today().isoformat(),
     }

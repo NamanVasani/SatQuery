@@ -109,7 +109,7 @@ export default function ModuleShell({ children }: { children: ReactNode }) {
               {serviceWarningOnly ? <Info size={18} aria-hidden="true" /> : <AlertTriangle size={18} aria-hidden="true" />}
               <span>
                 {backupProvider ? (
-                  <><b>Running on the backup satellite source: analyses work normally.</b> Pictures come from {backupProvider} (the same free Copernicus Sentinel data).</>
+                  <><b>Running on the backup satellite source: analyses work normally.</b></>
                 ) : serviceWarningOnly ? (
                   <><b>Satellite key reminder.</b> Everything works today.</>
                 ) : (
@@ -118,7 +118,7 @@ export default function ModuleShell({ children }: { children: ReactNode }) {
               </span>
               <span className="service-banner-toggle">Details</span>
             </summary>
-            <p>{serviceProblem}</p>
+            <p>{backupProvider ? "The main satellite service is not available right now, so the same Sentinel pictures come from a backup source. Results are the same; some pictures may load a little slower." : serviceProblem}</p>
           </details>
         </div>
       )}

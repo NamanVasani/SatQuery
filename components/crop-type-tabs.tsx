@@ -5,7 +5,7 @@ import CropType from "@/components/crop-type";
 
 const TABS = [
   { key: "atlas", label: "Where is it grown?" },
-  { key: "model", label: "Identify a field (own model)" },
+  { key: "model", label: "Identify a field" },
 ] as const;
 
 export default function CropTypeTabs() {

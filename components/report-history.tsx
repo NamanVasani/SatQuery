@@ -1,4 +1,5 @@
 'use client';
+import { plainAnswer, plainLimitations } from "@/lib/plain-text";
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { Download, FolderOpen, Trash2 } from 'lucide-react';
@@ -81,8 +82,8 @@ function ReportView({ report, onClose }: { report: SavedReport; onClose: () => v
       </div>
       <div className="answer-card verified">
         <p>Answer</p>
-        <h2>{report.answer}</h2>
-        {report.details.map((line) => <span key={line}>{line}</span>)}
+        <h2>{plainAnswer(report.answer)}</h2>
+        {report.details.map((line) => <span key={line}>{plainAnswer(line)}</span>)}
       </div>
       {(() => {
         const names = Object.keys(report.images);
@@ -113,7 +114,7 @@ function ReportView({ report, onClose }: { report: SavedReport; onClose: () => v
       {report.limitations.length > 0 && (
         <div className="report-limitations">
           <b>Limitations</b>
-          <ul>{report.limitations.map((line) => <li key={line}>{line}</li>)}</ul>
+          <ul>{plainLimitations(report.limitations).map((line) => <li key={line}>{line}</li>)}</ul>
         </div>
       )}
       {report.credits.length > 0 && <p className="module-note">Data sources: {report.credits.join(' ')}</p>}
@@ -157,7 +158,7 @@ export default function ReportHistory() {
                   <strong>{entry.module}</strong>
                   <span>{new Date(entry.created_at).toLocaleString()} · {entry.area}</span>
                   <p className="report-question">{entry.question}</p>
-                  <p>{entry.answer}</p>
+                  <p>{plainAnswer(entry.answer)}</p>
                   {(entry.images.length > 0 || entry.charts.length > 0) && (
                     <div className="report-thumbs">
                       {entry.images.slice(0, 4).map((name) => <Thumbnail key={name} id={entry.id} name={name} />)}

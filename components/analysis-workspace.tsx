@@ -1,4 +1,5 @@
 'use client';
+import { plainError } from "@/lib/plain-text";
 import { askForArea } from '@/lib/area-guard';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
@@ -154,7 +155,7 @@ export default function AnalysisWorkspace({ mode }: { mode: AnalysisMode }) {
           </Button>
           {error && (
             <p className="api-error" role="alert">
-              {error}
+              {plainError(error)}
             </p>
           )}
           </div>

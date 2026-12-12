@@ -190,7 +190,7 @@ def test_free_report_is_real_with_growth_legend_and_full_hd_maps(tmp_path):
     src = nl.GibsSource(tmp_path, client=_FakeGibs(), workers=1)
     report = nl.analyse((72.5, 22.9, 72.8, 23.2), 2016, 2018, place="Ahmedabad (અમદાવાદ)", source=src)
     assert report["sample"] is False and report["source"] == "nasa_free"
-    assert "free mode" in report["source_label"]
+    assert "daily pictures" in report["source_label"]
     assert report["growth"]["from"] == "2016" and report["growth"]["to"] == "2018"
     assert report["growth"]["brightness_change_pct"] > 0
     assert report["growth"]["lit_km2_to"] > 0
@@ -199,7 +199,7 @@ def test_free_report_is_real_with_growth_legend_and_full_hd_maps(tmp_path):
         img = Image.open(io.BytesIO(base64.b64decode(report["maps"][key]["png"])))
         assert max(img.size) == 1920
     assert "Lit ground" in report["summary"]
-    assert any("Free mode" in c for c in report["caveats"])
+    assert any("trends and comparisons" in c for c in report["caveats"])
 
 
 def test_status_reports_free_mode_without_token(monkeypatch):

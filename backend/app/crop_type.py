@@ -68,17 +68,13 @@ AGRIFIELDNET_MAP = {
 }
 
 CAVEATS = [
-    "Trained on AgriFieldNet (CC-BY-4.0) ground labels from one season only, rabi (winter) 2021-22, "
-    "in eastern Uttar Pradesh and western Bihar. Other states (Punjab, West Bengal ...), other years "
-    "and the kharif (monsoon) season were never measured, so treat answers there as guesses.",
-    "Rice and maize are NOT TESTED: the held-out test areas had 0 rice and only 6 maize fields, too few "
-    "to measure. A 'Rice' or 'Maize' answer is marked 'not tested'. Cotton is not in any free Indian label "
-    "set we could use, so the model cannot say 'cotton'. Kharif crops are judged only from their rabi signal.",
-    "Prediction uses one 20 m x 20 m Sentinel-2 pixel at the point you pick. "
-    "Fields smaller than that, mixed fields and field edges are often wrong.",
-    "Cloudy seasons leave gaps in the curve; with fewer than 4 clear dates no prediction is made.",
-    "Probabilities are the model's scores, not calibrated certainty. Check the measured accuracy "
-    "per class on this page before trusting a label.",
+    "Learned from fields in eastern Uttar Pradesh and western Bihar in one winter (rabi) season. "
+    "In other states, years or the monsoon (kharif) season, treat answers as guesses.",
+    "Rice and maize could not be checked (too few known fields), so those answers are marked 'not tested'. "
+    "Cotton cannot be detected.",
+    "It reads one small 20 m spot at the point you pick, so small or mixed fields and field edges are often wrong.",
+    "Cloudy seasons leave gaps in the curve; with fewer than 4 clear dates no answer is given.",
+    "The percentages show how sure SatQuery is, not a guarantee.",
 ]
 
 
