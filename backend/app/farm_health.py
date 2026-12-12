@@ -42,6 +42,7 @@ from PIL import Image
 from pydantic import Field, model_validator
 from rasterio.io import MemoryFile
 
+from .box_limits import too_big, too_small
 from .models import ImageRequest, SearchParams
 from .country_check import CountryChecked
 
@@ -91,11 +92,11 @@ class FarmHealthRequest(CountryChecked):
         """Check the box is a field-sized area."""
         if self.west >= self.east or self.south >= self.north:
             raise ValueError("Field box must satisfy west < east and south < north")
-        if self.east - self.west > MAX_FIELD_DEGREES or self.north - self.south > MAX_FIELD_DEGREES:
+        if too_big(self.west, self.south, self.east, self.north, MAX_FIELD_DEGREES):
             raise ValueError(
                 "Field is too large: draw a box under about 5 km per side (one field or a few fields)."
             )
-        if self.east - self.west < MIN_FIELD_DEGREES or self.north - self.south < MIN_FIELD_DEGREES:
+        if too_small(self.west, self.south, self.east, self.north, MIN_FIELD_DEGREES):
             raise ValueError(
                 "Field is too small: draw a box at least about 100 m per side (a 10 m pixel grid)."
             )

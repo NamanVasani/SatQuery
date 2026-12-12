@@ -9,6 +9,7 @@ import { locationKey, readLocations, writeLocations } from "@/lib/module-locatio
 import { API_URL, apiError, apiFetch } from "@/lib/api";
 import { describeArea, type AreaCity, type AreaState } from "@/lib/area-description";
 import { ANALYSIS_ROUTES } from "@/lib/modules";
+import { isAreaReady } from "@/lib/area-guard";
 import { namedPlaces } from "@/lib/question-place";
 import { plainLimitations } from "@/lib/plain-text";
 import { withLocal } from "@/lib/local-names";
@@ -1370,7 +1371,11 @@ function useWorkspaceState(pagePath: string) {
     hasSelectedLocation,
     setHasSelectedLocation,
     // A real area (state, city, typed or drawn box), not just a whole country.
-    areaReady: hasSelectedLocation && selectedKind !== "country",
+    areaReady: isAreaReady({ hasSelectedLocation, selectedKind, bbox, optionBbox: selectedOption?.bbox }),
+    // A box the person chose on the map (click, typed corners or drawn): one update, so the page's
+    // country stays chosen but the area counts as picked at once.
+    pickBox: (box: BBox, label: string) =>
+      patchLocation({ bbox: box, hasSelectedLocation: true, selectedKind: null, place: label, locationError: "" }),
     showGlobe,
     setShowGlobe,
     mapAccessApproved,
