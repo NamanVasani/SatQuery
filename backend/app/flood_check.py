@@ -36,7 +36,7 @@ import httpx
 import numpy as np
 from fastapi import HTTPException
 from PIL import Image
-from pydantic import BaseModel, Field, model_validator
+from pydantic import Field, model_validator
 from rasterio.io import MemoryFile
 
 from .farm_health import QUOTA_MESSAGE, is_quota_error

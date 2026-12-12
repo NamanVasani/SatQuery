@@ -175,7 +175,7 @@ def test_future_and_pre_launch_dates_are_explained():
 
 
 def test_ocean_polar_and_cloud_reasons():
-    assert "ocean" in no_scene_reason(params(west=-30, east=-29.8), False)
+    assert "open sea" in no_scene_reason(params(west=-30, east=-29.8), False)  # one open-sea message everywhere
     assert "polar night" in no_scene_reason(params(south=78, north=78.2, date_from="2025-12-01", date_to="2025-12-31"), False)
     assert "cloud" in no_scene_reason(params(), True)
 

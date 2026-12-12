@@ -32,7 +32,7 @@ import numpy as np
 from fastapi import APIRouter, HTTPException, Response
 from fastapi.concurrency import run_in_threadpool
 from PIL import Image
-from pydantic import BaseModel, Field, field_validator
+from pydantic import Field, field_validator
 
 from . import nightlights
 from .country_check import CountryChecked

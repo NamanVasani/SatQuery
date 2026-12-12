@@ -4,7 +4,7 @@ Root cause: the backup mosaic read only the first 8 of 20 catalogue scenes; for 
 several tiles those 8 could all come from the same tiles, so the other tile was never read.
 """
 
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 
 import numpy as np
 
