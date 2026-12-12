@@ -3,6 +3,10 @@ import { useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { API_URL, apiError, apiFetch } from "@/lib/api";
+import { useSatQuery } from "@/components/satquery-provider";
+import { boxOutsideCountry } from "@/lib/country-shape";
+import { COPERNICUS, NATURAL_EARTH } from "@/lib/reports";
+import { phenologyText } from "@/lib/result-summary";
 
 const CropMap = dynamic(() => import("@/components/crop-map"), {
   ssr: false,
@@ -77,6 +81,7 @@ function seasonDate(day: number, seasonYear: number) {
 }
 
 export default function CropType({ embedded = false }: { embedded?: boolean }) {
+  const { saveExtraReport, countryShapes } = useSatQuery();
   const [card, setCard] = useState<ModelCard | null>(null);
   const [cardError, setCardError] = useState("");
   const [lat, setLat] = useState<number | null>(null);
@@ -110,6 +115,12 @@ export default function CropType({ embedded = false }: { embedded?: boolean }) {
       setError("Click the map or type a latitude and longitude first.");
       return;
     }
+    // The model is for Indian farmland: typed numbers get the same country check as a map click.
+    const outside = boxOutsideCountry([lon, lat, lon, lat], countryShapes.IND, "India (भारत)");
+    if (outside) {
+      setError(outside);
+      return;
+    }
     setBusy(true);
     setError("");
     setResult(null);
@@ -121,8 +132,22 @@ export default function CropType({ embedded = false }: { embedded?: boolean }) {
       });
       const body = await response.json().catch(() => null);
       if (!response.ok) throw new Error(apiError(body, "Crop-type prediction failed."));
-      setResult(body as Result);
+      const crop = body as Result;
+      setResult(crop);
       setResultSeason(season);
+      const d = 0.0015;
+      void saveExtraReport({
+        module: "Crop type",
+        box: [lon - d, lat - d, lon + d, lat + d],
+        question: `Which crop grows at ${lat.toFixed(4)}, ${lon.toFixed(4)} in the ${crop.season} season?`,
+        answer:
+          crop.status === "ok"
+            ? `Most likely ${crop.prediction_label ?? crop.prediction} (${Math.round((crop.confidence ?? 0) * 100)}% confidence).`
+            : crop.message ?? "No crop could be predicted for this field.",
+        details: (crop.probabilities ?? []).map((p) => `${p.label}: ${Math.round(p.probability * 100)}%`),
+        limitations: crop.caveats,
+        credits: [COPERNICUS("Sentinel-2", ""), NATURAL_EARTH],
+      }).catch(() => setError("The result is shown, but it could not be saved to Reports."));
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -251,9 +276,14 @@ export default function CropType({ embedded = false }: { embedded?: boolean }) {
               </ul>
               {result.phenology && (
                 <p>
-                  Green-up {seasonDate(result.phenology.green_up_day, resultSeason)}, peak{" "}
-                  {seasonDate(result.phenology.peak_day, resultSeason)} (NDVI {result.phenology.peak_ndvi.toFixed(2)}),
-                  harvest / dry-down {seasonDate(result.phenology.senescence_day, resultSeason)}. Clear dates used:{" "}
+                  {phenologyText(
+                    seasonDate(result.phenology.green_up_day, resultSeason),
+                    seasonDate(result.phenology.peak_day, resultSeason),
+                    seasonDate(result.phenology.senescence_day, resultSeason),
+                    result.phenology.green_up_day,
+                    result.phenology.peak_day,
+                  )}{" "}
+                  Peak greenness (NDVI) {result.phenology.peak_ndvi.toFixed(2)}. Clear dates used:{" "}
                   {result.observations?.length} of {result.scenes.length} scenes{result.cached ? " (cached result)" : ""}.
                 </p>
               )}

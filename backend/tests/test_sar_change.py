@@ -165,3 +165,37 @@ def test_coastline_and_piers_are_not_counted_as_ships():
     valid = np.ones_like(vv, dtype=bool)
     _, _, extra = sea_answer("ships", sea_masks(vv, valid), valid, 10.0)
     assert extra["object_count"] == 3
+
+
+def test_rough_sea_counts_as_water_with_vh():
+    """Regression: Rotterdam Maasvlakte, half sea, wind-roughened (VV about -10 dB) was refused as 7% water."""
+    vv = np.full((N, N), -7.0); vh = np.full((N, N), -13.0)  # port land: bright in both channels
+    vv[:, N // 2:] = -10.0; vh[:, N // 2:] = -25.0  # rough sea: VV medium, VH very dark
+    vv = speckled(vv); vh = speckled(vh); valid = np.ones((N, N), bool)
+    vv[20:22, 70:73] = 3.0  # one ship on the rough sea
+    without_vh = sea_answer("ships", sea_masks(vv, valid), valid, 10.0)[0]
+    assert without_vh.startswith("Not enough open sea")
+    text, _, extra = sea_answer("ships", sea_masks(vv, valid, vh), valid, 10.0)
+    assert 0.40 < extra["sea_fraction"] < 0.60
+    assert extra["object_count"] == 1
+
+
+def test_bright_land_is_not_rough_sea():
+    vv = speckled(np.full((N, N), -9.0)); vh = speckled(np.full((N, N), -15.0)); valid = np.ones((N, N), bool)
+    text, share, _ = sea_answer("ships", sea_masks(vv, valid, vh), valid, 10.0)
+    assert share == 0 and text.startswith("Not enough open sea")
+
+
+def test_sar_pass_covering_whole_box_is_used_first():
+    """Regression: two radar dates joined across the box left a visible seam."""
+    from app.providers import rank_sar_items
+
+    def item(name, day, ring):
+        return {"id": name, "properties": {"datetime": f"2026-11-{day:02d}T06:00:00Z"},
+                "geometry": {"type": "Polygon", "coordinates": [ring]}}
+
+    box = [4.0, 51.9, 4.1, 52.0]
+    whole = [[3.0, 51.0], [5.0, 51.0], [5.0, 53.0], [3.0, 53.0], [3.0, 51.0]]
+    half = [[4.05, 51.0], [5.0, 51.0], [5.0, 53.0], [4.05, 53.0], [4.05, 51.0]]
+    items = [item("partial-new", 20, half), item("whole-older", 17, whole), item("old", 1, whole)]
+    assert [i["id"] for i in rank_sar_items(items, box)] == ["whole-older", "partial-new", "old"]

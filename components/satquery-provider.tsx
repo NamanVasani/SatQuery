@@ -3,7 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { geometryBBox, matchPlaces } from "@/lib/geography";
-import type { CountryGeometry } from "@/lib/country-shape";
+import { findCountry, type CountryGeometry } from "@/lib/country-shape";
 import { locationKey, readLocations, writeLocations } from "@/lib/module-location";
 import { API_URL, apiError, apiFetch } from "@/lib/api";
 import { describeArea, type AreaCity, type AreaState } from "@/lib/area-description";
@@ -11,8 +11,10 @@ import { ANALYSIS_ROUTES } from "@/lib/modules";
 import { namedPlaces } from "@/lib/question-place";
 import { plainLimitations } from "@/lib/plain-text";
 import { withLocal } from "@/lib/local-names";
+import { OPEN_SEA_MESSAGE, sceneSearchError } from "@/lib/result-summary";
 import { isHighlightIndex, type OpticalQuestionId, type SarQuestionId } from "@/lib/questions";
-import { COPERNICUS, NATURAL_EARTH, OSM, blobToDataUrl, newReportId, saveReport, toDataUrl, type ReportChart, type ReportInput } from "@/lib/reports";
+import { buildModuleReport, reportArea } from "@/lib/module-report";
+import { COPERNICUS, NATURAL_EARTH, OSM, blobToDataUrl, fullHdPicture, newReportId, saveReport, toDataUrl, type ReportChart, type ReportInput } from "@/lib/reports";
 
 const MODULE_NAMES: Record<string, string> = { current: "Optical Analysis", change: "Historical Change", sar: "SAR Radar", landcover: "Land Cover" };
 const INDEX_LABELS = { ndvi: "Vegetation", ndwi: "Surface water", ndbi: "Built-up", mndwi: "Open water", ndmi: "Leaf moisture", bsi: "Bare soil" } as const;
@@ -279,6 +281,8 @@ function useWorkspaceState() {
     setLocations((all) => ({ ...all, [key]: { ...(all[key] ?? DEFAULT_LOCATION), ...patch } }));
   }, []);
   const { place, countryPrompt, locationError, hasSelectedLocation, center, mapZoom, viewBounds, bbox, selectedKind, selectedOption, savedMapView } = loc;
+  // This page's country (ISO3): the server refuses typed boxes outside it, like a map click.
+  const moduleCountry = selectedOption?.country || undefined;
   const setPlace = (value: string) => patchLocation({ place: value });
   const setCountryPrompt = (value: string) => patchLocation({ countryPrompt: value });
   const setLocationError = (value: string) => patchLocation({ locationError: value });
@@ -378,7 +382,7 @@ function useWorkspaceState() {
     else if (approveMapAccess()) setShowInfrastructure(true);
   };
   const bboxLabel = useMemo(() => bbox.map((v) => v.toFixed(4)).join(", "), [bbox]);
-  const areaDescription = useMemo(() => describeArea(bbox, areaCities, areaStates), [bbox, areaCities, areaStates]);
+  const areaDescription = useMemo(() => describeArea(bbox, areaCities, areaStates, place), [bbox, areaCities, areaStates, place]);
   const infrastructureBefore = infrastructureHistory?.records.find(
     (record) => record.year === new Date(changeAnalysis?.before_scene.datetime ?? "").getUTCFullYear(),
   );
@@ -585,7 +589,7 @@ function useWorkspaceState() {
           const p = feature.properties;
           const lat = Number(p.latitude), lon = Number(p.longitude);
           return Number.isFinite(lat) && Number.isFinite(lon) && p.name
-            ? [{ name: String(p.name), admin1: String(p.adm1name ?? ""), country: String(p.adm0name ?? ""), lat, lon }]
+            ? [{ name: String(p.name), admin1: String(p.adm1name ?? ""), country: String(p.adm0name ?? ""), lat, lon, local: p.name_local ? String(p.name_local) : undefined, population: Number(p.pop_max) || undefined }]
             : [];
         }));
       })
@@ -803,6 +807,7 @@ function useWorkspaceState() {
       south: bbox[1],
       east: bbox[2],
       north: bbox[3],
+      country: moduleCountry,
       ...observationWindow(),
       max_cloud_cover: cloud[0],
     };
@@ -818,7 +823,7 @@ function useWorkspaceState() {
           const detail = Array.isArray(body?.detail)
             ? body.detail.map((item: { msg?: string }) => item.msg?.replace(/^Value error, /, "")).filter(Boolean).join("; ")
             : typeof body?.detail === "string" ? body.detail : "";
-          throw new Error(`Scene search failed (${response.status})${detail ? `: ${detail}` : ""}`);
+          throw new Error(sceneSearchError(response.status, detail ?? ""));
         }
         return await response.json() as Scene[];
       };
@@ -838,7 +843,11 @@ function useWorkspaceState() {
         setSearchNotice(`Auto-expanded the search by up to 30 days on each side; cloud threshold ${searchBody.max_cloud_cover}%.`);
         scenes = await search();
       }
-      if (!scenes.length) throw new Error("No Sentinel-2 scenes found after relaxing clouds and expanding dates. Try another area or period.");
+      if (!scenes.length) {
+        const [w, so, e, n] = bbox;
+        const land = Object.keys(countryShapes).length === 0 || [[(w + e) / 2, (so + n) / 2], [w, so], [w, n], [e, so], [e, n]].some(([x, y]) => findCountry(x, y, countryShapes));
+        throw new Error(land ? "No Sentinel-2 scenes found after relaxing clouds and expanding dates. Try another area or period." : OPEN_SEA_MESSAGE);
+      }
       const selected = scenes[0];
       const searchStep: TraceStep = {
         name: "CDSE STAC scene search",
@@ -916,6 +925,7 @@ function useWorkspaceState() {
       south: bbox[1],
       east: bbox[2],
       north: bbox[3],
+      country: moduleCountry,
       before_from: `${before}-01-01`,
       before_to: yearEnd(before),
       after_from: `${after}-01-01`,
@@ -950,7 +960,7 @@ function useWorkspaceState() {
       setStatus("complete");
       for (const period of ["before", "after"] as const) {
         const periodBody = {
-          west: bbox[0], south: bbox[1], east: bbox[2], north: bbox[3],
+          west: bbox[0], south: bbox[1], east: bbox[2], north: bbox[3], country: moduleCountry,
           date_from: period === "before" ? requestBody.before_from : requestBody.after_from,
           date_to: period === "before" ? requestBody.before_to : requestBody.after_to,
           max_cloud_cover: cloud[0], width: Number(resolution), height: Number(resolution),
@@ -970,6 +980,7 @@ function useWorkspaceState() {
           south: bbox[1],
           east: bbox[2],
           north: bbox[3],
+      country: moduleCountry,
           year_from: Number(before),
           year_to: Number(after),
         }),
@@ -1005,6 +1016,7 @@ function useWorkspaceState() {
       south: bbox[1],
       east: bbox[2],
       north: bbox[3],
+      country: moduleCountry,
       ...observationWindow(),
       max_cloud_cover: cloud[0],
       width: Number(resolution) || 1920,
@@ -1069,6 +1081,7 @@ function useWorkspaceState() {
       south: bbox[1],
       east: bbox[2],
       north: bbox[3],
+      country: moduleCountry,
       ...observationWindow(),
       max_cloud_cover: cloud[0],
       width: 1920,
@@ -1171,22 +1184,21 @@ function useWorkspaceState() {
     return () => window.clearTimeout(timer);
   }, [status, completedAt, resultQuery, images, analysis, changeAnalysis, sarAnalysis, landcoverAnalysis, infrastructureHistory]);
   /** Save a result from one of the extra panels (scene question, uploads, joint check). */
-  async function saveExtraReport(input: Pick<ReportInput, "module" | "question" | "answer"> & Partial<ReportInput> & { uploaded?: boolean }) {
-    const { uploaded, ...rest } = input;
-    const described = describeArea(bbox, areaCities, areaStates);
-    const pictures: Record<string, string> = {};
-    for (const [name, source] of Object.entries(rest.images ?? {})) if (source) pictures[name] = await toDataUrl(source);
-    await saveReport(newReportId(), {
-      kind: "simple",
-      area: uploaded ? "Uploaded file" : `${place ? `${place} — ` : ""}${described.near || `centred at ${described.centre}`} (${described.size})`,
-      details: [],
-      limitations: [],
-      credits: uploaded ? ["Image: your uploaded file."] : [COPERNICUS("Sentinel-2", ""), NATURAL_EARTH],
-      charts: [],
-      data: {},
-      ...rest,
-      images: pictures,
-    });
+  async function saveExtraReport(input: Pick<ReportInput, "module" | "question" | "answer"> & Partial<Omit<ReportInput, "images">> & { uploaded?: boolean; box?: BBox; images?: Record<string, string | null | undefined> }) {
+    const { uploaded, box, ...rest } = input;
+    const described = describeArea(box ?? bbox, areaCities, areaStates, box ? "" : place);
+    const named = box ? "" : place;
+    await saveReport(
+      newReportId(),
+      await buildModuleReport(
+        {
+          area: uploaded ? "Uploaded file" : reportArea(named, described.label || described.near || `centred at ${described.centre}`, described.size),
+          credits: uploaded ? ["Image: your uploaded file."] : [COPERNICUS("Sentinel-2", ""), NATURAL_EARTH],
+          ...rest,
+        },
+        fullHdPicture,
+      ),
+    );
   }
   async function buildReport(): Promise<ReportInput | null> {
     if (!resultQuery) return null;
@@ -1194,11 +1206,11 @@ function useWorkspaceState() {
     const mode = text(resultQuery.analysis_mode);
     const uploaded = resultQuery.source === "uploaded_geotiff";
     const box = Array.isArray(resultQuery.bbox) && resultQuery.bbox.length === 4 ? (resultQuery.bbox as BBox) : null;
-    const described = box ? describeArea(box, areaCities, areaStates) : null;
+    const described = box ? describeArea(box, areaCities, areaStates, place) : null;
     const area = uploaded
       ? `Uploaded file: ${text(resultQuery.filename) || "GeoTIFF"}`
       : described
-        ? `${place ? `${place} — ` : ""}${described.near || `centred at ${described.centre}`} (${described.size})`
+        ? reportArea(place, described.label || described.near || `centred at ${described.centre}`, described.size)
         : place || "Selected area";
     const year = (value?: string) => (value ? value.slice(0, 4) : "");
     const page = uploaded ? "GeoTIFF Upload" : MODULE_NAMES[mode] ?? "Analysis";
@@ -1308,7 +1320,7 @@ function useWorkspaceState() {
     selectedOption,
     countryShapes,
     moduleKey,
-    describeBBox: (box: BBox) => describeArea(box, areaCities, areaStates),
+    describeBBox: (box: BBox, placeName = "") => describeArea(box, areaCities, areaStates, placeName),
     cloud,
     setCloud,
     resolution,

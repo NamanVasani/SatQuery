@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/button";
 import BoxPicker from "@/components/box-picker";
 import type { FieldBox } from "@/components/field-map";
 import { API_URL, apiError, apiFetch } from "@/lib/api";
+import { useSatQuery } from "@/components/satquery-provider";
+import { COPERNICUS, NATURAL_EARTH } from "@/lib/reports";
 import "@/app/farm-flood.css";
 
 type FloodResult = {
@@ -35,6 +37,7 @@ const SIZES = [
 ];
 
 export default function FloodCheck() {
+  const { saveExtraReport, selectedOption } = useSatQuery();
   const [box, setBox] = useState<FieldBox | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -48,12 +51,23 @@ export default function FloodCheck() {
       const response = await apiFetch(`${API_URL}/api/analysis/flood-check`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ west, south, east, north }),
+        body: JSON.stringify({ west, south, east, north, country: selectedOption?.country || undefined }),
         signal: AbortSignal.timeout(240_000),
       });
       const body = await response.json().catch(() => null);
       if (!response.ok) throw new Error(apiError(body, "The flood check could not be completed. Please try again."));
-      setResult(body as FloodResult);
+      const flood = body as FloodResult;
+      setResult(flood);
+      void saveExtraReport({
+        module: "Flood check",
+        box,
+        question: "Is this area flooded now?",
+        answer: flood.answer,
+        details: flood.notes,
+        limitations: flood.limitations,
+        credits: [COPERNICUS("Sentinel-1", ""), NATURAL_EARTH],
+        images: { "Flood map": flood.flood_map_png },
+      }).catch(() => setError("The result is shown, but it could not be saved to Reports."));
     } catch (problem) {
       setError(
         problem instanceof Error && problem.name !== "TimeoutError"

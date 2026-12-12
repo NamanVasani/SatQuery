@@ -24,6 +24,7 @@ import threading
 import time
 from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor
+import contextvars
 from datetime import datetime, timedelta, timezone
 
 import logging
@@ -121,6 +122,33 @@ MAX_READ_SIDE = 4608  # just above NATIVE_MAX_SIDE, so native pictures keep full
 log = logging.getLogger("satquery.providers")
 _executor = ThreadPoolExecutor(max_workers=8, thread_name_prefix="cog")
 _READ_SLOTS = threading.BoundedSemaphore(COG_PARALLEL_READS)
+# Background prefetches get their own small pool, so they never queue in front of a user's reads.
+_prefetch_executor = ThreadPoolExecutor(max_workers=2, thread_name_prefix="cog-prefetch")
+# Set when the request that started a backup download has timed out or was cancelled. Python cannot
+# kill a thread, so without this an abandoned download kept looping over scenes for minutes, holding
+# the read slots and the "cog" workers: every NEW area then queued behind it and timed out, while
+# cached areas (no download) still worked.
+_abort: contextvars.ContextVar[threading.Event | None] = contextvars.ContextVar("satquery_abort", default=None)
+
+
+class AbortedRead(RuntimeError):
+    """The request that wanted this download is gone (timed out or cancelled): stop downloading."""
+
+
+def check_abort() -> None:
+    event = _abort.get()
+    if event is not None and event.is_set():
+        raise AbortedRead("download abandoned: the request timed out or was cancelled")
+
+
+def _submit(fn, *args):
+    """Submit to the read pool carrying the abort flag of the calling request."""
+    return _executor.submit(contextvars.copy_context().run, fn, *args)
+
+
+def _acquire_slot() -> None:
+    while not _READ_SLOTS.acquire(timeout=0.5):
+        check_abort()
 
 
 class SlowReadError(RuntimeError):
@@ -353,10 +381,11 @@ def read_source(href: str, bbox, target_res_deg: float):
     name = href.split("?")[0].rsplit("/", 1)[-1]
     coarser = 1
     for attempt in range(1, READ_ATTEMPTS + 1):
+        check_abort()
         try:
             return _read_source_once(href, bbox, target_res_deg, coarser)
         except Exception as exc:
-            if not _transient(exc):
+            if isinstance(exc, AbortedRead) or not _transient(exc):
                 raise
             log.warning(
                 "COG read %s failed (attempt %d/%d): %s", name, attempt, READ_ATTEMPTS, gdal_error_text(exc)
@@ -384,7 +413,18 @@ def _read_source_once(href: str, bbox, target_res_deg: float, coarser: int = 1):
     import rasterio
     from rasterio.warp import transform_bounds
 
-    with _READ_SLOTS, rasterio.Env(**GDAL_ENV), rasterio.open(href) as src:
+    _acquire_slot()
+    try:
+        return _read_source_locked(href, bbox, target_res_deg, coarser)
+    finally:
+        _READ_SLOTS.release()
+
+
+def _read_source_locked(href: str, bbox, target_res_deg: float, coarser: int = 1):
+    import rasterio
+    from rasterio.warp import transform_bounds
+
+    with rasterio.Env(**GDAL_ENV), rasterio.open(href) as src:
         left, bottom, right, top = transform_bounds("EPSG:4326", src.crs, *bbox, densify_pts=21)
         # Output pixel size in source units (metres); read a coarser overview only when it is >= 2x coarser.
         target = target_res_deg * (right - left) / max(1e-12, bbox[2] - bbox[0])
@@ -542,6 +582,7 @@ def fill_optical(
     for item in items:
         if (~filled).mean() <= stop_fraction or reads >= MAX_OPTICAL_ITEMS:
             break
+        check_abort()
         if deadline is not None and time.monotonic() > deadline:
             break  # keep well inside the provider timeout; what is left shows as "no data"
         assets = item["assets"]
@@ -558,7 +599,7 @@ def fill_optical(
         if not good.any():
             continue
         futures = {
-            b: _executor.submit(
+            b: _submit(
                 read_window,
                 _sign(assets[keys[b]]["href"], provider, "sentinel-2-l2a"),
                 bbox,
@@ -609,7 +650,7 @@ def prefetch_picture_bands(items: list[dict], provider: str, sources: list[dict]
         for band in PICTURE_BANDS["ndvi"]:
             asset = item["assets"].get(keys[band])
             if asset:
-                _executor.submit(_quiet_prefetch, asset["href"], provider, bbox, width)
+                _prefetch_executor.submit(_quiet_prefetch, asset["href"], provider, bbox, width)
 
 
 def _quiet_prefetch(href: str, provider: str, bbox, width: int) -> None:
@@ -628,10 +669,11 @@ def mosaic_sar(items: list[dict], bbox, width, height, resampling: str = "neares
     for item in items[:MAX_SAR_ITEMS]:
         if filled.all():
             break
+        check_abort()
         assets = item["assets"]
         if "vv" not in assets or "vh" not in assets:
             continue
-        fv = _executor.submit(
+        fv = _submit(
             read_window,
             _sign(assets["vv"]["href"], PLANETARY, "sentinel-1-rtc"),
             bbox,
@@ -639,7 +681,7 @@ def mosaic_sar(items: list[dict], bbox, width, height, resampling: str = "neares
             height,
             resampling,
         )
-        fh = _executor.submit(
+        fh = _submit(
             read_window,
             _sign(assets["vh"]["href"], PLANETARY, "sentinel-1-rtc"),
             bbox,
@@ -894,7 +936,28 @@ def sar_items(bbox, start: datetime, end: datetime, limit: int = 20) -> list[dic
         if i["properties"].get("sar:instrument_mode", "IW") == "IW"
         and {"VV", "VH"}.issubset(i["properties"].get("sar:polarizations", ["VV", "VH"]))
     ]
-    return sorted(items, key=lambda i: i["properties"]["datetime"], reverse=True)
+    return rank_sar_items(sorted(items, key=lambda i: i["properties"]["datetime"], reverse=True), bbox)
+
+
+# Radar passes within this many days of the newest one count as "the same date" for picking a pass that
+# covers the whole box, so one pass fills the picture instead of two dates joined with a visible seam.
+SAR_SAME_WINDOW_DAYS = 6
+
+
+def rank_sar_items(items: list[dict], bbox) -> list[dict]:
+    """Newest first, but inside the newest few days a pass covering the whole box goes first (no seam)."""
+    if not items:
+        return items
+
+    def stamp(item: dict) -> float:
+        return datetime.fromisoformat(item["properties"]["datetime"].replace("Z", "+00:00")).timestamp()
+
+    newest = stamp(items[0])
+    window = SAR_SAME_WINDOW_DAYS * 86400
+    recent = [i for i in items if newest - stamp(i) <= window]
+    older = [i for i in items if newest - stamp(i) > window]
+    recent.sort(key=lambda i: (not covers_box(i, bbox), -stamp(i)))
+    return recent + older
 
 
 def items_to_scenes(items: list[dict], collection: str) -> list[Scene]:
@@ -920,6 +983,23 @@ def items_to_scenes(items: list[dict], collection: str) -> list[Scene]:
 
 
 # ----------------------------------------------------------------------------------- client
+async def run_abortable(fn, *args, timeout: float):
+    """Run a blocking download in a thread; if we stop waiting (timeout or cancel), tell it to stop.
+
+    The thread then gives up at its next scene/read instead of downloading on for minutes."""
+    event = threading.Event()
+
+    def call():
+        _abort.set(event)
+        return fn(*args)
+
+    try:
+        return await asyncio.wait_for(asyncio.to_thread(call), timeout=timeout)
+    except BaseException:
+        event.set()
+        raise
+
+
 class ProviderClient(CDSEClient):
     """CDSEClient that falls back to Planetary Computer / Earth Search when Copernicus cannot process."""
 
@@ -983,9 +1063,7 @@ class ProviderClient(CDSEClient):
                 self.last_provider = COPERNICUS
                 return result, COPERNICUS
             try:
-                result = await asyncio.wait_for(
-                    asyncio.to_thread(backup_call, provider), timeout=BACKUP_TIMEOUT
-                )
+                result = await run_abortable(backup_call, provider, timeout=BACKUP_TIMEOUT)
             except HTTPException as exc:
                 if exc.status_code == 422:
                     raise

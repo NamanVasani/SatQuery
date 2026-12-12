@@ -226,3 +226,120 @@ def test_endpoint_flow_and_owner_isolation(monkeypatch):
         planet_chat._jobs[job_id]["owner"] = "user:someone-else"
         assert client.get(f"/api/planet/jobs/{job_id}").status_code == 404
         assert client.get("/api/planet/budget").json()["max_places_per_question"] == 10
+
+
+# --- Bug 2: a closed/reloaded page must not leave the user locked out ------------------------------
+
+
+def _slow_endpoint(monkeypatch, seconds=30.0):
+    async def fake_planner():
+        return planner(group="india_biggest_cities")
+
+    async def slow(place, plan, size=1920):
+        await asyncio.sleep(seconds)
+        return await sample_analyser(place, plan, size)
+
+    monkeypatch.setattr(planet_chat, "planner_service", fake_planner)
+    monkeypatch.setattr(planet_chat, "analyser_service", lambda: slow)
+    return slow
+
+
+def _wait(client, job_id, until):
+    for _ in range(100):
+        job = client.get(f"/api/planet/jobs/{job_id}").json()
+        if until(job):
+            return job
+        asyncio.run(asyncio.sleep(0.05))
+    return job
+
+
+def test_running_job_can_be_resumed_and_cancelled(monkeypatch):
+    _slow_endpoint(monkeypatch)
+    question = {"question": "Which of India's 3 biggest cities lost the most greenery since 2020?"}
+    with TestClient(main.app) as client:
+        job_id = client.post("/api/planet/ask", json=question).json()["id"]
+        current = client.get("/api/planet/current").json()["job"]
+        assert current and current["id"] == job_id  # a reloaded page finds it again
+        assert current["question"] == question["question"]  # and can show the question that is running
+        refused = client.post("/api/planet/ask", json=question)
+        assert refused.status_code == 429 and "cancel" in refused.json()["detail"]
+        cancelled = client.post(f"/api/planet/jobs/{job_id}/cancel")
+        assert cancelled.status_code == 200 and cancelled.json()["status"] == "cancelled"
+        assert client.get("/api/planet/current").json()["job"] is None
+        again = client.post("/api/planet/ask", json=question)  # not locked out any more
+        assert again.status_code == 200, again.text
+        client.post(f"/api/planet/jobs/{again.json()['id']}/cancel")
+
+
+def test_hard_time_limit_ends_the_job(monkeypatch):
+    _slow_endpoint(monkeypatch)
+    monkeypatch.setattr(planet_chat, "JOB_HARD_LIMIT_SECONDS", 0.3)
+    with TestClient(main.app) as client:
+        job_id = client.post("/api/planet/ask", json={"question": "Which of India's 3 biggest cities lost the most greenery since 2020?"}).json()["id"]
+        job = _wait(client, job_id, lambda j: j["status"] not in ("queued", "running"))
+        assert job["status"] == "stopped" and "minutes" in job["message"]
+        assert client.get("/api/planet/current").json()["job"] is None
+
+
+def test_crashing_job_never_stays_running(monkeypatch):
+    async def fake_planner():
+        return planner(group="india_biggest_cities")
+
+    async def boom(job, plan, analyser, user_key):
+        raise RuntimeError("bug")
+
+    monkeypatch.setattr(planet_chat, "planner_service", fake_planner)
+    monkeypatch.setattr(planet_chat, "run_job", boom)
+    with TestClient(main.app) as client:
+        job_id = client.post("/api/planet/ask", json={"question": "Which of India's 3 biggest cities lost the most greenery since 2020?"}).json()["id"]
+        job = _wait(client, job_id, lambda j: j["status"] not in ("queued", "running"))
+        assert job["status"] == "failed"
+
+
+def test_full_detail_pass_has_a_total_budget(monkeypatch):
+    plan = _plan()
+    job = _job(plan)
+    calls = []
+
+    async def measure(place, plan, size=1920):
+        calls.append(size)
+        if size == planet_chat.FULL_SIZE:
+            await asyncio.sleep(0.4)
+        return await sample_analyser(place, plan, size)
+
+    monkeypatch.setattr(planet_chat, "FULL_PASS_BUDGET_SECONDS", 30.5)
+    monkeypatch.setattr(planet_chat, "FULL_TIMEOUT_SECONDS", 0.2)
+    asyncio.run(run_job(job, plan, measure, "user:9"))
+    assert job["status"] in ("done", "partial")
+    assert any("quick estimate" in r["message"] for r in job["places"])  # degraded clearly, not silently
+
+
+# --- Bug 5: a finished question is saved to Reports (even if the page was closed) ------------------
+
+
+def test_finished_question_becomes_a_valid_report(monkeypatch):
+    from app.account_routes import ReportIn
+
+    plan = _plan()
+    job = _job(plan)
+    job["id"] = "abc123def456"
+    job["plan"] = plan.model_dump()
+    asyncio.run(run_job(job, plan, sample_analyser, "user:1"))
+    report = planet_chat.report_from_job(job, "Which cities lost greenery?")
+    assert report["module"] == "Ask the Earth"
+    assert report["answer"] == job["summary"]
+    assert len(report["details"]) == 10 and report["details"][0].startswith("#1 ")
+    assert report["charts"][0]["bars"][0]["value"] == job["ranking"][0]["value_percent"]
+    ReportIn(**report)  # passes the same checks as a browser save
+
+    saved = []
+    monkeypatch.setattr(planet_chat.accounts, "save_report", lambda uid, rid, body: saved.append((uid, rid, body)))
+    asyncio.run(planet_chat.save_job_report(job, "Which cities lost greenery?", 7))
+    assert saved and saved[0][0] == 7 and saved[0][1] == "earth-abc123def456"
+    saved.clear()
+    asyncio.run(planet_chat.save_job_report(job, "q", None))  # signed-out / local: nothing to save
+    assert not saved
+
+
+def test_nothing_measured_is_not_saved():
+    assert planet_chat.report_from_job({"ranking": [], "summary": "", "places": []}, "q") is None

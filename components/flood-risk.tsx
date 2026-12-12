@@ -1,8 +1,9 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { AlertTriangle, Waves } from "lucide-react";
 import { API_URL, apiError, apiFetch } from "@/lib/api";
+import { useSatQuery } from "@/components/satquery-provider";
 
 const FloodRiskMap = dynamic(() => import("@/components/flood-risk-map"), {
   ssr: false,
@@ -63,6 +64,11 @@ function boxAround(lon: number, lat: number, size: number, region: Box): Box {
 }
 
 export default function FloodRisk() {
+  const { saveExtraReport } = useSatQuery();
+  const saveReportRef = useRef(saveExtraReport);
+  useEffect(() => {
+    saveReportRef.current = saveExtraReport;
+  });
   const [regions, setRegions] = useState<Region[]>([]);
   const [model, setModel] = useState<Model | null>(null);
   const [regionId, setRegionId] = useState("assam");
@@ -84,7 +90,18 @@ export default function FloodRisk() {
       });
       const body: unknown = await response.json();
       if (!response.ok) throw new Error(apiError(body, "Could not work out the flood risk for this area."));
-      setResult(body as AreaResult);
+      const risk = body as AreaResult;
+      setResult(risk);
+      void saveReportRef.current({
+        module: "Flood risk",
+        box,
+        question: `How likely is this part of ${risk.region_name} to flood?`,
+        answer: `Flood risk is ${risk.level}: ${Math.round(risk.share_high * 100)}% of the area is high risk, ${Math.round(risk.share_medium * 100)}% medium.`,
+        details: risk.reasons.map((r) => `${r.label} ${r.direction} the risk (${r.area_value} here vs ${r.region_value} in the region).`),
+        limitations: risk.caveats,
+        credits: [],
+        images: { "Flood risk map": risk.overlay_png },
+      }).catch(() => setError("The result is shown, but it could not be saved to Reports."));
     } catch (err) {
       setResult(null);
       setError((err as Error).message);

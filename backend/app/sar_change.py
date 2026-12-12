@@ -44,6 +44,11 @@ FIELD_VV_MAX_DB = -5.0
 SHIP_VV_DB = -8.0
 SHIP_CONTRAST_DB = 10.0
 SEA_VV_DB = -15.0
+# Wind-roughened sea is brighter in VV (often -14 to -6 dB) but stays very dark in VH, and much darker in VH
+# than in VV. Land with that VV (towns, crops, trees) is brighter in VH.
+ROUGH_SEA_VH_DB = -22.0
+ROUGH_SEA_VV_MAX_DB = -4.0
+ROUGH_SEA_RATIO_DB = 6.0
 SLICK_CONTRAST_DB = 4.0
 SLICK_VV_DB = -21.0
 CALM_SEA_DB = -20.0
@@ -204,15 +209,34 @@ def label_blobs(mask: np.ndarray) -> list[int]:
     return sizes
 
 
-def sea_masks(vv: np.ndarray, valid: np.ndarray) -> dict[str, np.ndarray | float]:
-    """Sea background, bright objects on it and calm dark patches (vv in dB)."""
+def sea_masks(vv: np.ndarray, valid: np.ndarray, vh: np.ndarray | None = None) -> dict[str, np.ndarray | float]:
+    """Sea background, bright objects on it and calm dark patches (vv, vh in dB).
+
+    With VH given, wind-roughened sea (bright in VV, dark in VH) also counts as water."""
     # Background from ordinary pixels only, so a big bright ship does not hide the sea around it.
     ordinary = valid & (vv <= SHIP_VV_DB)
     background = to_db(box_mean(to_linear(vv), ordinary, 31))
-    sea = valid & (background < SEA_VV_DB) & np.isfinite(background)
-    bright = sea & (vv > SHIP_VV_DB) & (vv - background >= SHIP_CONTRAST_DB)
+    calm = valid & (background < SEA_VV_DB) & np.isfinite(background)
     smooth = despeckle(vv, valid)
-    landish = valid & ~(smooth < SEA_VV_DB)
+    water_px = smooth < SEA_VV_DB
+    sea = calm
+    candidates = calm
+    if vh is not None:
+        vh_smooth = despeckle(vh, valid)
+        with np.errstate(invalid="ignore"):
+            rough = (
+                valid
+                & (smooth < ROUGH_SEA_VV_MAX_DB)
+                & (vh_smooth < ROUGH_SEA_VH_DB)
+                & (smooth - vh_smooth >= ROUGH_SEA_RATIO_DB)
+            )
+        water_px = water_px | rough
+        sea = calm | rough
+        # A ship hull is bright in both channels, so it is not "rough sea" itself; the coast check below
+        # (most of the 31 x 31 window must be water) keeps only bright points surrounded by sea.
+        candidates = sea | (valid & (vv > SHIP_VV_DB))
+    bright = candidates & (vv > SHIP_VV_DB) & (vv - background >= SHIP_CONTRAST_DB)
+    landish = valid & ~water_px
     land_share = box_mean(landish.astype("float64"), valid, 31)
     bright &= np.nan_to_num(land_share, nan=1.0) <= SHIP_MAX_LAND_SHARE
     sea_level = float(np.median(background[sea])) if sea.any() else float("nan")

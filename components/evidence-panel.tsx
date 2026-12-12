@@ -1,4 +1,5 @@
 'use client';
+import { landcoverModelDates } from "@/lib/landcover-dates";
 import Image from 'next/image';
 import { useRef, useState } from 'react';
 import Link from 'next/link';
@@ -133,6 +134,7 @@ function WorldCoverReferenceCard({
   analysis: {
     classes: Array<{ fraction: number }>;
     scene?: { datetime: string } | null;
+    provenance?: { sources?: Array<{ datetime: string }> } | null;
     reference?: {
       source: string; source_url: string; year: number; valid_fraction: number;
       classes: Array<{ code: number; name: string; color: string; fraction: number }>;
@@ -142,7 +144,7 @@ function WorldCoverReferenceCard({
 }) {
   const ref = analysis.reference;
   if (!ref) return null;
-  const date = analysis.scene?.datetime.slice(0, 10) ?? 'latest date';
+  const date = landcoverModelDates(analysis);
   return (
     <div className="worldcover-reference">
       <h3>Official ESA WorldCover {ref.year} (10 m map)</h3>
@@ -752,7 +754,7 @@ export default function EvidencePanel({
               key={evidenceImageUrl} src={evidenceImageUrl} slot="evidence"
               alt="Estimated land-cover classes; listed below"
             />
-            <div className="image-caption">{landcoverAnalysis.reference ? `Our model · ${landcoverAnalysis.scene?.datetime.slice(0, 10) ?? 'latest date'}` : 'Land-cover classes'}</div>
+            <div className="image-caption">{landcoverAnalysis.reference ? `Our model · ${landcoverModelDates(landcoverAnalysis)}` : 'Land-cover classes'}</div>
           </div>
           {landcoverAnalysis.reference && (
             <div className="result-image nodata-hatch">

@@ -35,6 +35,7 @@ from PIL import Image
 from pydantic import BaseModel, Field, field_validator
 
 from .config import get_settings
+from .country_check import CountryChecked
 
 log = logging.getLogger(__name__)
 
@@ -450,12 +451,15 @@ def pct_change(first: float | None, last: float | None) -> float | None:
     return round((last - first) / first * 100, 1)
 
 
-def _direction(row: int, col: int, n: int) -> str:
-    vertical = ["north", "", "south"][0 if row < n / 3 else 2 if row >= 2 * n / 3 else 1]
-    horizontal = ["west", "", "east"][0 if col < n / 3 else 2 if col >= 2 * n / 3 else 1]
-    if not vertical and not horizontal:
-        return "centre"
-    return f"{vertical}-{horizontal}".strip("-")
+ROW_NAMES = ("Far north", "Upper middle", "Lower middle", "Far south")
+COL_NAMES = ("far west", "west of centre", "east of centre", "far east")
+
+
+def part_name(row: int, col: int, n: int = 4) -> str:
+    """A unique, plain name for one square of the n x n grid (e.g. 'Far north, far west part')."""
+    if n == 4:
+        return f"{ROW_NAMES[row]}, {COL_NAMES[col]} part"
+    return f"Row {row + 1}, column {col + 1} part"
 
 
 def sub_areas(grid: np.ndarray, bbox, n: int = 4) -> list[dict]:
@@ -472,7 +476,7 @@ def sub_areas(grid: np.ndarray, bbox, n: int = 4) -> list[dict]:
             lat = north - (r + 0.5) * (north - south) / n
             out.append(
                 {
-                    "name": f"{_direction(r, c, n)} part",
+                    "name": part_name(r, c, n),
                     "row": r,
                     "col": c,
                     "centre": [round(lat, 4), round(lon, 4)],
@@ -539,9 +543,8 @@ def _label(img: Image.Image, text: str) -> Image.Image:
 
 def _to_png(rgb: np.ndarray, size: int, label: str) -> str:
     img = Image.fromarray(rgb.astype("uint8"))
-    scale = size / max(img.size)
-    if scale != 1:
-        img = img.resize((max(1, round(img.width * scale)), max(1, round(img.height * scale))), Image.NEAREST)
+    if img.size != (size, size):
+        img = img.resize((size, size), Image.NEAREST)  # every output picture is a Full HD square
     img = _label(img, label)
     buf = io.BytesIO()
     img.save(buf, "PNG", optimize=True)
@@ -622,7 +625,7 @@ def summary_text(
         )
     if brightest:
         parts.append(
-            f"The brightest part is the {brightest[0]['name']}; the darkest is the {darkest[0]['name']}."
+            f"The brightest part is the {brightest[0]['name'].lower()}; the darkest is the {darkest[0]['name'].lower()}."
         )
     if blackouts:
         b = blackouts[0]
@@ -691,7 +694,8 @@ def analyse(
     for p in parts:
         p["change_pct"] = pct_change(first_parts.get((p["row"], p["col"])), p["mean"])
     ranked = sorted(parts, key=lambda p: p["mean"], reverse=True)
-    brightest, darkest = ranked[:3], ranked[::-1][:3]
+    brightest = ranked[:3]
+    darkest = [p for p in ranked[::-1] if p not in brightest][:3]  # never list one part twice
     blackouts = find_blackouts(monthly) + find_blackouts(series, window=2)
     vmax = max(max(float(np.nanpercentile(np.nan_to_num(g), 99.5)) for g in (first_grid, last_grid)), 1.0)
     sample = getattr(source, "kind", "") == "sample"
@@ -774,7 +778,7 @@ def latest_year() -> int:
     return date.today().year - 1
 
 
-class NightLightsRequest(BaseModel):
+class NightLightsRequest(CountryChecked):
     bbox: list[float] = Field(min_length=4, max_length=4)
     place: str = Field(default="", max_length=200)
     start_year: int = Field(default=FIRST_YEAR, ge=FIRST_YEAR)

@@ -41,6 +41,7 @@ from pydantic import BaseModel, Field, model_validator
 from rasterio.io import MemoryFile
 
 from .models import ImageRequest, SearchParams
+from .country_check import CountryChecked
 
 FARM_EVALSCRIPT = """//VERSION=3
 function setup(){return {input:["B04","B08","B11","SCL","dataMask"],output:{bands:3,sampleType:"FLOAT32"}}}
@@ -70,7 +71,7 @@ ZONE_NAMES = [
 ]
 
 
-class FarmHealthRequest(BaseModel):
+class FarmHealthRequest(CountryChecked):
     """A field box and how many months back to look."""
 
     west: float = Field(ge=-180, le=180)
@@ -163,15 +164,17 @@ def scene_stats(ndvi: np.ndarray, ndmi: np.ndarray, mask: np.ndarray) -> dict | 
 
 
 def patch_classes(ndvi: np.ndarray, ndmi: np.ndarray, mask: np.ndarray) -> np.ndarray:
-    """Per-pixel class for the latest picture: 0 no data, 1 healthy, 2 weak, 3 dry, 4 weak and dry."""
+    """Per-pixel class for the latest picture: 0 no data, 1 healthy, 2 weak, 3 dry, 4 weak and dry,
+    5 bare / no crop (the whole field has no crop, so no part of it can be called healthy)."""
     classes = np.zeros(ndvi.shape, dtype=np.uint8)
     if mask.sum() == 0:
         return classes
     median_v = float(np.median(ndvi[mask]))
     median_m = float(np.median(ndmi[mask]))
-    classes[mask] = 1
     if median_v <= CROP_PRESENT_NDVI:
+        classes[mask] = 5
         return classes
+    classes[mask] = 1
     weak = mask & (ndvi < median_v * (1 - WEAK_RELATIVE))
     dry = mask & (ndmi < median_m - DRY_NDMI_GAP)
     classes[weak] = 2
@@ -189,6 +192,7 @@ def classes_png(classes: np.ndarray) -> str:
             [220, 38, 38, 210],  # weak greenness: red
             [245, 158, 11, 210],  # dry: amber
             [127, 29, 29, 230],  # weak and dry: dark red
+            [120, 113, 108, 150],  # bare / no crop: grey-brown
         ],
         dtype=np.uint8,
     )
@@ -455,7 +459,7 @@ async def run_farm_health(client, request: FarmHealthRequest, today: date | None
         "latest_ndmi": latest["ndmi_mean"],
         "timeline": timeline,
         "patch_map_png": classes_png(classes),
-        "patch_shares": {"healthy": share(1), "weak": share(2, 4), "dry": share(3, 4)},
+        "patch_shares": {"healthy": share(1), "weak": share(2, 4), "dry": share(3, 4), "bare": share(5)},
         "pixel_size_m": PIXEL_M,
         "notes": notes,
         "limitations": LIMITATIONS,

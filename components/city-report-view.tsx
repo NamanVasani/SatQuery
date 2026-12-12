@@ -3,6 +3,7 @@ import { useState } from "react";
 import PlacePicker from "@/components/place-picker";
 import { useSatQuery } from "@/components/satquery-provider";
 import { API_URL, apiError, apiFetch } from "@/lib/api";
+import { NATURAL_EARTH } from "@/lib/reports";
 import BeforeAfterSlider from "@/components/before-after-slider";
 import { cityChangeTone } from "@/lib/result-summary";
 import styles from "./insights.module.css";
@@ -31,14 +32,14 @@ const YEARS = Array.from({ length: LAST - 1985 + 1 }, (_, i) => LAST - i);
 const signed = (v: number | null | undefined, unit: string) => (v === null || v === undefined ? "n/a" : `${v > 0 ? "+" : ""}${v}${unit}`);
 
 export default function CityReportView() {
-  const { bbox, place, hasSelectedLocation } = useSatQuery();
+  const { bbox, place, hasSelectedLocation, saveExtraReport, selectedOption } = useSatQuery();
   const [yearA, setYearA] = useState(LAST - 5);
   const [yearB, setYearB] = useState(LAST);
   const [busy, setBusy] = useState<"" | "build" | "pdf">("");
   const [error, setError] = useState("");
   const [report, setReport] = useState<CityReport | null>(null);
   const city = place.replace(/ — (city|state\/province)$/, "");
-  const body = () => JSON.stringify({ bbox, city, year_a: yearA, year_b: yearB });
+  const body = () => JSON.stringify({ bbox, city, country: selectedOption?.country || undefined, year_a: yearA, year_b: yearB });
 
   const build = async () => {
     setBusy("build");
@@ -47,7 +48,17 @@ export default function CityReportView() {
       const response = await apiFetch(`${API_URL}/api/cityreport/build`, { method: "POST", headers: { "Content-Type": "application/json" }, body: body() });
       const payload = await response.json().catch(() => null);
       if (!response.ok) throw new Error(apiError(payload, "The city report could not be made. Try again."));
-      setReport(payload as CityReport);
+      const made = payload as CityReport;
+      setReport(made);
+      void saveExtraReport({
+        module: "City report",
+        question: `How did ${made.city} change from ${made.year_a} to ${made.year_b}?`,
+        answer: `City score ${made.score}/100, grade ${made.grade}.`,
+        details: made.notes,
+        limitations: made.caveats,
+        credits: [...made.credits, NATURAL_EARTH],
+        images: { [`Before ${made.year_a}`]: made.images.a, [`After ${made.year_b}`]: made.images.b },
+      }).catch(() => setError("The result is shown, but it could not be saved to Reports."));
     } catch (err) {
       setError(err instanceof Error ? err.message : "The city report could not be made.");
     } finally {

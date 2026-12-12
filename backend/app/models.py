@@ -3,13 +3,14 @@ from __future__ import annotations
 from datetime import date, datetime
 from typing import Literal, Optional, Union
 from pydantic import AwareDatetime, BaseModel, Field, model_validator
+from .country_check import CountryChecked
 
 
 
 # Output picture sizes in pixels (square). Every module uses Full HD 1920; smaller sizes stay valid for old saved requests.
 ALLOWED_SIZES = (256, 512, 1024, 1080, 1920)
 
-class SearchParams(BaseModel):
+class SearchParams(CountryChecked):
     """Area and date range for a scene search."""
 
     west: float = Field(ge=-180, le=180)
@@ -193,7 +194,7 @@ class SpectralAnalysisResponse(BaseModel):
     limitations: list[str]
 
 
-class ChangeRequest(BaseModel):
+class ChangeRequest(CountryChecked):
     """Request to compare an index between two date ranges."""
 
     west: float = Field(ge=-180, le=180)

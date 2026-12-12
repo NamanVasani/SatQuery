@@ -28,6 +28,22 @@ export function pointInCountry(lon: number, lat: number, geometry: CountryGeomet
   );
 }
 
+/**
+ * The same country check as a map click, for typed "lat, lon" centres and drawn or typed corner boxes:
+ * "" when the box centre is inside the country (or no country is chosen yet), else a plain message.
+ */
+export function boxOutsideCountry(
+  box: [number, number, number, number],
+  geometry: CountryGeometry | null | undefined,
+  countryName = "",
+): string {
+  if (!geometry) return "";
+  const lon = (box[0] + box[2]) / 2,
+    lat = (box[1] + box[3]) / 2;
+  if (pointInCountry(lon, lat, geometry)) return "";
+  return `That spot (${lat.toFixed(4)}, ${lon.toFixed(4)}) is outside ${countryName || "the chosen country"}. Type or click a place inside the country, or change the country above.`;
+}
+
 /** Leaflet [lat, lng] rings: the whole world with the country cut out (a grey mask outside the border). */
 export function maskRings(geometry: CountryGeometry): [number, number][][] {
   const world: [number, number][] = [
