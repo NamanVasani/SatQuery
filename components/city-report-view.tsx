@@ -1,4 +1,5 @@
 "use client";
+import { notifyOutput } from "@/components/module-jobs";
 import { useState } from "react";
 import PlacePicker from "@/components/place-picker";
 import { useSatQuery } from "@/components/satquery-provider";
@@ -49,7 +50,7 @@ export default function CityReportView() {
       const payload = await response.json().catch(() => null);
       if (!response.ok) throw new Error(apiError(payload, "The city report could not be made. Try again."));
       const made = payload as CityReport;
-      setReport(made);
+      setReport(made); notifyOutput("/city-report");
       void saveExtraReport({
         module: "City report",
         question: `How did ${made.city} change from ${made.year_a} to ${made.year_b}?`,
@@ -60,7 +61,7 @@ export default function CityReportView() {
         images: { [`Before ${made.year_a}`]: made.images.a, [`After ${made.year_b}`]: made.images.b },
       }).catch(() => setError("The result is shown, but it could not be saved to Reports."));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "The city report could not be made.");
+      setError(err instanceof Error ? err.message : "The city report could not be made."); notifyOutput("/city-report", false, err instanceof Error ? err.message : "");;
     } finally {
       setBusy("");
     }

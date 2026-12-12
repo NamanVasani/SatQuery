@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { API_URL, useSatQuery } from "./satquery-provider";
+import { API_URL, usePageNotify, useSatQuery } from "./satquery-provider";
 import { apiFetch } from "@/lib/api";
 import { EvidenceImage } from "./evidence-panel";
 import { plainLimitations } from "@/lib/plain-text";
@@ -14,6 +14,7 @@ export default function SceneQuestion({ uploaded = false }: {uploaded?: boolean}
   const [busy, setBusy] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [vqaProfile, setVqaProfile] = useState("rsvqa_lr");
+  const notify = usePageNotify();
   const active = useRef<AbortController | null>(null);
   useEffect(() => () => active.current?.abort(), []);
   return <section className="module-card specialist-panel"><h2>Ask about this scene</h2>
@@ -30,14 +31,14 @@ export default function SceneQuestion({ uploaded = false }: {uploaded?: boolean}
         data.append("question", question);
         data.append("vqa_profile", vqaProfile);
         const response = await apiFetch(`${API_URL}${uploaded ? "/api/uploads/geotiff/question" : "/api/analysis/scene-question"}`, {method: "POST", headers: uploaded ? undefined : {"Content-Type": "application/json"},
-          body: uploaded ? data : JSON.stringify({west:bbox[0], south:bbox[1], east:bbox[2], north:bbox[3], date_from:dateFrom, date_to:dateTo, max_cloud_cover:cloud[0], question}), signal:AbortSignal.any([controller.signal, AbortSignal.timeout(180000)])});
+          body: uploaded ? data : JSON.stringify({west:bbox[0], south:bbox[1], east:bbox[2], north:bbox[3], date_from:dateFrom, date_to:dateTo, max_cloud_cover:cloud[0], question}), signal:AbortSignal.any([controller.signal, AbortSignal.timeout(600_000)])});
         const payload = await response.json() as Result & {detail?:string};
         if (!response.ok) throw new Error(typeof payload.detail === "string" ? payload.detail : "Scene question failed");
-        setResult(payload);
+        setResult(payload); notify(true);
         void saveExtraReport({ module: uploaded ? "GeoTIFF Upload · Scene question" : "Land Cover · Scene question", question, answer: payload.answer,
           details: payload.caption ? [payload.caption] : [], limitations: plainLimitations([...payload.limitations, ...(payload.vqa_limitations ?? []), ...(payload.grounding_limitations ?? []), ...(payload.caption_limitations ?? [])]), uploaded,
           images: { "Scene image": payload.preview_png, "Highlighted classes": payload.mask_png } }).catch(() => undefined);
-      } catch(cause) {setError(cause instanceof Error ? cause.message : "Scene question failed");}
+      } catch(cause) {setError(cause instanceof Error ? cause.message : "Scene question failed"); notify(false, cause instanceof Error ? cause.message : "");}
       finally {active.current = null; setBusy(false);}
     }}>{busy ? "Analyzing scene…" : "Answer scene question"}</button>
     {busy && <button onClick={() => active.current?.abort(new Error("Scene analysis cancelled"))}>Cancel scene analysis</button>}

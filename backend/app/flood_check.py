@@ -29,6 +29,7 @@ import asyncio
 
 import base64
 import io
+import logging
 import math
 from datetime import date, timedelta
 
@@ -43,6 +44,8 @@ from .farm_health import QUOTA_MESSAGE, is_quota_error
 from .models import ImageRequest, SearchParams
 from .performance import count_processing_call
 from .sar_questions import LOW_VV_DB
+
+log = logging.getLogger(__name__)
 from .country_check import CountryChecked
 
 FLOOD_DROP_DB = 3.0
@@ -319,6 +322,19 @@ async def optical_dry_ground(client, bbox: list[float], first: date, last: date)
     return clear & (mndwi <= 0) & (bsi > 0.10)
 
 
+# The terrain and dry-ground layers only refine the answer: a slow backup provider must never hold the
+# whole flood check hostage, so each gets a time limit and is skipped (with a note) when it runs out.
+OPTIONAL_STEP_SECONDS = 150
+
+
+async def _optional(step, name: str):
+    try:
+        return await asyncio.wait_for(step, OPTIONAL_STEP_SECONDS)
+    except TimeoutError:
+        log.warning("Flood check: %s skipped after %ss", name, OPTIONAL_STEP_SECONDS)
+        return None
+
+
 async def run_flood_check(client, request: FloodCheckRequest, today: date | None = None) -> dict:
     """Compare the latest radar picture with a dry-season one and measure new water."""
     today = today or date.today()
@@ -372,12 +388,14 @@ async def run_flood_check(client, request: FloodCheckRequest, today: date | None
     smooth_now = box_smooth(vv_now, mask_now)
     smooth_ref = box_smooth(vv_ref, mask_ref)
     valid &= np.isfinite(smooth_now) & np.isfinite(smooth_ref)
-    dem = await fetch_dem(client, request.bbox)
+    dem = await _optional(fetch_dem(client, request.bbox), "terrain (DEM)")
     steep = None
     if dem is not None:
         slope = slope_degrees(np.nan_to_num(dem, nan=float(np.nanmean(dem))), request.bbox)
         steep = slope > MAX_SLOPE_DEG
-    dry = await optical_dry_ground(client, request.bbox, recent_first, latest_day)
+    dry = await _optional(
+        optical_dry_ground(client, request.bbox, recent_first, latest_day), "dry-ground check"
+    )
     maps = classify_flood(smooth_now, smooth_ref, valid, steep, dry)
     analysed = int(maps["analysed"].sum())
     if analysed == 0:

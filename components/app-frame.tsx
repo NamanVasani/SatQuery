@@ -3,7 +3,8 @@ import type { ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { Satellite } from "lucide-react";
 import { OPEN_PAGES, PUBLIC_PAGES, useAuth } from "@/components/auth-provider";
-import { SatQueryProvider } from "@/components/satquery-provider";
+import KeptPages from "@/components/kept-pages";
+import { OutputToasts } from "@/components/module-jobs";
 import ModuleShell from "@/components/module-shell";
 
 function Centered({ children }: { children: ReactNode }) {
@@ -50,8 +51,11 @@ export default function AppFrame({ children }: { children: ReactNode }) {
     );
   // A new account starts with a clean workspace (no results from the last user).
   return (
-    <SatQueryProvider key={user.id}>
-      <ModuleShell>{children}</ModuleShell>
-    </SatQueryProvider>
+    <div key={user.id} style={{ display: "contents" }}>
+      <ModuleShell>
+        <KeptPages>{children}</KeptPages>
+      </ModuleShell>
+      <OutputToasts />
+    </div>
   );
 }

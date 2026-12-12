@@ -5,13 +5,19 @@ import { AlertTriangle, Home, Info, LogOut, Satellite, ShieldCheck } from "lucid
 import { useEffect, useState, type ReactNode } from "react";
 import { API_URL, apiFetch } from "@/lib/api";
 import { MODULES } from "@/lib/modules";
-import { useSatQuery } from "@/components/satquery-provider";
+import { useOpenPageWorkspace } from "@/components/satquery-provider";
 import { useAuth } from "@/components/auth-provider";
 import NotificationsBell from "@/components/notifications-bell";
 
 export default function ModuleShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const { status, place, hasSelectedLocation, cancelRun, areaDescription } = useSatQuery();
+  // The open page's own workspace (other pages may be running in the background).
+  const open = useOpenPageWorkspace();
+  const status = open?.status ?? "ready";
+  const place = open?.place ?? "";
+  const hasSelectedLocation = open?.hasSelectedLocation ?? false;
+  const cancelRun = open?.cancelRun ?? (() => undefined);
+  const areaDescription = open?.areaDescription ?? { size: "", centre: "", near: "", label: "", summary: "" };
   const busy = status === "searching";
   const { user, demo: demoMode, signOut } = useAuth();
   // Tell people up front when the Copernicus key is broken, instead of failing every analysis.
@@ -50,9 +56,6 @@ export default function ModuleShell({ children }: { children: ReactNode }) {
           className="brand-lockup"
           href="/"
           aria-label="SatQuery home"
-          onClick={(event) => {
-            if (busy) event.preventDefault();
-          }}
         >
           <div className="brand-mark">
             <Satellite size={21} />
@@ -108,6 +111,15 @@ export default function ModuleShell({ children }: { children: ReactNode }) {
       )}
       <div className="module-shell">
         <aside className="module-sidebar">
+          <div className="selected-location">
+            <span>Selected area</span>
+            <strong>{hasSelectedLocation ? place : "No area selected"}</strong>
+            <p>
+              {hasSelectedLocation
+                ? `Analysed box: ${areaDescription.size}, centred ${areaDescription.near || `at ${areaDescription.centre}`}. Used on this page only: each tool remembers its own place.`
+                : "This page has no place yet. Choose a country and place on this page."}
+            </p>
+          </div>
           <p className="nav-caption">Analysis tools</p>
           <nav className="module-nav" aria-label="Project modules">
             {[
@@ -120,11 +132,7 @@ export default function ModuleShell({ children }: { children: ReactNode }) {
                   key={href}
                   href={href}
                   aria-current={pathname === href ? "page" : undefined}
-                  aria-disabled={busy || undefined}
-                  tabIndex={busy ? -1 : undefined}
-                  onClick={(event) => {
-                    if (busy) event.preventDefault();
-                  }}
+                  // Never locked: a running module keeps working in the background while you open others.
                 >
                   <Icon size={20} />
                   <span>{title}</span>
@@ -132,15 +140,6 @@ export default function ModuleShell({ children }: { children: ReactNode }) {
               ),
             )}
           </nav>
-          <div className="selected-location">
-            <span>Selected area</span>
-            <strong>{hasSelectedLocation ? place : "No area selected"}</strong>
-            <p>
-              {hasSelectedLocation
-                ? `Analysed box: ${areaDescription.size}, centred ${areaDescription.near || `at ${areaDescription.centre}`}. Used on this page only: each tool remembers its own place.`
-                : "This page has no place yet. Choose a country and place on this page."}
-            </p>
-          </div>
         </aside>
         <main className="module-main">{children}</main>
       </div>

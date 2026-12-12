@@ -1,4 +1,5 @@
 "use client";
+import { notifyOutput } from "@/components/module-jobs";
 
 import { useState } from "react";
 import { ScanSearch, Sprout } from "lucide-react";
@@ -204,12 +205,12 @@ export default function FarmHealth() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ west, south, east, north, months, country: selectedOption?.country || undefined }),
-        signal: AbortSignal.timeout(180_000),
+        signal: AbortSignal.timeout(600_000),
       });
       const body = await response.json().catch(() => null);
       if (!response.ok) throw new Error(apiError(body, "The field check could not be completed. Please try again."));
       const farm = body as FarmResult;
-      setResult(farm);
+      setResult(farm); notifyOutput("/farm");
       void saveExtraReport({
         module: "Farm health",
         box,
@@ -227,7 +228,7 @@ export default function FarmHealth() {
         problem instanceof Error && problem.name !== "TimeoutError"
           ? problem.message
           : "The satellite service took too long. Please try again.",
-      );
+      ); notifyOutput("/farm", false, problem instanceof Error ? problem.message : "");;
     } finally {
       setBusy(false);
     }

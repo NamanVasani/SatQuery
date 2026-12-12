@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { Earth, Send } from "lucide-react";
 import { API_URL, apiError, apiFetch } from "@/lib/api";
+import { notifyOutput } from "@/components/module-jobs";
 import type { MapBox } from "@/components/box-map";
 
 const BoxMap = dynamic(() => import("@/components/box-map"), {
@@ -165,6 +166,19 @@ export default function PlanetPage() {
     ] as [[number, number], [number, number]];
   }, [job]);
   const running = job && ["queued", "running"].includes(job.status);
+  // Pop-up once the WHOLE job is finished (every place, including the full-detail pass).
+  const announced = useRef<string | null>(null);
+  const sawRunning = useRef(false);
+  useEffect(() => {
+    if (!job) return;
+    const finished = !["queued", "running"].includes(job.status) && !job.places.some((r) => r.refining);
+    if (!finished) { sawRunning.current = true; return; }
+    if (!sawRunning.current || announced.current === job.id) return;
+    announced.current = job.id;
+    sawRunning.current = false;
+    const ok = job.status === "done" || job.status === "partial";
+    notifyOutput("/planet", ok, ok && job.status === "partial" ? "Some places could not be measured; the rest are ready." : "");
+  }, [job]);
   const doneCount = job?.places.filter((r) => !["waiting", "running"].includes(r.status)).length ?? 0;
 
   return (

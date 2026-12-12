@@ -81,7 +81,9 @@ CLEAR_SCL = (4, 5, 6, 7)
 QUOTA_RETRY_SECONDS = 1800
 # Seconds one backup provider may take for one raster (reads continue in the background and fill
 # the cache, so "Try again" is fast even when a slow connection hits this limit).
-BACKUP_TIMEOUT = 220
+# Raised 12 Dec 2026: the free backup provider needs 2-5 min for a Full HD (1920) picture,
+# and 220 s cut real runs off ("provider request timed out").
+BACKUP_TIMEOUT = 480
 
 # Asset keys per provider for the Sentinel-2 bands the app uses.
 S2_ASSETS = {
