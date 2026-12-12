@@ -939,7 +939,7 @@ def analyse_country(
         "scope": "country",
         "country_name": name,
         "pixel_km": round(pixel_km, 2),
-        "product": "NASA Black Marble daily gap-filled radiance (VNP46A2 family), whole-country view",
+        "product": "NASA Black Marble, whole country",
         "layer": RADIANCE,
         "unit": UNIT,
         "bbox": list(bbox),
@@ -963,8 +963,7 @@ def analyse_country(
         "summary": summary_text(who, series, change, brightest, darkest, blackouts, sample) + _lit_sentence(growth),
         "caveats": caveats,
         "free_map": FREE_MAP,
-        "credit": "Night lights: NASA Black Marble daily gap-filled radiance (VNP46A2 family) via NASA GIBS, "
-        "free and open, no key.",
+        "credit": "Source: NASA Black Marble.",
     }
 
 
