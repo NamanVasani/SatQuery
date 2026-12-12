@@ -3196,7 +3196,7 @@ small.module-note,
 .crop-tabs button { font-size: 17px; min-height: 46px; padding: 8px 18px; border: 1px solid var(--border); border-radius: 10px; background: #fff; cursor: pointer; font-weight: 600; }
 .crop-tabs button.active { background: #1b7a34; color: #fff; border-color: #1b7a34; }
 .atlas-form { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) 200px; gap: 14px; align-items: end; }
-@media (max-width: 900px) { .atlas-form { grid-template-columns: 1fr; } }
+@media (max-width: 900px) { .atlas-form { grid-template-columns: minmax(0, 1fr); } .atlas-form select, .atlas-form .run-button, .atlas-field { width: 100%; min-width: 0; max-width: 100%; } }
 .atlas-field { display: flex; flex-direction: column; gap: 6px; font-size: 17px; font-weight: 600; }
 .atlas-field select { font-size: 18px; min-height: 50px; padding: 0 12px; border-radius: 10px; border: 1px solid #c8d3e1; background: #fff; }
 .atlas-form .run-button { min-height: 50px; font-size: 18px; }
@@ -3416,3 +3416,9 @@ small.module-note,
 .atlas-trend-chart svg { display: block; height: 180px; }
 .atlas-trend-values { font-size: 16px; margin: 0 0 6px; }
 .atlas-trend-years { display: flex; justify-content: space-between; font-size: 16px; color: #334155; }
+
+/* ---- Retest: last texts under 16px (side menu headings, notes, report dates, buttons).
+   Map attribution stays small (legal credit line, not UI text). ---- */
+.nav-caption, .selected-location > span, .explorer-controls .panel-eyebrow, .earth-globe > header > span, .detail-hint,
+.suggestions > p, .report-history-actions button, .report-history span, .admin-table th, .module-note,
+.coordinate-box, .coordinate-box span, .coordinate-box code, .area-description, .image-caption { font-size: 16px !important; }

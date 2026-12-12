@@ -118,7 +118,7 @@ export default function MonsoonPage() {
   return (
     <section className="module-page planet-page">
       <header className="page-heading">
-        <p>PUBLIC · SENTINEL-1 RADAR</p>
+        <p>Public · Sentinel-1 radar</p>
         <h1>Monsoon floods</h1>
         <span>A weekly radar check of flood-prone districts in India. Radar sees through monsoon clouds.</span>
       </header>

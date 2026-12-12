@@ -35,7 +35,7 @@ export default function ObservationSettings({ mode }: { mode: AnalysisMode }) {
       {mode !== 'change' ? (
         <div className="date-grid">
           <label>
-            FROM
+            From date
             <div>
               <CalendarDays size={14} />
               <input
@@ -46,7 +46,7 @@ export default function ObservationSettings({ mode }: { mode: AnalysisMode }) {
             </div>
           </label>
           <label>
-            TO
+            To date
             <div>
               <CalendarDays size={14} />
               <input
@@ -60,7 +60,7 @@ export default function ObservationSettings({ mode }: { mode: AnalysisMode }) {
       ) : (
         <div className="history-controls">
           <label>
-            BEFORE YEAR
+            Before year
             <select
               value={beforeYear}
               onChange={(event) => setBeforeYear(event.target.value)}
@@ -75,7 +75,7 @@ export default function ObservationSettings({ mode }: { mode: AnalysisMode }) {
             </select>
           </label>
           <label>
-            AFTER YEAR
+            After year
             <select
               value={afterYear}
               onChange={(event) => setAfterYear(event.target.value)}
@@ -90,7 +90,7 @@ export default function ObservationSettings({ mode }: { mode: AnalysisMode }) {
             </select>
           </label>
           <label>
-            CHANGE SIGNAL
+            Change signal
             <select
               value={changeIndex}
               onChange={(event) =>

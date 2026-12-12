@@ -33,11 +33,13 @@ export default function CropAtlasMap({
   regions,
   outline,
   cropLabel,
+  numberLocale = "en-IN",
 }: {
   shapes: { id: number; g: Geometry }[] | null;
   regions: AtlasRegion[];
   outline: { id: number; g: Geometry }[] | null;
   cropLabel: string;
+  numberLocale?: string;
 }) {
   const byId = useMemo(() => new Map(regions.map((r) => [r.id, r])), [regions]);
   const data = useMemo<FeatureCollection | null>(
@@ -68,9 +70,11 @@ export default function CropAtlasMap({
   return (
     <MapContainer center={[22, 80]} zoom={4} zoomSnap={0.25} className="atlas-map" scrollWheelZoom>
       <TileLayer
-        url="https://tile.openstreetmap.de/{z}/{x}/{y}.png"
+        // Country-scale map: Esri's street map labels countries and cities in English. The
+        // openstreetmap.de style used elsewhere shows German names at this zoom (Kolumbien, Brasilien).
+        url="https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}"
         maxZoom={12}
-        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'
+        attribution="Map &copy; Esri, HERE, Garmin, &copy; OpenStreetMap contributors"
       />
       {data && (
         <GeoJSON
@@ -91,10 +95,10 @@ export default function CropAtlasMap({
             if (!r) return;
             const what =
               r.status === "grown"
-                ? `Grown now: ${Math.round(r.area_ha).toLocaleString("en-IN")} ha`
+                ? `Grown now: ${Math.round(r.area_ha).toLocaleString(numberLocale)} ha`
                 : r.status === "suitable"
                   ? `Suitable, little grown (${Math.round((r.suitable_share ?? 0) * 100)}% of land suitable)`
-                  : `Little or none (${Math.round(r.area_ha).toLocaleString("en-IN")} ha)`;
+                  : `Little or none (${Math.round(r.area_ha).toLocaleString(numberLocale)} ha)`;
             layer.bindTooltip(`<b>${r.name}</b>${r.state ? `, ${r.state}` : ""}<br/>${what}`, { sticky: true });
           }}
         />
@@ -110,7 +114,7 @@ export default function CropAtlasMap({
           pathOptions={{ color: "#0b3d1a", weight: 1.5, fillColor: "#2f9e44", fillOpacity: 0.6 }}
         >
           <Tooltip>
-            {r.name}: {Math.round(r.area_ha).toLocaleString("en-IN")} ha of {cropLabel}
+            {r.name}: {Math.round(r.area_ha).toLocaleString(numberLocale)} ha of {cropLabel}
           </Tooltip>
         </CircleMarker>
       ))}

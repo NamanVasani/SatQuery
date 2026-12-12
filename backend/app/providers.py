@@ -410,9 +410,6 @@ def _overview_level(src_res: float, target: float, window_side: float, coarser: 
 
 
 def _read_source_once(href: str, bbox, target_res_deg: float, coarser: int = 1):
-    import rasterio
-    from rasterio.warp import transform_bounds
-
     _acquire_slot()
     try:
         return _read_source_locked(href, bbox, target_res_deg, coarser)

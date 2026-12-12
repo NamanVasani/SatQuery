@@ -25,7 +25,7 @@ from concurrent.futures import ThreadPoolExecutor
 from collections import deque
 from datetime import date, timedelta
 from pathlib import Path
-from typing import Optional
+from typing import ClassVar, Optional
 
 import httpx
 import numpy as np
@@ -705,6 +705,7 @@ def default_years() -> tuple[int, int]:
 
 
 class CityReportRequest(CountryChecked):
+    land_only: ClassVar[bool] = True
     bbox: list[float] = Field(min_length=4, max_length=4)
     city: str = Field(default="", max_length=200)
     year_a: int = Field(default_factory=lambda: default_years()[0], ge=FIRST_YEAR)

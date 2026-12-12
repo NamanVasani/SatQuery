@@ -27,6 +27,8 @@ Science and thresholds:
 
 from __future__ import annotations
 
+from typing import ClassVar
+
 import asyncio
 import base64
 import calendar
@@ -50,6 +52,7 @@ function evaluatePixel(s){let a=s.B08+s.B04,b=s.B08+s.B11;if(a===0||b===0)return
 
 MIN_CLEAR_SHARE = 0.40
 CROP_PRESENT_NDVI = 0.30
+NEVER_CROP_NDVI = 0.40  # a real crop field gets greener than this at least once in a season
 WEAK_RELATIVE = 0.20
 DRY_NDMI_GAP = 0.10
 ZONE_WEAK_RELATIVE = 0.15
@@ -74,6 +77,7 @@ ZONE_NAMES = [
 class FarmHealthRequest(CountryChecked):
     """A field box and how many months back to look."""
 
+    land_only: ClassVar[bool] = True
     west: float = Field(ge=-180, le=180)
     south: float = Field(ge=-90, le=90)
     east: float = Field(ge=-180, le=180)
@@ -161,6 +165,19 @@ def scene_stats(ndvi: np.ndarray, ndmi: np.ndarray, mask: np.ndarray) -> dict | 
         "ndmi_mean": round(float(m.mean()), 3),
         "score": health_score(float(v.mean()), float(m.mean())),
     }
+
+
+SCATTERED_WEAK_SHARE = 0.10  # below this, weak pixels are noise and growth counts as even
+
+
+def evenness_note(weak_share: float) -> str:
+    """Never "growth looks even" next to a big weak-patch figure (bug: 26% weak patches + "even")."""
+    if weak_share < SCATTERED_WEAK_SHARE:
+        return "No part of the field lags the rest by 15% or more in the latest picture: growth looks even."
+    return (
+        f"About {weak_share * 100:.0f}% of the field is in small scattered weak patches (red on the map), "
+        "but no large part of the field lags the rest as a whole."
+    )
 
 
 def patch_classes(ndvi: np.ndarray, ndmi: np.ndarray, mask: np.ndarray) -> np.ndarray:
@@ -298,7 +315,15 @@ def trend_notes(points: list[dict]) -> list[str]:
             notes.append(
                 f"The greenest picture this season was {peak['date'][:10]} (NDVI {peak['ndvi_mean']:.2f})."
             )
-    if latest["ndvi_mean"] <= CROP_PRESENT_NDVI:
+    season_peak = max(p["ndvi_mean"] for p in points)
+    if len(points) >= 3 and season_peak < NEVER_CROP_NDVI:
+        # A city block or a road is "bare" every month: never call it fallow between crops (bug: Ludhiana city).
+        notes.append(
+            f"This box was never crop-green this season (greenest NDVI {season_peak:.2f}). It looks like "
+            "buildings, roads, water or bare land rather than a farm field, so the score says little about a crop. "
+            "Move the box onto farmland."
+        )
+    elif latest["ndvi_mean"] <= CROP_PRESENT_NDVI:
         notes.append(
             f"In the latest picture ({latest['date'][:10]}) the field looks mostly bare or fallow (NDVI "
             f"{latest['ndvi_mean']:.2f}), so weak-patch checks were skipped. A low score is expected between crops."
@@ -443,9 +468,7 @@ async def run_farm_health(client, request: FarmHealthRequest, today: date | None
     zones = zone_notes(valid)
     notes = trend_notes(valid) + zones
     if latest["ndvi_mean"] > CROP_PRESENT_NDVI and not zones:
-        notes.append(
-            "No part of the field lags the rest by 15% or more in the latest picture: growth looks even."
-        )
+        notes.append(evenness_note(share(2, 4)))
     if quota_hit:
         notes.append(
             "Some months could not be processed because the free satellite allowance ran out; they are shown as gaps."

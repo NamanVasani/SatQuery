@@ -23,6 +23,8 @@ Steps and thresholds (VV polarisation, terrain-flattened gamma0 in dB, 3 x 3 spe
 
 from __future__ import annotations
 
+from typing import ClassVar
+
 import asyncio
 
 import base64
@@ -61,6 +63,7 @@ function evaluatePixel(s){return [s.DEM,s.dataMask]}
 class FloodCheckRequest(CountryChecked):
     """An area, and optionally the dates to use."""
 
+    land_only: ClassVar[bool] = True
     west: float = Field(ge=-180, le=180)
     south: float = Field(ge=-90, le=90)
     east: float = Field(ge=-180, le=180)
@@ -185,6 +188,11 @@ def flood_png(maps: dict[str, np.ndarray]) -> str:
     return base64.b64encode(buffer.getvalue()).decode("ascii")
 
 
+def percent_text(share: float) -> str:
+    """One decimal, rounded half up from the 4-decimal share the page also shows (0.0015 -> "0.2")."""
+    return f"{math.floor(round(share, 4) * 1000 + 0.5 + 1e-9) / 10:.1f}"
+
+
 def verdict(share: float, km2: float, latest: str, reference: str) -> str:
     if share >= 0.10:
         lead = "Yes - large new water is visible."
@@ -193,7 +201,7 @@ def verdict(share: float, km2: float, latest: str, reference: str) -> str:
     else:
         lead = "No clear flooding is visible."
     return (
-        f"{lead} About {share * 100:.1f}% of the checked land ({km2:.2f} km²) turned to water-like radar "
+        f"{lead} About {percent_text(share)}% of the checked land ({km2:.2f} km²) turned to water-like radar "
         f"signal on {latest} compared with the dry-season picture of {reference}."
     )
 

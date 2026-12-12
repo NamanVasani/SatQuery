@@ -25,7 +25,7 @@ import threading
 from datetime import date, timedelta
 from functools import lru_cache
 from pathlib import Path
-from typing import Callable, Optional
+from typing import ClassVar, Callable, Optional
 
 import httpx
 import numpy as np
@@ -779,6 +779,7 @@ def latest_year() -> int:
 
 
 class NightLightsRequest(CountryChecked):
+    land_only: ClassVar[bool] = True
     bbox: list[float] = Field(min_length=4, max_length=4)
     place: str = Field(default="", max_length=200)
     start_year: int = Field(default=FIRST_YEAR, ge=FIRST_YEAR)

@@ -5,14 +5,14 @@ export default function EarthHome() {
   return (
     <section className="module-page earth-home">
       <header className="page-heading">
-        <p>YOUR PLANET. YOUR PERSPECTIVE.</p>
+        <p>Your planet. Your perspective.</p>
         <h1>Explore our Earth.</h1>
         <span>Choose a country, find a city, and zoom into the places that matter.</span>
       </header>
       <div className="explore-workspace">
         <ExploreMap />
         <aside className="module-card explorer-controls">
-          <p className="panel-eyebrow">START WITH A PLACE</p>
+          <p className="panel-eyebrow">Start with a place</p>
           <h2>Where are we looking?</h2>
           <PlacePicker />
           <p className="module-note">

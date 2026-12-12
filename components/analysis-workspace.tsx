@@ -122,8 +122,8 @@ export default function AnalysisWorkspace({ mode }: { mode: AnalysisMode }) {
           )}
           {mode === 'sar' && SAR_TWO_DATE.includes(sarQuestion) && (
             <p className="module-info-note" role="note">
-              This question compares the radar picture nearest your FROM date with the one nearest your TO date.
-              Set FROM before the event and TO after it, at least 24 days apart.
+              This question compares the radar picture nearest your From date with the one nearest your To date.
+              Set From before the event and To after it, at least 24 days apart.
             </p>
           )}
           <Button

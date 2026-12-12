@@ -10,7 +10,7 @@ export default function UploadsPage() {
   return (
     <section className="module-page">
       <header className="page-heading">
-        <p>YOUR OWN IMAGES</p>
+        <p>Your own images</p>
         <h1>GeoTIFF Uploads</h1>
         <span>Analyze your own satellite or aerial image. It goes only to this SatQuery server and is not shared.</span>
       </header>

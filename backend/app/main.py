@@ -49,7 +49,7 @@ from typing import Optional
 from datetime import date
 from .imagery import metres_per_pixel
 from datetime import timedelta
-from .geocode import search_place
+from .geocode import name_coordinates, search_place
 from .scene_reasons import check_dates, no_scene_reason
 from fastapi.exceptions import RequestValidationError
 from . import accounts, demo, quota_guard
@@ -702,7 +702,10 @@ app.router.on_shutdown.append(_stop_watcher)
 @app.get("/api/places/search")
 async def places_search(q: str):
     """Worldwide place search (OpenStreetMap Nominatim) or "lat, lon"; boxes are trimmed to 2 degrees."""
-    return {"places": await search_place(q)}
+    places = await search_place(q)
+    if places and places[0].get("kind") == "coordinates":
+        places = [await name_coordinates(places[0])]
+    return {"places": places}
 
 
 async def no_scene(client: CDSEClient, params, mission: str = "sentinel-2"):
@@ -1050,6 +1053,7 @@ async def analyze_sar(request: SarAnalysisRequest, client: CDSEClient = Depends(
     if scene is None:
         await no_scene(client, request, "sentinel-1")
     vv, vh, mask, provenance = await client.sar_data(request, scene)
+    scene = scene_as_used(scene, provenance)
     valid_vv = vv[mask]
     valid_vh = vh[mask]
     if valid_vv.size == 0:
@@ -1089,6 +1093,18 @@ async def analyze_sar(request: SarAnalysisRequest, client: CDSEClient = Depends(
 
 
 MIN_CHANGE_DAYS = 12
+
+
+def scene_as_used(scene, provenance):
+    """The scene with the date of the radar pass whose pixels were really used.
+
+    The backup provider may pick a pass a day or two older that covers the whole box (no seam), so the
+    searched scene's date can differ from the picture's; every date shown must be the picture's."""
+    dates = [source.datetime for source in (getattr(provenance, "sources", None) or []) if source.datetime]
+    if not dates:
+        return scene
+    newest = max(dates)
+    return scene if newest.date() == scene.datetime.date() else scene.model_copy(update={"datetime": newest})
 
 
 def sar_statistics(vv, vh, mask, target, share) -> SarStatistics:
@@ -1134,7 +1150,7 @@ async def analyze_sar_change(request, client: CDSEClient, target: str) -> SarAna
         raise HTTPException(
             422,
             f"This radar question compares two dates, so the dates must be at least {MIN_CHANGE_DAYS * 2} days apart "
-            f"(yours are {span} days). Set FROM to before the event and TO to after it.",
+            f"(yours are {span} days). Set From to before the event and To to after it.",
         )
     window = timedelta(days=MIN_CHANGE_DAYS)
     early = request.model_copy(update={"date_to": request.date_from + window})
@@ -1145,16 +1161,17 @@ async def analyze_sar_change(request, client: CDSEClient, target: str) -> SarAna
         raise HTTPException(
             404,
             f"No Sentinel-1 radar picture was found in the first/last {MIN_CHANGE_DAYS} days near the {missing} of "
-            "your dates. Move FROM or TO by a couple of weeks and try again.",
+            "your dates. Move From or To by a couple of weeks and try again.",
         )
     after = after_scenes[0]
     same_track = [
         s for s in before_scenes if after.relative_orbit and s.relative_orbit == after.relative_orbit
     ]
     before = (same_track or before_scenes)[0]
-    (vv0, vh0, mask0, _), (vv1, vh1, mask1, provenance) = await asyncio.gather(
+    (vv0, vh0, mask0, before_provenance), (vv1, vh1, mask1, provenance) = await asyncio.gather(
         client.sar_data(early, before), client.sar_data(late, after)
     )
+    before, after = scene_as_used(before, before_provenance), scene_as_used(after, provenance)
     mask = mask0 & mask1
     if mask.sum() == 0:
         raise HTTPException(

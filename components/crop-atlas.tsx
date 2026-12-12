@@ -51,7 +51,9 @@ type FineMap = {
 };
 type Shape = { id: number; g: Geometry };
 
-const fmt = (v: number) => Math.round(v).toLocaleString("en-IN");
+// Lakh grouping (19,06,763) only for India; other countries read 1,906,763.
+let numberLocale = "en-IN";
+const fmt = (v: number) => Math.round(v).toLocaleString(numberLocale);
 const STATUS_TEXT = { grown: "Grown now", suitable: "Suitable, little grown", little: "Little / none" } as const;
 
 async function getJson<T>(url: string, init?: RequestInit): Promise<T> {
@@ -162,6 +164,7 @@ export default function CropAtlas() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ crop, country }),
       });
+      numberLocale = body.country.iso3 === "IND" ? "en-IN" : "en-US";
       const lvl = body.country.has_districts ? level : "adm1";
       await loadShapes(body.country.iso3, "adm1");
       if (lvl === "adm2") await loadShapes(body.country.iso3, "adm2");
@@ -199,6 +202,7 @@ export default function CropAtlas() {
   }
 
   const iso = result?.country.iso3 ?? "";
+  numberLocale = !iso || iso === "IND" ? "en-IN" : "en-US";
   const mapRegions = result ? (level === "adm2" ? result.districts : result.states) : [];
   const unitName = result?.country.has_districts ? "State" : "State / province";
   const grownStates = useMemo(() => result?.states.filter((s) => s.status === "grown") ?? [], [result]);
@@ -297,6 +301,7 @@ export default function CropAtlas() {
               outline={level === "adm2" ? shapes[`${iso}_adm1`] ?? null : null}
               regions={mapRegions}
               cropLabel={result.crop.label}
+              numberLocale={numberLocale}
             />
           </section>
 

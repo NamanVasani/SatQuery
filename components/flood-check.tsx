@@ -81,7 +81,7 @@ export default function FloodCheck() {
   return (
     <section className="module-page farm-flood-page">
       <header className="page-heading">
-        <p>RADAR · WORKS THROUGH CLOUDS</p>
+        <p>Radar · works through clouds</p>
         <h1>Flood check</h1>
         <span>Is my area flooded? Compares the latest Sentinel-1 radar pass with a dry-season picture of the same place.</span>
       </header>
@@ -136,7 +136,7 @@ export default function FloodCheck() {
               <div className="stat-row">
                 <div className="stat-tile">
                   <span>New water</span>
-                  <strong>{(result.flooded_share * 100).toFixed(1)}%</strong>
+                  <strong>{(Math.floor(result.flooded_share * 1000 + 0.5 + 1e-9) / 10).toFixed(1)}%</strong>
                   <small>of checked land</small>
                 </div>
                 <div className="stat-tile">

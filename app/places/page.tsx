@@ -8,7 +8,7 @@ export default function PlacesPage() {
   return (
     <section className="module-page">
       <header className="page-heading">
-        <p>WATCH MY PLACES</p>
+        <p>Watch my places</p>
         <h1>My places</h1>
         <span>
           Save up to 5 small areas. SatQuery looks for a new clear Sentinel-2 image every day and only measures the

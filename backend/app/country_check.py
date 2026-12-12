@@ -10,10 +10,12 @@ from __future__ import annotations
 
 import json
 from functools import lru_cache
+from typing import ClassVar
 
 from . import crop_atlas
 
 MARGIN_DEGREES = 0.05  # about 5 km: simplified outlines trim coasts and borders a little
+SEA_MARGIN_DEGREES = 0.25  # about 25 km: "open sea" only far from any coast or island in the outlines
 
 
 def _inside_ring(lon: float, lat: float, ring: list) -> bool:
@@ -79,6 +81,56 @@ def check(country: str | None, west: float, south: float, east: float, north: fl
         raise ValueError(message)
 
 
+OPEN_SEA_MESSAGE = (
+    "This box is in the open sea, far from land. The satellites this tool uses do not take land pictures "
+    "out here, so there is nothing to analyse. Move the box onto land or the coast."
+)
+
+
+@lru_cache(maxsize=1)
+def _world() -> tuple:
+    """Every country's simplified outline with its bounding box (loaded once, on the first sea check)."""
+    world = []
+    for path in sorted((crop_atlas.DATA_DIR / "geo").glob("*_adm1.json")):
+        try:
+            shapes = json.loads(path.read_text())
+        except (OSError, ValueError):
+            continue
+        for item in shapes:
+            for outer, *holes in _polygons(item.get("g") or {}):
+                if not outer:
+                    continue
+                xs, ys = [p[0] for p in outer], [p[1] for p in outer]
+                world.append(((min(xs), min(ys), max(xs), max(ys)), (outer, *holes)))
+    return tuple(world)
+
+
+def on_land(west: float, south: float, east: float, north: float) -> bool:
+    """True when any of 9 points of the box (centre, corners, edge middles) is on or near land.
+
+    A wide margin (about 25 km) keeps coasts and small islands that the simplified outlines leave out.
+    True when the outlines are missing, so the check can never block an analysis by mistake."""
+    world = _world()
+    if not world:
+        return True
+    m = SEA_MARGIN_DEGREES
+    xs, ys = (west, (west + east) / 2, east), (south, (south + north) / 2, north)
+    offsets = [(dx * m * f, dy * m * f) for f in (0.5, 1.0) for dx in (-1, 0, 1) for dy in (-1, 0, 1)]
+    for x in xs:
+        for y in ys:
+            for px, py in ((x + dx, y + dy) for dx, dy in offsets):
+                for (x0, y0, x1, y1), polygon in world:
+                    if x0 <= px <= x1 and y0 <= py <= y1 and _point_inside(px, py, (polygon,)):
+                        return True
+    return False
+
+
+def check_not_open_sea(west: float, south: float, east: float, north: float) -> None:
+    """Raise ValueError (a plain 422) when the whole box is open sea."""
+    if not on_land(west, south, east, north):
+        raise ValueError(OPEN_SEA_MESSAGE)
+
+
 from pydantic import BaseModel, Field, model_validator  # noqa: E402
 
 
@@ -86,6 +138,9 @@ class CountryChecked(BaseModel):
     """Mixin for request bodies: an optional module country (ISO3) that the box must lie in."""
 
     country: str | None = Field(default=None, max_length=3)
+    # Land-only tools refuse a box in the open sea with one plain message (bug: night lights and the
+    # city report gave numbers or "try another year" for the middle of the Arabian Sea).
+    land_only: ClassVar[bool] = False
 
     @model_validator(mode="after")
     def box_inside_country(self):
@@ -95,4 +150,6 @@ class CountryChecked(BaseModel):
         else:
             west, south, east, north = (getattr(self, k) for k in ("west", "south", "east", "north"))
         check(self.country, west, south, east, north)
+        if self.land_only:
+            check_not_open_sea(west, south, east, north)
         return self

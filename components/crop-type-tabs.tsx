@@ -22,7 +22,7 @@ export default function CropTypeTabs() {
       {tab === "atlas" ? (
         <>
           <header className="page-heading">
-            <p>FREE CROP MAPS · STATE &amp; DISTRICT LEVEL</p>
+            <p>Free crop maps · state &amp; district level</p>
             <h1>Where is this crop grown?</h1>
             <span>
               Pick a crop and a country. The map shows where it is grown now (green) and where the climate and soil
