@@ -95,12 +95,11 @@ export default function AnalysisWorkspace({ mode }: { mode: AnalysisMode }) {
           result.
         </p>
       )}
-      <div className="analysis-workspace stacked">
+      <div className="analysis-workspace layout-a">
         <section className="module-card analysis-controls">
           <h2>Configure analysis</h2>
           <div className="analysis-settings">
             <PlacePicker map />
-            <ObservationSettings mode={mode} />
           </div>
           {mode === 'current' && (
             <QuestionPicker
@@ -126,6 +125,10 @@ export default function AnalysisWorkspace({ mode }: { mode: AnalysisMode }) {
               Set From before the event and To after it, at least 24 days apart.
             </p>
           )}
+          <details className="advanced-settings" open={mode === 'change' || undefined}>
+            <summary>{mode === 'change' ? 'Years and settings' : 'Advanced settings'}</summary>
+            <ObservationSettings mode={mode} />
+          </details>
           <Button
             className="run-button"
             onClick={run}

@@ -95,7 +95,8 @@ export default function CityReportView() {
           both years, a score out of 100 and a PDF. It uses free Landsat and NASA data, not the Copernicus quota.
         </span>
       </header>
-      <div className={styles.card}>
+      <div className="layout-a-grid">
+      <div className={`${styles.card} layout-a-controls`}>
         <h2>Choose city and years</h2>
         <PlacePicker map />
         <div className={styles.row}>
@@ -123,7 +124,17 @@ export default function CityReportView() {
         <p className={styles.note}>The area must be city-sized (under about 65 km across). The first run reads two Landsat pictures and takes about a minute; repeats are instant.</p>
         {error && <p className={styles.error} role="alert">{error}</p>}
       </div>
-      {report && <CityResult report={report} />}
+      <div className="layout-a-result">
+        {report ? (
+          <CityResult report={report} />
+        ) : (
+          <div className={styles.card}>
+            <h2>Result</h2>
+            <div className="module-empty"><p>{busy === "build" ? "Making the report…" : "Your result will appear here."}</p><span>Choose a city and two years, then press “Make report card”.</span></div>
+          </div>
+        )}
+      </div>
+      </div>
     </section>
   );
 }

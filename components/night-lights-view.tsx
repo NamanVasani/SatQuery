@@ -155,7 +155,8 @@ export default function NightLightsView() {
           the page works. An admin can add a free NASA Earthdata token to show real measurements.
         </div>
       )}
-      <div className={styles.card}>
+      <div className="layout-a-grid">
+      <div className={`${styles.card} layout-a-controls`}>
         <h2>Choose area and years</h2>
         <PlacePicker map />
         <div className={styles.row}>
@@ -192,11 +193,20 @@ export default function NightLightsView() {
         </p>
         {error && <p className={styles.error} role="alert">{error}</p>}
       </div>
+      <div className="layout-a-result">
+      {!report && !(status?.free_map && hasSelectedLocation) && (
+        <div className={styles.card}>
+          <h2>Result</h2>
+          <div className="module-empty"><p>{busy ? "Measuring night lights…" : "Your result will appear here."}</p><span>Choose an area and years, then press “Show night lights”.</span></div>
+        </div>
+      )}
       {report && <NightLightsResult report={report} />}
       {status?.free_map && hasSelectedLocation && (
         <NightMaps box={(report?.bbox as Box | undefined) ?? box} freeMap={status.free_map} report={report} />
       )}
       {report && <NightLightsDetails report={report} />}
+      </div>
+      </div>
     </section>
   );
 }

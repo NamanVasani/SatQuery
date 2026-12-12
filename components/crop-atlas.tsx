@@ -223,7 +223,7 @@ export default function CropAtlas() {
   const compareMax = Math.max(1, ...compared.map((r) => r.area_ha));
 
   return (
-    <div className="atlas">
+    <div className="atlas layout-a-grid">
       <form className="module-card atlas-form" onSubmit={analyse}>
         <label className="atlas-field">
           Crop
@@ -254,8 +254,15 @@ export default function CropAtlas() {
         {error && <p className="crop-error" role="alert">{error}</p>}
       </form>
 
-      {!result && !busy && (
-        <p className="atlas-empty">Pick a crop and a country, then press Analyse. The map shows where it is grown now and where it could grow.</p>
+      <div className="layout-a-result">
+      {!result && (
+        <section className="module-card">
+          <h2>Result</h2>
+          <div className="module-empty">
+            <p>{busy ? "Analysing…" : "Your result will appear here."}</p>
+            <span className="atlas-empty">Pick a crop and a country, then press Analyse. The map shows where it is grown now and where it could grow.</span>
+          </div>
+        </section>
       )}
 
       {result && (
@@ -523,6 +530,7 @@ export default function CropAtlas() {
           </section>
         </>
       )}
+      </div>
     </div>
   );
 }

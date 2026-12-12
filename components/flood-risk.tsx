@@ -199,8 +199,6 @@ export default function FloodRisk() {
             <li><i className="flood-swatch medium" /> Medium ({pct(result?.thresholds.medium ?? 0.2)}–{pct(result?.thresholds.high ?? 0.5)})</li>
             <li><i className="flood-swatch low" /> Low (below {pct(result?.thresholds.medium ?? 0.2)})</li>
           </ul>
-        </section>
-
         <div className="flood-map-wrap">
           {region && area ? (
             <FloodRiskMap region={region.bbox} area={area} overlay={result ? { url: result.overlay_png, bounds: result.bounds } : null} onPick={pick} />
@@ -209,14 +207,24 @@ export default function FloodRisk() {
           )}
           {busy && <div className="flood-busy">Working out the risk…</div>}
         </div>
-      </div>
+        </section>
 
+      <div className="layout-a-result">
       {error && (
         <p className="api-error" role="alert">
           {error}
         </p>
       )}
 
+      {!result && (
+        <section className="module-card">
+          <h2>Result</h2>
+          <div className="module-empty">
+            <p>{busy ? "Working out the risk…" : "Your result will appear here."}</p>
+            <span>Pick a region, then click inside the dashed region on the map.</span>
+          </div>
+        </section>
+      )}
       {result && (
         <div className="flood-results">
           <section className={`module-card flood-answer ${result.level}`}>
@@ -288,6 +296,8 @@ export default function FloodRisk() {
           </section>
         </div>
       )}
+      </div>
+      </div>
     </section>
   );
 }

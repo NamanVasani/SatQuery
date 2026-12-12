@@ -11,12 +11,12 @@
 .planet-progress li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 10px; border-radius: 8px; background: var(--muted); }
 .planet-progress .state-done { color: #166534; font-weight: 600; }
 .planet-progress .state-failed, .planet-progress .state-skipped { color: #9a3412; }
-.planet-progress .state-running { color: #1d4ed8; font-weight: 600; }
+.planet-progress .state-running { color: var(--sq-primary); font-weight: 600; }
 .planet-table { width: 100%; border-collapse: collapse; }
 .planet-table th, .planet-table td { text-align: left; padding: 8px; border-bottom: 1px solid var(--border); }
 .planet-table td.num, .planet-table th.num { text-align: right; font-variant-numeric: tabular-nums; }
-.planet-swatch { display: inline-block; width: 14px; height: 14px; border-radius: 3px; margin-right: 8px; vertical-align: -2px; border: 1px solid #1f2937; }
-.planet-summary { font-size: 18px !important; line-height: 1.5; padding: 12px 14px; border-left: 4px solid #2563eb; background: var(--muted); border-radius: 6px; }
+.planet-swatch { display: inline-block; width: 14px; height: 14px; border-radius: 3px; margin-right: 8px; vertical-align: -2px; border: 1px solid var(--sq-text); }
+.planet-summary { font-size: 18px !important; line-height: 1.5; padding: 12px 14px; border-left: 4px solid var(--sq-primary); background: var(--muted); border-radius: 6px; }
 .planet-banner { padding: 10px 14px; border-radius: 8px; background: #fff7ed; border: 1px solid #fdba74; color: #7c2d12; margin: 0 0 12px; }
 .planet-notes { margin: 8px 0 0; padding-left: 20px; color: var(--muted-foreground); }
 .planet-legend { display: flex; flex-wrap: wrap; gap: 14px; margin: 10px 0; }

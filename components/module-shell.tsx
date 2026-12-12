@@ -1,7 +1,8 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { AlertTriangle, Home, Info, LogOut, Satellite, ShieldCheck } from "lucide-react";
+import { AlertTriangle, Home, Info, LogOut, Menu, Satellite, ShieldCheck, X } from "lucide-react";
+import ThemeSwitch from "@/components/theme-switch";
 import { useEffect, useState, type ReactNode } from "react";
 import { API_URL, apiFetch } from "@/lib/api";
 import { MODULES } from "@/lib/modules";
@@ -19,6 +20,13 @@ export default function ModuleShell({ children }: { children: ReactNode }) {
   const [serviceWarningOnly, setServiceWarningOnly] = useState(false);
   const [backupProvider, setBackupProvider] = useState("");
   const signedIn = Boolean(user);
+  // Phone: the sidebar becomes a menu opened from the header.
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [menuPath, setMenuPath] = useState(pathname);
+  if (menuPath !== pathname) {
+    setMenuPath(pathname);
+    setMenuOpen(false);
+  }
   useEffect(() => {
     // Only once signed in: before that the API answers "Please sign in" (a console error for nothing).
     if (!signedIn) return;
@@ -70,6 +78,18 @@ export default function ModuleShell({ children }: { children: ReactNode }) {
             </>
           )}
         </output>
+        <div className="header-tools">
+        <ThemeSwitch userId={user?.id} />
+        <button
+          type="button"
+          className="menu-toggle"
+          aria-expanded={menuOpen}
+          aria-controls="module-sidebar"
+          onClick={() => setMenuOpen((open) => !open)}
+        >
+          {menuOpen ? <X size={20} aria-hidden="true" /> : <Menu size={20} aria-hidden="true" />}
+          <span className="sr-only">Menu</span>
+        </button>
         {user && !demoMode && (
           <div className="account-menu">
             <NotificationsBell />
@@ -79,6 +99,7 @@ export default function ModuleShell({ children }: { children: ReactNode }) {
             </button>
           </div>
         )}
+        </div>
       </header>
       {serviceProblem && (
         <div className={`service-banner${serviceWarningOnly ? " service-banner-info" : ""}`} role={serviceWarningOnly ? "status" : "alert"}>
@@ -107,7 +128,7 @@ export default function ModuleShell({ children }: { children: ReactNode }) {
         </output>
       )}
       <div className="module-shell">
-        <aside className="module-sidebar">
+        <aside id="module-sidebar" className="module-sidebar" data-open={menuOpen || undefined}>
           <p className="nav-caption">Analysis tools</p>
           <nav className="module-nav" aria-label="Project modules">
             {[
@@ -132,6 +153,9 @@ export default function ModuleShell({ children }: { children: ReactNode }) {
               ),
             )}
           </nav>
+          <div className="sidebar-theme">
+            <ThemeSwitch userId={user?.id} />
+          </div>
           <div className="selected-location">
             <span>Selected area</span>
             <strong>{hasSelectedLocation ? place : "No area selected"}</strong>
