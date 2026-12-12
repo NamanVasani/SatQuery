@@ -1,4 +1,5 @@
 "use client";
+import { askForArea } from "@/lib/area-guard";
 import { useEffect, useRef, useState } from "react";
 import { API_URL, usePageNotify, useSatQuery } from "./satquery-provider";
 import { apiFetch } from "@/lib/api";
@@ -7,7 +8,7 @@ import { plainLimitations } from "@/lib/plain-text";
 
 type Result = {answer: string; caption: string; preview_png: string; mask_png: string; limitations: string[]; vqa_limitations?:string[]; vqa_error?:string; grounding_limitations?:string[]; caption_hypothesis?:string; caption_error?:string; caption_limitations?:string[]};
 export default function SceneQuestion({ uploaded = false }: {uploaded?: boolean}) {
-  const {bbox, dateFrom, dateTo, cloud, hasSelectedLocation, saveExtraReport} = useSatQuery();
+  const {bbox, dateFrom, dateTo, cloud, areaReady, saveExtraReport} = useSatQuery();
   const [question, setQuestion] = useState("Describe this scene");
   const [result, setResult] = useState<Result | null>(null);
   const [error, setError] = useState("");
@@ -22,7 +23,8 @@ export default function SceneQuestion({ uploaded = false }: {uploaded?: boolean}
     {uploaded && <label>Scene GeoTIFF or RGB TIFF<input type="file" accept=".tif,.tiff" disabled={busy} onChange={event => setFile(event.target.files?.[0] ?? null)} /></label>}
     {uploaded && <label className="module-field">Image type<select aria-label="Image type" value={vqaProfile} onChange={event => setVqaProfile(event.target.value)} disabled={busy}><option value="rsvqa_lr">Satellite image</option><option value="vrsbench">Aerial photo (experimental)</option></select></label>}
     <label>Scene question<input value={question} maxLength={500} onChange={event => setQuestion(event.target.value)} disabled={busy} /></label>
-    <button disabled={busy || (uploaded ? !file : !hasSelectedLocation) || question.trim().length < 3} onClick={async () => {
+    <button disabled={busy || (uploaded && !file) || question.trim().length < 3} onClick={async () => {
+      if (!uploaded && !areaReady) return askForArea();
       setBusy(true); setError(""); setResult(null);
       const controller = new AbortController(); active.current = controller;
       try {

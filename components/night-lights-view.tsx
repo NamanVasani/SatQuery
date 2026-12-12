@@ -1,4 +1,5 @@
 "use client";
+import { askForArea } from "@/lib/area-guard";
 import { notifyOutput } from "@/components/module-jobs";
 import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
@@ -65,7 +66,7 @@ type Box = [number, number, number, number];
 const years = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
 
 export default function NightLightsView() {
-  const { bbox, place, hasSelectedLocation, saveExtraReport, selectedOption } = useSatQuery();
+  const { bbox, place, hasSelectedLocation, areaReady, saveExtraReport, selectedOption } = useSatQuery();
   const [status, setStatus] = useState<Status | null>(null);
   const [start, setStart] = useState(0);
   const [end, setEnd] = useState(0);
@@ -89,6 +90,7 @@ export default function NightLightsView() {
   }, []);
 
   const run = async () => {
+    if (!areaReady) return askForArea();
     setBusy(true);
     setError("");
     try {
@@ -183,7 +185,7 @@ export default function NightLightsView() {
               {range.map((y) => <option key={y}>{y}</option>)}
             </select>
           </label>
-          <button className={styles.button} type="button" onClick={run} disabled={busy || !hasSelectedLocation || !status}>
+          <button className={styles.button} type="button" onClick={run} disabled={busy || !status}>
             {busy ? "Measuring night lights…" : "Show night lights"}
           </button>
         </div>

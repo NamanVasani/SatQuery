@@ -1,4 +1,5 @@
 "use client";
+import { askForArea } from "@/lib/area-guard";
 import { notifyOutput } from "@/components/module-jobs";
 
 import { useState } from "react";
@@ -44,6 +45,7 @@ export default function FloodCheck() {
   const [error, setError] = useState("");
   const [result, setResult] = useState<FloodResult | null>(null);
   const run = async () => {
+    if (!box) return askForArea("Select your area on the map first: click the map or draw your own box, then press the button again.");
     if (!box || busy) return;
     setBusy(true);
     setError("");
@@ -110,7 +112,7 @@ export default function FloodCheck() {
         <section className="module-card farm-flood-run">
           <h2>2. Check</h2>
 
-          <Button className="run-button" onClick={() => void run()} disabled={!box || busy}>
+          <Button className="run-button" onClick={() => void run()} disabled={busy}>
             {busy ? (
               <>
                 <ScanSearch className="animate-pulse" /> Comparing radar pictures…

@@ -1,4 +1,5 @@
 "use client";
+import { askForArea } from "@/lib/area-guard";
 import { notifyOutput } from "@/components/module-jobs";
 import { useEffect, useRef, useState } from "react";
 import { API_URL, useSatQuery } from "./satquery-provider";
@@ -8,7 +9,7 @@ import { plainLimitations } from "@/lib/plain-text";
 type Result = { answer: string; acquisition_gap_hours: number; statistics: { mean_ndwi: number; mean_vv_db: number; mean_vh_db: number; joint_valid_pixels: number }; limitations: string[] };
 
 export default function FusionPanel() {
-  const { bbox, dateFrom, dateTo, cloud, hasSelectedLocation, saveExtraReport } = useSatQuery();
+  const { bbox, dateFrom, dateTo, cloud, areaReady, saveExtraReport } = useSatQuery();
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
   const [error, setError] = useState("");
@@ -16,7 +17,8 @@ export default function FusionPanel() {
   useEffect(() => () => active.current?.abort(), []);
   return <section className="module-card specialist-panel"><h2>Check water with optical and radar together</h2>
     <p>See whether the optical image and the radar image both show water in the selected area. The two images must be taken within three days of each other.</p>
-    <button disabled={busy || !hasSelectedLocation} onClick={async () => {
+    <button disabled={busy} onClick={async () => {
+      if (!areaReady) return askForArea();
       setBusy(true); setError(""); setResult(null);
       const controller = new AbortController(); active.current = controller;
       try {
