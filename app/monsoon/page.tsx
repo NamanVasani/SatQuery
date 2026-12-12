@@ -158,7 +158,7 @@ export default function MonsoonPage() {
               <span>Last updated: {data.last_updated ? new Date(data.last_updated).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : "no check stored yet"}</span>
               <span>Weekly budget: {data.weekly_budget} district checks</span>
             </p>
-            {data.last_run?.note && <p className="module-note" role="status">Last run: {data.last_run.note}</p>}
+            {data.last_run?.note && <output className="module-note">Last run: {data.last_run.note}</output>}
             <BoxMap boxes={boxes} bounds={[[7, 68], [30, 97]]} />
             <div className="planet-legend">
               {SCALE.map((s) => (
