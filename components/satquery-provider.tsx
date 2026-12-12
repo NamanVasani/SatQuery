@@ -1260,7 +1260,7 @@ function useWorkspaceState() {
         { label: stats.target_label, value: round(stats.target_fraction * 100) },
         { label: "Other", value: round((1 - stats.target_fraction) * 100) },
       ] }] : []), { title: "Radar surface types", unit: "%", bars: [
-        { label: "Very dark (water-like)", value: round(stats.low_backscatter_fraction * 100) },
+        { label: "Very dark (calm water, smooth ground)", value: round(stats.low_backscatter_fraction * 100) },
         { label: "Bright (rough)", value: round(stats.strong_backscatter_fraction * 100) },
         { label: "In between", value: round(Math.max(0, 1 - stats.low_backscatter_fraction - stats.strong_backscatter_fraction) * 100) },
       ] }];

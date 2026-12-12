@@ -118,7 +118,7 @@ button {
 }
 .system-online {
   font: 600 15px var(--font-geist-sans);
-  letter-spacing: 0.08em;
+  letter-spacing: 0.02em;
   color: #203c5e;
   display: flex;
   align-items: center;
@@ -1071,7 +1071,7 @@ button {
   color: #203c5e;
   font-size: 17px;
   font-weight: 750;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.02em;
   text-transform: uppercase;
 }
 .leaflet-tooltip.state-label {
@@ -1117,7 +1117,7 @@ button {
 }
 .history-controls label {
   font: 700 15px var(--font-geist-sans);
-  letter-spacing: 0.08em;
+  letter-spacing: 0.02em;
   color: #61758f;
 }
 .history-controls label:last-child {
@@ -2318,7 +2318,7 @@ button {
 .chart-section-header h3 {
   font-size: 16px;
   font-weight: 700;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.02em;
   color: #203c5e;
   margin: 0;
 }
@@ -2386,7 +2386,7 @@ button {
 .kpi-card-label {
   font-size: 15px;
   color: #64748b;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.02em;
 }
 .kpi-card-value {
   font-size: 16px;
@@ -3263,7 +3263,7 @@ small.module-note,
 
 /* ---- UI modules BEST pass (additive) ---- */
 /* Page kickers: one readable size on every page (was 13px on some pages, 16px mono on others). */
-.page-heading > p { font: 700 16px var(--font-geist-sans, inherit); letter-spacing: 0.08em; }
+.page-heading > p { font: 700 16px var(--font-geist-sans, inherit); letter-spacing: 0.02em; }
 /* Charts: readable titles, values and chips. */
 .chart-section-header h3 { font-size: 18px; }
 .chart-section-header span, .chart-card-title, .metric-chip, .kpi-card-label { font-size: 16px; }

@@ -484,7 +484,7 @@ function SarCharts({
   ];
 
   const surfaceData = [
-    { name: 'Very dark (water-like)', value: Number((stats.low_backscatter_fraction * 100).toFixed(1)), fill: '#0ea5e9' },
+    { name: 'Very dark (calm water, smooth ground)', value: Number((stats.low_backscatter_fraction * 100).toFixed(1)), fill: '#0ea5e9' },
     { name: 'Bright (rough surfaces)', value: Number((stats.strong_backscatter_fraction * 100).toFixed(1)), fill: '#ef4444' },
     { name: 'In between', value: Number((Math.max(0, 1 - stats.low_backscatter_fraction - stats.strong_backscatter_fraction) * 100).toFixed(1)), fill: '#84cc16' },
   ];
