@@ -166,3 +166,14 @@ def test_city_report_never_says_mostly_in_the_all_around():
     source = (ROOT / "backend" / "app" / "city_report.py").read_text()
     assert 'f"Greenery fell {abs(d_green):.1f} points, mostly in the {direction_of(green_loss)}."' not in source
     assert "spread all around the area" in source
+
+
+def test_no_picture_in_open_sea_gives_the_same_open_sea_message():
+    from app.scene_reasons import no_scene_reason
+
+    w, s, e, n = ARABIAN_SEA
+    params = SarAnalysisRequest(west=w, south=s, east=e, north=n, date_from="2026-11-01", date_to="2026-12-01")
+    assert no_scene_reason(params, False, "sentinel-1") == OPEN_SEA_MESSAGE
+    w, s, e, n = AHMEDABAD
+    land = SarAnalysisRequest(west=w, south=s, east=e, north=n, date_from="2026-11-01", date_to="2026-12-01")
+    assert no_scene_reason(land, False) != OPEN_SEA_MESSAGE
