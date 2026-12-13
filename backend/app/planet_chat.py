@@ -232,6 +232,7 @@ class PlanetPlanner:
         self.settings = settings
         self.geocode = geocode
         self.transport = transport
+        self.used_rules = False
 
     async def _ask_model(self, clean: str) -> LlmPlaces:
         prompt = (
@@ -274,11 +275,11 @@ class PlanetPlanner:
             if payload.get("done") is not True:
                 raise ValueError("incomplete")
             return LlmPlaces.model_validate_json(payload["message"]["content"])
-        except httpx.HTTPError as exc:
-            raise HTTPException(
-                503,
-                "The local LLM is unavailable. Start Ollama and check that the configured model is installed.",
-            ) from exc
+        except httpx.HTTPError:
+            # No Ollama (e.g. the online Space): the question's own words are matched against the
+            # built-in city/state lists and groups in resolve_places, so no model guess is needed.
+            self.used_rules = True
+            return LlmPlaces(group="none", places=[])
         except (ValueError, KeyError, TypeError, AttributeError) as exc:
             raise HTTPException(
                 502, "The local LLM returned an invalid place list. Please rephrase the question."
@@ -322,7 +323,7 @@ class PlanetPlanner:
             after_year=years[1],
             places=places,
             notes=notes + place_notes,
-            model=self.settings.llm_model,
+            model="rules (no LLM)" if self.used_rules else self.settings.llm_model,
         )
 
 

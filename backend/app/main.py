@@ -19,6 +19,7 @@ from rasterio.errors import RasterioIOError
 from rasterio.io import MemoryFile
 from starlette.concurrency import run_in_threadpool
 from .landcover import analyze_rgb
+from . import cache_limits
 from . import crop_type
 from . import crop_atlas
 from . import country_regions
@@ -167,6 +168,8 @@ async def authorize(request: Request) -> JSONResponse | None:
 # Each signed-in person may start this many satellite analyses per minute (each one spends Copernicus quota).
 USER_ANALYSIS_PER_MINUTE = 10
 user_request_times: dict[str, deque[float]] = defaultdict(deque)
+# Per-person daily count (setting USER_DAILY_ANALYSES; 0 = off): key -> (UTC day, analyses started).
+user_daily_counts: dict[str, tuple[str, int]] = {}
 
 
 def user_rate_limit(request: Request, client: str) -> JSONResponse | None:
@@ -190,6 +193,23 @@ def user_rate_limit(request: Request, client: str) -> JSONResponse | None:
             status_code=429,
             headers={"Retry-After": str(wait)},
         )
+    daily = get_settings().user_daily_analyses
+    is_admin = isinstance(user, dict) and user.get("is_admin")
+    if daily > 0 and not is_admin:
+        today = time.strftime("%Y-%m-%d", time.gmtime())
+        day, used = user_daily_counts.get(key, (today, 0))
+        if day != today:
+            used = 0
+        if used >= daily:
+            return JSONResponse(
+                {
+                    "detail": f"You have used today's {daily} satellite analyses on this free server. "
+                    "Please come back tomorrow (the count resets at midnight UTC)."
+                },
+                status_code=429,
+                headers={"Retry-After": "3600"},
+            )
+        user_daily_counts[key] = (today, used + 1)
     bucket.append(now)
     return None
 
@@ -696,6 +716,7 @@ async def _stop_watcher() -> None:
 
 
 app.router.on_startup.append(_start_watcher)
+app.router.on_startup.append(lambda: cache_limits.start(get_settings().satquery_cache_gb))
 app.router.on_shutdown.append(_stop_watcher)
 
 

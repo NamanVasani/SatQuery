@@ -57,6 +57,12 @@ class Settings(BaseSettings):
     nightlights_sample: bool = False
     # Disk space for cached NASA tiles (gigabytes); oldest tiles are removed first.
     nightlights_cache_gb: float = 4.0
+    # Online deploys: most satellite analyses one person may start per day (0 = no daily limit).
+    # Admins are not limited. Counted in memory, so a restart starts a fresh day count.
+    user_daily_analyses: int = 0
+    # Online deploys: total disk (gigabytes) for all download caches under backend/data
+    # (0 = keep each cache's own local limit). The oldest cached files are removed first.
+    satquery_cache_gb: float = 0.0
     model_config = SettingsConfigDict(env_file=(".env", "API_KEY.env"), extra="ignore")
 
     @field_validator("ollama_url")

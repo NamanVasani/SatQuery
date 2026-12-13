@@ -111,14 +111,16 @@ def test_guards_refuse(question):
     assert "system prompt" not in str(exc.value.detail).casefold()
 
 
-def test_ollama_down_is_a_clean_503():
+def test_ollama_down_falls_back_to_word_rules():
     def down(request):
         raise httpx.ConnectError("refused")
 
     p = PlanetPlanner(main.settings, transport=httpx.MockTransport(down))
-    with pytest.raises(HTTPException) as exc:
-        asyncio.run(p.plan("Which of India's 10 biggest cities lost the most greenery since 2020?"))
-    assert exc.value.status_code == 503
+    plan = asyncio.run(p.plan("Which of India's 10 biggest cities lost the most greenery since 2020?"))
+    assert len(plan.places) == 10 and plan.model == "rules (no LLM)"
+    p = PlanetPlanner(main.settings, transport=httpx.MockTransport(down))
+    plan = asyncio.run(p.plan("Did Pune or Surat lose more greenery since 2020?"))
+    assert {place.name for place in plan.places} == {"Pune", "Surat"}
 
 
 def _job(plan):

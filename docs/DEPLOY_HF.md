@@ -1,182 +1,151 @@
 # Put SatQuery AI online (free Hugging Face Space + free Supabase database)
 
-Two ways to run the same Space:
+Cost: ₹0. One Docker Space runs the website, the API and the **9 trained models**
+(ONNX / LightGBM / scikit-learn on CPU). Ollama is **not** online: AI Query and
+Ask the Earth then plan from their built-in word rules (clear questions such as
+"How has vegetation changed since 2020?" work; vague ones get a short hint).
 
-| Mode | When | What visitors get |
+| Mode | When | Visitors get |
 |---|---|---|
-| **Demo** | you add **no** `DATABASE_URL` secret | replays one recorded real Sentinel run (Ahmedabad); no sign-in |
-| **Full app** | you add the secrets in **Part B** | sign-in, real Sentinel data (your CDSE keys), saved reports |
+| **Demo** | no `DATABASE_URL` secret | one recorded real run (Ahmedabad), no sign-in |
+| **Full app** | the Part B secrets are set | sign-in, real satellite data, saved reports |
 
-Why a database: a free Space **wipes its disk on every restart or rebuild**. On
-your computer the app keeps users, sessions and reports in the SQLite file
-`backend/data/satquery.sqlite3` (unchanged). Online, when `DATABASE_URL` is set,
-the same tables live in a free **Supabase PostgreSQL** database instead.
+Why a database: a free Space **wipes its disk on every restart**. Users, sessions,
+reports and report pictures therefore live in Supabase Postgres.
 
-**Report pictures** are stored *inside* Postgres too (a `BYTEA` column, exactly
-like the `BLOB` column in SQLite). We picked this over Supabase Storage because it
-needs no second service, no extra keys and no bucket rules, a report and its
-pictures are saved or deleted together in one step, and one backup holds
-everything. Pictures are small PNG/JPEGs (≤ 8 MB each, usually far less), so the
-free 500 MB database holds thousands of reports. PDFs are not stored at all:
-they are made fresh from the saved report each time you download one.
+---
 
-No Ollama and no trained model weights go online in either mode. Cost ₹0.
+# Part A — accounts (once)
 
-# Part A — the Space (both modes)
+## A1. Hugging Face
+1. Open <https://huggingface.co/join> → fill email + password → **Next** → confirm the email they send.
+2. Open <https://huggingface.co/settings/tokens/new?tokenType=write> → Token name `satquery-upload`
+   → **Create token** → **Copy**. Keep it in your password manager (it starts with `hf_`).
+3. On your Mac, save it once so the deploy command can use it (paste when asked; nothing shows while you paste):
+   ```bash
+   python3 -m venv ~/Library/Caches/satquery-hf-venv
+   ~/Library/Caches/satquery-hf-venv/bin/pip -q install -U huggingface_hub
+   ~/Library/Caches/satquery-hf-venv/bin/hf auth login
+   ```
+   Answer **n** to "Add token as git credential?". (Skip this step if you prefer:
+   the deploy command then asks for the token each time, hidden.)
 
-## 1. Sign up (once)
-<https://huggingface.co/join> → sign up → confirm your email.
+You do **not** need to create the Space by hand: the first deploy creates
+`YOUR-USERNAME/SatQuery-AI` (Docker, free CPU, public).
 
-## 2. Make a Write token (once)
-<https://huggingface.co/settings/tokens/new?tokenType=write> → name `satquery-upload` →
-**Create token** → copy it (starts with `hf_`). Treat it like a password.
+## A2. Supabase (only for the full app)
+1. Open <https://supabase.com/dashboard> → **Sign in with GitHub**.
+2. **New project** → Organization: your personal one (plan **Free**) → Project name `satquery`
+   → **Database Password**: **Generate a password** → **Copy** it to your password manager
+   → Region: **South Asia (Mumbai)** → **Create new project**. Wait ~2 minutes.
+3. Click **Connect** (top of the project page) → tab **Connection String** → Type **URI**
+   → under **Session pooler** copy the string (port 5432). Do **not** use "Direct
+   connection" (needs IPv6, which Spaces do not have).
+4. In a text editor (never in a chat), replace `[YOUR-PASSWORD]` (with the brackets)
+   by your database password and add `?sslmode=require` at the end. If the password has
+   `@ : / ? # %`, reset it (Project Settings → Database → **Reset database password**)
+   to letters and digits only. This whole line is your `DATABASE_URL`.
 
-## 3. Create the empty Space
-<https://huggingface.co/new-space> and set:
-- **Space name**: `SatQuery-AI`
-- **SDK**: **Docker** → template **Blank**
-- **Hardware**: **CPU basic · Free**
-- **Visibility**: **Public**
+Tables are created by the app on first start.
 
-Click **Create Space**.
+---
 
-## 4. Upload (one command)
-Make the upload folder from the latest `main` into a **new, empty** folder
-(it refuses if a key-like file sneaks in):
+# Part B — secrets (exact names)
 
-```bash
-cd ~/Desktop/PROJECT/SatQuery-AI && git checkout main && git pull
-sh scripts/build_hf_space.sh ~/Desktop/satquery-space-2
-```
-
-> The older folder `~/Desktop/satquery-space` was built **before** database
-> support and always runs demo mode. Do not upload it again: build the new one
-> above (`satquery-space-2`) and use that path in the command below. Then paste this into Terminal:
-
-```bash
-python3 -m venv /tmp/hfup && /tmp/hfup/bin/pip -q install -U huggingface_hub && /tmp/hfup/bin/python -c "import getpass, huggingface_hub as h; t=getpass.getpass('Paste HF token (hidden): '); r=h.whoami(token=t)['name']+'/SatQuery-AI'; h.upload_folder(repo_id=r, repo_type='space', folder_path='$HOME/Desktop/satquery-space-2', token=t); print('Uploaded: https://huggingface.co/spaces/'+r)"
-```
-
-Paste the token when asked — nothing shows while you paste; that is normal. Press Enter.
-The token is not printed or saved.
-
-## 5. Wait, check, share
-Open the printed link. It shows **Building** (~10–15 min), then **Running**.
-Without Part B it runs demo mode: check the yellow demo bar, then ask
-"Has vegetation decreased since 2019?".
-
-Add this line at the top of the GitHub `README.md` (put in your username):
-
-```markdown
-**Live demo:** https://huggingface.co/spaces/YOUR-HF-USERNAME/SatQuery-AI
-```
-
-# Part B — full app with sign-in (Supabase + Space secrets)
-
-Do Part B **before or after** Part A; the Space switches to the full app on its
-next restart once `DATABASE_URL` is set.
-
-## 6. Create the free Supabase database
-1. Open <https://supabase.com/dashboard> → **Sign in with GitHub** (or email).
-2. Click **New project**.
-   - **Organization**: your personal one (create it if asked; plan **Free**).
-   - **Project name**: `satquery`
-   - **Database Password**: click **Generate a password**, then **Copy** it and
-     keep it in your password manager. You need it in step 7.
-   - **Region**: pick the one closest to you (e.g. *South Asia (Mumbai)*).
-3. Click **Create new project** and wait ~2 minutes until it says the project is ready.
-
-You do **not** need to create any tables: the app creates them on first start.
-
-## 7. Copy the connection string (use the pooler URL)
-1. In your project, click the **Connect** button at the top of the page.
-2. Open the **Connection String** tab, type **URI**.
-3. Under **Session pooler**, copy the string. It looks like
-   `postgresql://postgres.abcdefghijkl:[YOUR-PASSWORD]@aws-0-ap-south-1.pooler.supabase.com:5432/postgres`
-   - Use the **pooler** string, **not** "Direct connection": the direct one
-     needs IPv6, which Hugging Face Spaces do not have, so it would fail.
-     (The **Transaction pooler**, port 6543, also works.)
-4. In a text editor (not in any chat), replace `[YOUR-PASSWORD]` (including the
-   square brackets) with the database password from step 6, and add
-   `?sslmode=require` at the end:
-   `postgresql://postgres.abcdefghijkl:MyGeneratedPass@aws-0-ap-south-1.pooler.supabase.com:5432/postgres?sslmode=require`
-   - If your password contains `@ : / ? # %` characters, click **Reset database
-     password** in Supabase (*Project Settings → Database*) and generate one
-     with letters and digits only; those characters break the URL.
-
-This full string is your `DATABASE_URL`. Treat it like a password.
-
-## 8. Get your Copernicus (CDSE) keys
-Use the same `CDSE_CLIENT_ID` / `CDSE_CLIENT_SECRET` you have in
-`backend/.env` on your computer (or make a new pair at
-<https://shapps.dataspace.copernicus.eu/dashboard/#/account/settings> →
-**OAuth clients** → **+ Create**; copy the secret immediately, it is shown once).
-
-## 9. Add the Space secrets
-On the Space page: **Settings** (top right) → scroll to **Variables and secrets**
-→ **New secret** for each line below (Name exactly as written, Value = yours):
+Space page → **Settings** → **Variables and secrets** → **New secret** for each
+(always *secret*, never *variable* — variables are public):
 
 | Name | Value |
 |---|---|
-| `DATABASE_URL` | the full string from step 7 |
-| `CDSE_CLIENT_ID` | your Copernicus client id |
+| `DATABASE_URL` | the line from A2 step 4 |
+| `CDSE_CLIENT_ID` | your Copernicus client id (same as in `backend/.env`) |
 | `CDSE_CLIENT_SECRET` | your Copernicus client secret |
 | `SATQUERY_ADMIN_EMAIL` | the email you will sign in with as admin |
-| `SATQUERY_ADMIN_PASSWORD` | a **strong** admin password (rules below) |
+| `SATQUERY_ADMIN_PASSWORD` | a strong password (rules below) |
+| `SATQUERY_SECRET_KEY` | *recommended* — any long random text (e.g. run `openssl rand -hex 32`). Lets the Admin page save a new Copernicus key online; without it you update the two `CDSE_*` secrets instead |
+| `NASA_EARTHDATA_TOKEN` | *optional* — sharper night lights; without it the free NASA GIBS images are used |
 
-Always use **New secret**, never **New variable** (variables are public).
+**Admin password rule online** (weaker = no admin is created, the log says why):
+14+ characters, 3 of lower/upper/digits/symbols, 8+ different characters, no common
+words (`password`, `admin`, `satquery`, `qwerty`, `123456`…) and not your email name.
 
-**Admin password rules online** (the app refuses anything weaker and creates no
-admin): at least **14 characters**, at least **3 of** lower-case / upper-case /
-digits / symbols, at least 8 different characters, and no common words
-(`password`, `admin`, `satquery`, `qwerty`, `123456`…) or your email name.
-Example of the *shape*: `Kite-Sunrise-42-Mango` (do not use this one).
+The admin is created **once**, from these secrets, when the database has no admin.
+Anyone else can sign up for a normal account.
 
-## 10. Restart and check
-1. **Settings** → **Factory rebuild** (or **Restart this Space**).
-2. Open the **Logs** tab: you should see `SatQuery mode: full app (Postgres)`.
-   If you see `Admin NOT created: … too weak`, change `SATQUERY_ADMIN_PASSWORD`
-   and restart.
-3. Open the app at its **direct link** `https://YOUR-HF-USERNAME-satquery-ai.hf.space`
-   (the **⋮** menu → **Embed this Space** shows it). Sign in with the admin email
-   and password. Signing in inside the huggingface.co page frame may not keep you
-   signed in on some browsers, because the frame is a different site.
-4. Save one report, then **Settings → Restart this Space**, sign in again: the
-   report must still be there. In Supabase → **Table Editor** you will see the
-   `users`, `sessions`, `reports` and `report_images` tables.
+Optional limits you can change as **variables** (defaults are already set):
+`USER_DAILY_ANALYSES` = analyses per person per day (default 30, admin unlimited,
+0 = off) and `SATQUERY_CACHE_GB` = disk for download caches (default 4).
 
-The admin is created **once**, on the first start with an empty database.
-Changing `SATQUERY_ADMIN_PASSWORD` later does not change an existing admin's
-password; sign in and use the app, or reset it from your computer with
-`DATABASE_URL` set: `python -m app.accounts create-admin --email you@example.com`.
+After adding secrets: **Settings → Restart this Space**. The **Logs** tab shows
+`SatQuery mode: full app (Postgres)`. Open the direct link
+`https://YOUR-USERNAME-satquery-ai.hf.space` and sign in (signing in inside the
+huggingface.co frame may not keep you signed in on some browsers).
 
-## 11. (Optional) Copy your local users and reports online
-Only if you want your existing local accounts/reports in the online app. On your
-computer, in the `backend` folder:
+---
+
+# Part C — every update = one command
+
+From the project folder on your Mac:
 
 ```bash
-read -rs DATABASE_URL && export DATABASE_URL   # paste the step 7 string, press Enter (hidden)
-.venv/bin/pip install -r requirements.txt
-.venv/bin/python scripts/migrate_sqlite_to_postgres.py
+cd ~/Desktop/PROJECT/SatQuery-AI
+sh scripts/deploy_hf.sh
+```
+
+It fetches GitHub, builds the Space from a **clean copy of the latest `main`**
+(your unsaved edits and key files are never used; it refuses if a key-like file
+appears), adds the 9 trained models from `backend/models`, and makes the Space
+match exactly. Upload ≈ 120 MB (first time; later only changed files go up).
+The Space then rebuilds by itself (~10–15 min). Run it as often as you like;
+running it twice with the same commit changes nothing.
+
+Options: `--space other-name/SatQuery-AI`, `--dry-run` (build only, upload nothing).
+
+**Roll back** to an older version: find the commit on GitHub (Commits list, e.g. `1a2b3c4`), then
+```bash
+sh scripts/deploy_hf.sh --ref 1a2b3c4
+```
+Go forward again with plain `sh scripts/deploy_hf.sh`. Your database is not touched.
+
+---
+
+# Backup and moving elsewhere
+
+Everything that matters is in the database. Back it up (Mac, needs `brew install libpq`):
+
+```bash
+read -rs DATABASE_URL && export DATABASE_URL     # paste it, press Enter (hidden)
+/opt/homebrew/opt/libpq/bin/pg_dump --no-owner --no-privileges -Fc "$DATABASE_URL" -f satquery-$(date +%F).dump
 unset DATABASE_URL
 ```
 
-It only reads the SQLite file, skips rows that already exist, and does not copy
-sessions (everyone signs in again). Your local passwords keep working online.
+Restore into any Postgres (another Supabase project, Neon, your own server):
 
-## Security notes
-- Online, the session cookie is `Secure` (HTTPS only), `HttpOnly` and `SameSite=Lax`;
-  every write also needs the CSRF token. This turns on automatically when
-  `DATABASE_URL` is set or the app runs inside a Space.
-- Secrets live only in the Space settings and your password manager, never in Git.
-  `scripts/build_hf_space.sh` refuses to build if a key-like file is present.
-- Supabase free projects **pause after ~1 week with no activity**; open the
-  Supabase dashboard and click **Restore** if the app says it cannot reach the database.
+```bash
+read -rs NEW_URL && export NEW_URL
+/opt/homebrew/opt/libpq/bin/pg_restore --no-owner --no-privileges -d "$NEW_URL" satquery-YYYY-MM-DD.dump
+unset NEW_URL
+```
 
-## Updating later
-Build into a **new empty** folder, then run the step 4 command with that folder path.
+Then put the new URL in the `DATABASE_URL` secret and restart the Space. To move
+the app itself to another host, the same Space folder (`--dry-run`) is a normal
+Docker image: `docker build` it and run it with the same secrets as environment
+variables on port 7860.
 
-## Honest limits
-- Demo mode: always the same recorded Ahmedabad sample, whatever area you pick.
-- No LLM or trained specialists online; questions use the rule grounding layer.
-- Free Spaces sleep after ~48 h without visitors; the first visit wakes them (~1 min).
+Copy your local accounts/reports online (optional): in `backend`, set `DATABASE_URL`
+as above and run `.venv/bin/python scripts/migrate_sqlite_to_postgres.py`.
+
+---
+
+# Honest free-tier limits
+
+- **Space sleeps** after ~48 h without visitors; the next visit wakes it in about a minute.
+- **Space disk is wiped** on restart: caches (downloaded satellite pieces) start empty,
+  so the first analysis of an area is slower. Accounts and reports are safe in Postgres.
+- Free CPU (2 vCPU, 16 GB RAM): one analysis takes ~10–60 s; many at once queue.
+- **Supabase pauses** after 7 days with no activity: open the dashboard and click
+  **Restore project**. Free database = 500 MB (thousands of reports).
+- Copernicus free processing units are monthly; when they run out the app switches to
+  Microsoft Planetary Computer / Earth Search automatically.
+- No LLM online (word rules instead). Rate limits: 10 analyses/minute and 30/day per person.
+- Your Copernicus key expires every 90 days: update the two `CDSE_*` secrets.
