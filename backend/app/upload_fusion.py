@@ -226,7 +226,7 @@ def analyze_uploaded_fusion(optical_data, sar_data, spec: FusionUploadSpec):
         "limitations": [
             "Sensor names, dates, band identities and calibration reference are user-declared; value/grid checks do not independently authenticate these claims.",
             "Only already-calibrated optical reflectance [0,1] and calibrated sigma0/gamma0 SAR power or dB are supported. Raw DN/amplitude and automatic sensor calibration are unsupported.",
-            "Statistics and exported signal use a nearest-neighbour common grid with longest edge at most 512 pixels; they are sampled estimates, not full-raster/native-resolution measurements or area estimates.",
+            "Statistics and exported signal use a nearest-neighbour common grid with longest edge at most 512 pixels (pictures are enlarged to 1920 px for display); they are sampled estimates, not full-raster/native-resolution measurements or area estimates.",
             "NDWI and low SAR backscatter are imperfect water-sensitive proxies; polarization, incidence angle, speckle, shadows and calibration affect them. No semantic fusion model or private Cartosat/RISAT accuracy is claimed.",
             "Maps show the source pixel-grid proportions; ground scale varies with CRS and pixel geometry. Identical grids do not prove subpixel image registration.",
             f"User-declared acquisition gap: {gap:.2f} hours. Observations are not necessarily simultaneous; seasonal/temporal changes can affect agreement.",

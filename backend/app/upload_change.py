@@ -59,12 +59,12 @@ def analyze_pair(before: bytes, after: bytes) -> dict:
         "grid": grid,
         "before_sha256": hashlib.sha256(before).hexdigest(),
         "after_sha256": hashlib.sha256(after).hexdigest(),
-        "before_png": png_data_uri(np.concatenate((b, alpha))),
-        "after_png": png_data_uri(np.concatenate((a, alpha))),
+        "before_png": png_data_uri(np.concatenate((b, alpha)), smooth=True),
+        "after_png": png_data_uri(np.concatenate((a, alpha)), smooth=True),
         "change_png": png_data_uri(np.concatenate((mask, alpha))),
         "limitations": [
             "RGB radiometric differences can reflect clouds, exposure, season or shadows.",
             "Class transitions use the experimental aerial RGB model; predictions are not validated change ground truth and are unreliable for Sentinel-2 mapping.",
-            "Both aligned sources are bilinearly sampled to 512×512; alpha and no-data are excluded. No area or individual-object change is inferred.",
+            "Both aligned sources are bilinearly sampled to 512×512 for measuring (pictures are enlarged to 1920 px for display); alpha and no-data are excluded. No area or individual-object change is inferred.",
         ],
     }

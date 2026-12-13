@@ -5,14 +5,17 @@ on clear pixels only (the scene classification mask already removes cloud,
 shadow, snow and no-data). Thresholds:
 
 * vegetation        NDVI  = (B08-B04)/(B08+B04) above 0.3
-* dense_vegetation  NDVI above 0.6 (dense) and 0.2-0.6 (sparse or patchy)
+* dense_vegetation  NDVI above 0.6 (dense) and 0.2-0.6 (sparse or patchy, built-up pixels left out)
 * leaf_moisture     NDMI  = (B08-B11)/(B08+B11) below 0, among vegetated pixels (NDVI above 0.3); needs at
                     least MIN_VEGETATION_PIXELS vegetated pixels and 0.5% of the clear area
 * surface_water     NDWI  = (B03-B08)/(B03+B08) above 0.2 (McFeeters)
 * open_water        MNDWI = (B03-B11)/(B03+B11) above 0 (Xu 2006; fewer false hits on roofs)
-* built_up          NDBI  = (B11-B08)/(B11+B08) above 0.1 with NDVI below 0.3, minus bright reddish bare
-                    ground (BSI above 0.1, NDVI below 0.2, red/blue B04/B02 at least 1.5): dry sand and
-                    soil reflect short-wave infrared like roofs, so NDBI alone calls deserts "built-up"
+* built_up          built_up_mask(): low plants (NDVI below 0.3), not water (MNDWI below 0), not reddish
+                    or smooth bright bare ground, and a busy texture (local brightness variation) typical of
+                    roofs, streets and shadows; then a 100 m neighbourhood fill so dense blocks count whole.
+                    NDBI above 0.1 alone missed most Indian cities (their median NDBI is about 0.05) and its
+                    bare-soil exclusion removed reddish roofs; validated against ESA WorldCover 2021 built-up
+                    share on 25 boxes (see tests/test_builtup_accuracy.py and the PR notes)
 * bare_soil         BSI   = ((B11+B04)-(B08+B02))/((B11+B04)+(B08+B02)) above 0.1 with NDVI below 0.2
 
 Questions that are not reliable from one clear Sentinel-2 image (snow with the
@@ -41,7 +44,7 @@ class OpticalQuestion:
     limitation: str
 
 
-DIRECT = "This is a direct measurement from the satellite image's colour bands, not a guess."
+DIRECT = "This is a direct measurement from the satellite image, not a guess."
 QUESTIONS: dict[str, OpticalQuestion] = {
     item.id: item
     for item in (
@@ -61,7 +64,7 @@ QUESTIONS: dict[str, OpticalQuestion] = {
             0.60,
             "above",
             "Dense vegetation",
-            "Seasonal leaf fall (winter or the dry season) lowers NDVI, so the same forest can look sparse in one season and dense in the growing season.",
+            "Seasonal leaf fall (winter or the dry season) makes plants look less green, so the same forest can look sparse in one season and dense in the growing season.",
         ),
         OpticalQuestion(
             "leaf_moisture",
@@ -70,7 +73,7 @@ QUESTIONS: dict[str, OpticalQuestion] = {
             0.0,
             "below",
             "Low leaf moisture",
-            "Low leaf moisture is a single-date signal, not a drought index: dry-season leaf fall, harvest and soil "
+            "Low leaf moisture is a single-date signal, not a drought measure: dry-season leaf fall, harvest and soil "
             "showing between plants also lower it. Compare with another date before calling it stress.",
         ),
         OpticalQuestion(
@@ -99,9 +102,8 @@ QUESTIONS: dict[str, OpticalQuestion] = {
             0.10,
             "above",
             "Built-up",
-            "Bare soil and sand reflect like roofs in NDBI. SatQuery removes bright reddish bare ground (BSI and "
-            "red/blue colour test) and reports it separately, but grey gravel, rock and red-brick roofs can still be "
-            "mixed up; use higher-resolution building data for individual structures.",
+            "Counts buildings, roads and paved ground at 10 m detail. Grey rock, gravel pits and dry stony ground can "
+            "look like a town, and small villages among fields can be missed; it does not count single buildings.",
         ),
         OpticalQuestion(
             "bare_soil",
@@ -121,13 +123,19 @@ INDEX_ONLY = frozenset({"vegetation", "surface_water"})
 # Leaf moisture is only reported over a real patch of vegetation, not a handful of pixels.
 MIN_VEGETATION_PIXELS = 200
 MIN_VEGETATION_SHARE = 0.005
-# Bare ground that NDBI would call built-up: BSI above 0.1, NDVI below 0.2 and reddish (B04/B02 at least 1.5;
-# dry sand and soil are about 1.7-2.0, concrete and asphalt about 1.1-1.4).
-BARE_RED_BLUE_MIN = 1.5
 # Open water: water absorbs near-infrared; snow and ice are bright in blue and green.
 WATER_NIR_MAX = 0.15
 SNOW_VISIBLE_MIN = 0.20
-SOIL_CAUTION_RED_BLUE = 1.35
+# Built-up rule (built_up_mask), tuned on 15 boxes and checked on 10 held-out boxes against ESA WorldCover.
+BUILT_NDVI_MAX = 0.30
+BUILT_SOIL_RED_BLUE = 1.6  # desert sand and dry soil are redder (about 1.8-2.3); roofs and roads about 1.2-1.5
+BUILT_SAND_RED_BLUE = 1.85  # this red is sand or soil even when busy
+BUILT_SMOOTH_SWIR = 0.30  # bright short-wave infrared that is also smooth = open sand or rock
+BUILT_SMOOTH_TEXTURE = 0.12
+BUILT_TEXTURE_MIN = 0.08  # roofs, streets and shadows change brightness every few pixels; fields do not
+BUILT_TEXTURE_WINDOW_M = 60
+BUILT_FILL_WINDOW_M = 100
+BUILT_FILL_SHARE = 0.4
 
 UNSUPPORTED_OPTICAL = (
     "This question is not supported by a verified analysis tool yet. Optical Analysis measures vegetation, "
@@ -192,12 +200,55 @@ def _nd(a: np.ndarray, b: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     return np.where(ok, (a - b) / np.where(ok, total, 1), 0.0).astype("float32"), ok
 
 
+def _box_mean(values: np.ndarray, radius: int) -> np.ndarray:
+    """Mean over a (2*radius+1) square window (edges padded), via a summed-area table."""
+    size = 2 * radius + 1
+    padded = np.pad(values.astype("float64"), radius, mode="edge")
+    table = np.pad(padded.cumsum(0).cumsum(1), ((1, 0), (1, 0)))
+    total = table[size:, size:] - table[:-size, size:] - table[size:, :-size] + table[:-size, :-size]
+    return (total / (size * size)).astype("float32")
+
+
+def _radius(metres: float, pixel_m: float) -> int:
+    return max(1, round(metres / 2 / max(pixel_m, 0.1)))
+
+
+def built_up_mask(bands: dict[str, np.ndarray], pixel_m: float = 10.0) -> tuple[np.ndarray, np.ndarray]:
+    """Built-up pixels and bare sand/soil pixels (the second never counts as built-up).
+
+    Indian and other dense cities have low NDBI and reddish roofs, so a single index misses them. Cities are
+    "busy": brightness changes every few metres (roofs, lanes, shadows); deserts and ploughed fields are smooth.
+    pixel_m is the ground size of one pixel, so the windows cover the same metres at any zoom.
+    """
+    b = {k: np.nan_to_num(np.asarray(v, dtype="float32")) for k, v in bands.items()}
+    ndvi, _ = _nd(b["B08"], b["B04"])
+    mndwi, _ = _nd(b["B03"], b["B11"])
+    red_blue = b["B04"] / np.maximum(b["B02"], 1e-4)
+    brightness = (b["B02"] + b["B03"] + b["B04"]) / 3
+    radius = _radius(BUILT_TEXTURE_WINDOW_M, pixel_m)
+    mean = _box_mean(brightness, radius)
+    spread = np.sqrt(np.maximum(_box_mean(brightness * brightness, radius) - mean * mean, 0))
+    texture = spread / np.maximum(mean, 1e-3)
+    land = (mndwi < 0) & (b["B08"] > 0.05)
+    smooth = texture < BUILT_SMOOTH_TEXTURE
+    # Very red ground is sand or soil anywhere; reddish or bright-SWIR ground is sand only when it is smooth
+    # (hazy winter scenes make busy city roofs read reddish too).
+    soil = (red_blue >= BUILT_SAND_RED_BLUE) | (
+        ((red_blue >= BUILT_SOIL_RED_BLUE) | (b["B11"] > BUILT_SMOOTH_SWIR)) & smooth
+    )
+    seed = (ndvi < BUILT_NDVI_MAX) & land & ~soil & (texture >= BUILT_TEXTURE_MIN)
+    density = _box_mean(seed.astype("float32"), _radius(BUILT_FILL_WINDOW_M, pixel_m))
+    built = (density >= BUILT_FILL_SHARE) & (ndvi < BUILT_NDVI_MAX + 0.15) & land & ~soil
+    bare = soil & (ndvi < 0.20) & land & ~built
+    return built, bare
+
+
 def measure_bands(
-    question_id: str, bands: dict[str, np.ndarray], mask: np.ndarray
+    question_id: str, bands: dict[str, np.ndarray], mask: np.ndarray, pixel_m: float = 10.0
 ) -> tuple[IndexStatistics, str]:
     """Measure a multi-band optical question on clear pixels; return statistics and the plain answer.
 
-    bands holds surface reflectance arrays B02, B03, B04, B08 and B11.
+    bands holds surface reflectance arrays B02, B03, B04, B08 and B11; pixel_m is one pixel's ground size.
     """
     question = QUESTIONS[question_id]
     ndvi, ndvi_ok = _nd(bands["B08"], bands["B04"])
@@ -245,23 +296,19 @@ def measure_bands(
         target &= ndvi < 0.20
     bare_like = None
     if question_id == "built_up":
-        bsi, _ = _nd(bands["B11"] + bands["B04"], bands["B08"] + bands["B02"])
-        red_blue = np.where(bands["B02"] > 0, bands["B04"] / np.where(bands["B02"] > 0, bands["B02"], 1), 0)
-        bare_like = (bsi > 0.10) & (ndvi < 0.20) & (red_blue >= BARE_RED_BLUE_MIN)
-        ndbi_hit = target & (ndvi < 0.30)
-        target = ndbi_hit & ~bare_like
-        bare_like = ndbi_hit & bare_like
+        target, bare_like = built_up_mask(bands, pixel_m)
     share = float(np.mean(target[region]))
     picked = values[region]
     extra: dict = {}
     mean = float(np.mean(picked))
     percent = share * 100
     if question_id == "dense_vegetation":
-        sparse = float(np.mean(((ndvi > 0.20) & (ndvi <= 0.60))[region]))
+        # Busy city pixels with street trees reach NDVI 0.2-0.3; they are town, not patchy vegetation.
+        built, _ = built_up_mask(bands, pixel_m)
+        sparse = float(np.mean(((ndvi > 0.20) & (ndvi <= 0.60) & ~built)[region]))
         extra = {"secondary_label": "Sparse or patchy vegetation", "secondary_fraction": round(sparse, 4)}
         answer = (
-            f"Dense vegetation (NDVI above 0.6) covers {percent:.1f}% of clear pixels; sparse or patchy "
-            f"vegetation (NDVI 0.2 to 0.6) covers {sparse * 100:.1f}%. The NDVI mean is {mean:.3f}."
+            f"Thick greenery covers {percent:.1f}% of this area, and thin or patchy greenery {sparse * 100:.1f}%."
         )
     elif question_id == "leaf_moisture":
         region_share = float(region.sum() / clear.sum())
@@ -270,55 +317,26 @@ def measure_bands(
             "region_fraction": round(region_share, 4),
         }
         answer = (
-            f"Vegetation covers {region_share * 100:.1f}% of clear pixels. Of that vegetation, {percent:.1f}% has "
-            f"low leaf moisture (NDMI below 0), which points to dry or moisture-stressed plants. "
-            f"The NDMI mean over vegetation is {mean:.3f}."
+            f"Plants cover {region_share * 100:.1f}% of this area, and {percent:.1f}% of those plants look dry "
+            "or short of water."
         )
     elif question_id == "built_up":
         bare = float(np.mean(bare_like[region]))
-        extra = {
-            "secondary_label": "Bare sand or soil (not counted as built-up)",
-            "secondary_fraction": round(bare, 4),
-        }
-        answer = (
-            f"Built-up surfaces (NDBI above 0.1, low vegetation) cover {percent:.1f}% of clear pixels. "
-            f"Another {bare * 100:.1f}% looks like bare sand or soil, which NDBI alone would wrongly count as "
-            f"built-up, so it is left out. The NDBI mean is {mean:.3f}."
-        )
-        bsi_all, _ = _nd(bands["B11"] + bands["B04"], bands["B08"] + bands["B02"])
-        # Caution only (nothing removed): ploughed or harvested soil is a little reddish (B04/B02 above
-        # about 1.35); concrete and asphalt are greyer (1.1-1.3).
-        soil_like = (bsi_all > 0.10) & (ndvi < 0.20) & (red_blue > SOIL_CAUTION_RED_BLUE)
-        bare_any = float(np.mean(soil_like[region]))
-        if bare >= 0.20 or bare_any >= 0.20:
-            answer += (
-                f" Caution: about {max(bare, bare_any) * 100:.0f}% of this area is bare ground (desert, rock, "
-                "ploughed or harvested fields, quarries), which reflects like roofs, so treat the built-up share as "
-                "rough and check the picture."
-            )
-        answer += (
-            " This measures the roof-and-pavement signal in the colour bands; mixed or very bright roofs are often "
-            "missed in cities. SAR Radar's rough-surfaces question gives a second opinion."
-        )
+        extra = {"secondary_label": "Bare sand or soil", "secondary_fraction": round(bare, 4)}
+        answer = f"About {percent:.1f}% of this area is built-up (buildings, roads and paved ground)."
+        if bare >= 0.20:
+            answer += f" Note: about {bare * 100:.0f}% is bare sand or soil, so check the picture."
     elif question_id == "open_water":
-        answer = (
-            f"Open water (MNDWI above 0) covers {percent:.1f}% of clear pixels. The MNDWI mean is {mean:.3f}."
-        )
+        answer = f"Open water covers {percent:.1f}% of this area."
         removed = float(np.mean(not_water[region]))
         if removed >= 0.005:
             extra = {
                 "secondary_label": "Water-like but not water (snow, ice, roofs)",
                 "secondary_fraction": round(removed, 4),
             }
-            answer += (
-                f" Another {removed * 100:.1f}% looks a bit like water but is probably snow, ice, bright roofs or "
-                "shadows, so it is not counted."
-            )
+            answer += f" Another {removed * 100:.1f}% looked like water but is snow, roofs or shadow, so it is not counted."
     else:  # bare_soil
-        answer = (
-            f"Bare soil or dry open ground (BSI above 0.1 and NDVI below 0.2) covers {percent:.1f}% of clear "
-            f"pixels. The BSI mean is {mean:.3f}."
-        )
+        answer = f"Bare soil or dry open ground covers {percent:.1f}% of this area."
     statistics = IndexStatistics(
         index=question.index,
         mean=round(mean, 4),

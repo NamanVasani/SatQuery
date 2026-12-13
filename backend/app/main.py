@@ -858,19 +858,20 @@ async def analyze_question(request: SpectralAnalysisRequest, client: CDSEClient 
         statistics = summarize_index(values, mask, index, target_threshold)
         statistics.target_label = OPTICAL_QUESTIONS[question_id].target_label
         percent = statistics.target_fraction * 100
-        answer = f"{label} is {percent:.1f}% of valid pixels in the selected area. The {index.upper()} mean is {statistics.mean:.3f}."
+        answer = f"{statistics.target_label} covers {percent:.1f}% of this area."
         if index == "ndwi":
             loose = float(np.mean(values[mask] > 0)) if mask.any() else 0.0
             if loose >= statistics.target_fraction + 0.10:
                 # Turbid or green lake water often has NDWI between 0 and 0.2 (Lake Victoria: 0.07).
                 answer += (
-                    f" Note: {loose * 100:.1f}% has NDWI above 0, which often means muddy or algae-green water that "
-                    "this stricter test misses. Try the 'open water' question for a second reading."
+                    f" Note: up to {loose * 100:.1f}% may be muddy or green water that this test misses; "
+                    "the open water question gives a second reading."
                 )
     else:
         intent = OPTICAL_QUESTIONS[question_id].intent
         bands, mask, provenance = await client.band_data(request, scene)
-        statistics, answer = measure_bands(question_id, bands, mask)
+        pixel_m = math.sqrt(bbox_area_km2(request.bbox)) * 1000 / max(request.width, request.height)
+        statistics, answer = measure_bands(question_id, bands, mask, pixel_m)
     return SpectralAnalysisResponse(
         intent=intent,
         question_id=question_id,
