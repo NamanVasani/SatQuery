@@ -308,11 +308,10 @@ Schema: {schema}"""
             if payload.get("done") is not True:
                 raise ValueError("Incomplete model response")
             plan = ToolPlan.model_validate_json(payload["message"]["content"])
-        except httpx.HTTPError as exc:
-            raise HTTPException(
-                503,
-                "The local LLM is unavailable. Start Ollama and check that the configured model is installed.",
-            ) from exc
+        except httpx.HTTPError:
+            # No Ollama (e.g. the online Space): plan from the same word rules that already
+            # ground every LLM plan, so AI Query still works for clear questions.
+            return self._rules_plan(mode, years, clean, categories)
         except (ValueError, KeyError, TypeError, AttributeError) as exc:
             raise HTTPException(
                 502, "The local LLM returned an invalid analysis plan. Please rephrase the question."
@@ -322,6 +321,17 @@ Schema: {schema}"""
             while len(_plan_cache) > PLAN_CACHE_SIZE:
                 _plan_cache.popitem(last=False)
         return self._finish(plan, mode, years, clean, categories)
+
+    def _rules_plan(self, mode: str, years: list[int], clean: str, categories: list[str]) -> QuestionPlan:
+        index = requested_index(clean)
+        if mode in ("current", "change") and index is None:
+            raise HTTPException(
+                422,
+                "The AI helper is off on this server, so please name what to measure: vegetation, "
+                "surface water, or built-up area (for example: \"How green is this area?\").",
+            )
+        result = self._finish(ToolPlan(mode=mode, index=index or "ndvi"), mode, years, clean, categories)
+        return result.model_copy(update={"model": "rules (no LLM)"})
 
     def _finish(
         self, plan: ToolPlan, mode: str, years: list[int], clean: str, categories: list[str]

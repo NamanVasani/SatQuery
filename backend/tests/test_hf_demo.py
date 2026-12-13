@@ -29,9 +29,11 @@ def test_demo_runs_behind_space_proxy_without_heavy_ml_packages():
     assert result.returncode == 0, result.stderr[-2000:]
 
 
-def test_space_dockerfile_drops_heavy_packages_and_uses_space_port():
+def test_space_dockerfile_ships_models_without_torch_and_uses_space_port():
     dockerfile = (BACKEND.parent / "deploy/huggingface/Dockerfile").read_text()
-    assert "torch|onnxruntime|pytest" in dockerfile
+    # torch is dropped (models run as ONNX/LightGBM); onnxruntime stays for the trained models.
+    assert "torch|pytest" in dockerfile and "COPY backend/models backend/models" in dockerfile
+    assert "USER_DAILY_ANALYSES=" in dockerfile and "SATQUERY_CACHE_GB=" in dockerfile
     # Demo mode is the fallback when no DATABASE_URL secret is set.
     assert "SATQUERY_DEMO=1" not in dockerfile
     start = (BACKEND.parent / "deploy/huggingface/start.sh").read_text()

@@ -21,6 +21,7 @@ import json
 import math
 import re
 import threading
+from .config import get_settings
 import time
 from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor
@@ -493,6 +494,9 @@ class _DiskWindows:
 
 
 DISK_WINDOWS = _DiskWindows(Path(__file__).resolve().parents[1] / "data" / "cache" / "cog_windows")
+if get_settings().satquery_cache_gb > 0:
+    # Online budget: this cache may use at most half of it (the cache janitor trims the total).
+    DISK_WINDOWS.limit = int(get_settings().satquery_cache_gb * 1024**3 / 2)
 _INFLIGHT: dict = {}
 _INFLIGHT_LOCK = threading.Lock()
 

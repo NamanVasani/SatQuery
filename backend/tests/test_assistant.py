@@ -74,15 +74,14 @@ def test_local_plan_redacts_before_sending_and_keeps_requested_years():
     assert plan.privacy.redacted_categories == ["email"]
 
 
-def test_runtime_failure_is_actionable_and_does_not_leak_response():
+def test_runtime_failure_falls_back_to_rules_and_does_not_leak_response():
     def reply(request):
         return httpx.Response(500, text="private-provider-error")
     real_client = httpx.AsyncClient
     with patch("app.assistant.httpx.AsyncClient", side_effect=lambda **kwargs: real_client(transport=httpx.MockTransport(reply), **kwargs)):
-        with pytest.raises(HTTPException) as raised:
-            asyncio.run(QuestionInterpreter(Settings()).plan("Measure tree canopy"))
-    assert raised.value.status_code == 503
-    assert "private-provider-error" not in raised.value.detail
+        plan = asyncio.run(QuestionInterpreter(Settings()).plan("Measure tree canopy"))
+    assert plan.index == "ndvi" and plan.model == "rules (no LLM)"
+    assert "private-provider-error" not in plan.model_dump_json()
 
 
 def test_cloud_model_is_blocked_before_question_is_sent():
