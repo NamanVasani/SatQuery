@@ -52,7 +52,7 @@ def test_independent_known_measurements_hashes_and_geotiff_export():
         assert str(dataset.crs)=="EPSG:32643" and dataset.nodata==255
         assert dataset.transform==from_origin(500000,2500000,10,10)
     with MemoryFile(base64.b64decode(result["optical_png"].split(",",1)[1])) as memory,memory.open() as dataset:
-        assert (dataset.width,dataset.height)==(4,2)
+        assert (dataset.width,dataset.height)==(1920,960)  # Full HD picture
 
 
 def test_linear_power_and_db_are_equivalent():

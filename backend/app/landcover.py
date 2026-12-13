@@ -29,7 +29,7 @@ PALETTE = np.array(
 LIMITATIONS = [
     "Predictions come from a pretrained DeepLabV3+ model, not verified ground truth or individual-object counts.",
     "Training used 25–50 cm LandCover.ai aerial imagery. Sentinel-2 results are experimental; a small human-labelled 10 m pilot showed poor generalization, not reliable satellite mapping accuracy.",
-    "Inputs are sampled to 512×512 RGB pixels; resampling, cloud, shadows, season, and geographic differences can affect predictions.",
+    "Inputs are sampled to 512×512 RGB pixels (pictures are enlarged to 1920 px for display, not sharper than the source); resampling, cloud, shadows, season, and geographic differences can affect predictions.",
     "Upstream code/model repository: Apache-2.0; LandCover.ai training/evaluation data: CC BY-NC-SA 4.0.",
 ]
 
@@ -101,8 +101,35 @@ def read_rgb(data: bytes):
     return rgb, valid
 
 
-def png_data_uri(channels: np.ndarray) -> str:
-    """Encode an RGB array as a PNG data URI."""
+# Owner rule: every output picture is Full HD (longest edge 1920 px). Smaller rasters are enlarged for
+# display only; measurements still use the sampled grid stated in each result's notes.
+OUTPUT_SIZE = 1920
+
+
+def full_hd(channels: np.ndarray, smooth: bool = False, size: int = OUTPUT_SIZE) -> np.ndarray:
+    """Enlarge a (bands, rows, cols) uint8 picture so its longest edge is `size` pixels.
+
+    Class maps and masks keep hard edges (nearest); photos use smooth resampling. The last band of a
+    4-band picture (transparency) always stays hard-edged.
+    """
+    from PIL import Image
+
+    height, width = channels.shape[1], channels.shape[2]
+    if max(height, width) >= size:
+        return channels
+    scale = size / max(height, width)
+    target = (max(1, round(width * scale)), max(1, round(height * scale)))
+    out = []
+    for index, band in enumerate(channels):
+        hard = not smooth or (channels.shape[0] == 4 and index == 3)
+        method = Image.Resampling.NEAREST if hard else Image.Resampling.LANCZOS
+        out.append(np.asarray(Image.fromarray(np.ascontiguousarray(band, dtype="uint8")).resize(target, method)))
+    return np.stack(out)
+
+
+def png_data_uri(channels: np.ndarray, smooth: bool = False) -> str:
+    """Encode an RGB(A) array as a Full HD PNG data URI (see full_hd)."""
+    channels = full_hd(channels, smooth)
     with MemoryFile() as memory:
         with memory.open(
             driver="PNG",
@@ -150,7 +177,7 @@ def analyze_rgb(data: bytes) -> dict:
         + ", ".join(f"{item['name']} {item['fraction'] * 100:.1f}%" for item in classes)
         + "."
     )
-    preview_png = png_data_uri(np.concatenate((rgb, alpha)))
+    preview_png = png_data_uri(np.concatenate((rgb, alpha)), smooth=True)
     mask_png = png_data_uri(np.concatenate((mask, alpha)))
     digest = lambda uri: hashlib.sha256(base64.b64decode(uri.split(",", 1)[1])).hexdigest()
     return {
@@ -165,6 +192,6 @@ def analyze_rgb(data: bytes) -> dict:
         "preview_sha256": digest(preview_png),
         "mask_png": mask_png,
         "mask_sha256": digest(mask_png),
-        "preprocessing": "RGB uint8, bilinear 512x512, float32 /255. Input source SHA256 hashes original bytes; preview and predicted mask are derived PNG artifacts with separate hashes.",
+        "preprocessing": "RGB uint8, bilinear 512x512, float32 /255; preview and mask pictures are enlarged to 1920 px for display. Input source SHA256 hashes original bytes; preview and predicted mask are derived PNG artifacts with separate hashes.",
         "limitations": LIMITATIONS,
     }

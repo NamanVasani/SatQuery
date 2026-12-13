@@ -21,7 +21,7 @@ def test_open_water_note_is_plain_english():
     _, answer = measure_bands("open_water", mixed, np.ones((1, 20), dtype=bool))
     note = answer.split("Another", 1)[1]
     assert "MNDWI" not in note and "near-infrared" not in note
-    assert "looks a bit like water" in answer
+    assert "looked like water" in answer
 
 
 def test_no_crop_message_never_shows_peak_equal_to_limit():

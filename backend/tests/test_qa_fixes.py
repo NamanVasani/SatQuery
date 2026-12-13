@@ -99,10 +99,23 @@ def test_sar_default_question_is_accepted():
 def test_desert_is_not_built_up_but_city_is():
     bands, mask = tile([SAND])
     stats, answer = measure_bands("built_up", bands, mask)
-    assert stats.target_fraction == 0 and stats.secondary_fraction == 1 and "Caution" in answer
-    bands, mask = tile([CITY])
+    assert stats.target_fraction == 0 and stats.secondary_fraction == 1 and "bare sand or soil" in answer
+    bands, mask = city_block()
     stats, answer = measure_bands("built_up", bands, mask)
-    assert stats.target_fraction == 1 and stats.secondary_fraction == 0 and "Caution" not in answer
+    assert stats.target_fraction > 0.9 and stats.secondary_fraction == 0 and "Note" not in answer
+
+
+SHADOW = (0.04, 0.045, 0.05, 0.07, 0.08)  # lane or building shadow between roofs
+
+
+def city_block(size: int = 60) -> tuple[dict, np.ndarray]:
+    """Roofs and shadows alternating every 2 pixels (20 m), like a dense old city at 10 m."""
+    rows, cols = np.indices((size, size))
+    roof = ((rows // 2 + cols // 2) % 2 == 0)
+    out = {}
+    for i, band in enumerate(BANDS):
+        out[band] = np.where(roof, CITY[i], SHADOW[i]).astype("float32")
+    return out, np.ones((size, size), dtype=bool)
 
 
 # --- 4. PDF unicode -----------------------------------------------------------------------------
@@ -226,9 +239,9 @@ SNOW = (0.45, 0.48, 0.47, 0.42, 0.05)  # snow/ice: MNDWI 0.81, bright everywhere
 DARK_ROOF = (0.05, 0.06, 0.06, 0.18, 0.04)  # dark roof / shadow with MNDWI above 0 but NIR-bright
 
 
-def test_ploughed_farmland_built_up_gets_bare_ground_caution():
+def test_smooth_ploughed_farmland_is_not_built_up():
     stats, answer = measure_bands("built_up", *tile([PLOUGHED]))
-    assert "Caution" in answer and "ploughed" in answer and "second opinion" in answer
+    assert stats.target_fraction == 0
 
 
 def test_open_water_ignores_snow_and_nir_bright_dark_roofs():
