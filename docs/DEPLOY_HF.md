@@ -62,6 +62,7 @@ Space page → **Settings** → **Variables and secrets** → **New secret** for
 | `CDSE_CLIENT_SECRET` | your Copernicus client secret |
 | `SATQUERY_ADMIN_EMAIL` | the email you will sign in with as admin |
 | `SATQUERY_ADMIN_PASSWORD` | a strong password (rules below) |
+| `SATQUERY_SECRET_KEY` | *recommended* — any long random text (e.g. run `openssl rand -hex 32`). Lets the Admin page save a new Copernicus key online; without it you update the two `CDSE_*` secrets instead |
 | `NASA_EARTHDATA_TOKEN` | *optional* — sharper night lights; without it the free NASA GIBS images are used |
 
 **Admin password rule online** (weaker = no admin is created, the log says why):
