@@ -35,6 +35,28 @@ export function readLocations<T extends { bbox: Box }>(
   return out;
 }
 
+/**
+ * Forget places saved by older versions (and any box keys with the given prefixes).
+ * Every page now opens empty on a new visit, so nothing old should come back.
+ */
+export function clearSavedLocations(
+  storage: Pick<Storage, "length" | "key" | "removeItem"> | null | undefined,
+  extraPrefixes: string[] = [],
+): void {
+  if (!storage) return;
+  const prefixes = [LOCATION_STORAGE_PREFIX, ...extraPrefixes];
+  try {
+    const names: string[] = [];
+    for (let i = 0; i < storage.length; i++) {
+      const name = storage.key(i);
+      if (name && prefixes.some((prefix) => name.startsWith(prefix))) names.push(name);
+    }
+    for (const name of names) storage.removeItem(name);
+  } catch {
+    // storage blocked: nothing to clear
+  }
+}
+
 /** Save each module's location under its own key (error text is not saved). */
 export function writeLocations<T extends object>(
   storage: Pick<Storage, "setItem"> | null | undefined,
