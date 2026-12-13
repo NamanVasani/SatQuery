@@ -287,7 +287,10 @@ function ChangeCharts({
   const beforeYear = new Date(change.before_scene.datetime).getUTCFullYear();
   const afterYear = new Date(change.after_scene.datetime).getUTCFullYear();
 
-  const comparisonData = [{ metric: change.index.toUpperCase(), Before: change.mean_before, After: change.mean_after }];
+  // Built-up change is measured as the built-up share of the area (the Optical built-up rule), not an index.
+  const share = change.index === 'ndbi';
+  const shown = (value: number) => (share ? Number((value * 100).toFixed(1)) : Number(value.toFixed(3)));
+  const comparisonData = [{ metric: share ? 'Built-up %' : change.index.toUpperCase(), Before: shown(change.mean_before), After: shown(change.mean_after) }];
   const areaData = [
     { metric: 'Gain', km2: change.estimated_gain_km2 },
     { metric: 'Loss', km2: change.estimated_loss_km2 },
@@ -303,8 +306,8 @@ function ChangeCharts({
         footprintKm2: r.building_area_km2 != null ? Number(r.building_area_km2.toFixed(3)) : undefined,
       }))
     : [
-        { year: String(beforeYear), indexMean: Number(change.mean_before.toFixed(3)) },
-        { year: String(afterYear), indexMean: Number(change.mean_after.toFixed(3)) },
+        { year: String(beforeYear), indexMean: shown(change.mean_before) },
+        { year: String(afterYear), indexMean: shown(change.mean_after) },
       ];
 
   return (
@@ -317,7 +320,7 @@ function ChangeCharts({
       </div>
       <div className="chart-grid">
         <div className="chart-card">
-          <div className="chart-card-title">Average index, before and after</div>
+          <div className="chart-card-title">{share ? 'Built-up share of the area (%), before and after' : 'Average index, before and after'}</div>
           <div style={{ width: '100%', height: 240 }}>
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={comparisonData} margin={{ top: 10, right: 10, left: 0, bottom: 5 }}>
@@ -349,7 +352,7 @@ function ChangeCharts({
         </div>
         <div className="chart-card">
           <div className="chart-card-title">
-            {hasFootprint ? 'Mapped buildings and their roof area, 1 January each year (OpenStreetMap)' : hasHistory ? 'Mapped buildings and roads (OpenStreetMap)' : 'Average index by year'}
+            {hasFootprint ? 'Mapped buildings and their roof area, 1 January each year (OpenStreetMap)' : hasHistory ? 'Mapped buildings and roads (OpenStreetMap)' : share ? 'Built-up share by year (%)' : 'Average index by year'}
           </div>
           <div style={{ width: '100%', height: 240 }}>
             <ResponsiveContainer width="100%" height="100%">
@@ -370,7 +373,7 @@ function ChangeCharts({
                     )}
                   </>
                 ) : (
-                  <Line yAxisId="left" type="linear" dataKey="indexMean" stroke="#246bfe" strokeWidth={2} dot={{ r: 4 }} name="Average index" />
+                  <Line yAxisId="left" type="linear" dataKey="indexMean" stroke="#246bfe" strokeWidth={2} dot={{ r: 4 }} name={share ? 'Built-up %' : 'Average index'} />
                 )}
               </LineChart>
             </ResponsiveContainer>
@@ -390,7 +393,11 @@ function ChangeCharts({
         </div>
         <div className="kpi-card">
           <div className="kpi-card-label">Average change</div>
-          <div className="kpi-card-value">{change.mean_delta > 0 ? `+${change.mean_delta.toFixed(3)}` : change.mean_delta.toFixed(3)}</div>
+          <div className="kpi-card-value">
+            {share
+              ? `${change.mean_delta > 0 ? '+' : ''}${(change.mean_delta * 100).toFixed(1)} points`
+              : change.mean_delta > 0 ? `+${change.mean_delta.toFixed(3)}` : change.mean_delta.toFixed(3)}
+          </div>
           <span className="text-[15px] text-slate-500">Unchanged: {(change.stable_fraction * 100).toFixed(1)}%</span>
         </div>
       </div>

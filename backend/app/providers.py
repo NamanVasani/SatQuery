@@ -798,7 +798,7 @@ def _next_candidates(queue, keys, bands, bbox, width, height, filled):
 # Bands each picture needs (natural colour underlies every highlight map).
 PICTURE_BANDS = {
     "true_color": ("B02", "B03", "B04"),
-    "ndvi": ("B02", "B03", "B04", "B08"),
+    "ndvi": ("B02", "B03", "B04", "B08", "B11"),  # B11 to keep water out of the vegetation colour
     "ndwi": ("B02", "B03", "B04", "B08"),
     "ndbi": ("B02", "B03", "B04", "B08", "B11"),
     "ndmi": ("B02", "B03", "B04", "B08", "B11"),
@@ -958,7 +958,9 @@ def extra_highlight_rgba(render: str, b: dict, mask: np.ndarray) -> np.ndarray:
     return np.stack([*channels, alpha.astype("float32")], axis=-1)
 
 
-def highlight_rgba(render: str, bands: dict, mask: np.ndarray, pixel_m: float = 10.0) -> np.ndarray:
+def highlight_rgba(
+    render: str, bands: dict, mask: np.ndarray, pixel_m: float = 10.0, water_reference: np.ndarray | None = None
+) -> np.ndarray:
     """numpy port of cdse.VISUAL_EVALSCRIPTS; the built-up picture uses the same rule as the built-up number."""
     b = {k: np.nan_to_num(v) for k, v in bands.items()}
     if render in EXTRA_HIGHLIGHTS:
@@ -992,6 +994,10 @@ def highlight_rgba(render: str, bands: dict, mask: np.ndarray, pixel_m: float = 
     if render == "ndbi":  # see-through orange so roofs and streets stay visible under the highlight
         hr, hg, hb = 0.6 * hr + 0.4 * nr, 0.6 * hg + 0.4 * ng, 0.6 * hb + 0.4 * nb
     hit = index > cut
+    if render == "ndvi" and "B11" in b:
+        from .optical_questions import water_mask
+
+        hit &= ~water_mask(b, water_reference)  # the same water rule as the vegetation number
     if render == "ndbi":
         from .optical_questions import built_up_mask
 
@@ -1368,7 +1374,12 @@ class ProviderClient(CDSEClient):
             else:
                 west, south, east, north = request.bbox
                 pixel_m = (east - west) * 111_320 * math.cos(math.radians((south + north) / 2)) / max(1, values["B04"].shape[1])
-                data = sharpen_png(_png(highlight_rgba(request.render, values, mask, pixel_m)))
+                water = None
+                if request.render == "ndvi" and width == height:
+                    from . import worldcover
+
+                    water = worldcover.water_reference(request.bbox, width)
+                data = sharpen_png(_png(highlight_rgba(request.render, values, mask, pixel_m, water)))
             return data, self._provenance("sentinel-2-l2a", start, end, "leastCC", sources, data, provider)
 
         async def copernicus():

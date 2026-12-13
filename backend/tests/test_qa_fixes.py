@@ -83,7 +83,7 @@ def test_large_dark_share_without_optical_gets_caveat():
     fractions = sar_fractions(vv, vh)
     _, answer, _ = sar_measure("surface_water", vv, vh)
     answer, share = apply_dry_land_check("surface_water", answer, fractions, None)
-    assert share == 1.0 and "dry sand" in answer and "Caution" in answer
+    assert share == 1.0 and "dry sand" in answer and "Note" in answer
 
 
 def test_sar_default_question_is_accepted():

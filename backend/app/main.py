@@ -35,11 +35,11 @@ from .grounding import target_class, ground_mask
 from .change_vqa import answer_pair as answer_change_pair, normalize_question as validate_change_question
 from .performance import processing_calls, peak_rss_mib
 from .api_docs import api_docs
-from .optical_questions import INDEX_ONLY, measure_bands, optical_question_id
+from .optical_questions import INDEX_ONLY, built_change_masks, measure_bands, optical_question_id
 from .optical_questions import QUESTIONS as OPTICAL_QUESTIONS
 from .optical_questions import limitations as optical_limitations
 from .sar_questions import LABELS as SAR_LABELS
-from .sar_questions import apply_dry_land_check, dry_land_check, sar_limitations, sar_measure, sar_target
+from .sar_questions import apply_dry_land_check, despeckle, dry_land_check, sar_limitations, sar_measure, sar_target
 from .sar_questions import vegetation_check
 from . import cdse as cdse_messages
 from . import sar_change
@@ -871,7 +871,12 @@ async def analyze_question(request: SpectralAnalysisRequest, client: CDSEClient 
         intent = OPTICAL_QUESTIONS[question_id].intent
         bands, mask, provenance = await client.band_data(request, scene)
         pixel_m = math.sqrt(bbox_area_km2(request.bbox)) * 1000 / max(request.width, request.height)
-        statistics, answer = measure_bands(question_id, bands, mask, pixel_m)
+        water_reference = None
+        if question_id == "vegetation":
+            water_reference = await asyncio.to_thread(
+                worldcover.water_reference, request.bbox, request.width
+            ) if request.width == request.height else None
+        statistics, answer = measure_bands(question_id, bands, mask, pixel_m, water_reference)
     return SpectralAnalysisResponse(
         intent=intent,
         question_id=question_id,
@@ -897,7 +902,8 @@ async def analyze_change(request: ChangeRequest, client: CDSEClient = Depends(se
     )
     if not before_scenes or not after_scenes:
         raise HTTPException(404, "A matching scene was not found in one or both comparison periods")
-    before_scene, after_scene = before_scenes[0], after_scenes[0]
+    after_scene = after_scenes[0]
+    before_scene = same_season_scene(before_scenes, after_scene)
     before_request = ImageRequest(
         **request.search_params("before").model_dump(),
         width=request.width,
@@ -910,16 +916,30 @@ async def analyze_change(request: ChangeRequest, client: CDSEClient = Depends(se
         height=request.height,
         scene_id=after_scene.id,
     )
-    (before, before_mask, before_provenance), (after, after_mask, after_provenance) = await asyncio.gather(
-        client.index_data(before_request, before_scene, request.index),
-        client.index_data(after_request, after_scene, request.index),
-    )
+    if request.index == "ndbi":
+        # Built-up: the same rule as the Optical built-up number (built_up_mask), not raw NDBI, which
+        # swings with haze and soil moisture (Ahmedabad 2017-2026: NDBI said 10.1% of the city LOST
+        # built-up land).
+        (b_bands, before_mask, before_provenance), (a_bands, after_mask, after_provenance) = await asyncio.gather(
+            client.band_data(before_request, before_scene), client.band_data(after_request, after_scene)
+        )
+        pixel_m = math.sqrt(bbox_area_km2(request.bbox)) * 1000 / max(request.width, request.height)
+        before_built, after_built, gained, lost = built_change_masks(b_bands, a_bands, pixel_m)
+        before, after = before_built.astype("float32"), after_built.astype("float32")
+    else:
+        (before, before_mask, before_provenance), (after, after_mask, after_provenance) = await asyncio.gather(
+            client.index_data(before_request, before_scene, request.index),
+            client.index_data(after_request, after_scene, request.index),
+        )
     valid = before_mask & after_mask
     if not valid.any():
         raise HTTPException(422, "The before and after scenes have no overlapping valid pixels")
-    delta = after[valid] - before[valid]
-    gain = float(np.mean(delta > request.threshold))
-    loss = float(np.mean(delta < (-request.threshold)))
+    if request.index != "ndbi":
+        difference = after - before
+        gained = difference > request.threshold
+        lost = difference < -request.threshold
+    gain = float(np.mean(gained[valid]))
+    loss = float(np.mean(lost[valid]))
     stable = max(0.0, 1 - gain - loss)
     valid_fraction = float(valid.mean())
     mean_before = float(np.mean(before[valid]))
@@ -934,14 +954,52 @@ async def analyze_change(request: ChangeRequest, client: CDSEClient = Depends(se
         * math.radians(request.east - request.west)
         / valid.shape[1]
     )
-    difference = after - before
-    gain_km2 = float(np.sum(row_area[:, None] * (valid & (difference > request.threshold))))
-    loss_km2 = float(np.sum(row_area[:, None] * (valid & (difference < (-request.threshold)))))
+    gain_km2 = float(np.sum(row_area[:, None] * (valid & gained)))
+    loss_km2 = float(np.sum(row_area[:, None] * (valid & lost)))
+    if request.index == "ndbi":
+        # The after share follows from the clear changes only, so the two shares never disagree with
+        # the gained and lost areas (haze alone moved the raw shares by several points).
+        mean_after = min(1.0, max(0.0, mean_before + gain - loss))
+        mean_delta = mean_after - mean_before
+        answer = (
+            f"Built-up land went from {mean_before * 100:.1f}% to {mean_after * 100:.1f}% of this area "
+            f"(about {gain_km2:.1f} km² newly built-up, {loss_km2:.1f} km² no longer looks built-up)."
+        )
+        return change_response(
+            request, answer, before_scene, after_scene, before_provenance, after_provenance,
+            mean_before, mean_after, mean_delta, gain, loss, stable, valid_fraction, gain_km2, loss_km2,
+        )
     direction = "increase" if mean_delta > 0 else "decrease" if mean_delta < 0 else "no net change"
     label = {"ndbi": "built-up indication", "ndvi": "vegetation", "ndwi": "surface-water indication"}[
         request.index
     ]
     answer = f"The {label} shows {direction}: mean {request.index.upper()} changed from {mean_before:.3f} to {mean_after:.3f}. {gain*100:.1f}% of valid pixels increased and {loss*100:.1f}% decreased beyond the {request.threshold:.2f} threshold."
+    return change_response(
+        request, answer, before_scene, after_scene, before_provenance, after_provenance,
+        mean_before, mean_after, mean_delta, gain, loss, stable, valid_fraction, gain_km2, loss_km2,
+    )
+
+
+def same_season_scene(scenes: list, target):
+    """Among the clear before-scenes, the one taken closest in the year to the after-scene.
+
+    A monsoon picture against a winter one makes fields, dust and haze look like change. The candidates
+    stay within one cloud band (10%) of the clearest scene, so a cloudy picture is never chosen for its date.
+    """
+    clearest = min(scene.cloud_cover for scene in scenes)
+    clear = [scene for scene in scenes if scene.cloud_cover <= clearest + 10]
+
+    def days_apart(scene) -> int:
+        gap = abs(scene.datetime.timetuple().tm_yday - target.datetime.timetuple().tm_yday)
+        return min(gap, 365 - gap)
+
+    return min(clear, key=lambda scene: (days_apart(scene), scenes.index(scene)))
+
+
+def change_response(
+    request, answer, before_scene, after_scene, before_provenance, after_provenance,
+    mean_before, mean_after, mean_delta, gain, loss, stable, valid_fraction, gain_km2, loss_km2,
+) -> ChangeAnalysisResponse:
     return ChangeAnalysisResponse(
         index=request.index,
         answer=answer,
@@ -968,7 +1026,8 @@ async def analyze_change(request: ChangeRequest, client: CDSEClient = Depends(se
         estimated_loss_km2=round(loss_km2, 3),
         limitations=[
             "Change is measured from the colours of the land, not by counting buildings.",
-            "Different seasons, shadows, atmospheric conditions, and bare soil can create apparent change; inspect both source scenes.",
+            "Different seasons, shadows, atmospheric conditions, and bare soil can create apparent change; "
+            "the two pictures are picked from the same time of year to keep this small.",
         ],
     )
 
@@ -1061,7 +1120,11 @@ async def analyze_sar(request: SarAnalysisRequest, client: CDSEClient = Depends(
         raise HTTPException(422, "No valid Sentinel-1 pixels were available")
     if target in sar_change.SEA:
         return sea_response(request, target, scene, provenance, vv, vh, mask)
-    intent, answer, fractions = sar_measure(target, valid_vv, valid_vh)
+    if target in ("surface_water", "open_water"):
+        # Water is measured on speckle-filtered radar (see sar_questions.despeckle).
+        pixel_m = math.sqrt(bbox_area_km2(request.bbox)) * 1000 / max(vv.shape)
+        vv, vh = despeckle(vv, pixel_m), despeckle(vh, pixel_m)
+    intent, answer, fractions = sar_measure(target, vv[mask], vh[mask])
     check = (
         await sar_dry_land(client, request, vv, vh, mask, vegetation=target == "vegetation")
         if target in ("surface_water", "open_water", "vegetation")

@@ -1265,7 +1265,9 @@ function useWorkspaceState(pagePath: string) {
       credits = [COPERNICUS("Sentinel-2", `${before}, ${after}`, changeAnalysis.after_provenance?.provider_label), ...(infrastructureHistory ? [OSM] : [])];
       charts = [
         { title: "Changed area", unit: " km²", bars: [{ label: "Gain", value: round(changeAnalysis.estimated_gain_km2) }, { label: "Loss", value: round(changeAnalysis.estimated_loss_km2) }] },
-        { title: `Average ${label.toLowerCase()} index`, unit: "", bars: [{ label: before, value: changeAnalysis.mean_before }, { label: after, value: changeAnalysis.mean_after }] },
+        changeAnalysis.index === "ndbi"
+          ? { title: "Built-up share of the area", unit: "%", bars: [{ label: before, value: round(changeAnalysis.mean_before * 100) }, { label: after, value: round(changeAnalysis.mean_after * 100) }] }
+          : { title: `Average ${label.toLowerCase()} index`, unit: "", bars: [{ label: before, value: changeAnalysis.mean_before }, { label: after, value: changeAnalysis.mean_after }] },
       ];
       Object.assign(slotNames, { before: `Before (${changeAnalysis.before_scene.datetime.slice(0, 10)})`, after: `After (${changeAnalysis.after_scene.datetime.slice(0, 10)})`, beforeEvidence: `${label} highlight ${before}`, afterEvidence: `${label} highlight ${after}` });
     } else if (sarAnalysis) {

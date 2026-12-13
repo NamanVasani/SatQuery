@@ -11,7 +11,10 @@ import { NATURAL_EARTH } from "@/lib/reports";
 import { geometryBBox } from "@/lib/geography";
 import type { CountryGeometry } from "@/lib/country-shape";
 import styles from "./insights.module.css";
+import { fmtBrightness, splitCappedParts } from "@/lib/night-lights-format";
 import type { FreeMap } from "@/components/night-lights-map";
+
+const fmt = fmtBrightness;
 
 const CountryLightsMap = dynamic(() => import("@/components/country-lights-map"), {
   ssr: false,
@@ -182,7 +185,7 @@ export default function NightLightsView() {
         </div>
       )}
       <div className="layout-a-grid">
-      <PlacePicker map />
+      <PlacePicker map wholeCountry />
       <div className={`${styles.card} layout-a-controls layout-a-run`}>
         <h2>Years</h2>
         <div className={styles.row}>
@@ -272,11 +275,11 @@ function NightLightsResult({ report }: { report: NightLightsReport }) {
         <p className={styles.summary}>{report.summary}</p>
         <div className={styles.stats}>
           <div className={styles.stat}><b>{report.change_pct === null ? "n/a" : `${report.change_pct > 0 ? "+" : ""}${report.change_pct}%`}</b><span>change {report.series[0]?.period}–{last?.period}{tag}</span></div>
-          <div className={styles.stat}><b>{last?.mean ?? "n/a"}</b><span>average brightness {last?.period} ({report.unit}){tag}</span></div>
+          <div className={styles.stat}><b>{fmt(last?.mean)}</b><span>average brightness {last?.period}{tag}</span></div>
           <div className={styles.stat}><b>{report.blackouts.length}</b><span>possible blackouts found{tag}</span></div>
           {report.growth && report.growth.lit_km2_to !== null && (
             <div className={styles.stat}>
-              <b>{report.growth.lit_km2_to.toLocaleString()} km²</b>
+              <b>{Math.round(report.growth.lit_km2_to).toLocaleString()} km²</b>
               <span>
                 lit ground in {report.growth.to}
                 {report.growth.lit_area_change_pct !== null &&
@@ -405,7 +408,7 @@ function NightMaps({ box, freeMap, report }: { box: Box; freeMap: FreeMap; repor
           {report.growth.newly_lit_km2 !== null && (
             <p className={styles.note}>
               Newly lit ground (dark in {report.growth.from}, lit in {report.growth.to}): about{" "}
-              {report.growth.newly_lit_km2.toLocaleString()} km².
+              {Math.round(report.growth.newly_lit_km2).toLocaleString()} km².
             </p>
           )}
         </div>
@@ -422,28 +425,36 @@ function NightMaps({ box, freeMap, report }: { box: Box; freeMap: FreeMap; repor
 }
 
 function NightLightsDetails({ report }: { report: NightLightsReport }) {
+  const { capped: cappedParts, rows } = splitCappedParts(report.brightest, report.darkest, report.source === "nasa_free");
   return (
     <>
       <div className={styles.card}>
         <h2>Trend by year{report.sample ? " (sample, not real)" : ""}</h2>
-        <TrendChart points={report.series} unit={report.unit} label="Average night-time brightness per year" />
+        <TrendChart points={report.series} unit="" label="Average night-time brightness per year" />
         {report.missing_periods.length > 0 && <p className={styles.note}>No NASA file yet for: {report.missing_periods.join(", ")}.</p>}
         <YearTable report={report} />
         {report.monthly.length > 0 && (
           <>
             <h3>Month by month</h3>
-            <TrendChart points={report.monthly} unit={report.unit} label="Average night-time brightness per month" />
+            <TrendChart points={report.monthly} unit="" label="Average night-time brightness per month" />
           </>
         )}
       </div>
       <div className={styles.card}>
         <h2>Brightest and darkest parts{report.sample ? " (sample, not real)" : ""}</h2>
         <p className={styles.note}>The area is split into a 4 × 4 grid; each part is named by where it sits.</p>
+        {cappedParts.length > 0 && (
+          <p className={styles.note}>
+            {cappedParts.length === 1 ? "The brightest part" : `The ${cappedParts.length} brightest parts`} (
+            {cappedParts.map((p) => p.name.toLowerCase()).join(", ")}) are brighter than the free NASA pictures can
+            measure, so their exact brightness and change are not known.
+          </p>
+        )}
         <table className={styles.table}>
-          <thead><tr><th>Part</th><th>Brightness ({report.unit})</th><th>Change</th></tr></thead>
+          <thead><tr><th>Part</th><th>Brightness</th><th>Change</th></tr></thead>
           <tbody>
-            {[...report.brightest.map((p) => ["Brightest", p] as const), ...report.darkest.map((p) => ["Darkest", p] as const)].map(([kind, p], i) => (
-              <tr key={i}><td>{kind}: {p.name}</td><td>{p.mean}</td><td>{p.change_pct === null ? "n/a" : `${p.change_pct > 0 ? "+" : ""}${p.change_pct}%`}</td></tr>
+            {rows.map(([kind, p], i) => (
+              <tr key={i}><td>{kind}: {p.name}</td><td>{fmt(p.mean)}</td><td>{p.change_pct === null ? "n/a" : `${p.change_pct > 0 ? "+" : ""}${p.change_pct.toFixed(1)}%`}</td></tr>
             ))}
           </tbody>
         </table>
@@ -474,7 +485,7 @@ function YearTable({ report }: { report: NightLightsReport }) {
       <h3>Year by year{tag}</h3>
       <table className={styles.table}>
         <thead>
-          <tr><th>Year</th><th>Average brightness ({report.unit})</th><th>Change from the year before</th><th>Area with clear data</th></tr>
+          <tr><th>Year</th><th>Average brightness</th><th>Change from the year before</th><th>Area with clear data</th></tr>
         </thead>
         <tbody>
           {report.series.map((point, i) => {
@@ -483,7 +494,7 @@ function YearTable({ report }: { report: NightLightsReport }) {
             return (
               <tr key={point.period}>
                 <td>{point.period}</td>
-                <td>{point.mean ?? "n/a"}</td>
+                <td>{fmt(point.mean)}</td>
                 <td>{change === null ? "–" : `${change > 0 ? "+" : ""}${change.toFixed(1)}%`}</td>
                 <td>{Math.round(point.valid_fraction * 100)}%</td>
               </tr>

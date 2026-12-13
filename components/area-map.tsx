@@ -32,7 +32,7 @@ const MAX_DEGREES = 2;
  * grey outside the border, panning kept inside, clicks outside refused. A click puts a box of the
  * chosen size there; "Draw" marks two corners. Each page keeps its own country (provider memory).
  */
-export default function AreaMap({ before }: { before?: ReactNode }) {
+export default function AreaMap({ before, wholeCountry = false }: { before?: ReactNode; wholeCountry?: boolean }) {
   const { bbox, pickBox, hasSelectedLocation, selectedOption, placeOptions, countryShapes, status, describeBBox } =
     useSatQuery();
   const busy = status === "searching";
@@ -101,7 +101,14 @@ export default function AreaMap({ before }: { before?: ReactNode }) {
       <button type="button" className="secondary-button" aria-pressed={drawing} onClick={() => setDrawing((value) => !value)} disabled={busy || !countryCode}>
         <PencilLine size={18} /> {drawing ? "Tap two opposite corners on the map…" : "Draw my own corners"}
       </button>
-      <SelectedAreaSummary box={box} />
+      {wholeCountry && isSampleBox && selectedOption?.kind === "country" ? (
+        <div className="selected-area-summary">
+          <b>Selected area</b>
+          <span>Whole of {countryName || selectedOption.countryName}</span>
+        </div>
+      ) : (
+        <SelectedAreaSummary box={box} />
+      )}
       {problem && (
         <p className="api-error" role="alert">
           {problem}
@@ -117,7 +124,7 @@ export default function AreaMap({ before }: { before?: ReactNode }) {
         <p className="box-step-hint">Click inside {countryName || "the country"} to put a {SIZES.find((s) => s.metres === size)?.label} box there, or draw your own.</p>
       )}
       <FieldMap
-        key={countryCode || "world"}
+        key={`${countryCode || "world"}-${isSampleBox ? "country" : "box"}`}
         box={box}
         start={(isSampleBox ? null : box) ?? countryBounds ?? WORLD_VIEW}
         fitToBox={!isSampleBox}

@@ -19,6 +19,10 @@ class FakeCDSE:
     async def index_data(self,request,scene,index):
         values=np.array([[0.4,0.2],[0.5,-0.1]],dtype="float32")
         return values,np.ones((2,2),dtype=bool),provenance(scene)
+    async def band_data(self,request,scene):
+        bands={"B02":[[0.04,0.10],[0.05,0.10]],"B03":[[0.07,0.11],[0.08,0.11]],"B04":[[0.04,0.13],[0.05,0.13]],
+               "B08":[[0.40,0.17],[0.35,0.17]],"B11":[[0.20,0.21],[0.22,0.21]]}
+        return {k:np.array(v,dtype="float32") for k,v in bands.items()},np.ones((2,2),dtype=bool),provenance(scene)
     async def sar_data(self,request,scene):
         vv=np.array([[-20,-7],[-12,-5]],dtype="float32"); vh=vv-6
         return vv,vh,np.ones((2,2),dtype=bool),provenance(scene)
@@ -100,7 +104,7 @@ def test_change_area_excludes_pixels_missing_from_either_scene(monkeypatch):
             mask[1, 1 if before else 0] = False
         return values, mask, provenance(scene)
     monkeypatch.setattr(FakeCDSE, "index_data", index_data)
-    request = {"west":72.5,"south":22.9,"east":72.7,"north":23.1,"before_from":"2017-01-01","before_to":"2017-12-31","after_from":"2025-01-01","after_to":"2025-12-31","index":"ndbi","width":256,"height":256}
+    request = {"west":72.5,"south":22.9,"east":72.7,"north":23.1,"before_from":"2017-01-01","before_to":"2017-12-31","after_from":"2025-01-01","after_to":"2025-12-31","index":"ndvi","width":256,"height":256}
     full_response = client.post("/api/analysis/change", json=request)
     assert full_response.status_code == 200
     full = full_response.json()

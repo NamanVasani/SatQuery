@@ -119,7 +119,7 @@ QUESTIONS: dict[str, OpticalQuestion] = {
 LEGACY_INDEX = {"ndvi": "vegetation", "ndwi": "surface_water", "ndbi": "built_up"}
 # Answered with the original single-index rasters; the rest need several bands
 # (built-up needs BSI, NDVI and colour to keep deserts from counting as towns).
-INDEX_ONLY = frozenset({"vegetation", "surface_water"})
+INDEX_ONLY = frozenset({"surface_water"})
 # Leaf moisture is only reported over a real patch of vegetation, not a handful of pixels.
 MIN_VEGETATION_PIXELS = 200
 MIN_VEGETATION_SHARE = 0.005
@@ -136,6 +136,14 @@ BUILT_TEXTURE_MIN = 0.08  # roofs, streets and shadows change brightness every f
 BUILT_TEXTURE_WINDOW_M = 60
 BUILT_FILL_WINDOW_M = 100
 BUILT_FILL_SHARE = 0.4
+# Added Dec 2026 after the Karachi / Punjab false built-up (runways, open bare ground, ploughed fields):
+# rechecked against ESA WorldCover on 10 boxes, mean error 10.9 -> 10.0 points (Punjab field 14% -> 3%,
+# Karachi 63% -> 59% vs 51%, Thar 15% -> 9% vs 10%; Pune 39% -> 34% vs 46% is the one box that got worse).
+BUILT_SWIR_VISIBLE_MAX = 2.2
+# Built-up change: only a clear move between open land and built-up ground counts (see built_change_masks).
+CHANGE_BUILT_MIN = 0.6
+CHANGE_OPEN_MAX = 0.2
+CHANGE_GREENER = 0.10  # NDVI rise that means "got greener", not "buildings removed"
 
 UNSUPPORTED_OPTICAL = (
     "This question is not supported by a verified analysis tool yet. Optical Analysis measures vegetation, "
@@ -236,15 +244,32 @@ def built_up_mask(bands: dict[str, np.ndarray], pixel_m: float = 10.0) -> tuple[
     soil = (red_blue >= BUILT_SAND_RED_BLUE) | (
         ((red_blue >= BUILT_SOIL_RED_BLUE) | (b["B11"] > BUILT_SMOOTH_SWIR)) & smooth
     )
-    seed = (ndvi < BUILT_NDVI_MAX) & land & ~soil & (texture >= BUILT_TEXTURE_MIN)
+    # Bare fields, dry riverbeds and open desert reflect much more short-wave infrared than visible
+    # light; roofs and roads less (median 1.7-1.8 vs 2.0-2.5 in Karachi, Ahmedabad and Punjab). Such
+    # pixels never start a built-up patch (they can still be filled in inside a dense block).
+    swir_glow = b["B11"] / np.maximum(brightness, 1e-3) >= BUILT_SWIR_VISIBLE_MAX
+    seed = (ndvi < BUILT_NDVI_MAX) & land & ~soil & ~swir_glow & (texture >= BUILT_TEXTURE_MIN)
     density = _box_mean(seed.astype("float32"), _radius(BUILT_FILL_WINDOW_M, pixel_m))
     built = (density >= BUILT_FILL_SHARE) & (ndvi < BUILT_NDVI_MAX + 0.15) & land & ~soil
     bare = soil & (ndvi < 0.20) & land & ~built
     return built, bare
 
 
+def water_mask(bands: dict[str, np.ndarray], reference: np.ndarray | None = None) -> np.ndarray:
+    """Water pixels: MNDWI or NDWI above 0, plus official permanent water when a reference map is given."""
+    b = {k: np.nan_to_num(np.asarray(bands[k], dtype="float32")) for k in ("B03", "B08", "B11")}
+    water = (_nd(b["B03"], b["B11"])[0] > 0) | (_nd(b["B03"], b["B08"])[0] > 0)
+    if reference is not None and reference.shape == water.shape:
+        water |= reference
+    return water
+
+
 def measure_bands(
-    question_id: str, bands: dict[str, np.ndarray], mask: np.ndarray, pixel_m: float = 10.0
+    question_id: str,
+    bands: dict[str, np.ndarray],
+    mask: np.ndarray,
+    pixel_m: float = 10.0,
+    water_reference: np.ndarray | None = None,
 ) -> tuple[IndexStatistics, str]:
     """Measure a multi-band optical question on clear pixels; return statistics and the plain answer.
 
@@ -294,6 +319,9 @@ def measure_bands(
         target = target & ~not_water
     if question_id == "bare_soil":
         target &= ndvi < 0.20
+    if question_id == "vegetation":
+        # Water is never vegetation, not even a river under floating plants.
+        target &= ~water_mask(bands, water_reference)
     bare_like = None
     if question_id == "built_up":
         target, bare_like = built_up_mask(bands, pixel_m)
@@ -302,7 +330,9 @@ def measure_bands(
     extra: dict = {}
     mean = float(np.mean(picked))
     percent = share * 100
-    if question_id == "dense_vegetation":
+    if question_id == "vegetation":
+        answer = f"Vegetation covers {percent:.1f}% of this area."
+    elif question_id == "dense_vegetation":
         # Busy city pixels with street trees reach NDVI 0.2-0.3; they are town, not patchy vegetation.
         built, _ = built_up_mask(bands, pixel_m)
         sparse = float(np.mean(((ndvi > 0.20) & (ndvi <= 0.60) & ~built)[region]))
@@ -358,3 +388,36 @@ def measure_bands(
 def limitations(question_id: str) -> list[str]:
     """Plain limitation lines for a question."""
     return [DIRECT, QUESTIONS[question_id].limitation]
+
+
+def _ndvi(bands: dict[str, np.ndarray]) -> np.ndarray:
+    return _nd(np.nan_to_num(bands["B08"]), np.nan_to_num(bands["B04"]))[0]
+
+
+def built_change_masks(
+    before: dict[str, np.ndarray], after: dict[str, np.ndarray], pixel_m: float = 10.0
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """Built-up in each picture (the Optical built-up rule) and the pixels that really changed.
+
+    Two pictures years apart differ in haze, sun and sensor processing, so pixels near the built-up
+    cut-off flip both ways. Only a clear change of a whole ~100 m block counts: from mostly open
+    (built-up share below CHANGE_OPEN_MAX) to mostly built (at least CHANGE_BUILT_MIN), or back.
+    """
+    before_built, _ = built_up_mask(before, pixel_m)
+    after_built, _ = built_up_mask(after, pixel_m)
+    # Built-up share of each ~100 m block: single pixels flip with haze, whole blocks do not.
+    radius = _radius(BUILT_FILL_WINDOW_M, pixel_m)
+    before_sure = _box_mean(before_built.astype("float32"), radius)
+    after_sure = _box_mean(after_built.astype("float32"), radius)
+    # A river that was a dry sandy bed in one picture and full in the other is not built-up change.
+    water = np.zeros(before_built.shape, dtype=bool)
+    for bands in (before, after):
+        mndwi, _ = _nd(np.nan_to_num(bands["B03"]), np.nan_to_num(bands["B11"]))
+        water |= _box_mean((mndwi > 0).astype("float32"), radius) > 0.2
+    # Ground that simply got greener (park trees grown, a wetter year) was never really built-up:
+    # pulling down buildings leaves bare ground, not plants. Ahmedabad: the "lost" blocks went from
+    # NDVI 0.22 to 0.41 - trees, not demolition.
+    greener = _box_mean(_ndvi(after) - _ndvi(before), radius) > CHANGE_GREENER
+    gained = (after_sure >= CHANGE_BUILT_MIN) & (before_sure < CHANGE_OPEN_MAX) & ~water
+    lost = (before_sure >= CHANGE_BUILT_MIN) & (after_sure < CHANGE_OPEN_MAX) & ~water & ~greener
+    return before_built, after_built, gained, lost
