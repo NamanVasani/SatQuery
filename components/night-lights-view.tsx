@@ -326,7 +326,7 @@ function CountryMaps({ report, geometry }: { report: NightLightsReport; geometry
       </div>
       {report.legend && (
         <div className={styles.legend} aria-label={`Brightness colour scale in ${report.unit}`}>
-          <span>Brightness ({report.unit}):</span>
+          <span>Brightness (darker → brighter):</span>
           {report.legend.map((stop) => (
             <span key={stop.value} className={styles.legendStop}>
               <i style={{ background: stop.color }} aria-hidden="true" />
@@ -371,7 +371,7 @@ function NightMaps({ box, freeMap, report }: { box: Box; freeMap: FreeMap; repor
       </div>
       {measured && report.legend ? (
         <div className={styles.legend} aria-label={`Brightness colour scale in ${report.unit}`}>
-          <span>Brightness ({report.unit}):</span>
+          <span>Brightness (darker → brighter):</span>
           {report.legend.map((stop) => (
             <span key={stop.value} className={styles.legendStop}>
               <i style={{ background: stop.color }} aria-hidden="true" />
