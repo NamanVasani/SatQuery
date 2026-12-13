@@ -80,6 +80,19 @@ def summer_window(lat: float, year: int) -> tuple[str, str, str]:
         return f"{year}-09-01", f"{year}-11-30", "September-November"
     return f"{year - 1}-12-01", f"{year}-02-28", "December-February"
 
+# The short, plain version shown on the page and in the PDF (the exact formula stays in score_formula).
+SCORE_EXPLAINED = (
+    "How the score works: 50 means the city stayed about the same. More greenery, more water or a cooler "
+    "summer push the score up; losing greenery or water, a hotter summer or a lot of new building push it "
+    "down. Night lights count a little. The score always stays between 0 and 100."
+)
+
+
+def satellite_label(platform: str) -> str:
+    """'landsat-8' -> 'satellite picture (Landsat 8)'; plain words for the page and the PDF."""
+    name = (platform or "").replace("-", " ").replace("_", " ").strip()
+    return f"satellite picture ({name.title()})" if name else "satellite picture"
+
 
 def platforms(year: int) -> list[str]:
     if year >= 2013:
@@ -574,6 +587,7 @@ def build_report(bbox, city: str, year_a: int, year_b: int, source=None, lights_
         "score": points,
         "grade": grade(points),
         "score_formula": SCORE_FORMULA,
+        "score_explained": SCORE_EXPLAINED,
         "notes": build_notes(
             city,
             year_a,
@@ -673,7 +687,7 @@ def render_pdf(report: dict) -> bytes:
     pdf.set_font(FONT, size=10)
     for note in report["notes"]:
         pdf.multi_cell(0, 6, _text(f"• {note}"), new_x="LMARGIN", new_y="NEXT")
-    _heading(pdf, "Before and after")
+    _heading(pdf, "Before and after", keep=100)
     y = pdf.get_y()
     for i, side in enumerate(("a", "b")):
         image = io.BytesIO(base64.b64decode(report["images"][side]))
@@ -683,12 +697,12 @@ def render_pdf(report: dict) -> bytes:
         pdf.set_xy(x, y + 90)
         pdf.set_font(FONT, size=8)
         pdf.cell(
-            88, 5, _text(f"{report['year_' + side]}: {scene.get('platform', '')} {scene.get('date', '')}")
+            88, 5, _text(f"{report['year_' + side]}: {satellite_label(scene.get('platform', ''))} {scene.get('date', '')}")
         )
     pdf.set_xy(pdf.l_margin, y + 98)
     _heading(pdf, "How the score works")
     pdf.set_font(FONT, size=9)
-    pdf.multi_cell(0, 5, _text(report["score_formula"]), new_x="LMARGIN", new_y="NEXT")
+    pdf.multi_cell(0, 5, _text(report.get("score_explained") or SCORE_EXPLAINED), new_x="LMARGIN", new_y="NEXT")
     _heading(pdf, "Method and caveats")
     pdf.multi_cell(0, 5, _text(report["method"]), new_x="LMARGIN", new_y="NEXT")
     for caveat in report["caveats"]:
@@ -763,7 +777,10 @@ async def city_report_pdf(request: CityReportRequest):
     except CityReportError as exc:
         raise HTTPException(exc.status, str(exc)) from exc
     pdf = await run_in_threadpool(render_pdf, report)
-    name = "".join(ch if ch.isalnum() else "-" for ch in report["city"]).strip("-")[:60] or "city"
+    # Header values must be plain ASCII: "Surat (સુરત)" used to crash the download (500).
+    name = "".join(ch if ch.isascii() and ch.isalnum() else "-" for ch in report["city"]).strip("-")[:60] or "city"
+    while "--" in name:
+        name = name.replace("--", "-")
     return Response(
         pdf,
         media_type="application/pdf",

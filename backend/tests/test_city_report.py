@@ -94,6 +94,11 @@ def test_summer_window_by_hemisphere():
     assert cr.platforms(2024) == ["landsat-8", "landsat-9"] and cr.platforms(1995) == ["landsat-5"]
 
 
+def test_satellite_label_is_plain():
+    assert cr.satellite_label("landsat-8") == "satellite picture (Landsat 8)"
+    assert cr.satellite_label("") == "satellite picture"
+
+
 def test_pdf_has_unicode_score_and_notes():
     report = cr.build_report((72.5, 22.95, 72.7, 23.1), "São Paulo", 2019, 2024, RecordedLandsat(), nl.SampleSource())
     pdf = cr.render_pdf(report)
@@ -112,6 +117,11 @@ def test_api_build_pdf_and_errors(monkeypatch):
     pdf = client.post("/api/cityreport/pdf", json=body)
     assert pdf.status_code == 200 and pdf.content.startswith(b"%PDF")
     assert "city-report-Ahmedabad-2019-2024.pdf" in pdf.headers["content-disposition"]
+    local = client.post("/api/cityreport/pdf", json={**body, "city": "Surat (સુરત), Gujarat, India"})
+    assert local.status_code == 200, "a local-script city name must not crash the PDF download"
+    assert "city-report-Surat-Gujarat-India-2019-2024.pdf" in local.headers["content-disposition"]
+    text = "".join(page.extract_text() for page in PdfReader(io.BytesIO(local.content)).pages)
+    assert "landsat-" not in text and "x (greenery" not in text and "How the score works: 50 means" in text
     assert client.post("/api/cityreport/build", json={**body, "year_b": 2019}).status_code == 422
     assert client.post("/api/cityreport/build", json={**body, "bbox": [70, 20, 73, 23]}).status_code == 422
 

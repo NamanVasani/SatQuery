@@ -23,7 +23,27 @@ function FitBounds({ data }: { data: FeatureCollection | null }) {
   useEffect(() => {
     if (!data || data.features.length === 0) return;
     const bounds = L.geoJSON(data).getBounds();
-    if (bounds.isValid()) map.fitBounds(bounds, { padding: [10, 10] });
+    if (!bounds.isValid()) return;
+    // The map can mount before its box has its final size (then Leaflet fits to a 0-pixel box and shows
+    // the whole world): measure again and fit once the box is laid out, and again if it is resized.
+    const fit = () => {
+      map.invalidateSize();
+      if (map.getSize().x > 0) map.fitBounds(bounds, { padding: [10, 10] });
+    };
+    fit();
+    const timer = window.setTimeout(fit, 250);
+    const box = map.getContainer();
+    let lastWidth = box.clientWidth;
+    const watch = new ResizeObserver(() => {
+      if (box.clientWidth === lastWidth) return;
+      lastWidth = box.clientWidth;
+      fit();
+    });
+    watch.observe(box);
+    return () => {
+      window.clearTimeout(timer);
+      watch.disconnect();
+    };
   }, [data, map]);
   return null;
 }
@@ -73,6 +93,7 @@ export default function CropAtlasMap({
         // Country-scale map: Esri's street map labels countries and cities in English. The
         // openstreetmap.de style used elsewhere shows German names at this zoom (Kolumbien, Brasilien).
         url="https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}"
+        className="sq-street-tiles"
         maxZoom={12}
         attribution="Map &copy; Esri, HERE, Garmin, &copy; OpenStreetMap contributors"
       />

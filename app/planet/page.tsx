@@ -278,6 +278,14 @@ export default function PlanetPage() {
           <h2>Result</h2>
           {job?.sample_values && <p className="planet-banner">Sample values for testing: not real satellite measurements.</p>}
           {job?.message && <p className="planet-banner">{job.message}</p>}
+          {job && running && job.ranking.some((r) => r.detail === "quick") && (
+            <p className="planet-answer-note" aria-live="polite">
+              <b>Your answer is ready (quick estimate).</b> Full detail is being added in the background:{" "}
+              {job.ranking.filter((r) => r.detail === "full").length} of {job.places.length} places done
+              {job.elapsed_seconds !== undefined ? `, ${Math.round(job.elapsed_seconds)} s so far` : ""}. The numbers may
+              shift a little; the ranking below updates by itself.
+            </p>
+          )}
           {job?.summary && <p className="planet-summary">{plainAnswer(job.summary)}</p>}
           {job && <BoxMap boxes={boxes} bounds={bounds} />}
           {job && job.ranking.length > 0 && (
@@ -324,7 +332,7 @@ export default function PlanetPage() {
               <p className="planet-meta">
                 Measured: {job.plan.measure} {job.plan.metric}, March–May {job.plan.before_year} vs March–May{" "}
                 {job.plan.after_year}, built-in cities use a 33 × 33 km box. Seasons, clouds and haze can create apparent change.
-                A quick estimate uses a 512 × 512 grid and appears first; full detail (1920 × 1920) then replaces it.
+                A quick estimate uses a 512 × 512 grid and appears first; full detail (1920 × 1920 grid, read from the 20 m satellite layer) then replaces it.
                 Asking the same question again uses saved results.
               </p>
             </>

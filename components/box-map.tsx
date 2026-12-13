@@ -11,6 +11,7 @@ export default function BoxMap({ boxes, bounds }: { boxes: MapBox[]; bounds: Lat
     <MapContainer bounds={bounds} scrollWheelZoom={false} className="box-map" attributionControl>
       <TileLayer
         url="https://tile.openstreetmap.de/{z}/{x}/{y}.png"
+        className="sq-street-tiles"
         maxZoom={12}
         attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, labels in English and local script by <a href="https://www.openstreetmap.de">openstreetmap.de</a>'
       />

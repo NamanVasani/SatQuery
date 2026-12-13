@@ -156,3 +156,12 @@ def test_slow_districts_show_a_plain_reason_and_mark_the_run_partial():
     assert problems and all("satellite server is slow" in p and "next run" in p for p in problems)
     assert all(not f["properties"]["problem"] for f in view["features"] if f["properties"]["flooded_km2"] is not None)
     assert "could not be checked" in view["last_run"]["note"]
+
+
+def test_timeout_note_is_plain_even_for_old_wording():
+    from app import monsoon
+
+    old = {"checked_at": "2026-12-12T10:00:00", "message": "Took longer than 300 seconds (slow satellite server)."}
+    note = monsoon.failure_note(old, None)
+    assert "300 seconds" not in note and "too slow" in note and "checks this district again" in note
+    assert monsoon.failure_note(old, {"checked_at": "2026-12-13T00:00:00"}) == ""

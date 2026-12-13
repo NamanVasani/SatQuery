@@ -129,8 +129,10 @@ class _Report(FPDF):
         self.cell(self.epw / 2, 6, f"Page {self.page_no()} of {{nb}}", align="R")
 
 
-def _heading(pdf: FPDF, text: str) -> None:
-    if pdf.get_y() + 25 > pdf.h - pdf.b_margin:
+def _heading(pdf: FPDF, text: str, keep: float = 25) -> None:
+    """A section heading; `keep` mm of its first content must fit under it, else both go to the next page
+    (bug: an empty "Graphs" heading sat at the bottom of page 1 with its graph on page 2)."""
+    if pdf.get_y() + 10 + keep > pdf.h - pdf.b_margin:
         pdf.add_page()
     pdf.ln(3)
     pdf.set_font(FONT, "B", 12)
@@ -178,6 +180,21 @@ def _images(pdf: FPDF, images: list[tuple[str, str, bytes]]) -> None:
             pdf.cell(width, 4, _text(image_caption(name, (w, h))), align="C")
         pdf.set_text_color(*INK)
         pdf.set_y(top + height + 8)
+
+
+def _chart_height(chart: dict) -> float:
+    return 10 + 7 * len(chart.get("bars") or []) + 3
+
+
+def _first_row_height(pdf: FPDF, images: list[tuple[str, str, bytes]]) -> float:
+    row = images[:2]
+    width = (pdf.epw - 6) / 2 if len(row) == 2 else min(pdf.epw, 130)
+    heights = []
+    for _, _, data in row:
+        with Image.open(io.BytesIO(data)) as picture:
+            w, h = picture.size
+        heights.append(width * h / w)
+    return (max(heights) if heights else width) + 10
 
 
 def _chart(pdf: FPDF, chart: dict) -> None:
@@ -259,11 +276,12 @@ def render_pdf(report: dict, images: list[tuple[str, str, bytes]]) -> bytes:
         pdf.multi_cell(0, 5, _text(plain_answer(line)), new_x="LMARGIN", new_y="NEXT")
     pdf.set_text_color(*INK)
     if images:
-        _heading(pdf, "Images")
-        _images(pdf, before_after_first(images))
+        ordered = before_after_first(images)
+        _heading(pdf, "Images", keep=_first_row_height(pdf, ordered))
+        _images(pdf, ordered)
     charts = [chart for chart in report.get("charts", []) if chart.get("bars")]
     if charts:
-        _heading(pdf, "Graphs")
+        _heading(pdf, "Graphs", keep=_chart_height(charts[0]))
         for chart in charts:
             _chart(pdf, chart)
     if report.get("limitations"):

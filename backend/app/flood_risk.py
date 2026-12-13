@@ -40,7 +40,7 @@ FEATURE_TEXT = {
     "hand_mean_m": ("Height above the nearest stream or river channel", "m"),
     "hand_low_share": ("Share of ground less than 5 m above a channel", "%"),
     "river_distance_km": ("Distance to the nearest river", "km"),
-    "big_river_distance_km": ("Distance to a big river (300+ m³/s)", "km"),
+    "big_river_distance_km": ("Distance to a big river (one with very high river flow)", "km"),
     "river_upstream_area_log10_km2": ("Size of the nearby river (upstream area)", "log km²"),
     "monsoon_rain_mm": ("Usual June–September rain", "mm"),
     "cropland_share": ("Cropland share", "%"),

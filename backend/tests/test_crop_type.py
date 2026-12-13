@@ -192,3 +192,13 @@ def test_classify_flags_untested_classes_and_ignores_old_model_cache(monkeypatch
     tested = crop_type.tested_classes(card)
     assert data["prediction_tested"] == (data["prediction"] in tested)
     assert all(p["tested"] == (p["class"] in tested) for p in data["probabilities"])
+
+
+def test_trained_area_flag_for_punjab_and_up():
+    from app import crop_type
+
+    assert crop_type.in_trained_area(81.38, 27.89)  # eastern Uttar Pradesh
+    assert not crop_type.in_trained_area(75.60, 30.75)  # Punjab
+    out = crop_type._with_area({"status": "ok"}, 75.60, 30.75)
+    assert out["in_trained_area"] is False and "outside the area" in out["trained_area_note"]
+    assert "trained_area_note" not in crop_type._with_area({"status": "ok"}, 81.38, 27.89)

@@ -1211,15 +1211,15 @@ function useWorkspaceState(pagePath: string) {
     return () => window.clearTimeout(timer);
   }, [status, completedAt, resultQuery, images, analysis, changeAnalysis, sarAnalysis, landcoverAnalysis, infrastructureHistory]);
   /** Save a result from one of the extra panels (scene question, uploads, joint check). */
-  async function saveExtraReport(input: Pick<ReportInput, "module" | "question" | "answer"> & Partial<Omit<ReportInput, "images">> & { uploaded?: boolean; box?: BBox; images?: Record<string, string | null | undefined> }) {
-    const { uploaded, box, ...rest } = input;
+  async function saveExtraReport(input: Pick<ReportInput, "module" | "question" | "answer"> & Partial<Omit<ReportInput, "images">> & { uploaded?: boolean; box?: BBox; sizeNote?: string; images?: Record<string, string | null | undefined> }) {
+    const { uploaded, box, sizeNote, ...rest } = input;
     const described = describeArea(box ?? bbox, areaCities, areaStates, box ? "" : place);
     const named = box ? "" : place;
     await saveReport(
       newReportId(),
       await buildModuleReport(
         {
-          area: uploaded ? "Uploaded file" : reportArea(named, described.label || described.near || `centred at ${described.centre}`, described.size),
+          area: uploaded ? "Uploaded file" : reportArea(named, described.label || described.near || `centred at ${described.centre}`, sizeNote ?? described.size),
           credits: uploaded ? ["Image: your uploaded file."] : [COPERNICUS("Sentinel-2", ""), NATURAL_EARTH],
           ...rest,
         },

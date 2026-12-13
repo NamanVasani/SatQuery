@@ -6,6 +6,7 @@ import { AlertTriangle, Waves } from "lucide-react";
 import { API_URL, apiError, apiFetch } from "@/lib/api";
 import MapRow, { CoordinateInputs, SelectedAreaSummary } from "@/components/map-row";
 import { useSatQuery } from "@/components/satquery-provider";
+import { degreeBoxSize } from "@/lib/area-description";
 
 const FloodRiskMap = dynamic(() => import("@/components/flood-risk-map"), {
   ssr: false,
@@ -56,6 +57,11 @@ const START: Record<string, [number, number]> = {
   odisha: [86.2, 20.4],
 };
 const SIZES = [0.25, 0.5, 1, 2];
+// The real width × height at this latitude (east-west shrinks away from the equator).
+const sizeLabel = (deg: number, lat: number) => {
+  const text = degreeBoxSize(deg, lat);
+  return text.charAt(0).toUpperCase() + text.slice(1);
+};
 const pct = (value: number) => `${(value * 100).toFixed(value < 0.1 ? 1 : 0)}%`;
 
 function boxAround(lon: number, lat: number, size: number, region: Box): Box {
@@ -204,7 +210,7 @@ export default function FloodRisk() {
             >
               {SIZES.map((value) => (
                 <option key={value} value={value}>
-                  About {Math.round(value * 111)} × {Math.round(value * 111)} km
+                  {sizeLabel(value, area ? (area[1] + area[3]) / 2 : region ? (region.bbox[1] + region.bbox[3]) / 2 : 0)}
                 </option>
               ))}
             </select>

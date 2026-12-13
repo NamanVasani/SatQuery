@@ -39,6 +39,7 @@ export default function FloodRiskMap({
     <MapContainer className="flood-map" center={[(region[1] + region[3]) / 2, (region[0] + region[2]) / 2]} zoom={7} scrollWheelZoom>
       <TileLayer
         url="https://tile.openstreetmap.de/{z}/{x}/{y}.png"
+        className="sq-street-tiles"
         maxZoom={18}
         attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, labels in English and local script by <a href="https://www.openstreetmap.de">openstreetmap.de</a>'
       />

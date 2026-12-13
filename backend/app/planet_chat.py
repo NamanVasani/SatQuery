@@ -35,7 +35,7 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.concurrency import run_in_threadpool
 
-from . import accounts, feature_db, quota_guard
+from . import accounts, feature_db, providers, quota_guard
 from .assistant import redact_question, requested_index, supported_request
 from .config import Settings, get_settings
 from .names import city_label
@@ -80,6 +80,10 @@ MAX_JOBS = 200
 JOB_HARD_LIMIT_SECONDS = 15 * 60
 # The full-detail pass is an extra: it gets this many seconds in total, then the quick numbers stay.
 FULL_PASS_BUDGET_SECONDS = 6 * 60
+# Places measured at the same time (the backup providers slow down past ~4 parallel reads).
+PLACES_PARALLEL = 3
+# Full detail may read a satellite overview up to this much coarser than its 1920-grid pixels.
+FULL_OVERVIEW_TOLERANCE = 1.25
 WINDOW = ((3, 1), (5, 31))  # March-May of each year: the least cloudy months over South Asia.
 
 
@@ -420,14 +424,30 @@ async def sample_analyser(place: PlannedPlace, plan: PlanetPlan, size: int = 192
 
 async def live_analyser(place: PlannedPlace, plan: PlanetPlan, size: int = FULL_SIZE) -> dict:
     """The existing two-year change analysis (main.analyze_change) for one place, on a size x size grid."""
-    from .main import analyze_change, service  # late import: main includes this router
-    from .models import ChangeRequest
-
     today = date.today()
     before = _days_window(plan.before_year, today)
     after = _days_window(plan.after_year, today)
     west, south, east, north = place.bbox
-    result = await analyze_change(
+    # Full detail reads the 20 m satellite layer onto the 1920 grid (17 m pixels on a 33 km box): about
+    # 4x fewer bytes than the 10 m bands, so two cities finish in about two minutes on the backup source.
+    with providers.overview_tolerance(FULL_OVERVIEW_TOLERANCE if size >= FULL_SIZE else 1.0):
+        result = await _change(west, south, east, north, before, after, plan, size)
+    return {
+        "loss_fraction": result.loss_fraction,
+        "gain_fraction": result.gain_fraction,
+        "loss_km2": result.estimated_loss_km2,
+        "gain_km2": result.estimated_gain_km2,
+        "valid_fraction": result.valid_fraction,
+        "before_date": result.before_scene.datetime.date().isoformat(),
+        "after_date": result.after_scene.datetime.date().isoformat(),
+    }
+
+
+async def _change(west, south, east, north, before, after, plan: PlanetPlan, size: int):
+    from .main import analyze_change, service  # late import: main includes this router
+    from .models import ChangeRequest
+
+    return await analyze_change(
         ChangeRequest(
             west=west,
             south=south,
@@ -444,15 +464,6 @@ async def live_analyser(place: PlannedPlace, plan: PlanetPlan, size: int = FULL_
         ),  # fmt: skip
         await service(get_settings()),
     )
-    return {
-        "loss_fraction": result.loss_fraction,
-        "gain_fraction": result.gain_fraction,
-        "loss_km2": result.estimated_loss_km2,
-        "gain_km2": result.estimated_gain_km2,
-        "valid_fraction": result.valid_fraction,
-        "before_date": result.before_scene.datetime.date().isoformat(),
-        "after_date": result.after_scene.datetime.date().isoformat(),
-    }
 
 
 def summarize(plan: PlanetPlan, rows: list[dict], skipped: int, failed: int) -> str:
@@ -626,66 +637,95 @@ async def run_job(job: dict, plan: PlanetPlan, analyser: Analyser, user_key: str
             await run_in_threadpool(cache_put, key, measured)
         return measured
 
-    # 2. Quick pass (light grid) for a first ranking; analysers without a size do one full pass only.
+    # 2+3. Each place: a quick pass (light grid) for a first ranking, then straight on to full detail.
+    # Places run side by side (PLACES_PARALLEL at a time) instead of one after another: each read waits
+    # mostly on the satellite server, and the backup readers (PR #52) cache downloads and stop early.
+    # Analysers without a size do one full pass only.
     first_size, first_limit = (PREVIEW_SIZE, PREVIEW_TIMEOUT_SECONDS) if two_pass else (FULL_SIZE, FULL_TIMEOUT_SECONDS)
     first_detail = "quick" if two_pass else "full"
+    gate = asyncio.Semaphore(PLACES_PARALLEL)
+    full_until = time.monotonic() + FULL_PASS_BUDGET_SECONDS
+    active: dict[str, str] = {}
+
+    def show() -> None:
+        done = sum(r["status"] == "done" for r in todo)
+        full = sum(r["status"] == "done" and r.get("detail") == "full" for r in todo)
+        now = ", ".join(f"{name} ({step})" for name, step in active.items())
+        text = f"{done} of {len(todo)} places measured"
+        if two_pass:
+            text += f", {full} of {len(todo)} in full detail"
+        progress(text + (f". Working on: {now}." if now else "."))
+
+    async def one_place(row: dict, index: int) -> None:
+        """Quick estimate first (shown at once), then straight on to full detail for this place.
+
+        Measured: starting full detail together with the quick estimate made the quick answer wait
+        for minutes (both share the same downloads), so the quick pass goes first."""
+        nonlocal used
+        name = row.get("label") or row["name"]
+        if stopped or index >= granted:
+            row["status"] = "skipped"
+            row["message"] = "Not analysed: satellite quota used up." if stopped else "Not analysed: daily budget reached."
+            return
+        async with gate:
+            if stopped:
+                row["status"] = "skipped"
+                row["message"] = "Not analysed: satellite quota used up."
+                return
+            row["status"] = "running"
+            used += 1
+            active[name] = "quick estimate" if two_pass else "measuring"
+            show()
+            measured = await measure(row, first_size, first_limit)
+            active.pop(name, None)
+        if measured is None:
+            if row.pop("quota", False):
+                used -= 1  # refused before processing: give the place back
+                row["status"] = "skipped"
+            else:
+                row["status"] = "failed"
+            show()
+            return
+        _store(row, plan, measured, first_detail)
+        row["status"] = "done"
+        _rank(job, plan)
+        if two_pass:
+            job["summary"] = summarize(plan, job["ranking"], 0, 0) + " Quick estimate: full-detail numbers follow."
+        show()
+        if not two_pass or stopped:
+            return
+        async with gate:
+            left = full_until - time.monotonic()
+            if stopped:
+                return
+            if left < 30:
+                row["message"] = (
+                    "Full-detail check skipped (time limit for this question reached), so the quick "
+                    "estimate is shown. " + row.get("message", "")
+                ).strip()
+                return
+            row["refining"] = True
+            active[name] = "full detail"
+            show()
+            note = row.get("message", "")
+            full = await measure(row, FULL_SIZE, min(FULL_TIMEOUT_SECONDS, left))
+            active.pop(name, None)
+            row.pop("refining", None)
+            row.pop("quota", None)
+        if full is None:
+            row["message"] = "Full-detail check did not finish, so the quick estimate is shown. " + row.get("message", "")
+        else:
+            row["message"] = note
+            _store(row, plan, full, "full")
+            _rank(job, plan)
+        show()
+
     # Places not started are given back even when the person cancels (bug: a cancelled 10-place
     # question with nothing measured still used 10 of the 20 daily places).
     try:
-        for i, row in enumerate(todo):
-            if stopped or i >= granted:
-                row["status"] = "skipped"
-                row["message"] = (
-                    "Not analysed: satellite quota used up." if stopped else "Not analysed: daily budget reached."
-                )
-                continue
-            row["status"] = "running"
-            used += 1
-            step = "Quick estimate" if two_pass else "Measuring"
-            progress(f"{step}: {row.get('label') or row['name']} ({i + 1} of {len(todo)}).")
-            measured = await measure(row, first_size, first_limit)
-            if measured is None:
-                if row.pop("quota", False):
-                    used -= 1  # refused before processing: give the place back
-                    row["status"] = "skipped"
-                else:
-                    row["status"] = "failed"
-                continue
-            _store(row, plan, measured, first_detail)
-            row["status"] = "done"
-            _rank(job, plan)
+        await asyncio.gather(*(one_place(row, i) for i, row in enumerate(todo)))
     finally:
         release(user_key, granted - used)
-
-    # 3. Full-detail pass: replace each quick estimate with the full 1920 x 1920 measurement.
-    if two_pass and not stopped:
-        quick = [row for row in todo if row["status"] == "done" and row.get("detail") == "quick"]
-        if quick:
-            job["summary"] = summarize(plan, job["ranking"], 0, 0) + " Quick estimate: full-detail numbers follow."
-        full_until = time.monotonic() + FULL_PASS_BUDGET_SECONDS
-        for i, row in enumerate(quick):
-            if stopped:
-                break
-            left = full_until - time.monotonic()
-            if left < 30:
-                for rest in quick[i:]:
-                    rest["message"] = (
-                        "Full-detail check skipped (time limit for this question reached), so the quick "
-                        "estimate is shown. " + rest.get("message", "")
-                    ).strip()
-                break
-            row["refining"] = True
-            progress(f"Full detail: {row.get('label') or row['name']} ({i + 1} of {len(quick)}). The quick ranking is already shown.")
-            note = row.get("message", "")
-            measured = await measure(row, FULL_SIZE, min(FULL_TIMEOUT_SECONDS, left))
-            row.pop("refining", None)
-            row.pop("quota", None)
-            if measured is None:
-                row["message"] = "Full-detail check did not finish, so the quick estimate is shown. " + row.get("message", "")
-                continue
-            row["message"] = note
-            _store(row, plan, measured, "full")
-            _rank(job, plan)
 
     _rank(job, plan)
     skipped = sum(row["status"] == "skipped" for row in places)

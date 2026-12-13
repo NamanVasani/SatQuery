@@ -444,3 +444,13 @@ def test_logged_errors_hide_url_tokens():
     exc = OSError("/vsicurl/https://x.blob/B04.tif?st=2026&sig=SECRETTOKEN failed")
     text = providers.gdal_error_text(exc)
     assert "SECRETTOKEN" not in text and "B04.tif?…" in text
+
+
+def test_overview_tolerance_reads_20m_layer_for_17m_pixels_only_inside_the_block():
+    """Ask the Earth full detail: 17 m output pixels read the 20 m overview (4x fewer bytes)."""
+    assert providers._overview_level(10.0, 17.0, 3300) == 1
+    with providers.overview_tolerance(1.25):
+        assert providers._overview_level(10.0, 17.0, 3300) == 2
+        assert providers._request_key("h", (0, 0, 1, 1), 0.1, 1)[-1] == 1.25
+    assert providers._overview_level(10.0, 17.0, 3300) == 1
+    assert len(providers._request_key("h", (0, 0, 1, 1), 0.1, 1)) == 5

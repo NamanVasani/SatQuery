@@ -247,7 +247,7 @@ def test_crop_atlas_fine_map_is_full_hd_india_only_with_legend():
 
     india = crop_atlas.analyse("wheat", "IND")
     fine = india["fine"]
-    assert fine and max(fine["width"], fine["height"]) == 1920
+    assert fine and fine["width"] == 1920  # owner rule: Full HD = 1920 wide (was 1800 x 1920)
     img = Image.open(io.BytesIO(base64.b64decode(fine["png"])))
     assert img.size == (fine["width"], fine["height"])
     values = [s["value"] for s in fine["legend"]]

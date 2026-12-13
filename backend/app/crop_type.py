@@ -78,6 +78,30 @@ CAVEATS = [
 ]
 
 
+# Rough box around the labelled AgriFieldNet fields the model learned from (mostly Uttar Pradesh and
+# Bihar, a few test fields further south and west): west, south, east, north.
+TRAINED_AREA = (76.0, 18.5, 88.5, 29.5)
+TRAINED_AREA_TEXT = "mainly Uttar Pradesh and Bihar"
+
+
+def in_trained_area(lon: float, lat: float) -> bool:
+    """True when the point lies in the area the model learned from."""
+    west, south, east, north = TRAINED_AREA
+    return west <= lon <= east and south <= lat <= north
+
+
+def _with_area(result: dict, lon: float, lat: float) -> dict:
+    """Add the trained-area flag (and a plain note when the point is outside it)."""
+    inside = in_trained_area(lon, lat)
+    out = {**result, "in_trained_area": inside}
+    if not inside:
+        out["trained_area_note"] = (
+            f"This point is outside the area the model learned from ({TRAINED_AREA_TEXT}). "
+            "Crops and sowing dates differ here, so the answer below is only a rough guess."
+        )
+    return out
+
+
 def season_window(season_year: int) -> tuple[date, date]:
     """Return the first and last day of the rabi season that ends in season_year."""
     start = date(season_year - 1, *SEASON_START)
@@ -573,7 +597,7 @@ def classify_point(client, lon: float, lat: float, season_year: int) -> dict:
             hit = no_crop_result(hit, hit.get("peak_ndvi", peak))
         # A crop label from an older model is predicted again; "no crop" / "no data" do not depend on the model.
         if hit.get("status") != "ok" or hit.get("model_version") == card.get("version"):
-            return {**hit, "cached": True}
+            return _with_area({**hit, "cached": True}, lon, lat)
     days, obs, used = fetch_series(client, lon, lat, season_year)
     start, end = season_window(season_year)
     base = {
@@ -618,4 +642,4 @@ def classify_point(client, lon: float, lat: float, season_year: int) -> dict:
             **info,
         }
     store(key, result)
-    return {**result, "cached": False}
+    return _with_area({**result, "cached": False}, lon, lat)

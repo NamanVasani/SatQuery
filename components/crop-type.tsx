@@ -58,6 +58,8 @@ type Result = {
   scenes: { id: string; date: string; cloud_cover: number; clear_at_point: boolean }[];
   caveats: string[];
   cached: boolean;
+  in_trained_area?: boolean;
+  trained_area_note?: string;
 };
 
 const COLORS: Record<string, string> = {
@@ -69,6 +71,14 @@ const COLORS: Record<string, string> = {
   other_crop: "#9c36b5",
   fallow: "#868e96",
 };
+// Same box as backend crop_type.TRAINED_AREA (west, south, east, north): where the training fields are.
+const TRAINED_AREA = [76.0, 18.5, 88.5, 29.5];
+const outsideTrained = (lat: number | null, lon: number | null) =>
+  lat !== null && lon !== null && (lon < TRAINED_AREA[0] || lat < TRAINED_AREA[1] || lon > TRAINED_AREA[2] || lat > TRAINED_AREA[3]);
+// Low confidence or outside the trained area: never show one crop as the headline answer.
+const unsure = (r: Result) => Boolean(r.low_confidence) || r.in_trained_area === false;
+const topTwo = (r: Result) =>
+  (r.probabilities ?? []).slice(0, 2).map((p) => `${p.label} ${Math.round(p.probability * 100)}%`).join(" or ");
 const pct = (v: number) => `${(v * 100).toFixed(1)}%`;
 function seasonDate(day: number, seasonYear: number) {
   const d = new Date(Date.UTC(seasonYear - 1, 10, 1 + day));
@@ -134,9 +144,12 @@ export default function CropType({ embedded = false }: { embedded?: boolean }) {
       void saveExtraReport({
         module: "Crop type",
         box: [lon - d, lat - d, lon + d, lat + d],
+        sizeNote: `one field: a 20 m spot at ${lat.toFixed(4)}, ${lon.toFixed(4)}`,
         question: `Which crop grows at ${lat.toFixed(4)}, ${lon.toFixed(4)} in the ${crop.season} season?`,
         answer:
-          crop.status === "ok"
+          crop.status === "ok" && unsure(crop)
+            ? `Not sure. Best two guesses: ${topTwo(crop)}.${crop.trained_area_note ? ` ${crop.trained_area_note}` : ""}`
+            : crop.status === "ok"
             ? `Most likely ${crop.prediction_label ?? crop.prediction} (${Math.round((crop.confidence ?? 0) * 100)}% confidence).`
             : crop.message ?? "No crop could be predicted for this field.",
         details: (crop.probabilities ?? []).map((p) => `${p.label}: ${Math.round(p.probability * 100)}%`),
@@ -187,6 +200,12 @@ export default function CropType({ embedded = false }: { embedded?: boolean }) {
               Longitude
               <input type="number" step="any" value={lon ?? ""} onChange={(e) => setLon(e.target.value === "" ? null : Number(e.target.value))} required />
             </label>
+              {outsideTrained(lat, lon) && (
+                <p className="crop-warning">
+                  This point is outside the area the model learned from (mainly Uttar Pradesh and Bihar). You can still
+                  run it, but the answer will only be a rough guess.
+                </p>
+              )}
               <p className="selected-area-summary">This check reads one point (your field), so there is no box size or corners to draw: click the map or type the latitude and longitude.</p>
           {card && card.examples.length > 0 && (
             <div className="crop-examples">
@@ -255,11 +274,25 @@ export default function CropType({ embedded = false }: { embedded?: boolean }) {
           {result?.status === "ok" && card && (
             <>
               <p className="crop-season">{result.season}</p>
-              <h2>
-                {result.prediction_label} <span className="crop-confidence">{pct(result.confidence ?? 0)} confidence</span>
-              </h2>
-              {result.low_confidence && (
-                <p className="crop-warning">Low confidence: SatQuery is unsure. Treat this as a guess.</p>
+              {result.trained_area_note && <p className="crop-warning crop-area-note">{result.trained_area_note}</p>}
+              {unsure(result) ? (
+                <>
+                  <h2>Not sure which crop this is</h2>
+                  <p className="crop-top-two">
+                    Best two guesses:{" "}
+                    {(result.probabilities ?? []).slice(0, 2).map((p, i) => (
+                      <span key={p.class}>
+                        {i > 0 && " or "}
+                        <b>{card.class_labels[p.class] ?? p.label}</b> ({pct(p.probability)})
+                      </span>
+                    ))}
+                    . Treat these as guesses, not an answer.
+                  </p>
+                </>
+              ) : (
+                <h2>
+                  {result.prediction_label} <span className="crop-confidence">{pct(result.confidence ?? 0)} confidence</span>
+                </h2>
               )}
               {result.prediction_tested === false && (
                 <p className="crop-warning">
