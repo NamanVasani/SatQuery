@@ -95,7 +95,7 @@ export default function CityReportView() {
         <h1>City growth report card</h1>
         <span>
           Pick a city and two years. You get greenery, built-up land, water, summer ground heat and night lights for
-          both years, a score out of 100 and a PDF. It uses free Landsat and NASA data.
+          both years, a score out of 100 and a PDF. It uses free satellite data from NASA and the US Geological Survey.
         </span>
       </header>
       <div className="layout-a-grid">

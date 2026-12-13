@@ -164,10 +164,10 @@ export default function CropType({ embedded = false }: { embedded?: boolean }) {
   return (
     <div className={embedded ? "crop-model-tab" : "module-page crop-page"}>
       <header className="page-heading">
-        <p>Sentinel-2 · one season</p>
+        <p>Satellite pictures · one season</p>
         <h1>Crop type</h1>
         <span>
-          Pick a field in India. We read every clear Sentinel-2 image of that spot over one rabi (winter) season,
+          Pick a field in India. We read every clear satellite image of that spot over one rabi (winter) season,
           build its greenness curve and say which crop it looks like.
         </span>
       </header>
@@ -237,7 +237,7 @@ export default function CropType({ embedded = false }: { embedded?: boolean }) {
               </select>
             </label>
             <button className="run-button" type="submit" disabled={busy || !card}>
-              {busy ? "Reading Sentinel-2 images… (up to a minute)" : "Predict crop"}
+              {busy ? "Reading satellite images… (up to a minute)" : "Predict crop"}
             </button>
           </form>
           {error && <p className="crop-error" role="alert">{error}</p>}

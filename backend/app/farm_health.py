@@ -314,19 +314,19 @@ def trend_notes(points: list[dict]) -> list[str]:
         peak = max(points, key=lambda p: p["ndvi_mean"])
         if peak is not latest and peak["ndvi_mean"] > CROP_PRESENT_NDVI:
             notes.append(
-                f"The greenest picture this season was {peak['date'][:10]} (NDVI {peak['ndvi_mean']:.2f})."
+                f"The greenest picture this season was {peak['date'][:10]} (greenness {peak['ndvi_mean']:.2f})."
             )
     season_peak = max(p["ndvi_mean"] for p in points)
     if len(points) >= 3 and season_peak < NEVER_CROP_NDVI:
         # A city block or a road is "bare" every month: never call it fallow between crops (bug: Ludhiana city).
         notes.append(
-            f"This box was never crop-green this season (greenest NDVI {season_peak:.2f}). It looks like "
+            f"This box was never crop-green this season (greenest value {season_peak:.2f}). It looks like "
             "buildings, roads, water or bare land rather than a farm field, so the score says little about a crop. "
             "Move the box onto farmland."
         )
     elif latest["ndvi_mean"] <= CROP_PRESENT_NDVI:
         notes.append(
-            f"In the latest picture ({latest['date'][:10]}) the field looks mostly bare or fallow (NDVI "
+            f"In the latest picture ({latest['date'][:10]}) the field looks mostly bare or fallow (greenness "
             f"{latest['ndvi_mean']:.2f}), so weak-patch checks were skipped. A low score is expected between crops."
         )
     return notes
@@ -335,7 +335,7 @@ def trend_notes(points: list[dict]) -> list[str]:
 LIMITATIONS = [
     "Not agronomic advice: the satellite shows where to look, not why. Confirm on the ground before spending on "
     "water, fertiliser or pesticide.",
-    "Sentinel-2 pixels are 10 m x 10 m, so field edges, bunds, trees and paths mix into border pixels; very small "
+    "Satellite pixels are 10 m x 10 m, so field edges, bunds, trees and paths mix into border pixels; very small "
     "fields (under about 1 acre) give rough results.",
     "Clouds hide the field in the monsoon. Cloudy months are shown as gaps; one picture per month is used to "
     "save the free satellite allowance.",

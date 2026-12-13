@@ -22,7 +22,7 @@ export const MODULES = [
   {
     href: "/analysis",
     title: "Optical Analysis",
-    description: "Measure vegetation, leaf moisture, water, built-up and bare-soil signals from Sentinel-2 imagery.",
+    description: "Measure vegetation, leaf moisture, water, built-up and bare-soil signals from free satellite pictures.",
     icon: Satellite,
   },
   {
@@ -34,7 +34,7 @@ export const MODULES = [
   {
     href: "/radar",
     title: "SAR Radar",
-    description: "Use Sentinel-1 radar, even through clouds: water, vegetation and rough surfaces; changes between two dates (floods, forest loss, construction, crops, landslides); ships and oil-like patches at sea.",
+    description: "Use satellite radar, even through clouds: water, vegetation and rough surfaces; changes between two dates (floods, forest loss, construction, crops, landslides); ships and oil-like patches at sea.",
     icon: Radio,
   },
   {

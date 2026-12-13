@@ -548,8 +548,9 @@ def no_crop_result(base: dict, peak: float) -> dict:
         **keep,
         "status": "not_vegetated",
         "peak_ndvi": peak,
-        "message": f"This spot never turned green this season (highest greenness NDVI {peak:.2f}; a growing crop "
-        f"reaches at least {NO_CROP_PEAK_NDVI:.2f}), so no crop is growing: it is fallow or bare ground, or a "
+        # Round the peak down so it never reads as equal to the limit (bug: "0.25; at least 0.25").
+        "message": f"This spot never turned green this season (highest greenness {math.floor(peak * 100) / 100:.2f}, "
+        f"below the {NO_CROP_PEAK_NDVI:.2f} a growing crop reaches), so no crop is growing: it is fallow or bare ground, or a "
         "building, road or water. To check a crop, click inside a green field.",
     }
 
@@ -565,8 +566,11 @@ def classify_point(client, lon: float, lat: float, season_year: int) -> dict:
     hit = cached(key)
     if hit is not None:
         peak = (hit.get("phenology") or {}).get("peak_ndvi")
-        if hit.get("status") == "ok" and peak is not None and peak < NO_CROP_PEAK_NDVI:
-            hit = no_crop_result(hit, peak)  # answers cached before the no-crop rule
+        if peak is None:
+            peak = hit.get("peak_ndvi")
+        if peak is not None and peak < NO_CROP_PEAK_NDVI and hit.get("status") in ("ok", "not_vegetated"):
+            # Answers cached before the no-crop rule, and older no-crop wording, get today's message.
+            hit = no_crop_result(hit, hit.get("peak_ndvi", peak))
         # A crop label from an older model is predicted again; "no crop" / "no data" do not depend on the model.
         if hit.get("status") != "ok" or hit.get("model_version") == card.get("version"):
             return {**hit, "cached": True}

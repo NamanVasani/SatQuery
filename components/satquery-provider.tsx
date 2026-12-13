@@ -676,7 +676,7 @@ function useWorkspaceState(pagePath: string) {
     } catch (cause) {
       if (controller?.signal.aborted) throw controller.signal.reason;
       if (cause instanceof DOMException && cause.name === "TimeoutError")
-        throw new Error("The provider request timed out. Retry with a smaller area or shorter window.");
+        throw new Error("The satellite server took too long to answer. Please try again in a few minutes, or choose a smaller area.");
       throw cause;
     }
   }
@@ -873,7 +873,7 @@ function useWorkspaceState(pagePath: string) {
       if (!scenes.length) {
         const [w, so, e, n] = bbox;
         const land = Object.keys(countryShapes).length === 0 || [[(w + e) / 2, (so + n) / 2], [w, so], [w, n], [e, so], [e, n]].some(([x, y]) => findCountry(x, y, countryShapes));
-        throw new Error(land ? "No Sentinel-2 scenes found after relaxing clouds and expanding dates. Try another area or period." : OPEN_SEA_MESSAGE);
+        throw new Error(land ? "No clear satellite picture was found for this area, even after allowing more clouds and a wider date range. Try another area or period." : OPEN_SEA_MESSAGE);
       }
       const selected = scenes[0];
       const searchStep: TraceStep = {

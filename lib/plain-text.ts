@@ -28,8 +28,8 @@ export function plainLimitations(lines: readonly string[] | undefined): string[]
 // Result sentences from the API carry formula details (index names, thresholds,
 // "valid pixels"). People see the same result in plain words.
 const ANSWER_REWRITES: Array<[RegExp, string]> = [
-  [/\s*\([^()]*\b(?:NDVI|NDBI|NDWI|MNDWI|BSI|NDMI|EVI2?|VV|VH|dB|SHAP|grid)\b[^()]*\)/g, ""],
-  [/\s*The [A-Z0-9]+ mean is -?[\d.]+\./g, ""],
+  [/\s*\([^()]*\b(?:NDVI|NDBI|NDWI|MNDWI|BSI|NDMI|EVI2?|VV|VH|dB|SHAP|grid)\b[^()]*\)/gi, ""],
+  [/\s*The (?:[A-Z0-9]+ )?mean(?: over [a-z ]+)? is -?[\d.]+\./g, ""],
   [/mean [A-Z0-9]+ changed from -?[\d.]+ to -?[\d.]+\.\s*/g, ""],
   [/ beyond the [\d.]+ threshold/g, ""],
   [/exceed the RGB difference threshold/g, "changed colour clearly"],
