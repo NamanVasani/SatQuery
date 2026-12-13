@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import { Crosshair, PencilLine, Search } from "lucide-react";
 import MapRow, { CoordinateInputs, SelectedAreaSummary } from "@/components/map-row";
 import { useSatQuery } from "@/components/satquery-provider";
@@ -35,7 +35,6 @@ export function boxSizeText(box: FieldBox) {
   return `${fmt(w)} × ${fmt(h)} (${hectares >= 100 ? `${(hectares / 100).toFixed(1)} km²` : `${hectares.toFixed(1)} ha`})`;
 }
 
-const BOX_STORAGE_PREFIX = "satquery.box.v1:";
 const clean = (label: string) => label.replace(/ — (country|state\/province|city)$/, "");
 
 export default function BoxPicker({
@@ -61,7 +60,7 @@ export default function BoxPicker({
   /** Shown under the map (e.g. the result legend). */
   mapExtra?: ReactNode;
 }) {
-  const { bbox, hasSelectedLocation, place, setPlace, placeOptions, resolvePlace, selectedOption, countryShapes, moduleKey } = useSatQuery();
+  const { bbox, hasSelectedLocation, place, setPlace, placeOptions, resolvePlace, selectedOption, countryShapes } = useSatQuery();
   const listId = useId();
   const [drawing, setDrawing] = useState(false);
   const [size, setSize] = useState(defaultSize ?? sizes[0].metres);
@@ -122,30 +121,6 @@ export default function BoxPicker({
         })();
   const regionView =
     selectedOption && selectedOption.kind !== "country" ? (selectedOption.viewBounds as FieldBox) : (pickedRegion?.bbox ?? null);
-
-  // Remember this page's box (Farm health and Flood check each keep their own).
-  const restored = useRef(false);
-  useEffect(() => {
-    if (restored.current) return;
-    restored.current = true;
-    if (box) return;
-    try {
-      const saved = JSON.parse(window.localStorage.getItem(BOX_STORAGE_PREFIX + moduleKey) ?? "null") as unknown;
-      if (Array.isArray(saved) && saved.length === 4 && saved.every((v) => typeof v === "number" && Number.isFinite(v)))
-        setBox(saved as FieldBox);
-    } catch {
-      // nothing saved
-    }
-  }, [box, moduleKey, setBox]);
-  useEffect(() => {
-    if (!restored.current) return;
-    try {
-      if (box) window.localStorage.setItem(BOX_STORAGE_PREFIX + moduleKey, JSON.stringify(box));
-      else window.localStorage.removeItem(BOX_STORAGE_PREFIX + moduleKey);
-    } catch {
-      // storage blocked: fine for this visit
-    }
-  }, [box, moduleKey]);
 
   const centre: [number, number] = [(bbox[0] + bbox[2]) / 2, (bbox[1] + bbox[3]) / 2];
   const accept = (next: FieldBox) => {

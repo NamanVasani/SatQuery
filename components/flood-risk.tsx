@@ -79,7 +79,7 @@ export default function FloodRisk() {
   });
   const [regions, setRegions] = useState<Region[]>([]);
   const [model, setModel] = useState<Model | null>(null);
-  const [regionId, setRegionId] = useState("assam");
+  const [regionId, setRegionId] = useState("");
   const [size, setSize] = useState(0.5);
   const [area, setArea] = useState<Box | null>(null);
   const [result, setResult] = useState<AreaResult | null>(null);
@@ -138,11 +138,9 @@ export default function FloodRisk() {
         const data = body as { regions: Region[]; model: Model };
         setRegions(data.regions);
         setModel(data.model);
-        const first = data.regions.find((item) => item.id === "assam") ?? data.regions[0];
-        if (first) startRegion(first, 0.5, false);
       })
       .catch((err: Error) => setError(err.message));
-  }, [startRegion]);
+  }, []);
 
   const pick = (lon: number, lat: number, newSize = size) => {
     if (!region) return;
@@ -191,6 +189,7 @@ export default function FloodRisk() {
                 setRegionId(event.target.value);
                 if (next) startRegion(next, size);
               }} disabled={!regions.length}>
+              {!region && <option value="">Choose a region</option>}
               {regions.map((item) => (
                 <option key={item.id} value={item.id}>
                   {item.name}
@@ -234,8 +233,8 @@ export default function FloodRisk() {
           }
           map={
         <div className="flood-map-wrap map-row-mapbox">
-          {region && area ? (
-            <FloodRiskMap region={region.bbox} area={area} overlay={result ? { url: result.overlay_png, bounds: result.bounds } : null} onPick={pick} />
+          {regions.length ? (
+            <FloodRiskMap region={region?.bbox ?? null} area={area} overlay={result ? { url: result.overlay_png, bounds: result.bounds } : null} onPick={pick} />
           ) : (
             <div className="map-loading">{error ? "Map unavailable" : "Loading regions…"}</div>
           )}

@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { dropWorkspace, handOff, hasHandoff, notifyOutput, publishWorkspace, subscribeHandoffs, takeHandoff, useWorkspaceAt } from "@/components/module-jobs";
 import { geometryBBox, matchPlaces } from "@/lib/geography";
 import { findCountry, type CountryGeometry } from "@/lib/country-shape";
-import { locationKey, readLocations, writeLocations } from "@/lib/module-location";
+import { clearSavedLocations, locationKey } from "@/lib/module-location";
 import { API_URL, apiError, apiFetch } from "@/lib/api";
 import { describeArea, type AreaCity, type AreaState } from "@/lib/area-description";
 import { ANALYSIS_ROUTES } from "@/lib/modules";
@@ -248,8 +248,17 @@ const browserStorage = () => {
     return null;
   }
 };
-const readSavedLocations = () => readLocations(browserStorage(), DEFAULT_LOCATION);
-const writeSavedLocations = (all: Record<string, ModuleLocation>) => writeLocations(browserStorage(), all);
+// Every page opens empty on a new visit (Naman: no old country, box or result on open).
+// Places live in memory only, so they survive moving between pages during this visit,
+// and old saved places from earlier versions are removed once.
+let oldPlacesCleared = false;
+const startLocations = (): Record<string, ModuleLocation> => {
+  if (!oldPlacesCleared) {
+    oldPlacesCleared = true;
+    clearSavedLocations(browserStorage(), ["satquery.box.v1:"]);
+  }
+  return {};
+};
 const MAX_AOI_DEGREES = 2;
 // Use the full outline when it fits the API's 2° limit; otherwise a sample box.
 function analysisBox(outline: BBox | null, sample: BBox): [BBox, boolean] {
@@ -274,13 +283,8 @@ function useWorkspaceState(pagePath: string) {
   const moduleKey = locationKey(pathname);
   // Each workspace belongs to one fixed page (kept-pages keys it by path), so the key never changes.
   const moduleKeyRef = useRef(moduleKey);
-  // The provider only renders in the browser after sign-in, so saved places can be read at once.
-  const [locations, setLocations] = useState<Record<string, ModuleLocation>>(readSavedLocations);
-  useEffect(() => {
-    // Save only this page's place: other pages' workspaces save their own (no stale overwrite).
-    const own = locations[moduleKey];
-    if (own) writeSavedLocations({ [moduleKey]: own });
-  }, [locations, moduleKey]);
+  // Starts empty: nothing chosen, the map shows the whole Earth.
+  const [locations, setLocations] = useState<Record<string, ModuleLocation>>(startLocations);
   const loc = locations[moduleKey] ?? DEFAULT_LOCATION;
   const patchLocation = useCallback((patch: Partial<ModuleLocation>, key = moduleKeyRef.current) => {
     setLocations((all) => ({ ...all, [key]: { ...(all[key] ?? DEFAULT_LOCATION), ...patch } }));

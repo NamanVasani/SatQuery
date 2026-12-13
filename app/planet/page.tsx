@@ -67,7 +67,7 @@ function colorFor(value: number, max: number, palette: string[]) {
 }
 
 export default function PlanetPage() {
-  const [question, setQuestion] = useState(EXAMPLES[0]);
+  const [question, setQuestion] = useState("");
   const [job, setJob] = useState<Job | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -107,11 +107,11 @@ export default function PlanetPage() {
 
   useEffect(() => {
     void loadBudget();
-    // A question asked before the page was closed or reloaded keeps running on the server: show it again.
+    // A question still running on the server is shown again; a finished old answer is not (the page opens empty).
     apiFetch(`${API_URL}/api/planet/current`)
       .then(async (r) => (r.ok ? ((await r.json()) as { job: Job | null }) : null))
       .then((payload) => {
-        if (payload?.job) {
+        if (payload?.job && ["queued", "running"].includes(payload.job.status)) {
           setJob(payload.job);
           if (payload.job.question) setQuestion(payload.job.question);
           poll(payload.job.id);
@@ -202,7 +202,7 @@ export default function PlanetPage() {
             <label htmlFor="planet-question" className="sr-only">
               Question
             </label>
-            <textarea id="planet-question" value={question} maxLength={500} onChange={(e) => setQuestion(e.target.value)} />
+            <textarea id="planet-question" placeholder="Type your question, or pick an example below" value={question} maxLength={500} onChange={(e) => setQuestion(e.target.value)} />
             <div className="planet-examples">
               {EXAMPLES.map((ex) => (
                 <button key={ex} type="button" onClick={() => setQuestion(ex)}>

@@ -129,7 +129,7 @@ export default function CropAtlas() {
   const [crops, setCrops] = useState<Crop[]>([]);
   const [countries, setCountries] = useState<Country[]>([]);
   const [crop, setCrop] = useState("sugarcane");
-  const [country, setCountry] = useState("IND");
+  const [country, setCountry] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [result, setResult] = useState<Result | null>(null);
@@ -157,6 +157,10 @@ export default function CropAtlas() {
 
   async function analyse(event?: { preventDefault: () => void }) {
     event?.preventDefault();
+    if (!country) {
+      setError("Choose a country first.");
+      return;
+    }
     setBusy(true);
     setError("");
     try {
@@ -236,7 +240,8 @@ export default function CropAtlas() {
         </label>
         <label className="atlas-field">
           Country
-          <select value={country} onChange={(e) => setCountry(e.target.value)} aria-label="Country">
+          <select value={country} onChange={(e) => { setCountry(e.target.value); setError(""); }} aria-label="Country">
+            <option value="" disabled>Choose a country</option>
             {countries.map((c) => (
               <option key={c.iso3} value={c.iso3}>
                 {c.name}
@@ -249,7 +254,7 @@ export default function CropAtlas() {
           {busy ? "Analysing…" : "Analyse"}
         </button>
         {selectedCrop?.note && <p className="atlas-note">{selectedCrop.note}</p>}
-        {country !== "IND" && (
+        {country && country !== "IND" && (
           <p className="atlas-note">Outside India we show states / provinces only (no districts in the free global data).</p>
         )}
         {error && <p className="crop-error" role="alert">{error}</p>}
