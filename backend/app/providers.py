@@ -396,6 +396,9 @@ class _WindowCache:
 WINDOWS = _WindowCache()
 
 
+_disk_writer = ThreadPoolExecutor(max_workers=1, thread_name_prefix="cog-disk")
+
+
 class _DiskWindows:
     """Downloaded windows kept on disk (survive a restart): the same box again is instant.
 
@@ -420,8 +423,11 @@ class _DiskWindows:
                 from affine import Affine
                 from rasterio.crs import CRS
 
+                data = stored["data"]
+                if data.dtype == np.uint16:  # whole-number band values: 65535 marked "no data"
+                    data = np.where(data == 65535, np.nan, data.astype("float32")).astype("float32")
                 value = (
-                    stored["data"],
+                    data,
                     Affine(*stored["transform"].tolist()),
                     CRS.from_wkt(str(stored["crs"])),
                 )
@@ -436,13 +442,23 @@ class _DiskWindows:
     def put(self, key, value) -> None:
         if self.folder is None:
             return
+        # Written in the background: compressing takes about a second and the user should not wait.
+        _disk_writer.submit(self._write, key, value)
+
+    def _write(self, key, value) -> None:
         data, transform, crs = value
         try:
             self.folder.mkdir(parents=True, exist_ok=True)
             path = self._path(key)
+            finite = data[np.isfinite(data)]
+            if finite.size and finite.min() >= 0 and finite.max() < 65535 and np.all(finite == np.round(finite)):
+                # Sentinel-2 digital numbers: store as 16-bit whole numbers (exact, 2x smaller before zip).
+                data = np.where(np.isfinite(data), data, 65535).astype(np.uint16)
             tmp = path.with_suffix(f".{threading.get_ident()}.tmp")
             with open(tmp, "wb") as handle:
-                np.savez(handle, data=data, transform=np.array(list(transform)[:6]), crs=np.array(crs.to_wkt()))
+                np.savez_compressed(
+                    handle, data=data, transform=np.array(list(transform)[:6]), crs=np.array(crs.to_wkt())
+                )
             os.replace(tmp, path)
             self._prune()
         except Exception as exc:  # a full disk must never break an analysis

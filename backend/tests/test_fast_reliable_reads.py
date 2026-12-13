@@ -29,6 +29,7 @@ def test_disk_cache_serves_a_repeat_without_opening_the_file(tmp_path, monkeypat
     item = s2_item(tmp_path, "a", 1, 4, VALS)
     href = item["assets"]["B04"]["href"]
     first = providers.read_window(href, BBOX, 64, 64)
+    providers._disk_writer.submit(lambda: None).result()  # wait for the background write
     providers.WINDOWS.items.clear()  # like a restart: memory cache gone
     providers.WINDOWS.size = 0
     monkeypatch.setattr(providers, "_acquire_slot", lambda: pytest.fail("repeat must not download"))
@@ -40,6 +41,8 @@ def test_damaged_disk_file_is_read_again(tmp_path):
     item = s2_item(tmp_path, "a", 1, 4, VALS)
     href = item["assets"]["B04"]["href"]
     providers.read_window(href, BBOX, 64, 64)
+    providers._disk_writer.submit(lambda: None).result()
+    assert list(providers.DISK_WINDOWS.folder.glob("*.npz"))
     for f in providers.DISK_WINDOWS.folder.glob("*.npz"):
         f.write_bytes(b"broken")
     providers.WINDOWS.items.clear()
@@ -117,3 +120,18 @@ def test_backup_uses_the_selected_scene_date_first(tmp_path, monkeypatch):
     req = request().model_copy(update={"date_from": scene.datetime.date().replace(day=1), "date_to": scene.datetime.date().replace(day=13)})
     _, mask, sources, *_ = client()._optical_backup(providers.PLANETARY, req, scene, ("B04", "B08"), 128, 128)
     assert mask.all() and [s["id"] for s in sources] == ["chosen"]
+
+
+def test_disk_cache_keeps_values_and_no_data_exactly(tmp_path):
+    from affine import Affine
+    from rasterio.crs import CRS
+
+    data = np.array([[1200.0, np.nan], [0.0, 4000.0]], dtype="float32")
+    value = (data, Affine(10, 0, 0, 0, -10, 0), CRS.from_epsg(32643))
+    providers.DISK_WINDOWS._write(("k",), value)
+    got, transform, crs = providers.DISK_WINDOWS.get(("k",))
+    assert np.array_equal(got, data, equal_nan=True) and got.dtype == np.float32
+    assert transform == value[1] and crs == value[2]
+    radar = (np.array([[0.031, np.nan]], dtype="float32"), value[1], value[2])  # not whole numbers: kept as is
+    providers.DISK_WINDOWS._write(("r",), radar)
+    assert np.array_equal(providers.DISK_WINDOWS.get(("r",))[0], radar[0], equal_nan=True)
