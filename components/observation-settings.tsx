@@ -127,7 +127,7 @@ export default function ObservationSettings({ mode }: { mode: AnalysisMode }) {
       {mode === 'landcover' ? null : (
         <p className="detail-hint" aria-live="polite">
           Full HD picture · about {detail} m per pixel
-          {detail <= 10 ? ' (full Sentinel-2 detail).' : ' · draw a smaller box for more ground detail.'}
+          {detail <= 10 ? ' (full satellite detail).' : ' · draw a smaller box for more ground detail.'}
         </p>
       )}
     </fieldset>

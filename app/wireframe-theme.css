@@ -1124,6 +1124,8 @@
 :root .analysis-workspace.layout-a > .analysis-controls > * { grid-column: 1 / -1; }
 :root .analysis-workspace.layout-a > .analysis-controls .question-grid,
 :root .question-picker .question-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+/* "More questions" sits inside the grid: let it span the full row, not one narrow column. */
+:root .question-grid > .more-questions { grid-column: 1 / -1; }
 :root .run-box {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);

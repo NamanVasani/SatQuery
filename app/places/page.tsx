@@ -11,7 +11,7 @@ export default function PlacesPage() {
         <p>Watch my places</p>
         <h1>My places</h1>
         <span>
-          Save up to 5 small areas. SatQuery looks for a new clear Sentinel-2 image every day and only measures the
+          Save up to 5 small areas. SatQuery looks for a new clear satellite image every day and only measures the
           place when one exists, then alerts you (bell, top right) when water, vegetation or built-up surfaces change.
         </span>
       </header>

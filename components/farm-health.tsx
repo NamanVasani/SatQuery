@@ -67,8 +67,8 @@ function SeasonChart({ timeline }: { timeline: Point[] }) {
   const x = (i: number) => pad.l + (timeline.length === 1 ? 0.5 : i / (timeline.length - 1)) * (W - pad.l - pad.r);
   const y = (v: number) => pad.t + ((max - v) / (max - min)) * (H - pad.t - pad.b);
   const series = [
-    { key: "ndvi_mean" as const, name: "Greenness (NDVI)", color: "#15803d", dash: undefined },
-    { key: "ndmi_mean" as const, name: "Leaf moisture (NDMI)", color: "#2563eb", dash: "6 5" },
+    { key: "ndvi_mean" as const, name: "Greenness", color: "#15803d", dash: undefined },
+    { key: "ndmi_mean" as const, name: "Leaf moisture", color: "#2563eb", dash: "6 5" },
   ];
   const path = (key: "ndvi_mean" | "ndmi_mean") => {
     let d = "";
@@ -291,7 +291,7 @@ export default function FarmHealth() {
               </>
             )}
           </Button>
-          <p className="module-note">Uses the clearest Sentinel-2 picture of each month.</p>
+          <p className="module-note">Uses the clearest satellite picture of each month.</p>
           {error && (
             <p className="api-error" role="alert">
               {error}

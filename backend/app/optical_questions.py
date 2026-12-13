@@ -220,15 +220,15 @@ def measure_bands(
     if not region.any():
         raise HTTPException(
             422,
-            "No vegetation (NDVI above 0.3) was found in the clear part of this area, so leaf moisture cannot be measured.",
+            "No plants were found in the clear part of this area, so leaf moisture cannot be measured. Pick an area with farms, trees or grass.",
         )
     if question_id == "leaf_moisture" and (
         region.sum() < MIN_VEGETATION_PIXELS or region.sum() < MIN_VEGETATION_SHARE * clear.sum()
     ):
         raise HTTPException(
             422,
-            f"Only {int(region.sum())} vegetated pixels ({region.sum() / clear.sum() * 100:.2f}% of the clear area) "
-            "were found, which is too few for a fair leaf-moisture percentage. Pick an area with more plants, "
+            f"Plants cover only {region.sum() / clear.sum() * 100:.1f}% of the clear area, "
+            "which is too few for a fair leaf-moisture percentage. Pick an area with more plants, "
             "farms or trees.",
         )
     target = values < question.threshold if question.direction == "below" else values > question.threshold
@@ -266,7 +266,7 @@ def measure_bands(
     elif question_id == "leaf_moisture":
         region_share = float(region.sum() / clear.sum())
         extra = {
-            "region_label": "Vegetated pixels (NDVI above 0.3)",
+            "region_label": "Vegetated part of the area",
             "region_fraction": round(region_share, 4),
         }
         answer = (
@@ -311,8 +311,8 @@ def measure_bands(
                 "secondary_fraction": round(removed, 4),
             }
             answer += (
-                f" Another {removed * 100:.1f}% has a water-like MNDWI but reflects near-infrared or is very bright "
-                "(snow, ice, roofs or shadows), so it is not counted."
+                f" Another {removed * 100:.1f}% looks a bit like water but is probably snow, ice, bright roofs or "
+                "shadows, so it is not counted."
             )
     else:  # bare_soil
         answer = (
