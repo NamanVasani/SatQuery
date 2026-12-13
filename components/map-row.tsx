@@ -38,7 +38,7 @@ export function parseCoordinates(text: string): { centre: [number, number] } | {
     if (w >= e || s >= n) return { problem: "West must be smaller than east and south smaller than north." };
     return { box: [r5(w), r5(s), r5(e), r5(n)] };
   }
-  return { problem: "Type the centre as latitude, longitude (23.0225, 72.5714) or four corners as west, south, east, north." };
+  return { problem: "Type the centre as latitude, longitude (for example 28.61, 77.21) or four corners as west, south, east, north." };
 }
 
 /**
@@ -95,7 +95,7 @@ export function CoordinateInputs({
                 applyCentre();
               }
             }}
-            placeholder="23.0225, 72.5714"
+            placeholder="latitude, longitude"
             aria-label="Centre latitude and longitude"
             disabled={disabled}
           />
@@ -116,7 +116,7 @@ export function CoordinateInputs({
                 applyCorners();
               }
             }}
-            placeholder="72.50, 22.98, 72.62, 23.08"
+            placeholder="west, south, east, north"
             aria-label="Box corners west, south, east, north"
             disabled={disabled}
           />
