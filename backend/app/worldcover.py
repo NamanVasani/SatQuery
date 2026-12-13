@@ -169,3 +169,12 @@ def reference(bbox, size: int = 1920) -> tuple[dict | None, np.ndarray | None]:
     except Exception as exc:  # the reference map is optional: the model estimate still answers
         log.warning("WorldCover reference failed: %s: %s", type(exc).__name__, str(exc)[:200])
         return None, None
+
+
+def water_reference(bbox, size: int = 1920) -> np.ndarray | None:
+    """Permanent water (rivers, lakes, sea) from ESA WorldCover on the request grid, or None.
+
+    Rivers covered with floating plants (water hyacinth on the Tapi in Surat) look like vegetation in
+    every colour index, so the vegetation measure also leaves out the official water pixels."""
+    _, codes = reference(bbox, size)
+    return None if codes is None else codes == 80

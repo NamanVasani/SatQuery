@@ -71,8 +71,8 @@ function evaluatePixel(s){return [s.B02,s.B03,s.B04,s.B08,s.B11,s.dataMask]}
 
 VISUAL_EVALSCRIPTS = {
     "ndvi": """//VERSION=3
-function setup(){return {input:["B08","B04","B03","B02","SCL","dataMask"],output:{bands:4,sampleType:"AUTO"}}}
-function evaluatePixel(s){let d=s.B08+s.B04;if(d===0)return [0,0,0,0];let i=(s.B08-s.B04)/d,g=3.0;if(i>0.30){let t=Math.min(1,Math.max(0,(i-0.30)/0.55));return [Math.max(0,0.35*(1-t)),Math.min(1,0.75+0.25*t),Math.max(0,0.12*(1-t)),s.dataMask];}let r=Math.min(1,Math.pow(Math.max(0,s.B04*g),0.85)*0.8),gr=Math.min(1,Math.pow(Math.max(0,s.B03*g),0.85)*0.8),b=Math.min(1,Math.pow(Math.max(0,s.B02*g),0.85)*0.8);return [r,gr,b,s.dataMask]}
+function setup(){return {input:["B11","B08","B04","B03","B02","SCL","dataMask"],output:{bands:4,sampleType:"AUTO"}}}
+function evaluatePixel(s){let d=s.B08+s.B04;if(d===0)return [0,0,0,0];let i=(s.B08-s.B04)/d,g=3.0,wet=(s.B03-s.B11)>0||(s.B03-s.B08)>0;if(i>0.30&&!wet){let t=Math.min(1,Math.max(0,(i-0.30)/0.55));return [Math.max(0,0.35*(1-t)),Math.min(1,0.75+0.25*t),Math.max(0,0.12*(1-t)),s.dataMask];}let r=Math.min(1,Math.pow(Math.max(0,s.B04*g),0.85)*0.8),gr=Math.min(1,Math.pow(Math.max(0,s.B03*g),0.85)*0.8),b=Math.min(1,Math.pow(Math.max(0,s.B02*g),0.85)*0.8);return [r,gr,b,s.dataMask]}
 """,
     "ndwi": """//VERSION=3
 function setup(){return {input:["B03","B08","B04","B02","SCL","dataMask"],output:{bands:4,sampleType:"AUTO"}}}
@@ -391,11 +391,16 @@ class CDSEClient:
             raise HTTPException(502, AUTH_BAD_REPLY) from exc
         return token, lifetime
 
-    def _catalogue_scenes(self, response: httpx.Response, collection: str) -> list[Scene]:
+    def _catalogue_scenes(self, response: httpx.Response, collection: str, rank_bbox=None) -> list[Scene]:
         try:
             features = response.json()["features"]
             if not isinstance(features, list):
                 raise ValueError("Invalid feature list")
+            if rank_bbox is not None:
+                # Within each 10% cloud band: pictures covering the whole box first, then the newest.
+                from .providers import rank_optical_items
+
+                features = rank_optical_items(features, rank_bbox)
             scenes = []
             for item in features:
                 props = item["properties"]
@@ -435,9 +440,14 @@ class CDSEClient:
                 {"field": "properties.eo:cloud_cover", "direction": "asc"},
                 {"field": "properties.datetime", "direction": "desc"},
             ],
-            "limit": 10,
+            # More than we show: the catalogue sorts by exact tile cloud %, so ten pictures at 0.01-0.04%
+            # could all be weeks old while a clear picture from yesterday sat at 0.05% (Dubai: 19 Oct
+            # picked on 13 Dec although 13 Dec was clear). We re-rank like the backup providers do.
+            "limit": 50,
             "fields": {
-                "include": ["id", "bbox", "collection", "properties.datetime", "properties.eo:cloud_cover"]
+                "include": [
+                    "id", "bbox", "geometry", "collection", "properties.datetime", "properties.eo:cloud_cover"
+                ]
             },
         }
         try:
@@ -447,7 +457,7 @@ class CDSEClient:
             raise HTTPException(502, "CDSE catalogue search timed out") from exc
         if response.is_error:
             raise HTTPException(502, "CDSE catalogue search failed")
-        return self._catalogue_scenes(response, "sentinel-2-l2a")
+        return self._catalogue_scenes(response, "sentinel-2-l2a", rank_bbox=params.bbox)[:10]
 
     async def search_sar(self, params: SearchParams) -> list[Scene]:
         """Search Sentinel-1 GRD radar scenes for the given area and dates."""

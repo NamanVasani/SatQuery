@@ -41,17 +41,17 @@ export default function TrendChart({ points, unit, label }: { points: Point[]; u
             <line x1={x(hover)} x2={x(hover)} y1={T} y2={H - B} stroke="#9fb3cc" strokeDasharray="3 3" />
             <rect x={Math.min(x(hover) + 8, W - 200)} y={T} width={190} height={30} rx={6} fill="#203c5e" />
             <text x={Math.min(x(hover) + 16, W - 192)} y={T + 21} style={{ fill: "#fff" }}>
-              {h.period}: {h.mean} {unit}
+              {h.period}: {h.mean.toFixed(1)}{unit ? ` ${unit}` : ""}
             </text>
           </g>
         )}
       </svg>
-      <figcaption className={styles.note}>{label} ({unit})</figcaption>
+      <figcaption className={styles.note}>{label}{unit ? ` (${unit})` : ""}</figcaption>
       <details className={styles.details}>
         <summary>Show as a table</summary>
         <table className={styles.table}>
-          <thead><tr><th>Period</th><th>Average ({unit})</th></tr></thead>
-          <tbody>{points.map((p) => <tr key={p.period}><td>{p.period}</td><td>{p.mean ?? "no data"}</td></tr>)}</tbody>
+          <thead><tr><th>Period</th><th>Average{unit ? ` (${unit})` : ""}</th></tr></thead>
+          <tbody>{points.map((p) => <tr key={p.period}><td>{p.period}</td><td>{p.mean === null ? "no data" : p.mean.toFixed(1)}</td></tr>)}</tbody>
         </table>
       </details>
     </figure>

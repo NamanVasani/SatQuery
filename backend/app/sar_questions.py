@@ -2,7 +2,9 @@
 
 Supported measurements (shares of valid pixels, values in dB):
 
-* surface_water: VV below -17 dB (smooth water reflects the pulse away, so it looks dark);
+* surface_water: VV below -17 dB, or VH below -21 dB (smooth water reflects the pulse away, so it looks
+  dark; wind-roughened rivers and harbours stay darker in VH than in VV), measured after a ~30 m speckle
+  filter (despeckle). VV alone missed most of the Rotterdam rivers (2.8% vs about 11% open water);
 * open_water: VV below -17 dB and VH below -24 dB (dark in both polarisations: a
   stricter, calm-open-water reading with fewer false hits from roads and dry sand);
 * vegetation: VH between -18 and -12 dB with VV below -6 dB (volume scattering
@@ -27,6 +29,8 @@ from .sar_change import LABELS as CHANGE_LABELS
 from .sar_change import LIMITATIONS as CHANGE_LIMITATIONS
 
 LOW_VV_DB = -17.0
+LOW_VH_DB = -21.0  # rough water: VV can reach -15 dB in wind, VH stays near -22 dB (land 5th percentile -19.5)
+DESPECKLE_M = 30.0
 STRONG_VV_DB = -8.0
 OPEN_WATER_VH_DB = -24.0
 VEGETATION_VH_DB = (-18.0, -12.0)
@@ -157,9 +161,27 @@ def sar_target(question: str, analysis_index: str | None = None, question_id: st
     raise HTTPException(422, UNSUPPORTED_SAR)
 
 
+def despeckle(db: np.ndarray, pixel_m: float = 10.0) -> np.ndarray:
+    """Radar values in dB averaged (in power) over about DESPECKLE_M metres.
+
+    Single radar pixels flicker ("speckle"), so a calm river is never dark in every pixel; averaging a
+    small window keeps rivers and lakes whole without blurring them away."""
+    from .optical_questions import _box_mean, _radius
+
+    power = np.power(10.0, np.nan_to_num(db, nan=-30.0) / 10.0).astype("float32")
+    mean = _box_mean(power, _radius(DESPECKLE_M, pixel_m))
+    out = 10.0 * np.log10(np.maximum(mean, 1e-6))
+    return np.where(np.isfinite(db), out, db).astype("float32")
+
+
+def water_like(vv: np.ndarray, vh: np.ndarray) -> np.ndarray:
+    """Dark radar that looks like water: VV below LOW_VV_DB or VH below LOW_VH_DB."""
+    return (vv < LOW_VV_DB) | (vh < LOW_VH_DB)
+
+
 def sar_fractions(vv: np.ndarray, vh: np.ndarray) -> dict[str, float]:
     """Shares of the given (valid) pixels for every supported measurement."""
-    low = vv < LOW_VV_DB
+    low = water_like(vv, vh)
     return {
         "surface_water": float(np.mean(low)),
         "open_water": float(np.mean(low & (vh < OPEN_WATER_VH_DB))),
@@ -176,11 +198,7 @@ def sar_answer(
 ) -> tuple[str, str]:
     """Return (intent, plain answer) for a supported radar measurement."""
     if target == "surface_water":
-        return (
-            "surface_water",
-            f"Possible surface water or flood signal (very dark radar, VV below {LOW_VV_DB:.0f} dB) "
-            f"covers {low_fraction * 100:.1f}% of valid pixels.",
-        )
+        return "surface_water", f"About {low_fraction * 100:.1f}% of this area is water."
     if target == "rough_surface":
         return (
             "infrastructure",
@@ -190,11 +208,7 @@ def sar_answer(
     if fractions is None:
         raise HTTPException(422, UNSUPPORTED_SAR)
     if target == "open_water":
-        return (
-            "open_water",
-            f"Calm open water (dark in both radar channels: VV below {LOW_VV_DB:.0f} dB and VH below "
-            f"{OPEN_WATER_VH_DB:.0f} dB) covers {fractions['open_water'] * 100:.1f}% of valid pixels.",
-        )
+        return "open_water", f"About {fractions['open_water'] * 100:.1f}% of this area is calm open water."
     answer = (
         f"A vegetation-like radar signal (VH between {VEGETATION_VH_DB[0]:.0f} and {VEGETATION_VH_DB[1]:.0f} dB "
         f"with VV below {VEGETATION_VV_MAX_DB:.0f} dB, typical of crops, scrub and trees) covers "
@@ -225,7 +239,7 @@ def dry_land_check(vv: np.ndarray, vh: np.ndarray, mndwi: np.ndarray, bsi: np.nd
     Dark radar plus MNDWI above 0 is water; dark radar with MNDWI below 0 and BSI above 0.1 is dry bare
     ground (sand or soil), not water.
     """
-    dark = vv < LOW_VV_DB
+    dark = water_like(vv, vh)
     dry = dark & (mndwi <= 0) & (bsi > 0.10)
     water = dark & ~dry
     return {
@@ -272,29 +286,25 @@ def apply_dry_land_check(
         return answer, share
     if target not in ("surface_water", "open_water"):
         return answer, fractions[target]
+    kind = "water" if target == "surface_water" else "calm open water"
     if check is None:
+        share = fractions[target]
+        answer = f"About {share * 100:.1f}% of this area is {kind}."
         if fractions["surface_water"] >= LARGE_DARK_SHARE:
             answer += (
-                " Caution: a large dark share like this can also be dry sand, desert, smooth bare ground or radar "
-                "shadow behind mountains, which look the same to radar. No cloud-free optical picture was available "
-                "to check, so do not call this a flood without looking at the picture."
+                " Note: dry sand, smooth bare ground or mountain shadow can look the same to radar, and no clear "
+                "optical picture was available to check, so look at the picture before calling it a flood."
             )
         elif fractions["surface_water"] >= 0.05:
-            answer += (
-                " Not cross-checked: no cloud-free optical picture of the same weeks was available, so dark sand, "
-                "smooth ground or mountain shadow may be counted as water."
-            )
-        return answer, fractions[target]
+            answer += " Note: not checked against an optical picture, so dry sand or smooth ground may be included."
+        return answer, share
     share = check["water_checked"] if target == "surface_water" else check["open_water_checked"]
-    if check["dry_ground"] > 0:
-        answer = (
-            f"{LABELS[target]} covers {share * 100:.1f}% of valid pixels after a dry-ground check. Radar was very "
-            f"dark over {check['dark'] * 100:.1f}%, but a same-period optical picture shows "
-            f"{check['dry_ground'] * 100:.1f}% of the area is dry sand or bare soil (no water colour), so that part "
-            "is not counted as water."
+    answer = f"About {share * 100:.1f}% of this area is {kind}."
+    if check["dry_ground"] >= 0.005:
+        answer += (
+            f" Note: another {check['dry_ground'] * 100:.1f}% looked dark on radar but is dry sand or bare soil in "
+            "the optical picture, so it is not counted."
         )
-    else:
-        answer += " A same-period optical picture found no dry sand or bare soil among the dark pixels."
     return answer, share
 
 

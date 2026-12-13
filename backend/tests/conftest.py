@@ -78,3 +78,9 @@ def isolate_window_disk_cache(monkeypatch, tmp_path):
     """Downloaded satellite windows go to a per-test folder, never the real data/cache."""
     from app import providers
     monkeypatch.setattr(providers.DISK_WINDOWS, "folder", tmp_path / "cog_windows")
+
+
+@pytest.fixture(autouse=True)
+def no_worldcover_water_download(monkeypatch):
+    """The vegetation answer adds WorldCover water when reachable; unit tests stay offline."""
+    monkeypatch.setattr('app.worldcover.water_reference', lambda bbox, size=1920: None)

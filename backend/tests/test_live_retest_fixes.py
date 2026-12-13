@@ -27,7 +27,7 @@ def test_radar_vegetation_without_optical_says_not_cross_checked():
     assert "Not cross-checked" in answer
 
 
-@pytest.mark.parametrize("dark_share,phrase", [(0.298, "Not cross-checked"), (0.40, "radar shadow")])
+@pytest.mark.parametrize("dark_share,phrase", [(0.298, "not checked against an optical picture"), (0.40, "mountain shadow")])
 def test_desert_or_mountain_flood_without_optical_check_is_flagged(dark_share, phrase):
     # Gobi 29.8% / Alps 27.3%: the optical check could not run (timeout), the answer used to say nothing.
     n = 1000; vv = np.full(n, -12.0); vv[: int(n * dark_share)] = -19.0; vh = vv - 7

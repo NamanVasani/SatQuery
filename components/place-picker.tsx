@@ -5,7 +5,8 @@ import { useSatQuery } from '@/components/satquery-provider';
 import UseMyLocation from '@/components/use-my-location';
 import AreaMap from '@/components/area-map';
 /** `map`: show the country-only area map under the picker (every module except Home, which has its globe). */
-export default function PlacePicker({ map = false }: { map?: boolean }) {
+/** wholeCountry: this page treats a country on its own as the whole country (Night lights). */
+export default function PlacePicker({ map = false, wholeCountry = false }: { map?: boolean; wholeCountry?: boolean }) {
   const listId = useId();
   const {
     place,
@@ -83,7 +84,7 @@ export default function PlacePicker({ map = false }: { map?: boolean }) {
               disabled={status === 'searching'}
               onChange={(event) => resolvePlace(event.target.value || countryLabel || '')}
             >
-              <option value="">{selectedOption.kind === 'country' && !selectedOption.coversWhole ? 'Whole country (sample box only)' : 'Whole country'}</option>
+              <option value="">{selectedOption.kind === 'country' && !selectedOption.coversWhole && !wholeCountry ? 'Whole country (sample box only)' : 'Whole country'}</option>
               {selectedOption.kind !== 'country' && selectedOption.kind !== refineKind && (
                 <option value={selectedOption.label}>{selectedOption.label.replace(/ — (state\/province|city)$/, '')} ({selectedOption.kind})</option>
               )}
@@ -104,7 +105,11 @@ export default function PlacePicker({ map = false }: { map?: boolean }) {
           <code>{bboxLabel}</code>
         </div>
       )}
-      {hasSelectedLocation && (
+      {hasSelectedLocation && wholeCountry && pickedActive && selectedOption?.kind === 'country' ? (
+        <p className="area-description">
+          <b>Analysed area:</b> the whole of {selectedOption.countryName || selectedOption.label}, cut out along its border.
+        </p>
+      ) : hasSelectedLocation && (
         <p className="area-description">
           <b>Analysed area:</b> {areaDescription.size}, centred {areaDescription.near || `at ${areaDescription.centre}`}.
           {pickedActive && selectedOption?.coversWhole && ` This covers the whole ${selectedOption.kind === 'country' ? 'country' : 'state'}.`}
@@ -122,5 +127,5 @@ export default function PlacePicker({ map = false }: { map?: boolean }) {
     </div>
   );
   // Map modules: these controls go in the left box of row 1, the map on the right.
-  return map ? <AreaMap before={controls} /> : controls;
+  return map ? <AreaMap before={controls} wholeCountry={wholeCountry} /> : controls;
 }

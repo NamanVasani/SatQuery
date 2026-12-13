@@ -46,7 +46,9 @@ const MEANING: Record<string, Level[]> = {
   ndbi: [
     [0.1, "Mostly not built-up: fields, forest, water or open land."],
     [0.3, "Partly built-up: villages, suburbs or roads among other land."],
-    [0.6, "Heavily built-up: a town or city area."],
+    [0.5, "About half built-up: town areas mixed with open land."],
+    [0.7, "Mostly built-up, with some open land, parks or bare ground left."],
+    [0.9, "Heavily built-up: a dense town or city area."],
     [1.01, "Almost all built-up: a dense city core."],
   ],
   bsi: [

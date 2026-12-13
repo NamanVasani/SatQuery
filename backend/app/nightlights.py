@@ -598,14 +598,24 @@ def legend(vmax: float) -> list[dict]:
     return out
 
 
+def box_area_km2(bbox) -> float:
+    """True ground area of a lon/lat box in km²."""
+    west, south, east, north = bbox
+    lat = math.radians((south + north) / 2)
+    return abs(east - west) * 111.32 * math.cos(lat) * abs(north - south) * 110.57
+
+
 def lit_area_km2(grid: np.ndarray, bbox) -> float | None:
-    """Ground area brighter than LIT_THRESHOLD, in km²."""
+    """Ground area brighter than LIT_THRESHOLD, in km².
+
+    The grid is snapped outward to NASA's 15" pixels, so it covers a little more than the box. The lit
+    share of the grid is therefore applied to the box's own area: lit ground can never exceed the box.
+    """
     valid = np.isfinite(grid)
     if not valid.any():
         return None
-    lat = (bbox[1] + bbox[3]) / 2
-    pixel_km2 = (111.32 / PIXELS_PER_DEGREE) ** 2 * math.cos(math.radians(lat))
-    return round(float((np.nan_to_num(grid) > LIT_THRESHOLD).sum() * pixel_km2), 1)
+    share = float((np.nan_to_num(grid) > LIT_THRESHOLD).sum()) / grid.size
+    return round(share * box_area_km2(bbox), 1)
 
 
 def summary_text(
@@ -622,12 +632,12 @@ def summary_text(
             "SAMPLE DATA (not real measurements): add a free NASA Earthdata token to see real lights."
         )
     if change is None:
-        parts.append(f"{who} averaged {last['mean']} {UNIT} in {last['period']}.")
+        parts.append(f"{who} had an average night-time brightness of {last['mean']:.1f} in {last['period']}.")
     else:
         trend = "brighter" if change > 5 else "dimmer" if change < -5 else "about as bright"
         parts.append(
             f"{who} was {trend} at night in {last['period']} {'as' if trend == 'about as bright' else 'than'} in {first['period']} "
-            f"({change:+.1f}%, from {first['mean']} to {last['mean']} {UNIT})."
+            f"({change:+.1f}%, brightness {first['mean']:.1f} → {last['mean']:.1f})."
         )
     if brightest:
         parts.append(
@@ -654,7 +664,7 @@ def _lit_sentence(growth: dict) -> str:
     if a is None or b is None or growth["from"] == growth["to"]:
         return ""
     return (
-        f" Lit ground (brighter than {LIT_THRESHOLD:g} {UNIT}) went from {a:,.0f} km² in {growth['from']} "
+        f" Lit ground went from {a:,.0f} km² in {growth['from']} "
         f"to {b:,.0f} km² in {growth['to']}."
     )
 
