@@ -958,8 +958,8 @@ def extra_highlight_rgba(render: str, b: dict, mask: np.ndarray) -> np.ndarray:
     return np.stack([*channels, alpha.astype("float32")], axis=-1)
 
 
-def highlight_rgba(render: str, bands: dict, mask: np.ndarray) -> np.ndarray:
-    """numpy port of cdse.VISUAL_EVALSCRIPTS (same thresholds and colours)."""
+def highlight_rgba(render: str, bands: dict, mask: np.ndarray, pixel_m: float = 10.0) -> np.ndarray:
+    """numpy port of cdse.VISUAL_EVALSCRIPTS; the built-up picture uses the same rule as the built-up number."""
     b = {k: np.nan_to_num(v) for k, v in bands.items()}
     if render in EXTRA_HIGHLIGHTS:
         return extra_highlight_rgba(render, b, mask)
@@ -989,7 +989,13 @@ def highlight_rgba(render: str, bands: dict, mask: np.ndarray) -> np.ndarray:
     t = np.clip((index - cut) / span, 0, 1)
     hr, hg, hb = colours(t)
     nr, ng, nb = _natural(b["B04"], b["B03"], b["B02"])
+    if render == "ndbi":  # see-through orange so roofs and streets stay visible under the highlight
+        hr, hg, hb = 0.6 * hr + 0.4 * nr, 0.6 * hg + 0.4 * ng, 0.6 * hb + 0.4 * nb
     hit = index > cut
+    if render == "ndbi":
+        from .optical_questions import built_up_mask
+
+        hit, _ = built_up_mask(b, pixel_m)
     rgba = np.stack(
         [
             np.where(hit, hr, nr),
@@ -1360,7 +1366,9 @@ class ProviderClient(CDSEClient):
             if request.render == "true_color":
                 data = enhance_true_color(true_color_tiff(values, mask, request.bbox))
             else:
-                data = sharpen_png(_png(highlight_rgba(request.render, values, mask)))
+                west, south, east, north = request.bbox
+                pixel_m = (east - west) * 111_320 * math.cos(math.radians((south + north) / 2)) / max(1, values["B04"].shape[1])
+                data = sharpen_png(_png(highlight_rgba(request.render, values, mask, pixel_m)))
             return data, self._provenance("sentinel-2-l2a", start, end, "leastCC", sources, data, provider)
 
         async def copernicus():
