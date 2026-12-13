@@ -71,3 +71,10 @@ def pytest_collection_modifyitems(config, items):
     for item in items:
         if item.originalname in _WEIGHT_TESTS.get(Path(str(item.fspath)).name, []):
             item.add_marker(skip)
+
+
+@pytest.fixture(autouse=True)
+def isolate_window_disk_cache(monkeypatch, tmp_path):
+    """Downloaded satellite windows go to a per-test folder, never the real data/cache."""
+    from app import providers
+    monkeypatch.setattr(providers.DISK_WINDOWS, "folder", tmp_path / "cog_windows")

@@ -28,6 +28,8 @@ import contextvars
 from datetime import datetime, timedelta, timezone
 
 import logging
+import os
+from pathlib import Path
 
 import httpx
 import numpy as np
@@ -72,6 +74,12 @@ OPTICAL_SEARCH_LIMIT = 100
 # Second pass for gaps: look this many days either side of the main date (inside the user's dates).
 GAP_FILL_DAYS = 120
 GAP_STOP_FRACTION = 0.002
+# First pass stops when at most this share of the box is still empty (shown as "no data").
+MAIN_STOP_FRACTION = 0.005
+# Scenes (from different tiles) downloaded at the same time.
+SCENES_PER_BATCH = 3
+# Candidate scenes whose small clear-pixel mask is checked at once before any band download.
+SCL_LOOKAHEAD = 4
 # Gap filling stops starting new downloads after this many seconds (provider timeout is BACKUP_TIMEOUT).
 GAP_FILL_SECONDS = 110
 MAX_SAR_ITEMS = 6
@@ -113,7 +121,7 @@ SLOW_SERVER = (
 )
 # Network reads of one band window at the same time (all requests together). More parallel reads on
 # a saturated connection only make every read slower, until single reads hit the GDAL timeout.
-COG_PARALLEL_READS = 4
+COG_PARALLEL_READS = 6
 # Attempts per band read; each retry waits longer and (after a timeout-like failure) reads the next
 # coarser overview, which is 4x fewer bytes.
 READ_ATTEMPTS = 3
@@ -122,7 +130,7 @@ READ_BACKOFF_SECONDS = 2.0
 MAX_READ_SIDE = 4608  # just above NATIVE_MAX_SIDE, so native pictures keep full detail
 
 log = logging.getLogger("satquery.providers")
-_executor = ThreadPoolExecutor(max_workers=8, thread_name_prefix="cog")
+_executor = ThreadPoolExecutor(max_workers=16, thread_name_prefix="cog")
 _READ_SLOTS = threading.BoundedSemaphore(COG_PARALLEL_READS)
 # Background prefetches get their own small pool, so they never queue in front of a user's reads.
 _prefetch_executor = ThreadPoolExecutor(max_workers=2, thread_name_prefix="cog-prefetch")
@@ -194,6 +202,30 @@ def _chain(exc: BaseException):
         seen.add(id(current))
         yield current
         current = current.__cause__ or current.__context__
+
+
+HTTP_ATTEMPTS = 3
+
+
+def _http_retryable(exc: BaseException) -> bool:
+    """Catalogue/token calls worth repeating: network errors, timeouts, 429 and 5xx replies."""
+    if isinstance(exc, httpx.HTTPStatusError):
+        code = exc.response.status_code
+        return code == 429 or code >= 500
+    return isinstance(exc, (httpx.TransportError, TimeoutError, ConnectionError))
+
+
+def with_http_retry(call, what: str):
+    """Run `call()`; on a passing network hiccup wait 1 s, 2 s and try again (HTTP_ATTEMPTS in all)."""
+    for attempt in range(1, HTTP_ATTEMPTS + 1):
+        try:
+            return call()
+        except Exception as exc:
+            if attempt == HTTP_ATTEMPTS or not _http_retryable(exc):
+                raise
+            log.warning("%s failed (attempt %d/%d): %s", what, attempt, HTTP_ATTEMPTS, exc)
+            _sleep(READ_BACKOFF_SECONDS * attempt / 2)
+    raise RuntimeError("unreachable")  # pragma: no cover
 
 
 def _sleep(seconds: float) -> None:  # patched in tests
@@ -314,8 +346,12 @@ class _SasTokens:
             token, expiry = self._tokens.get(collection, ("", 0.0))
             if token and time.time() < expiry - 300:
                 return token
-        response = httpx.get(PC_SAS.format(collection=collection), timeout=20)
-        response.raise_for_status()
+        def fetch():
+            reply = httpx.get(PC_SAS.format(collection=collection), timeout=20)
+            reply.raise_for_status()
+            return reply
+
+        response = with_http_retry(fetch, "Planetary Computer token")
         payload = response.json()
         token = payload["token"]
         try:
@@ -358,6 +394,71 @@ class _WindowCache:
 
 
 WINDOWS = _WindowCache()
+
+
+class _DiskWindows:
+    """Downloaded windows kept on disk (survive a restart): the same box again is instant.
+
+    Sentinel archive files never change, so a window (file + box + overview level) never goes stale.
+    Bounded by bytes; the least recently used files are deleted first."""
+
+    def __init__(self, folder: Path | None, limit_bytes: int = 3 * 1024**3):
+        self.folder = folder
+        self.limit = limit_bytes
+        self.lock = threading.Lock()
+
+    def _path(self, key) -> Path:
+        digest = hashlib.sha256(repr(key).encode()).hexdigest()[:32]
+        return self.folder / f"{digest}.npz"
+
+    def get(self, key):
+        if self.folder is None:
+            return None
+        path = self._path(key)
+        try:
+            with np.load(path, allow_pickle=False) as stored:
+                from affine import Affine
+                from rasterio.crs import CRS
+
+                value = (
+                    stored["data"],
+                    Affine(*stored["transform"].tolist()),
+                    CRS.from_wkt(str(stored["crs"])),
+                )
+            os.utime(path)
+            return value
+        except FileNotFoundError:
+            return None
+        except Exception:  # half-written or damaged file: read it again from the archive
+            path.unlink(missing_ok=True)
+            return None
+
+    def put(self, key, value) -> None:
+        if self.folder is None:
+            return
+        data, transform, crs = value
+        try:
+            self.folder.mkdir(parents=True, exist_ok=True)
+            path = self._path(key)
+            tmp = path.with_suffix(f".{threading.get_ident()}.tmp")
+            with open(tmp, "wb") as handle:
+                np.savez(handle, data=data, transform=np.array(list(transform)[:6]), crs=np.array(crs.to_wkt()))
+            os.replace(tmp, path)
+            self._prune()
+        except Exception as exc:  # a full disk must never break an analysis
+            log.warning("Could not keep window on disk: %s", exc)
+
+    def _prune(self) -> None:
+        with self.lock:
+            files = sorted(self.folder.glob("*.npz"), key=lambda f: f.stat().st_mtime)
+            total = sum(f.stat().st_size for f in files)
+            while files and total > self.limit:
+                old = files.pop(0)
+                total -= old.stat().st_size
+                old.unlink(missing_ok=True)
+
+
+DISK_WINDOWS = _DiskWindows(Path(__file__).resolve().parents[1] / "data" / "cache" / "cog_windows")
 _INFLIGHT: dict = {}
 _INFLIGHT_LOCK = threading.Lock()
 
@@ -411,7 +512,15 @@ def _overview_level(src_res: float, target: float, window_side: float, coarser: 
     return min(64, level * coarser)
 
 
+def _request_key(href: str, bbox, target_res_deg: float, coarser: int) -> tuple:
+    """Cache key known before opening the remote file (no network round trip for a repeat)."""
+    return ("v1", href.split("?")[0], tuple(round(v, 7) for v in bbox), round(target_res_deg, 10), coarser)
+
+
 def _read_source_once(href: str, bbox, target_res_deg: float, coarser: int = 1):
+    stored = DISK_WINDOWS.get(_request_key(href, bbox, target_res_deg, coarser))
+    if stored is not None:
+        return stored
     _acquire_slot()
     try:
         return _read_source_locked(href, bbox, target_res_deg, coarser)
@@ -444,6 +553,7 @@ def _read_source_locked(href: str, bbox, target_res_deg: float, coarser: int = 1
                 value = _download(src, bbox, left, bottom, right, top, level)
                 if value is not None:
                     WINDOWS.put(key, value)
+                    DISK_WINDOWS.put(_request_key(href, bbox, target_res_deg, coarser), value)
                 return value
         finally:
             with _INFLIGHT_LOCK:
@@ -569,58 +679,104 @@ def footprint_mask(item: dict, bbox, width: int, height: int) -> np.ndarray | No
 
 
 def fill_optical(
-    items, provider, bands, bbox, width, height, resampling, out, filled, sources, stop_fraction: float = 0.0,
-    deadline: float | None = None,
+    items, provider, bands, bbox, width, height, resampling, out, filled, sources,
+    stop_fraction: float | None = None, deadline: float | None = None,
 ) -> None:
     """Fill still-empty pixels of `out` from clear pixels of `items` (best first), in place.
 
     Stops when at most `stop_fraction` of the box is still empty (a few cloud specks are not worth
-    another full scene download; they are shown as "no data" stripes)."""
+    another full scene download; they are shown as "no data" and left out of every statistic).
+
+    Speed (13 Dec 2026): the band downloads are the slow part (the link gives 1-3 MB/s), so
+    - the small clear-pixel masks (SCL, 20 m) of a few candidate scenes are read first, at once,
+      and full bands are downloaded (together) only for scenes that really fill empty pixels,
+    - the first pass stops at MAIN_STOP_FRACTION instead of chasing the last 0.2 % of pixels
+      (Karachi 20 km used 7 scenes for 100 %; scene 1 alone gave 99.8 %).
+    """
+    if stop_fraction is None:
+        stop_fraction = MAIN_STOP_FRACTION
     keys = S2_ASSETS[provider]
     reads = 0
-    for item in items:
+    queue = list(items)
+    while queue:
         if (~filled).mean() <= stop_fraction or reads >= MAX_OPTICAL_ITEMS:
             break
         check_abort()
         if deadline is not None and time.monotonic() > deadline:
             break  # keep well inside the provider timeout; what is left shows as "no data"
-        assets = item["assets"]
-        if any(keys[b] not in assets for b in (*bands, "SCL")):
+        candidates = _next_candidates(queue, keys, bands, bbox, width, height, filled)
+        if not candidates:
+            break
+        # 1. The clear-pixel masks (SCL, 20 m: small) of a few candidates at once.
+        masks = [
+            _submit(read_window, _sign(item["assets"][keys["SCL"]]["href"], provider, "sentinel-2-l2a"), bbox, width, height)
+            for item in candidates
+        ]
+        # 2. Full bands only for scenes that really fill empty pixels (footprints are rough outlines:
+        #    a swath edge inside the outline has no data, and clouds count too).
+        planned = filled.copy()
+        picked = []
+        for item, future in zip(candidates, masks):
+            scl = future.result()
+            if scl is None:
+                continue
+            gain = np.isin(scl, CLEAR_SCL) & ~planned
+            if not gain.any():
+                continue
+            planned |= gain
+            picked.append((item, scl))
+            if len(picked) + reads >= MAX_OPTICAL_ITEMS or (~planned).mean() <= stop_fraction:
+                break
+        reads += len(picked)
+        jobs = [
+            (
+                item,
+                scl,
+                {
+                    b: _submit(
+                        read_window,
+                        _sign(item["assets"][keys[b]]["href"], provider, "sentinel-2-l2a"),
+                        bbox,
+                        width,
+                        height,
+                        resampling,
+                        *_band_scaling(item["assets"][keys[b]], item["properties"]),
+                    )
+                    for b in bands
+                },
+            )
+            for item, scl in picked
+        ]
+        for item, scl, futures in jobs:  # merge in rank order: the best scene wins each pixel
+            values = {b: f.result() for b, f in futures.items()}
+            if any(v is None for v in values.values()):
+                continue
+            good = np.isin(scl, CLEAR_SCL) & ~filled
+            valid = good & np.all([np.isfinite(v) for v in values.values()], axis=0)
+            if not valid.any():
+                continue
+            for b in bands:
+                # Like Sentinel Hub's harmonised L2A: the -0.1 offset can push dark pixels below zero,
+                # which would blow up ratios (NDVI of 15 in dark forest); clamp reflectance at 0.
+                out[b][valid] = np.maximum(values[b][valid], 0)
+            filled |= valid
+            sources.append(_source(item, provider))
+
+
+def _next_candidates(queue, keys, bands, bbox, width, height, filled):
+    """Take up to SCL_LOOKAHEAD usable scenes from the front of `queue` (removed from it).
+
+    Scenes missing a band, or whose footprint misses every empty pixel, are dropped unread."""
+    picked: list[dict] = []
+    while queue and len(picked) < SCL_LOOKAHEAD:
+        item = queue.pop(0)
+        if any(keys[b] not in item["assets"] for b in (*bands, "SCL")):
             continue
         footprint = footprint_mask(item, bbox, width, height)
         if footprint is not None and not (footprint & ~filled).any():
             continue  # this scene cannot fill any gap: do not download it
-        reads += 1
-        scl = read_window(_sign(assets[keys["SCL"]]["href"], provider, "sentinel-2-l2a"), bbox, width, height)
-        if scl is None:
-            continue
-        good = np.isin(scl, CLEAR_SCL) & ~filled
-        if not good.any():
-            continue
-        futures = {
-            b: _submit(
-                read_window,
-                _sign(assets[keys[b]]["href"], provider, "sentinel-2-l2a"),
-                bbox,
-                width,
-                height,
-                resampling,
-                *_band_scaling(assets[keys[b]], item["properties"]),
-            )
-            for b in bands
-        }
-        values = {b: f.result() for b, f in futures.items()}
-        if any(v is None for v in values.values()):
-            continue
-        valid = good & np.all([np.isfinite(v) for v in values.values()], axis=0)
-        if not valid.any():
-            continue
-        for b in bands:
-            # Like Sentinel Hub's harmonised L2A: the -0.1 offset can push dark pixels below zero,
-            # which would blow up ratios (NDVI of 15 in dark forest); clamp reflectance at 0.
-            out[b][valid] = np.maximum(values[b][valid], 0)
-        filled |= valid
-        sources.append(_source(item, provider))
+        picked.append(item)
+    return picked
 
 
 # Bands each picture needs (natural colour underlies every highlight map).
@@ -660,44 +816,60 @@ def _quiet_prefetch(href: str, provider: str, bbox, width: int) -> None:
 
 
 def mosaic_sar(items: list[dict], bbox, width, height, resampling: str = "nearest"):
-    """Most-recent-first mosaic of Sentinel-1 RTC gamma0 (linear) -> dB, like the Sentinel Hub evalscript."""
+    """Most-recent-first mosaic of Sentinel-1 RTC gamma0 (linear) -> dB, like the Sentinel Hub evalscript.
+
+    Scenes of different swaths/tiles that together cover the box are downloaded at the same time;
+    the mosaic stops once at most MAIN_STOP_FRACTION of the box is empty (shown as "no data")."""
     vv_db = np.full((height, width), np.nan, dtype="float32")
     vh_db = np.full((height, width), np.nan, dtype="float32")
     filled = np.zeros((height, width), dtype=bool)
     sources = []
-    for item in items[:MAX_SAR_ITEMS]:
-        if filled.all():
-            break
+    queue = [item for item in items[:MAX_SAR_ITEMS] if "vv" in item["assets"] and "vh" in item["assets"]]
+    while queue and (~filled).mean() > MAIN_STOP_FRACTION:
         check_abort()
-        assets = item["assets"]
-        if "vv" not in assets or "vh" not in assets:
-            continue
-        fv = _submit(
-            read_window,
-            _sign(assets["vv"]["href"], PLANETARY, "sentinel-1-rtc"),
-            bbox,
-            width,
-            height,
-            resampling,
-        )
-        fh = _submit(
-            read_window,
-            _sign(assets["vh"]["href"], PLANETARY, "sentinel-1-rtc"),
-            bbox,
-            width,
-            height,
-            resampling,
-        )
-        vv, vh = fv.result(), fh.result()
-        if vv is None or vh is None:
-            continue
-        valid = ~filled & np.isfinite(vv) & np.isfinite(vh) & (vv > 0) & (vh > 0)
-        if not valid.any():
-            continue
-        vv_db[valid] = 10 * np.log10(vv[valid])
-        vh_db[valid] = 10 * np.log10(vh[valid])
-        filled |= valid
-        sources.append(_source(item, PLANETARY, cloud=False))
+        batch: list[dict] = []
+        reach = np.zeros_like(filled)
+        while queue and len(batch) < SCENES_PER_BATCH:
+            footprint = footprint_mask(queue[0], bbox, width, height)
+            if footprint is not None and not (footprint & ~filled).any():
+                queue.pop(0)
+                continue
+            if batch and (footprint is None or not (footprint & ~filled & ~reach).any()):
+                break
+            batch.append(queue.pop(0))
+            reach |= footprint if footprint is not None else True
+            if reach[~filled].all():
+                break
+        if not batch:
+            break
+        jobs = [
+            (
+                item,
+                *(
+                    _submit(
+                        read_window,
+                        _sign(item["assets"][pol]["href"], PLANETARY, "sentinel-1-rtc"),
+                        bbox,
+                        width,
+                        height,
+                        resampling,
+                    )
+                    for pol in ("vv", "vh")
+                ),
+            )
+            for item in batch
+        ]
+        for item, fv, fh in jobs:
+            vv, vh = fv.result(), fh.result()
+            if vv is None or vh is None:
+                continue
+            valid = ~filled & np.isfinite(vv) & np.isfinite(vh) & (vv > 0) & (vh > 0)
+            if not valid.any():
+                continue
+            vv_db[valid] = 10 * np.log10(vv[valid])
+            vh_db[valid] = 10 * np.log10(vh[valid])
+            filled |= valid
+            sources.append(_source(item, PLANETARY, cloud=False))
     return vv_db, vh_db, filled, sources
 
 
@@ -834,8 +1006,12 @@ def native_size(bbox) -> tuple[int, int]:
 
 # ----------------------------------------------------------------------------------- STAC
 def _stac_search(url: str, body: dict) -> list[dict]:
-    response = httpx.post(f"{url}/search", json=body, timeout=30)
-    response.raise_for_status()
+    def post():
+        reply = httpx.post(f"{url}/search", json=body, timeout=30)
+        reply.raise_for_status()
+        return reply
+
+    response = with_http_retry(post, "Catalogue search")
     features = response.json()["features"]
     if not isinstance(features, list):
         raise ValueError("bad STAC reply")
@@ -941,6 +1117,23 @@ def sar_items(bbox, start: datetime, end: datetime, limit: int = 20) -> list[dic
 # Radar passes within this many days of the newest one count as "the same date" for picking a pass that
 # covers the whole box, so one pass fills the picture instead of two dates joined with a visible seam.
 SAR_SAME_WINDOW_DAYS = 6
+
+
+def prefer_selected(items: list[dict], scene) -> list[dict]:
+    """Put the scenes taken on the selected scene's day first (the user picked that date).
+
+    Before 13 Dec 2026 the backup mosaic re-sorted by cloud only, so a clearer scene a few days
+    away silently replaced the selected one (Surat: 7 Dec selected, 12 Dec delivered). Other
+    dates still fill pixels the selected day cannot (clouds, swath edges), and are listed."""
+    day = scene.datetime.date()
+
+    def taken_that_day(item: dict) -> bool:
+        try:
+            return datetime.fromisoformat(item["properties"]["datetime"].replace("Z", "+00:00")).date() == day
+        except (KeyError, ValueError):
+            return False
+
+    return [i for i in items if taken_that_day(i)] + [i for i in items if not taken_that_day(i)]
 
 
 def rank_sar_items(items: list[dict], bbox) -> list[dict]:
@@ -1089,13 +1282,14 @@ class ProviderClient(CDSEClient):
     ):
         started = time.monotonic()
         start, end = fill_window(request, scene, OPTICAL_FILL_DAYS)
-        items = optical_items(
-            provider, request.bbox, start, end, request.max_cloud_cover, OPTICAL_SEARCH_LIMIT
+        items = prefer_selected(
+            optical_items(provider, request.bbox, start, end, request.max_cloud_cover, OPTICAL_SEARCH_LIMIT),
+            scene,
         )
         values, mask, sources = mosaic_optical(
             items, provider, bands, request.bbox, width, height, resampling
         )
-        if (~mask).mean() > GAP_STOP_FRACTION:
+        if (~mask).mean() > MAIN_STOP_FRACTION:
             # Gaps left (a tile with no clear look near the main date): fill them from the other
             # dates the user allowed, so the whole box is covered. Every date used is in provenance.
             wide_start, wide_end = fill_window(request, scene, GAP_FILL_DAYS)
@@ -1108,7 +1302,7 @@ class ProviderClient(CDSEClient):
                 before = len(sources)
                 fill_optical(
                     more, provider, bands, request.bbox, width, height, resampling, values, mask, sources,
-                    stop_fraction=GAP_STOP_FRACTION, deadline=started + GAP_FILL_SECONDS,
+                    stop_fraction=MAIN_STOP_FRACTION, deadline=started + GAP_FILL_SECONDS,
                 )
                 if len(sources) > before:
                     start, end = min(start, wide_start), max(end, wide_end)
@@ -1119,7 +1313,7 @@ class ProviderClient(CDSEClient):
 
     def _sar_backup(self, request: ImageRequest, scene: Scene, width, height, resampling="nearest"):
         start, end = fill_window(request, scene, 12)
-        items = sar_items(request.bbox, start, end)
+        items = prefer_selected(sar_items(request.bbox, start, end), scene)
         vv, vh, mask, sources = mosaic_sar(items, request.bbox, width, height, resampling)
         if not sources:
             raise HTTPException(422, "No usable radar pixels were found for this area and these dates.")
