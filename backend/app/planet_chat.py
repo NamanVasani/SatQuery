@@ -551,7 +551,7 @@ def _rank(job: dict, plan: PlanetPlan) -> None:
 def _store(row: dict, plan: PlanetPlan, measured: dict, detail: str) -> None:
     fraction = measured[f"{plan.metric}_fraction"]
     row.update(
-        value_percent=round(fraction * 100, 2),
+        value_percent=round(fraction * 100, 1),  # one decimal, so summary and table show the same number
         km2=round(float(measured[f"{plan.metric}_km2"]), 2),
         valid_percent=round(measured["valid_fraction"] * 100, 1),
         before_date=measured["before_date"],
@@ -718,6 +718,7 @@ async def run_job(job: dict, plan: PlanetPlan, analyser: Analyser, user_key: str
             row["message"] = note
             _store(row, plan, full, "full")
             _rank(job, plan)
+            job["summary"] = summarize(plan, job["ranking"], 0, 0) + " Quick estimate: full-detail numbers follow."
         show()
 
     # Places not started are given back even when the person cancels (bug: a cancelled 10-place

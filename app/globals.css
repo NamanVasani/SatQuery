@@ -3488,3 +3488,7 @@ html[data-theme="graphite"] .leaflet-tile-pane .sq-street-tiles {
 html[data-theme="graphite"] .leaflet-container {
   background: #1f2328;
 }
+
+/* Crop map: hide the tiles until the map is fitted to the country (avoids a world-view flash). */
+.atlas-map:not(.atlas-fitted) .leaflet-pane { opacity: 0; }
+.atlas-map .leaflet-pane { transition: opacity 0.2s ease; }

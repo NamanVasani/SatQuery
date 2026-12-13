@@ -28,7 +28,11 @@ function FitBounds({ data }: { data: FeatureCollection | null }) {
     // the whole world): measure again and fit once the box is laid out, and again if it is resized.
     const fit = () => {
       map.invalidateSize();
-      if (map.getSize().x > 0) map.fitBounds(bounds, { padding: [10, 10] });
+      if (map.getSize().x > 0) {
+        map.fitBounds(bounds, { padding: [10, 10], animate: false });
+        // Show the map only once it is fitted to the country (no world view flash first).
+        map.getContainer().classList.add("atlas-fitted");
+      }
     };
     fit();
     const timer = window.setTimeout(fit, 250);

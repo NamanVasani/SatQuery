@@ -44,8 +44,9 @@ export function notifyOutput(path: string, ok = true, detail = "") {
     title: ok ? `Output of ${name} came` : `${name} could not finish`,
     text: detail || (ok ? "Your result is ready." : "Open the module to see why, then try again."),
   };
-  // Already on that page: the result is right there, so the pop-up only flashes for a few seconds.
   const here = window.location.pathname.replace(/\/$/, "") === path.replace(/\/$/, "");
+  // Already on that page: the result is on screen, so no pop-up (it could cover the picture).
+  if (here && ok) return;
   notes.set([...notes.get(), { ...note, here }].slice(-4));
   // On another page it stays a full minute (Naman may be busy elsewhere); "Close" removes it sooner.
   window.setTimeout(() => dismissNote(note.id), here ? 5_000 : 60_000);
