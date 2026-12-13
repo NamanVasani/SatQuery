@@ -143,7 +143,7 @@ def fine_map(crop: str) -> dict | None:
     west, south, east, north = fine["window"]
     h, w = density.shape
     density = np.where(_india_mask(h, w, fine["window"]), density, 0)
-    scale = FULL_HD / max(h, w)
+    scale = FULL_HD / w  # owner rule: every picture is Full HD, 1920 pixels wide
     size = (round(w * scale), round(h * scale))
     base = Image.new("RGBA", size, (246, 248, 250, 255))
     layer = Image.fromarray(_fine_rgba(density), "RGBA").resize(size, Image.NEAREST)

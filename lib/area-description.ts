@@ -29,6 +29,33 @@ export function isNamedPlace(place?: string) {
   return Boolean(text) && !/^(area\b|custom\b|-?\d)/i.test(text);
 }
 
+/** One side of a box in plain words: metres below 1 km, one decimal below 100 km. */
+export function formatKm(km: number) {
+  if (km < 1) return `${Math.max(10, Math.round((km * 1000) / 10) * 10)} m`;
+  if (km < 100) return `${(Math.round(km * 10) / 10).toString()} km`;
+  return `${Math.round(km)} km`;
+}
+
+/** "about 49.6 × 55.3 km", "about 330 × 330 m": the real width × height, never "0 × 0 km". */
+export function sizeText(widthKm: number, heightKm: number) {
+  const w = formatKm(widthKm),
+    h = formatKm(heightKm);
+  const wUnit = w.split(" ")[1],
+    hUnit = h.split(" ")[1];
+  return wUnit === hUnit ? `about ${w.split(" ")[0]} × ${h}` : `about ${w} × ${h}`;
+}
+
+/** Width × height of a square box `sizeDeg` degrees across, centred at latitude `lat`. */
+export function degreeBoxSize(sizeDeg: number, lat: number) {
+  return sizeText(...boxSideKm([0, lat - sizeDeg / 2, sizeDeg, lat + sizeDeg / 2]));
+}
+
+/** Width and height in km, with the same numbers as the "Selected area" box on every page. */
+export function boxSideKm([west, south, east, north]: BBox): [number, number] {
+  const lat = (south + north) / 2;
+  return [(east - west) * 111.32 * Math.cos((lat * Math.PI) / 180), (north - south) * 110.574];
+}
+
 /**
  * Plain-language description of the exact box the modules analyse.
  * `label` is a title for the place: "Ahmedabad (અમદાવાદ), Gujarat, India" when the box is inside a
@@ -38,8 +65,7 @@ export function describeArea(bbox: BBox, cities: AreaCity[], states: AreaState[]
   const [west, south, east, north] = bbox;
   const lat = (south + north) / 2,
     lon = (west + east) / 2;
-  const widthKm = distanceKm(lat, west, lat, east);
-  const heightKm = distanceKm(south, lon, north, lon);
+  const [widthKm, heightKm] = boxSideKm(bbox);
   let nearest: AreaCity | null = null,
     best = Infinity;
   for (const city of cities) {
@@ -49,7 +75,7 @@ export function describeArea(bbox: BBox, cities: AreaCity[], states: AreaState[]
       nearest = city;
     }
   }
-  const size = `about ${Math.round(widthKm)} × ${Math.round(heightKm)} km`;
+  const size = sizeText(widthKm, heightKm);
   const centre = `${Math.abs(lat).toFixed(2)}°${lat >= 0 ? "N" : "S"}, ${Math.abs(lon).toFixed(2)}°${lon >= 0 ? "E" : "W"}`;
   const named = isNamedPlace(place) ? place.trim() : "";
   if (!nearest) {

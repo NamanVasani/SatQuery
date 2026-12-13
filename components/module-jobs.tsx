@@ -26,7 +26,7 @@ function store<T>(initial: T) {
 }
 
 // ---------- pop-ups ----------
-type Note = { id: number; title: string; text: string; href: string; ok: boolean };
+type Note = { id: number; title: string; text: string; href: string; ok: boolean; here?: boolean };
 const notes = store<Note[]>([]);
 let noteSeq = 0;
 
@@ -44,9 +44,11 @@ export function notifyOutput(path: string, ok = true, detail = "") {
     title: ok ? `Output of ${name} came` : `${name} could not finish`,
     text: detail || (ok ? "Your result is ready." : "Open the module to see why, then try again."),
   };
-  notes.set([...notes.get(), note].slice(-4));
-  // Stays a full minute (Naman may be busy on another module); "Close" removes it sooner.
-  window.setTimeout(() => dismissNote(note.id), 60_000);
+  // Already on that page: the result is right there, so the pop-up only flashes for a few seconds.
+  const here = window.location.pathname.replace(/\/$/, "") === path.replace(/\/$/, "");
+  notes.set([...notes.get(), { ...note, here }].slice(-4));
+  // On another page it stays a full minute (Naman may be busy elsewhere); "Close" removes it sooner.
+  window.setTimeout(() => dismissNote(note.id), here ? 5_000 : 60_000);
 }
 
 function dismissNote(id: number) {
@@ -64,9 +66,11 @@ export function OutputToasts() {
             <strong>{n.title}</strong>
             <span>{n.text}</span>
           </div>
-          <Link href={n.href} className="output-toast-open" onClick={() => dismissNote(n.id)}>
-            Open
-          </Link>
+          {!n.here && (
+            <Link href={n.href} className="output-toast-open" onClick={() => dismissNote(n.id)}>
+              Open
+            </Link>
+          )}
           <button type="button" className="output-toast-close" aria-label="Close" onClick={() => dismissNote(n.id)}>
             <X size={16} aria-hidden="true" />
           </button>

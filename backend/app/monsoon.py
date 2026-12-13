@@ -198,6 +198,7 @@ def _record_result(run: dict, district_id: str, status: str, values: dict | None
 _running = asyncio.Lock()
 MONSOON_PARALLEL = 2
 DISTRICT_TIMEOUT_SECONDS = 300
+TIMEOUT_MESSAGE = f"The satellite server was too slow (we stopped waiting after {DISTRICT_TIMEOUT_SECONDS // 60} minutes)."
 # Live progress of the run in progress (shown on the public page while a run is going).
 PROGRESS: dict = {"run_id": None, "total": 0, "done": 0, "reused": 0, "current": [], "started": None}
 
@@ -283,7 +284,7 @@ async def run_monsoon(
             try:
                 values = await asyncio.wait_for(checker(district["bbox"]), timeout=DISTRICT_TIMEOUT_SECONDS)
             except asyncio.TimeoutError:
-                await run_in_threadpool(_record_result, run, district["id"], "failed", None, f"Took longer than {DISTRICT_TIMEOUT_SECONDS} seconds (slow satellite server).")  # fmt: skip
+                await run_in_threadpool(_record_result, run, district["id"], "failed", None, TIMEOUT_MESSAGE)  # fmt: skip
                 return
             except HTTPException as exc:
                 if quota_guard.is_quota_error(exc):
@@ -388,8 +389,13 @@ def failure_note(failure, latest) -> str:
     """Plain reason a district has no fresh number, or "" when its newest result is good."""
     if not failure or (latest and latest["checked_at"] >= failure["checked_at"]):
         return ""
-    reason = (failure["message"] or "The flood check failed.").rstrip(".")
-    return f"Not checked in the last run: {reason}. The next run tries again."
+    message = failure["message"] or "The flood check failed."
+    if message.startswith("Took longer than"):  # older wording stored before this fix
+        message = TIMEOUT_MESSAGE
+    return (
+        f"Not checked in the last run. {message} "
+        "The next run checks this district again (districts already done that week are not re-checked)."
+    )
 
 
 def latest_view(today: date | None = None) -> dict:

@@ -557,6 +557,7 @@ export default function AOIMap({
           // local script, e.g. "Al Wasl / الوصل" in Dubai. Esri and the standard OpenStreetMap tiles
           // showed many road names in Arabic or Urdu only. Free, no API key.
           url="https://tile.openstreetmap.de/{z}/{x}/{y}.png"
+          className="sq-street-tiles"
           maxZoom={19}
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, labels in English and local script by <a href="https://www.openstreetmap.de">openstreetmap.de</a>'
         />

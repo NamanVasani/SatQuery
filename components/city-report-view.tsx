@@ -21,6 +21,7 @@ type CityReport = {
   score: number;
   grade: string;
   score_formula: string;
+  score_explained?: string;
   notes: string[];
   scenes: { a: Scene; b: Scene };
   images: { a: string; b: string };
@@ -149,6 +150,14 @@ const METRIC_ROWS: { label: string; key: keyof Metrics; delta: "greenery_pp" | "
   { label: "Summer ground heat", key: "summer_heat_c", delta: "heat_c", unit: " °C", hint: "land surface temperature" },
 ];
 
+const SCORE_EXPLAINED =
+  "How the score works: 50 means the city stayed about the same. More greenery, more water or a cooler summer push the score up; losing greenery or water, a hotter summer or a lot of new building push it down. Night lights count a little. The score always stays between 0 and 100.";
+/** "landsat-8" -> "satellite picture (Landsat 8)" (older saved reports carry the raw name). */
+function satelliteLabel(platform: string) {
+  const name = (platform || "").replace(/[-_]/g, " ").trim().replace(/\b\w/g, (c) => c.toUpperCase());
+  return name ? `satellite picture (${name})` : "satellite picture";
+}
+
 function gradeTone(score: number) {
   return score >= 70 ? "good" : score >= 45 ? "fair" : "low";
 }
@@ -249,14 +258,14 @@ function CityResult({ report }: { report: CityReport }) {
             <figure key={k}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img style={{ imageRendering: "auto" }} src={`data:image/png;base64,${report.images[k]}`} alt={`${report.city} from Landsat in ${report["year_" + k as "year_a"]}`} />
-              <figcaption>{report[`year_${k}`]} · {report.scenes[k].platform} · {report.scenes[k].date}</figcaption>
+              <figcaption>{report[`year_${k}`]} · {satelliteLabel(report.scenes[k].platform)} · {report.scenes[k].date}</figcaption>
             </figure>
           ))}
         </div>
       </div>
       <div className={styles.card}>
         <h2>How it is worked out</h2>
-        <p>{report.score_formula}</p>
+        <p>{report.score_explained ?? SCORE_EXPLAINED}</p>
         <p>{report.method}</p>
         <ul className={styles.list}>{report.caveats.map((c) => <li key={c}>{c}</li>)}</ul>
         <p className={styles.note}>{report.credits.join(" ")}</p>

@@ -363,5 +363,41 @@ def test_cancelled_question_gives_back_the_places_it_never_started():
             await task
 
     asyncio.run(scenario())
-    # Only the one place being measured when cancelled counts.
-    assert planet_chat.budget_status("user:cancel")["your_places_left_today"] == 20 - 1
+    # Only the places being measured when cancelled count (they run PLACES_PARALLEL at a time).
+    started_count = min(planet_chat.PLACES_PARALLEL, len(plan.places))
+    assert planet_chat.budget_status("user:cancel")["your_places_left_today"] == 20 - started_count
+
+
+def test_places_are_measured_side_by_side():
+    """Final real-use run: 2 cities took over 5 minutes because places ran one after another."""
+    live = {"now": 0, "most": 0}
+
+    async def analyser(place, plan):
+        live["now"] += 1
+        live["most"] = max(live["most"], live["now"])
+        await asyncio.sleep(0.05)
+        live["now"] -= 1
+        return await sample_analyser(place, plan)
+
+    plan = _plan()
+    job = _job(plan)
+    asyncio.run(run_job(job, plan, analyser, "user:parallel"))
+    assert job["status"] == "done" and live["most"] == planet_chat.PLACES_PARALLEL
+
+
+def test_quick_estimate_comes_first_then_full_detail_replaces_it():
+    """Quick estimate first (it must not wait behind full-detail downloads); full numbers win at the end."""
+    events = []
+
+    async def analyser(place, plan, size=1920):
+        events.append(("start", size))
+        await asyncio.sleep(0.05 if size < 1920 else 0.15)
+        events.append(("end", size))
+        return await sample_analyser(place, plan)
+
+    plan = _plan()
+    plan.places = plan.places[:2]
+    job = _job(plan)
+    asyncio.run(run_job(job, plan, analyser, "user:twopass"))
+    assert events.index(("end", planet_chat.PREVIEW_SIZE)) < events.index(("start", 1920))
+    assert job["status"] == "done" and all(r["detail"] == "full" for r in job["ranking"])

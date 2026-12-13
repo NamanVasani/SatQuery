@@ -55,7 +55,13 @@ const colorFor = (p: number | null) => (p === null ? NO_DATA : SCALE.find((s) =>
 function stateText(data: Latest) {
   const months = data.season_months.map((m) => MONTHS[m - 1]);
   const season = months.length ? `${months[0]} to ${months[months.length - 1]}` : "the monsoon";
-  if (data.state === "off_season") return `The weekly check runs from ${season}. It is off outside the season.`;
+  const last = data.last_updated
+    ? new Date(data.last_updated).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })
+    : "";
+  if (data.state === "off_season")
+    return last
+      ? `Off-season: the weekly check runs from ${season}. Showing the last check, from ${last}.`
+      : `Off-season: the weekly check runs from ${season}. No check is stored yet.`;
   if (data.state === "paused") return "The weekly check is switched off by the operator.";
   if (data.state === "quota")
     return `Satellite processing is paused until ${data.quota_blocked_until} (the free Copernicus allowance is used up).`;
@@ -147,7 +153,7 @@ export default function MonsoonPage() {
               Newly flooded land by district
             </h2>
             {data.sample_values && <p className="planet-banner">Sample values for testing: not real satellite measurements.</p>}
-            <p className="planet-banner" style={{ background: "#eff6ff", borderColor: "#93c5fd", color: "#1e3a8a" }}>
+            <p className="planet-banner is-info">
               {stateText(data)}
             </p>
             {data.running && (
@@ -159,7 +165,7 @@ export default function MonsoonPage() {
               </p>
             )}
             <p className="planet-meta">
-              <span>Last updated: {data.last_updated ? new Date(data.last_updated).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : "no check stored yet"}</span>
+              <span>{data.state === "off_season" ? "Last check" : "Last updated"}: {data.last_updated ? new Date(data.last_updated).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : "no check stored yet"}</span>
               <span>Weekly budget: {data.weekly_budget} district checks</span>
             </p>
             {data.last_run?.note && <output className="module-note">Last run: {data.last_run.note}</output>}

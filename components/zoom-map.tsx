@@ -83,6 +83,7 @@ export default function ZoomMap({ bbox, src, alt, overlay, loadHd, loadOverlayHd
           maxZoom={19}
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, labels in English and local script by <a href="https://www.openstreetmap.de">openstreetmap.de</a>'
           url="https://tile.openstreetmap.de/{z}/{x}/{y}.png"
+          className="sq-street-tiles"
         />
         <ImageOverlay url={hdSrc ?? src} bounds={bounds} className="zoom-map-image" alt={alt} />
         {overlay && showOverlay && (

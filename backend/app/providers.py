@@ -24,6 +24,7 @@ import threading
 import time
 from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor
+import contextlib
 import contextvars
 from datetime import datetime, timedelta, timezone
 
@@ -139,6 +140,23 @@ _prefetch_executor = ThreadPoolExecutor(max_workers=2, thread_name_prefix="cog-p
 # the read slots and the "cog" workers: every NEW area then queued behind it and timed out, while
 # cached areas (no download) still worked.
 _abort: contextvars.ContextVar[threading.Event | None] = contextvars.ContextVar("satquery_abort", default=None)
+
+
+# How much coarser than the output a satellite overview may be and still be read. 1.0 (default) keeps
+# today's rule: an overview only when the output is at least 2x coarser. Ask the Earth's full-detail pass
+# sets 1.25 (see overview_tolerance): a 33 km box on a 1920 grid has 17 m pixels, so the 20 m overview
+# is read instead of the 10 m bands, 4x fewer bytes for almost the same numbers.
+_overview_tolerance: contextvars.ContextVar[float] = contextvars.ContextVar("satquery_overview_tolerance", default=1.0)
+
+
+@contextlib.contextmanager
+def overview_tolerance(value: float):
+    """Within this block, reads may use an overview up to `value` x coarser than the output pixels."""
+    token = _overview_tolerance.set(value)
+    try:
+        yield
+    finally:
+        _overview_tolerance.reset(token)
 
 
 class AbortedRead(RuntimeError):
@@ -521,7 +539,8 @@ def read_source(href: str, bbox, target_res_deg: float):
 def _overview_level(src_res: float, target: float, window_side: float, coarser: int = 1) -> int:
     """Overview factor: >= 2x coarser output reads an overview; huge windows are capped at MAX_READ_SIDE."""
     level = 1
-    while level * 2 * abs(src_res) <= target and level < 64:
+    tolerance = _overview_tolerance.get()
+    while level * 2 * abs(src_res) <= target * tolerance and level < 64:
         level *= 2
     while window_side / level > MAX_READ_SIDE and level < 64:
         level *= 2
@@ -530,7 +549,9 @@ def _overview_level(src_res: float, target: float, window_side: float, coarser: 
 
 def _request_key(href: str, bbox, target_res_deg: float, coarser: int) -> tuple:
     """Cache key known before opening the remote file (no network round trip for a repeat)."""
-    return ("v1", href.split("?")[0], tuple(round(v, 7) for v in bbox), round(target_res_deg, 10), coarser)
+    key = ("v1", href.split("?")[0], tuple(round(v, 7) for v in bbox), round(target_res_deg, 10), coarser)
+    tolerance = _overview_tolerance.get()
+    return key if tolerance == 1.0 else (*key, round(tolerance, 3))
 
 
 def _read_source_once(href: str, bbox, target_res_deg: float, coarser: int = 1):

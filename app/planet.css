@@ -17,6 +17,7 @@
 .planet-table td.num, .planet-table th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .planet-swatch { display: inline-block; width: 14px; height: 14px; border-radius: 3px; margin-right: 8px; vertical-align: -2px; border: 1px solid var(--sq-text); }
 .planet-summary { font-size: 18px !important; line-height: 1.5; padding: 12px 14px; border-left: 4px solid var(--sq-primary); background: var(--muted); border-radius: 6px; }
+.planet-answer-note { font-size: 16px; line-height: 1.5; padding: 10px 14px; margin: 0 0 10px; border-radius: 8px; border: 1px solid var(--sq-primary); background: var(--card); color: var(--foreground); }
 .planet-banner { padding: 10px 14px; border-radius: 8px; background: #fff7ed; border: 1px solid #fdba74; color: #7c2d12; margin: 0 0 12px; }
 .planet-notes { margin: 8px 0 0; padding-left: 20px; color: var(--muted-foreground); }
 .planet-legend { display: flex; flex-wrap: wrap; gap: 14px; margin: 10px 0; }
@@ -33,3 +34,5 @@
 .planet-page .run-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
 .planet-progress-note { margin: 10px 0 0; font-size: 16px; font-weight: 600; }
 .planet-quick { font-size: 16px; color: var(--muted-foreground); font-style: italic; }
+.planet-banner.is-info { background: #eff6ff; border-color: #93c5fd; color: #1e3a8a; }
+html[data-theme="graphite"] .planet-banner.is-info { background: #1e2a3d; border-color: #3b5b8a; color: #dbe7fb; }
