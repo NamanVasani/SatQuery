@@ -1,4 +1,5 @@
-import AnalysisWorkspace from "@/components/analysis-workspace";
-export default function OpticalPage() {
-  return <AnalysisWorkspace mode="current" />;
+import { redirect } from "next/navigation";
+// Old address (before the 6 modules): it now lives at /land.
+export default function AnalysisRedirect() {
+  redirect("/land");
 }

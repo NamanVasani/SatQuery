@@ -1,4 +1,4 @@
-import CityReportView from "@/components/city-report-view";
-export default function CityReportPage() {
-  return <CityReportView />;
+// Drawn (and kept alive) by components/kept-pages.tsx.
+export default function CityReportRoute() {
+  return null;
 }

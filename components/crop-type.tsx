@@ -85,7 +85,7 @@ function seasonDate(day: number, seasonYear: number) {
   return d.toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 }
 
-export default function CropType({ embedded = false }: { embedded?: boolean }) {
+export default function CropType() {
   const { saveExtraReport, countryShapes } = useSatQuery();
   const [card, setCard] = useState<ModelCard | null>(null);
   const [cardError, setCardError] = useState("");
@@ -175,10 +175,10 @@ export default function CropType({ embedded = false }: { embedded?: boolean }) {
   }, [card, result, resultSeason]);
 
   return (
-    <div className={embedded ? "crop-model-tab" : "module-page crop-page"}>
+    <div className="module-page crop-page">
       <header className="page-heading">
         <p>Satellite pictures · one season</p>
-        <h1>Crop type</h1>
+        <h1>Which crop is this field?</h1>
         <span>
           Pick a field in India. We read every clear satellite image of that spot over one rabi (winter) season,
           build its greenness curve and say which crop it looks like.

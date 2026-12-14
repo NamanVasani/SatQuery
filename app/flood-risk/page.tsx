@@ -1,5 +1,5 @@
-import AccuracyNote from "@/components/accuracy-note";
-import FloodRisk from "@/components/flood-risk";
-export default function FloodRiskPage() {
-  return <><FloodRisk /><AccuracyNote models={["flood-risk"]} /></>;
+import { redirect } from "next/navigation";
+// Old address (before the 6 modules): it now lives at /floods/risk.
+export default function FloodRiskRedirect() {
+  redirect("/floods/risk");
 }

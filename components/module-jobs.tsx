@@ -6,7 +6,7 @@
 import Link from "next/link";
 import { useSyncExternalStore } from "react";
 import { X } from "lucide-react";
-import { MODULES } from "@/lib/modules";
+import { keyTitle, pageKey, urlForKey } from "@/lib/routes";
 
 function store<T>(initial: T) {
   let value = initial;
@@ -31,7 +31,7 @@ const notes = store<Note[]>([]);
 let noteSeq = 0;
 
 export function moduleTitle(path: string) {
-  return MODULES.find((m) => m.href === path)?.title ?? "SatQuery";
+  return keyTitle(path) ?? "SatQuery";
 }
 
 export function notifyOutput(path: string, ok = true, detail = "") {
@@ -39,12 +39,12 @@ export function notifyOutput(path: string, ok = true, detail = "") {
   const name = moduleTitle(path);
   const note: Note = {
     id: ++noteSeq,
-    href: path,
+    href: urlForKey(path),
     ok,
     title: ok ? `Output of ${name} came` : `${name} could not finish`,
     text: detail || (ok ? "Your result is ready." : "Open the module to see why, then try again."),
   };
-  const here = window.location.pathname.replace(/\/$/, "") === path.replace(/\/$/, "");
+  const here = pageKey(window.location.pathname) === path;
   // Already on that page: the result is on screen, so no pop-up (it could cover the picture).
   if (here && ok) return;
   notes.set([...notes.get(), { ...note, here }].slice(-4));

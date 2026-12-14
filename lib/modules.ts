@@ -1,104 +1,49 @@
-import { ShieldAlert, Bot, Building2, CloudRain, Earth, FileDown, Layers3, MapPinned, Moon, Radio, Satellite, ScanSearch, Sprout, Upload, Waves, Wheat } from "lucide-react";
+import { Bot, Building2, FileDown, Layers3, MapPinned, Moon, Sprout, Waves } from "lucide-react";
+import { SECTIONS } from "@/lib/routes";
 
-export const MODULES = [
-  {
-    href: "/query",
-    title: "AI Query",
-    description: "Ask a question in your own words and get the answer.",
-    icon: Bot,
-  },
-  {
-    href: "/planet",
-    title: "Ask the Earth",
-    description: "One question about many places, e.g. which big city lost the most greenery.",
-    icon: Earth,
-  },
-  {
-    href: "/monsoon",
-    title: "Monsoon floods",
-    description: "Weekly radar flood check of flood-prone Indian districts (June to September).",
-    icon: CloudRain,
-  },
-  {
-    href: "/analysis",
-    title: "Optical Analysis",
-    description: "Measure vegetation, leaf moisture, water, built-up and bare-soil signals from free satellite pictures.",
-    icon: Satellite,
-  },
-  {
-    href: "/change",
-    title: "Historical Change",
-    description: "Compare two years with before/after imagery and spectral change measurements.",
-    icon: Layers3,
-  },
-  {
-    href: "/radar",
-    title: "SAR Radar",
-    description: "Use satellite radar, even through clouds: water, vegetation and rough surfaces; changes between two dates (floods, forest loss, construction, crops, landslides); ships and oil-like patches at sea.",
-    icon: Radio,
-  },
-  {
-    href: "/farm",
-    title: "Farm health",
-    description: "Mark your field: crop greenness and leaf moisture over the season, weak patches and plain advice.",
-    icon: Sprout,
-  },
-  {
-    href: "/flood",
-    title: "Flood check",
-    description: "Is my area flooded? Radar compares the latest pass with the dry season, even through clouds.",
-    icon: Waves,
-  },
-  {
-    href: "/landcover",
-    title: "Land Cover",
-    description: "Estimate how much of an area is water, trees, built-up or other land.",
-    icon: ScanSearch,
-  },
-  {
-    href: "/night-lights",
-    title: "Night lights",
-    description: "See how bright an area is at night over the years, and spot blackouts (NASA Black Marble).",
-    icon: Moon,
-  },
-  {
-    href: "/city-report",
-    title: "City report",
-    description: "Compare a city across two years: greenery, built-up, water, heat, night lights and a score.",
-    icon: Building2,
-  },
-  {
-    href: "/crop-type",
-    title: "Crop type",
-    description: "Pick any major crop: a map of where it is grown now and where it could grow, by state and district. Plus our own model to identify the crop in an Indian field.",
-    icon: Wheat,
-  },
-  {
-    href: "/flood-risk",
-    title: "Flood risk",
-    description: "See how likely an area is to flood in a heavy monsoon, from past flood maps (India sample regions).",
-    icon: ShieldAlert,
-  },
-  {
-    href: "/uploads",
-    title: "GeoTIFF Uploads",
-    description:
-      "Analyze your own satellite or aerial image file. It is not shared with anyone.",
-    icon: Upload,
-  },
-  {
-    href: "/places",
-    title: "My Places",
-    description: "Watch up to 5 places and get an alert when a new satellite image shows a change.",
-    icon: MapPinned,
-  },
+const ICONS: Record<string, typeof Bot> = {
+  "/ask": Bot,
+  "/floods": Waves,
+  "/farms": Sprout,
+  "/land": Layers3,
+  "/night-lights": Moon,
+  "/city-report": Building2,
+};
+
+const DESCRIPTIONS: Record<string, string> = {
+  "/ask": "Ask a question in your own words, about one area or many places at once.",
+  "/floods": "Is it flooded now, how likely is it to flood, the monsoon season and radar measurements.",
+  "/farms": "Field health over the season, which crop a field grows, and where a crop grows.",
+  "/land": "Greenness today, before / after two years, and how much land is water, trees or built-up.",
+  "/night-lights": "How bright a country or state is at night over the years, and blackouts (NASA Black Marble).",
+  "/city-report": "Compare a city across two years: greenery, built-up, water, heat, night lights and a score.",
+};
+
+/** The 6 analysis modules, in sidebar order. */
+export const MODULES = SECTIONS.map((section) => ({
+  href: section.base,
+  title: section.title,
+  description: DESCRIPTIONS[section.base] ?? "",
+  icon: ICONS[section.base] ?? Bot,
+}));
+
+/** Account pages, shown under the modules. */
+export const ACCOUNT_PAGES = [
   {
     href: "/reports",
     title: "Reports",
     description: "Every analysis you ran: open it again, download a PDF or delete it.",
     icon: FileDown,
   },
+  {
+    href: "/places",
+    title: "My places",
+    description: "Watch up to 5 places and get an alert when a new satellite image shows a change.",
+    icon: MapPinned,
+  },
 ];
+
+/** AI Query plan mode -> the page key of the tab that runs it (see lib/routes.ts). */
 export const ANALYSIS_ROUTES = {
   current: "/analysis",
   change: "/change",

@@ -1,4 +1,5 @@
-import FloodCheck from "@/components/flood-check";
-export default function FloodPage() {
-  return <FloodCheck />;
+import { redirect } from "next/navigation";
+// Old address (before the 6 modules): it now lives at /floods.
+export default function FloodRedirect() {
+  redirect("/floods");
 }

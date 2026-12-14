@@ -1,5 +1,5 @@
-import AnalysisWorkspace from "@/components/analysis-workspace";
-import FusionPanel from "@/components/fusion-panel";
-export default function RadarPage() {
-  return <><AnalysisWorkspace mode="sar" /><FusionPanel /></>;
+import { redirect } from "next/navigation";
+// Old address (before the 6 modules): it now lives at /floods/radar.
+export default function RadarRedirect() {
+  redirect("/floods/radar");
 }

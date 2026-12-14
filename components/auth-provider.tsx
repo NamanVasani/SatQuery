@@ -18,7 +18,7 @@ type AuthState = {
 
 export const PUBLIC_PAGES = ["/login", "/signup"];
 /** Open to everyone; signed-in users still see them inside the app. */
-export const OPEN_PAGES = ["/monsoon"];
+export const OPEN_PAGES = ["/floods/monsoon", "/monsoon"];
 const AuthContext = createContext<AuthState | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
