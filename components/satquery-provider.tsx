@@ -465,7 +465,7 @@ function useWorkspaceState(pagePath: string) {
     const selected = matches[0];
     if (!selected) {
       if (countryOnly || label.trim().length < 2) {
-        setLocationError("Location not found. Choose a matching name from the list.");
+        setLocationError(countryOnly ? "Type a country name from the list, then click the map or use the state/city list to choose an area." : "Location not found. Choose a matching name from the list.");
         return false;
       }
       void searchWorld(label.trim());
