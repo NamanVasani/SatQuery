@@ -129,6 +129,9 @@ export default function ModuleShell({ children }: { children: ReactNode }) {
         </output>
       )}
       <div className="module-shell">
+        {menuOpen && (
+          <button type="button" className="menu-backdrop" aria-label="Close menu" onClick={() => setMenuOpen(false)} />
+        )}
         <aside id="module-sidebar" className="module-sidebar" data-open={menuOpen || undefined}>
           <p className="nav-caption">Analysis tools</p>
           <nav className="module-nav" aria-label="Project modules">
