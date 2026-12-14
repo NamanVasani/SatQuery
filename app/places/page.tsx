@@ -11,8 +11,9 @@ export default function PlacesPage() {
         <p>Watch my places</p>
         <h1>My places</h1>
         <span>
-          Save up to 5 small areas. SatQuery looks for a new clear satellite image every day and only measures the
-          place when one exists, then alerts you (bell, top right) when water, vegetation or built-up surfaces change.
+          Save up to 5 places: a small area, a city or a state. Choose what to watch: greenness drop on crops, new
+          flooding (radar sees through clouds) or night lights going dark (a possible power cut). SatQuery compares each
+          new check with the last one and alerts you on the bell (top right) when a real change shows up.
         </span>
       </header>
       <div className="analysis-workspace">

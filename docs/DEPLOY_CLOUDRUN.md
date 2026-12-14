@@ -144,6 +144,25 @@ then `sh scripts/deploy_cloudrun.sh --reset-secrets` with the new URL.
 * **Traffic:** sending pages and maps to visitors from Mumbai is billed per GB after a
   small amount; a portfolio with light traffic is a few rupees a month.
 * Monsoon weekly checks only run while the app is awake (it sleeps when idle).
+* **My places alerts** only run while the app is awake, the same way. So places are checked:
+  (1) by the hourly loop while the app is awake, (2) every time someone opens the app (their own
+  places, at most every 10 minutes), and (3) with **Check now**. A sleeping app checks nothing.
+  Optional, **₹0**: a Google **Cloud Scheduler** job (3 free jobs per account) can wake it once a day:
+  set a long random `WATCH_CRON_SECRET`, then make a daily job that sends
+  `POST https://<your-app>/api/watch/run-due` with header `X-Watch-Secret: <that secret>`.
+  Without the secret this address answers "Not found".
+* **Alert e-mails are OFF** until an e-mail account is set. Two ₹0 choices (you sign up and log in
+  yourself; the app never creates accounts):
+  * **Gmail app password** — on your Gmail account turn on 2-Step Verification, then
+    Google Account → Security → App passwords → create one. Set `SMTP_HOST=smtp.gmail.com`,
+    `SMTP_PORT=587`, `SMTP_USERNAME=<your Gmail>`, `SMTP_PASSWORD=<the app password>`.
+  * **Brevo free plan** (300 e-mails a day) — sign up at brevo.com, verify a sender address,
+    then SMTP & API → SMTP key. Set `SMTP_HOST=smtp-relay.brevo.com`, `SMTP_PORT=587`,
+    `SMTP_USERNAME=<Brevo SMTP login>`, `SMTP_PASSWORD=<SMTP key>`, `ALERT_EMAIL_FROM=<verified sender>`.
+  Put `SMTP_PASSWORD` in Secret Manager like the other secrets (never in the code). Each person can
+  turn e-mails off on the My places page.
+* **Night lights alerts are late:** NASA publishes its corrected night pictures about 5-6 weeks
+  after the night, so a power cut shows up weeks later, not the next day.
 
 # Hugging Face
 

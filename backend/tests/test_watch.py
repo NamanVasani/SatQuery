@@ -84,8 +84,8 @@ def test_places_crud_limits_and_isolation():
     place = watch.add_place(a, "  Home   farm ", BOX, ["water", "vegetation", "nope", "water"])
     assert place["name"] == "Home farm" and place["questions"] == ["water", "vegetation"]
     assert place["state"] == "waiting"
-    with pytest.raises(watch.WatchError, match="small"):
-        watch.add_place(a, "Too big", [70, 20, 71, 21], ["water"])
+    with pytest.raises(watch.WatchError, match="too big"):
+        watch.add_place(a, "Too big", [70, 20, 73, 23], ["water"])
     with pytest.raises(watch.WatchError, match="at least one"):
         watch.add_place(a, "Nothing", BOX, ["unknown"])
     for i in range(watch.MAX_PLACES - 1):
@@ -219,11 +219,11 @@ def test_routes_and_manual_check_allowance(signed_in, monkeypatch):
     monkeypatch.setattr(main.app.state, "watch_client", lambda: fake)
     listing = signed_in.get("/api/watch/places").json()
     assert listing["places"] == [] and listing["max_places"] == 5
-    assert [q["id"] for q in listing["questions"]] == ["water", "vegetation", "built_up"]
+    assert [q["id"] for q in listing["questions"]] == ["flood", "night_lights", "water", "vegetation", "built_up"]
     created = signed_in.post("/api/watch/places", json={"name": "Home", "bbox": BOX, "questions": ["water"]})
     assert created.status_code == 200, created.text
     pid = created.json()["id"]
-    too_big = signed_in.post("/api/watch/places", json={"name": "X", "bbox": [70, 20, 71, 21], "questions": ["water"]})
+    too_big = signed_in.post("/api/watch/places", json={"name": "X", "bbox": [70, 20, 73, 23], "questions": ["water"]})
     assert too_big.status_code == 422
     for left in (2, 1, 0):
         checked = signed_in.post(f"/api/watch/places/{pid}/check")
