@@ -3532,3 +3532,10 @@ html[data-theme="graphite"] .leaflet-container {
     padding: 16px;
   }
 }
+.watch-email { display: grid; gap: 8px; }
+.watch-email-toggle { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; font-size: 16px; }
+.watch-email-toggle input { width: 20px; height: 20px; }
+/* The open alerts panel must sit above the map's zoom buttons (Leaflet uses z-index 1000 too). */
+.topbar:has(.notifications-panel) { z-index: 1100; }
+/* Dark theme: the green "Checked" badge text must stay readable. */
+[data-theme="graphite"] .watch-state-ok { color: #6ee7b7; }

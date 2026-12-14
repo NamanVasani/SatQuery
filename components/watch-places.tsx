@@ -10,6 +10,7 @@ import {
   listAlerts,
   listPlaces,
   markAlertsRead,
+  setEmailAlerts,
   updatePlace,
   type WatchAlert,
   type WatchListing,
@@ -19,7 +20,7 @@ import {
 const STATE_TEXT: Record<string, string> = {
   waiting: 'Waiting for first check',
   ok: 'Checked',
-  no_new_scene: 'No new clear image',
+  no_new_scene: 'No new data yet',
   too_cloudy: 'New image too cloudy',
   capped: 'Daily limit reached',
   paused: 'Paused',
@@ -50,6 +51,12 @@ function PlaceRow({
     }
   };
   const label = (id: string) => listing.questions.find((q) => q.id === id)?.label ?? id;
+  const valueText = (id: string, value: number) => {
+    const unit = listing.questions.find((q) => q.id === id)?.unit ?? '%';
+    if (id === 'flood') return `Newly flooded ${value.toFixed(1)}%`;
+    if (id === 'night_lights') return `Night brightness ${value.toFixed(2)} ${unit}`;
+    return `${label(id)} ${value.toFixed(1)}%`;
+  };
   return (
     <li className="watched-place">
       <div className="watched-place-head">
@@ -63,9 +70,9 @@ function PlaceRow({
       {Object.keys(place.last_values).length > 0 && (
         <p className="watched-values">
           {Object.entries(place.last_values)
-            .map(([id, value]) => `${label(id)} ${value.toFixed(1)}%`)
+            .map(([id, value]) => valueText(id, value))
             .join(' · ')}
-          {place.last_scene_date && ` (image of ${place.last_scene_date})`}
+          {place.last_scene_date && ` (greenness image of ${place.last_scene_date})`}
         </p>
       )}
       <fieldset className="watch-questions" disabled={Boolean(busy)}>
@@ -176,7 +183,7 @@ function AlertList() {
       {error && <p className="api-error" role="alert">{error}</p>}
       {alerts === null && !error && <p className="module-note">Loading alerts…</p>}
       {alerts?.length === 0 && (
-        <p className="module-note">No alerts yet. When a watched place gets a new clear image and water, greenery or built-up land changes, the alert shows here and on the bell.</p>
+        <p className="module-note">No alerts yet. When a check finds a real change at one of your places (greenness drop, new flooding, night lights drop and more), the alert shows here and on the bell.</p>
       )}
       {alerts && alerts.length > 0 && (
         <ul className="watch-alert-list">
@@ -188,7 +195,7 @@ function AlertList() {
                 <Icon size={22} aria-hidden="true" />
                 <div>
                   <b>{alert.title}</b>
-                  <span>{alert.place_name} · image of {alert.scene_date}</span>
+                  <span>{alert.place_name} · data of {alert.scene_date}</span>
                   <p>{alert.message}</p>
                   <small>{new Date(alert.created_at).toLocaleString()}</small>
                 </div>
@@ -213,7 +220,8 @@ export default function WatchPlaces() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [name, setName] = useState('');
-  const [questions, setQuestions] = useState<string[]>(['water', 'vegetation', 'built_up']);
+  const [questions, setQuestions] = useState<string[]>(['vegetation', 'flood', 'night_lights']);
+  const [emailBusy, setEmailBusy] = useState(false);
   const [saving, setSaving] = useState(false);
   const refresh = useCallback((message?: string) => {
     if (message) setNotice(message);
@@ -233,7 +241,8 @@ export default function WatchPlaces() {
       active = false;
     };
   }, []);
-  const span = Math.max(bbox[2] - bbox[0], bbox[3] - bbox[1]);
+  // Measured on the ground like the server does: a degree of longitude shrinks away from the equator.
+  const span = Math.max((bbox[2] - bbox[0]) * Math.max(Math.cos((((bbox[1] + bbox[3]) / 2) * Math.PI) / 180), 0.01), bbox[3] - bbox[1]);
   const tooBig = listing ? span > listing.max_box_degrees : false;
   const full = listing ? listing.places.length >= listing.max_places : false;
   const save = async () => {
@@ -242,7 +251,7 @@ export default function WatchPlaces() {
     try {
       const saved = await addPlace({ name: name.trim() || place || 'My place', bbox, questions });
       setName('');
-      refresh(`Now watching “${saved.name}”. It is checked about once a day when a new clear image exists.`);
+      refresh(`Now watching “${saved.name}”. Press “Check now” for the first measurement, or wait for the daily check.`);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'This place could not be saved.');
     } finally {
@@ -290,8 +299,8 @@ export default function WatchPlaces() {
             </fieldset>
             {tooBig && (
               <p className="api-error" role="alert">
-                This area is too big to watch (keep it under about 55 km per side). Zoom in, pick a city, or use “Use
-                my location”.
+                This area is too big to watch (keep it under about 220 km per side). Pick a state or a city, or zoom
+                in.
               </p>
             )}
             <button
@@ -312,6 +321,37 @@ export default function WatchPlaces() {
         <p className="api-error" role="alert">
           {error}
         </p>
+      )}
+      {listing && (
+        <section className="watch-email" aria-labelledby="watch-email-heading">
+          <h2 id="watch-email-heading">E-mail alerts</h2>
+          {listing.email.available ? (
+            <label className="watch-email-toggle">
+              <input
+                type="checkbox"
+                checked={listing.email.on}
+                disabled={emailBusy}
+                onChange={(event) => {
+                  const on = event.target.checked;
+                  setEmailBusy(true);
+                  setEmailAlerts(on)
+                    .then(() => refresh(on ? 'E-mail alerts are on.' : 'E-mail alerts are off.'))
+                    .catch((cause) => setError(cause instanceof Error ? cause.message : 'Your e-mail choice could not be saved.'))
+                    .finally(() => setEmailBusy(false));
+                }}
+              />
+              Also send each new alert to my sign-in e-mail
+            </label>
+          ) : (
+            <p className="module-note">
+              E-mail alerts are not set up on this server yet, so alerts show only here and on the bell.
+            </p>
+          )}
+          <p className="module-note">
+            Places are checked about once a day while SatQuery is running, and each time you open the app. Use “Check
+            now” to check straight away.
+          </p>
+        </section>
       )}
       <section aria-labelledby="watch-list-heading">
         <h2 id="watch-list-heading">

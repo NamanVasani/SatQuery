@@ -1,0 +1,101 @@
+.menu-backdrop { display: none; }
+/* Phone web layout. Loaded last; every rule sits inside a phone/touch media
+   query so the laptop layout (wider than 760px) is not changed at all. */
+
+/* Inputs: 16px or more so iPhone Safari does not zoom in when one is tapped. */
+@media (max-width: 760px), (pointer: coarse) and (max-width: 1024px) {
+  :root :is(input, select, textarea) { font-size: max(16px, 1em) !important; }
+  :root .panel-eyebrow { font-size: 16px; }
+  :root .earth-credit { font-size: 16px; }
+}
+
+@media (max-width: 760px) {
+  html, body { overscroll-behavior-y: none; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+
+  /* Header: brand on the left, bell / sign out / menu on the right, notch-safe. */
+  :root .topbar {
+    height: calc(60px + env(safe-area-inset-top));
+    padding: env(safe-area-inset-top) max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left));
+    position: sticky; top: 0; z-index: 1300;
+  }
+  :root .topbar .brand-lockup { min-width: 0; flex: 0 1 auto; }
+  :root .workspace-status:empty { display: none; }
+  :root .header-tools { margin-left: auto; }
+  :root .header-tools .menu-toggle { order: 3; min-width: 44px; min-height: 44px; justify-content: center; }
+  :root .header-tools .account-menu { order: 2; }
+  :root .account-menu > button,
+  :root .account-menu .notifications-bell > button,
+  :root .account-menu > :first-child > button { min-height: 44px; min-width: 44px; }
+
+  /* Sidebar becomes a slide-in drawer with a dimmed backdrop. */
+  :root .module-sidebar[data-open] {
+    position: fixed;
+    inset: calc(60px + env(safe-area-inset-top)) auto 0 0;
+    width: min(86vw, 340px);
+    max-height: none;
+    border-right: 1px solid var(--sq-border);
+    border-bottom: 0;
+    padding: 16px 16px calc(16px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+    overscroll-behavior: contain;
+    background: var(--sq-surface);
+    animation: sq-drawer-in 0.2s ease-out;
+  }
+  :root .menu-backdrop {
+    display: block;
+    border: 0;
+    padding: 0;
+    position: fixed;
+    inset: calc(60px + env(safe-area-inset-top)) 0 0 0;
+    background: rgba(0, 0, 0, 0.4);
+    z-index: 1100;
+  }
+  :root .module-sidebar[data-open] .module-nav a { min-height: 48px; display: flex; align-items: center; }
+
+  /* Tighter spacing: page and cards were double-padded on a narrow screen. */
+  :root .module-main { overscroll-behavior-y: contain; -webkit-overflow-scrolling: touch; }
+  :root .module-page:not(.earth-home) {
+    padding: 20px max(12px, env(safe-area-inset-right)) calc(40px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+    gap: 16px;
+  }
+  :root .module-card,
+  :root .map-row > .module-card,
+  :root .layout-a-grid > [class*="card"],
+  :root .layout-a-result > [class*="card"] { padding: 18px 16px; border-radius: 16px; }
+  :root .page-heading h1 { font-size: 26px; line-height: 1.2; }
+
+  /* Tap targets. */
+  :root :is(.run-button, .secondary-button, .module-card button, .coordinate-input-row .secondary-button) { min-height: 44px; }
+  :root select, :root input:not([type="radio"], [type="checkbox"], [type="range"]) { min-height: 44px; }
+
+  /* Maps: tall enough to use with fingers but shorter than the screen, so the page
+     can still be scrolled past them. */
+  :root .map-row-mapbox .leaflet-root.field-map,
+  :root .map-row-mapbox .field-map.map-loading,
+  :root .map-row-mapbox .crop-map,
+  :root .map-row-mapbox .box-map,
+  :root .leaflet-root.field-map { height: min(58svh, 460px); min-height: 300px; }
+  :root .map-row .flood-map-wrap { min-height: min(58svh, 460px); }
+  :root .leaflet-control-zoom a { width: 40px !important; height: 40px !important; line-height: 40px !important; }
+
+  /* Pictures fit the width (tap opens the zoomable viewer); tables scroll in their box. */
+  :root .module-main img { max-width: 100%; height: auto; }
+  :root .module-main .leaflet-container img { max-width: none; }
+  :root .module-main table { display: block; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  :root .module-main pre { max-width: 100%; overflow-x: auto; }
+
+  /* Home globe: search row stacks so the button never spills out of the card. */
+  :root .location-gate form { flex-direction: column; align-items: stretch; flex-wrap: wrap; }
+  :root .location-gate form > * { width: 100%; max-width: 100%; min-width: 0; }
+  :root .location-gate form button { min-height: 48px; }
+
+  /* Pop-ups and the picture viewer fit the screen. */
+  :root [role="dialog"] { max-width: calc(100vw - 16px); max-height: calc(100dvh - 16px); overflow: auto; }
+  :root .lightbox-viewport { height: 62dvh; }
+  :root .notifications-panel { max-width: calc(100vw - 16px); right: 0; }
+  :root .output-toast, :root .output-toasts { max-width: calc(100vw - 24px); bottom: calc(12px + env(safe-area-inset-bottom)); }
+
+  /* Sign-in pages. */
+  :root .auth-page { padding: calc(16px + env(safe-area-inset-top)) 12px calc(24px + env(safe-area-inset-bottom)); }
+}
+@keyframes sq-drawer-in { from { transform: translateX(-100%); } to { transform: none; } }
+@media (prefers-reduced-motion: reduce) { :root .module-sidebar[data-open] { animation: none; } }

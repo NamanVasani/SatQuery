@@ -27,14 +27,15 @@ from datetime import date, datetime, timedelta, timezone
 import numpy as np
 from fastapi import HTTPException
 
-from . import accounts
+from . import accounts, alert_email, watch_checks
 from . import cdse as cdse_messages
+from .box_limits import too_big
 from .models import ImageRequest, SearchParams
 
 log = logging.getLogger("satquery.watch")
 
 MAX_PLACES = 5
-MAX_BOX_DEGREES = 0.5  # watched boxes stay small (about 55 km) to keep each check cheap
+MAX_BOX_DEGREES = 2.0  # same ~220 km limit as the analysis pages (a state or a country's sample box)
 MAX_CLOUD = 20.0
 MIN_VALID_FRACTION = 0.5  # skip a scene that covers less than half the place with clear pixels
 CHECK_EVERY = timedelta(hours=20)  # "daily", with slack so a check never slips a whole day
@@ -74,7 +75,7 @@ QUESTIONS: dict[str, Question] = {
         ),
         Question(
             "vegetation",
-            "Vegetation",
+            "Greenness (crops, trees)",
             "ndvi",
             0.30,
             5.0,
@@ -186,11 +187,14 @@ def _now() -> datetime:
     return datetime.now(timezone.utc)
 
 
+ALL_QUESTION_IDS = (*QUESTIONS, *watch_checks.EXTRA_QUESTIONS)
+
+
 def _clean_questions(questions: list[str]) -> list[str]:
-    picked = [q for q in dict.fromkeys(questions) if q in QUESTIONS]
+    picked = [q for q in dict.fromkeys(questions) if q in ALL_QUESTION_IDS]
     if not picked:
         raise WatchError(
-            "Pick at least one thing to watch: surface water, vegetation or built-up surfaces.", 422
+            "Pick at least one thing to watch, for example greenness drop, new flooding or night lights.", 422
         )
     return picked
 
@@ -201,10 +205,10 @@ def _clean_box(west: float, south: float, east: float, north: float) -> tuple[fl
         raise WatchError("The place box is not valid.", 422)
     if not (-180 <= west < east <= 180 and -90 <= south < north <= 90):
         raise WatchError("The place box is empty or flipped. Pick the area again.", 422)
-    if east - west > MAX_BOX_DEGREES or north - south > MAX_BOX_DEGREES:
+    if too_big(west, south, east, north, MAX_BOX_DEGREES):
         raise WatchError(
-            "Watched places must be small (under about 55 km / 0.5° per side) so each check stays cheap. "
-            "Zoom in or use “Use my location”.",
+            "This area is too big to watch (keep it under about 220 km per side). "
+            "Pick a state or a city, zoom in, or use “Use my location”.",
             422,
         )
     if north > 84 or south < -84:
@@ -410,11 +414,39 @@ def status_summary(user_id: int) -> dict:
     return {
         "max_places": MAX_PLACES,
         "max_box_degrees": MAX_BOX_DEGREES,
-        "questions": [{"id": q.id, "label": q.label} for q in QUESTIONS.values()],
+        "questions": [
+            *({"id": id_, "label": label, "unit": unit} for id_, (label, unit) in watch_checks.EXTRA_QUESTIONS.items()),
+            *({"id": q.id, "label": q.label, "unit": "%"} for q in QUESTIONS.values()),
+        ],
         "pause": pause_state(),
         "daily_cap": daily_cap(),
         "spent_today": spent_today(),
+        "email": {"available": alert_email.configured(), "on": email_on(user_id)},
     }
+
+
+def email_on(user_id: int) -> bool:
+    """The person's choice for alert e-mails (on by default; only used when e-mail is configured)."""
+    with connect() as db:
+        return _meta_get(db, f"email_off:{user_id}") is None
+
+
+def set_email(user_id: int, on: bool) -> None:
+    with connect() as db:
+        if on:
+            db.execute("DELETE FROM watch_meta WHERE key = ?", (f"email_off:{user_id}",))
+        else:
+            _meta_set(db, f"email_off:{user_id}", "1")
+
+
+def reserve(count: int) -> bool:
+    """Book processing requests from today's watching allowance; False when it would go over."""
+    with connect() as db:
+        key = f"spent:{_now().date().isoformat()}"
+        if int(_meta_get(db, key) or 0) + count > daily_cap():
+            return False
+        _bump(db, key, count)
+        return True
 
 
 # ---------------------------------------------------------------- the check
@@ -487,8 +519,8 @@ def _set_state(user_id: int, place_id: int, state: str, message: str, **fields) 
         )
 
 
-async def check_place(client, user_id: int, place: dict) -> dict:
-    """Run one check. Returns {"state", "message", "processed": n} and never raises for provider trouble."""
+async def _check_optical(client, user_id: int, place: dict) -> dict:
+    """Greenness / water / built-up from Sentinel-2. Returns {"state", "message", "processed": n}."""
     paused = pause_state()
     if paused["paused"]:
         message = "Watching is paused: " + paused["reason"]
@@ -513,7 +545,10 @@ async def check_place(client, user_id: int, place: dict) -> dict:
         message = f"No new clear (under {MAX_CLOUD:.0f}% cloud) image since {since}. Nothing was processed."
         _set_state(user_id, place["id"], "no_new_scene", message)
         return {"state": "no_new_scene", "message": message, "processed": 0}
-    scene = max(scenes, key=lambda s: (s.datetime, -s.cloud_cover))
+    # Newest first. A scene can still have no clear pixels over this exact place (it only touches
+    # the edge, or clouds sit right here), so up to three scenes are tried before giving up.
+    candidates = sorted(scenes, key=lambda s: (s.datetime, -s.cloud_cover), reverse=True)[:3]
+    scene = candidates[0]
     scene_date = scene.datetime.date().isoformat()
     questions = [QUESTIONS[q] for q in place["questions"] if q in QUESTIONS]
     with connect() as db:
@@ -528,42 +563,56 @@ async def check_place(client, user_id: int, place: dict) -> dict:
             )
             return {"state": "capped", "message": message, "processed": 0}
         _bump(db, key, len(questions))  # reserve before spending, so parallel checks cannot overshoot
-    request = ImageRequest(
-        **_place_params(place, scene.datetime.date(), scene.datetime.date()).model_dump(),
-        width=GRID,
-        height=GRID,
-        scene_id=scene.id,
-    )
     values: dict[str, float] = {}
     processed = 0
-    try:
-        for question in questions:
-            data, mask, _ = await client.index_data(request, scene, question.index)
-            processed += 1
-            share, valid = fraction(data, mask, question.threshold)
-            if valid < MIN_VALID_FRACTION:
+    for attempt, scene in enumerate(candidates):
+        scene_date = scene.datetime.date().isoformat()
+        request = ImageRequest(
+            **_place_params(place, scene.datetime.date(), scene.datetime.date()).model_dump(),
+            width=GRID,
+            height=GRID,
+            scene_id=scene.id,
+        )
+        values = {}
+        try:
+            for question in questions:
+                data, mask, _ = await client.index_data(request, scene, question.index)
+                processed += 1
+                share, valid = fraction(data, mask, question.threshold)
+                if valid < MIN_VALID_FRACTION:
+                    message = (
+                        f"The new image from {scene_date} has too few clear pixels over this place "
+                        f"({valid * 100:.0f}%). Waiting for a clearer one."
+                    )
+                    _set_state(
+                        user_id,
+                        place["id"],
+                        "too_cloudy",
+                        message,
+                        last_scene_id=scene.id,
+                        last_scene_date=scene_date,
+                    )
+                    return {"state": "too_cloudy", "message": message, "processed": processed}
+                values[question.id] = share
+            break
+        except HTTPException as exc:
+            if exc.status_code == 422 and not is_quota_problem(exc):
+                # "No clear pixels here": not a service failure. Try the next newest scene.
+                if attempt + 1 < len(candidates):
+                    continue
                 message = (
-                    f"The new image from {scene_date} has too few clear pixels over this place "
-                    f"({valid * 100:.0f}%). Waiting for a clearer one."
+                    f"The newest images (up to {candidates[0].datetime.date().isoformat()}) have no clear pixels "
+                    "over this place. Waiting for a clearer one."
                 )
-                _set_state(
-                    user_id,
-                    place["id"],
-                    "too_cloudy",
-                    message,
-                    last_scene_id=scene.id,
-                    last_scene_date=scene_date,
-                )
+                _set_state(user_id, place["id"], "too_cloudy", message)
                 return {"state": "too_cloudy", "message": message, "processed": processed}
-            values[question.id] = share
-    except HTTPException as exc:
-        message = _plain_failure(exc)
-        if is_quota_problem(exc):
-            pause(message, PAUSE_ON_QUOTA)
-        else:
-            pause(message, PAUSE_ON_ERROR)
-        _set_state(user_id, place["id"], "paused", message)
-        return {"state": "paused", "message": message, "processed": processed}
+            message = _plain_failure(exc)
+            if is_quota_problem(exc):
+                pause(message, PAUSE_ON_QUOTA)
+            else:
+                pause(message, PAUSE_ON_ERROR)
+            _set_state(user_id, place["id"], "paused", message)
+            return {"state": "paused", "message": message, "processed": processed}
     previous = place["last_values"] or {}
     lines = []
     with connect() as db:
@@ -616,6 +665,126 @@ async def check_place(client, user_id: int, place: dict) -> dict:
     return {"state": "ok", "message": message, "processed": processed}
 
 
+STATE_ORDER = ("paused", "ok", "capped", "error", "too_cloudy", "no_new_scene")
+
+
+async def _check_extras(client, user_id: int, place: dict, extras: list[str], had_baseline: bool) -> dict:
+    """New flooding (radar) and night lights drop (NASA). Saves values and makes alerts."""
+    today = _now().date()
+    previous = place["last_values"] or {}
+    results = []
+    if "flood" in extras:
+        if pause_state()["paused"]:
+            results.append({"state": "paused", "message": "Flooding: waiting until satellite checks restart.", "processed": 0})
+        else:
+            with connect() as db:
+                last_pass = _meta_get(db, f"flood_pass:{place['id']}")
+            try:
+                result = await watch_checks.check_flood(client, place, previous, last_pass, reserve, today)
+            except HTTPException as exc:
+                if exc.status_code == 422 and not is_quota_problem(exc):
+                    result = {"state": "no_new_scene", "message": "Flooding: no usable radar data here yet.", "processed": 0}
+                else:
+                    message = "Flooding: " + _plain_failure(exc)
+                    if is_quota_problem(exc):
+                        pause(message, PAUSE_ON_QUOTA)
+                    result = {"state": "error", "message": message, "processed": 0}
+            if result.get("pass_id"):
+                with connect() as db:
+                    _meta_set(db, f"flood_pass:{place['id']}", result["pass_id"])
+            results.append({**result, "id": "flood"})
+    if "night_lights" in extras:
+        try:
+            result = await watch_checks.check_night_lights(place, previous, today)
+        except Exception:  # NASA did not answer; free source, simply retry next time
+            log.warning("night lights check failed", exc_info=True)
+            result = {"state": "error", "message": "Night lights: NASA did not answer; retried later.", "processed": 0}
+        results.append({**result, "id": "night_lights"})
+    values = {r["id"]: r["value"] for r in results if r.get("value") is not None}
+    with connect() as db:
+        for r in results:
+            if r.get("alert"):
+                kind, title, message, scene_date = r["alert"]
+                _add_alert(db, place, user_id, kind, title, message, scene_date)
+        if values and not had_baseline and not any(k in previous for k in values):
+            labels = {k: v[0] for k, v in watch_checks.EXTRA_QUESTIONS.items()}
+            _add_alert(
+                db,
+                place,
+                user_id,
+                "baseline",
+                "Watching started",
+                "First measurement saved: "
+                + " ".join(r["message"] for r in results if r.get("value") is not None)
+                + " You will get an alert when a later check shows a real change."
+                + ("" if len(values) == len(results) else f" ({', '.join(labels[r['id']] for r in results if r.get('value') is None)}: waiting for data.)"),
+                today.isoformat(),
+            )
+    if values:
+        current = get_place(user_id, place["id"]) or place
+        _set_state(
+            user_id,
+            place["id"],
+            current["state"],
+            current["message"],
+            last_values=json.dumps({**(current["last_values"] or {}), **values}),
+        )
+    return {
+        "state": min((r["state"] for r in results), key=STATE_ORDER.index),
+        "message": " ".join(r["message"] for r in results),
+        "processed": sum(r.get("processed", 0) for r in results),
+    }
+
+
+def _max_alert_id(user_id: int) -> int:
+    with connect() as db:
+        return int(db.execute("SELECT COALESCE(MAX(id), 0) FROM watch_alerts WHERE user_id = ?", (user_id,)).fetchone()[0])
+
+
+async def _email_new_alerts(user_id: int, after_id: int) -> None:
+    if not alert_email.configured() or not email_on(user_id):
+        return
+    fresh = [a for a in list_alerts(user_id, 20)["alerts"] if a["id"] > after_id and a["kind"] != "baseline"]
+    if not fresh:
+        return
+    with connect() as db:
+        row = db.execute("SELECT email FROM users WHERE id = ?", (user_id,)).fetchone()
+    if row:
+        await asyncio.to_thread(alert_email.send, row[0], list(reversed(fresh)))
+
+
+_place_locks: dict[int, asyncio.Lock] = {}
+
+
+async def check_place(client, user_id: int, place: dict) -> dict:
+    """Run every watched check for one place. Never raises for provider trouble.
+
+    One check per place at a time: a background check and "Check now" never run side by side."""
+    lock = _place_locks.setdefault(place["id"], asyncio.Lock())
+    async with lock:
+        place = get_place(user_id, place["id"]) or place  # fresh values after any check we waited for
+        return await _check_place(client, user_id, place)
+
+
+async def _check_place(client, user_id: int, place: dict) -> dict:
+    first_id = _max_alert_id(user_id)
+    original_checked = place["last_checked_at"]
+    results = []
+    if any(q in QUESTIONS for q in place["questions"]):
+        results.append(await _check_optical(client, user_id, place))
+        place = get_place(user_id, place["id"]) or place
+    extras = [q for q in place["questions"] if q in watch_checks.EXTRA_QUESTIONS]
+    if extras:
+        had_baseline = _max_alert_id(user_id) > first_id
+        results.append(await _check_extras(client, user_id, place, extras, had_baseline))
+    state = min((r["state"] for r in results), key=STATE_ORDER.index) if results else "ok"
+    message = " ".join(r["message"] for r in results)
+    fields = {"last_checked_at": original_checked} if state == "paused" else {}
+    _set_state(user_id, place["id"], state, message, **fields)
+    await _email_new_alerts(user_id, first_id)
+    return {"state": state, "message": message, "processed": sum(r["processed"] for r in results)}
+
+
 def _all_places() -> list[tuple[int, dict]]:
     with connect() as db:
         rows = db.execute(
@@ -644,6 +813,21 @@ async def run_due_checks(client, satellite_ok=None) -> dict:
             checked += 1
             if result["state"] in ("paused", "capped"):
                 break
+        return {"checked": checked}
+
+
+async def run_due_for_user(client, user_id: int) -> dict:
+    """Check this person's places that are due (used when they open the app)."""
+    if _run_lock.locked():
+        return {"checked": 0, "skipped": "already running"}
+    async with _run_lock:
+        checked = 0
+        for place in list_places(user_id):
+            if is_due(place):
+                result = await check_place(client, user_id, place)
+                checked += 1
+                if result["state"] == "capped":
+                    break
         return {"checked": checked}
 
 

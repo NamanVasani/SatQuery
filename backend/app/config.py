@@ -63,6 +63,17 @@ class Settings(BaseSettings):
     # Online deploys: total disk (gigabytes) for all download caches under backend/data
     # (0 = keep each cache's own local limit). The oldest cached files are removed first.
     satquery_cache_gb: float = 0.0
+    # "My places" alert e-mails (off unless all of SMTP_HOST, SMTP_USERNAME, SMTP_PASSWORD are set).
+    # Free options: a Gmail app password (smtp.gmail.com:587) or Brevo's free plan (smtp-relay.brevo.com:587).
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_username: str = ""
+    smtp_password: Optional[SecretStr] = None
+    # The "From" address; defaults to SMTP_USERNAME. Brevo needs a sender verified in its dashboard.
+    alert_email_from: str = ""
+    # Optional: a long random secret. When set, POST /api/watch/run-due with header
+    # X-Watch-Secret runs the due place checks (for a free Cloud Scheduler job on Cloud Run).
+    watch_cron_secret: Optional[SecretStr] = None
     model_config = SettingsConfigDict(env_file=(".env", "API_KEY.env"), extra="ignore")
 
     @field_validator("ollama_url")

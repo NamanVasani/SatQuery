@@ -139,7 +139,7 @@ def _demo_cors(request: Request, response):
 
 
 PUBLIC_API = frozenset(
-    {"/api/auth/login", "/api/auth/signup", "/api/auth/logout", "/api/auth/me", "/api/monsoon/latest"}
+    {"/api/auth/login", "/api/auth/signup", "/api/auth/logout", "/api/auth/me", "/api/monsoon/latest", "/api/watch/run-due"}
 )
 CSRF_EXEMPT = frozenset({"/api/auth/login", "/api/auth/signup", "/api/auth/logout"})
 
