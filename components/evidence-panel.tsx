@@ -22,6 +22,7 @@ import {
 import { useSatQuery } from '@/components/satquery-provider';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import BeforeAfterSlider from '@/components/before-after-slider';
+import { PreviewPicture } from '@/components/preview-picture';
 import type { AnalysisMode } from '@/lib/modules';
 import { plainAnswer, plainLimitations } from '@/lib/plain-text';
 import { isHighlightIndex } from '@/lib/questions';
@@ -56,7 +57,7 @@ export function HighlightLegend({ index }: { index: string }) {
 const INDEX_COLORS: Record<keyof typeof INDEX_NAMES, string> = { ndvi: '#10b981', ndwi: '#0ea5e9', ndbi: '#f97316', mndwi: '#0284c7', ndmi: '#65a30d', bsi: '#b45309' };
 
 export function EvidenceImage({ src, alt, slot, bbox, overlay }: { src?: string; alt: string; slot?: 'image' | 'before' | 'after' | 'evidence' | 'beforeEvidence' | 'afterEvidence'; bbox?: BBox4; overlay?: { src?: string; label: string } }) {
-  const { imageErrors, retryImage, loadHdImage } = useSatQuery();
+  const { imageErrors, retryImage, loadHdImage, previews } = useSatQuery();
   const [failed, setFailed] = useState(false);
   const [retry, setRetry] = useState(0);
   const [open, setOpen] = useState(false);
@@ -74,7 +75,10 @@ export function EvidenceImage({ src, alt, slot, bbox, overlay }: { src?: string;
       }}>Try again</button>
     </div>
   );
-  if (!src) return <output className="image-failure">Loading image…</output>;
+  if (!src) {
+    const preview = slot ? previews[slot] : undefined;
+    return preview ? <PreviewPicture src={preview} alt={alt} /> : <output className="image-failure">Loading image…</output>;
+  }
   return (
     <Dialog open={open} onOpenChange={value => { setOpen(value); reset(); }}>
       <button type="button" className="evidence-image-trigger" aria-label={`Inspect ${alt}`} onClick={() => setOpen(true)}>
@@ -656,7 +660,10 @@ export default function EvidencePanel({
     place: currentPlace,
     historyError,
     reportSaveError,
+    previews,
   } = useSatQuery();
+  const earlyPreviews = ([['before', 'Earlier year'], ['after', 'Later year'], ['image', 'Your area']] as const)
+    .filter(([slot]) => previews[slot]);
   const matches =
     resultQuery &&
     (!mode ||
@@ -677,6 +684,11 @@ export default function EvidencePanel({
             ? 'The source imagery and analysis are being checked.'
             : 'Choose an area and run an analysis, or upload an RGB GeoTIFF.'}
         </span>
+        {status === 'searching' && earlyPreviews.length > 0 && (
+          <div className={earlyPreviews.length > 1 ? 'quick-preview-pair' : undefined}>
+            {earlyPreviews.map(([slot, label]) => <PreviewPicture key={slot} src={previews[slot]!} alt={label} label={earlyPreviews.length > 1 ? label : undefined} />)}
+          </div>
+        )}
         {mode === 'landcover' && !uploaded && status === 'searching' && landcoverReference && (
           <div className="answer-card verified worldcover-early" aria-live="polite">
             <p>Official answer ready · our latest-date model is still working</p>

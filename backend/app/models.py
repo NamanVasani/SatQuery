@@ -100,12 +100,16 @@ class ImageRequest(SearchParams):
     render: Literal["true_color", "ndvi", "ndwi", "ndbi", "ndmi", "mndwi", "bsi"] = "true_color"
     # Pictures only: render at native 10 m resolution (up to 4096 px a side) from the COG archives.
     native: bool = False
+    # Pictures only: a quick low-resolution preview (at most 512 px) shown until the Full HD one is ready.
+    preview: bool = False
 
     @model_validator(mode="after")
     def validate_size(self):
         """Only allow supported image sizes."""
         if self.width not in ALLOWED_SIZES or self.height not in ALLOWED_SIZES:
             raise ValueError("width and height must be 256, 512, 1024, 1080 or 1920")
+        if self.preview and (self.width > 512 or self.height > 512 or self.native):
+            raise ValueError("a preview picture is at most 512 pixels a side")
         return self
 
 
