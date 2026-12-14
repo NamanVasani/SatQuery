@@ -4,7 +4,7 @@
 // for the chosen year is laid on top at its exact place.
 import "leaflet/dist/leaflet.css";
 import { useEffect } from "react";
-import { ImageOverlay, MapContainer, Rectangle, TileLayer, useMap } from "react-leaflet";
+import { ImageOverlay, MapContainer, TileLayer, useMap } from "react-leaflet";
 
 export type FreeMap = { template: string; years: number[]; max_native_zoom: number; credit: string };
 
@@ -47,7 +47,6 @@ export default function NightLightsMap({ bbox, freeMap, year, overlay, label }: 
       {overlay && (
         <ImageOverlay url={`data:image/png;base64,${overlay.png}`} bounds={[[south, west], [north, east]]} opacity={overlay.opacity} />
       )}
-      <Rectangle bounds={[[south, west], [north, east]]} pathOptions={{ color: "#38bdf8", weight: 3, fill: false, dashArray: "8 6" }} />
     </MapContainer>
   );
 }
