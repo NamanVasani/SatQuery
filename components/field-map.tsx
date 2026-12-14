@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { ImageOverlay, MapContainer, Polygon, Rectangle, TileLayer, CircleMarker, useMap, useMapEvents } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
-import { borderRings, maskRings, pointInCountry, type CountryGeometry } from "@/lib/country-shape";
+import { borderRings, maskRings, nearCountry, type CountryGeometry } from "@/lib/country-shape";
 
 export type FieldBox = [number, number, number, number];
 
@@ -63,7 +63,7 @@ function ClickToPlace({
       if (!enabled) return;
       const lon = event.latlng.lng;
       const lat = event.latlng.lat;
-      if (country && !pointInCountry(lon, lat, country)) {
+      if (country && !nearCountry(lon, lat, country)) {
         onOutside();
         return;
       }

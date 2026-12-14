@@ -79,6 +79,10 @@ def load():
 # score 3.7 million pixels instead of about 0.26 million (the slow part).
 TRAIN_DEG_PER_PIXEL = 0.13 / 512
 MIN_GRID, MAX_GRID = 128, 1024
+# The scoring of 1,200 trees per pixel is the slow part of a big box (about 36 s for a 50 km box on
+# 2 threads). Land-cover runs one at a time (landcover_jobs), so 4 threads (the M4's performance
+# cores) halve the wait without starving the rest of the app. Results are identical.
+PREDICT_THREADS = 4
 
 
 def model_grid(bbox) -> tuple[int, int]:
@@ -94,7 +98,7 @@ def probabilities(reflectance: np.ndarray, clear: np.ndarray) -> np.ndarray:
     booster, _ = load()
     features = feature_stack(reflectance, clear)
     n, h, w = features.shape
-    probs = booster.predict(features.reshape(n, -1).T, num_threads=2).T.reshape(len(CLASSES), h, w)
+    probs = booster.predict(features.reshape(n, -1).T, num_threads=PREDICT_THREADS).T.reshape(len(CLASSES), h, w)
     return np.stack([_box_mean(p.astype("float32"), 3) for p in probs])
 
 

@@ -98,14 +98,14 @@ export default function AnalysisWorkspace({ mode }: { mode: AnalysisMode }) {
         <p className="module-info-note" role="note">
           This sorts the area into four broad classes (water, trees, built-up,
           other land). It is an estimate, not a map of individual buildings or
-          roads. Choose an area and click “Estimate land cover” to see the
+          roads. Choose an area and click “Estimate land types” to see the
           result.
         </p>
       )}
       <div className="analysis-workspace layout-a">
         <PlacePicker map />
         <section className="module-card analysis-controls">
-          <h2>Questions</h2>
+          <h2>{mode === 'current' || mode === 'sar' ? 'Question' : mode === 'change' ? 'Years to compare' : 'Land types'}</h2>
           {mode === 'current' && (
             <QuestionPicker
               label="Optical question"
@@ -150,7 +150,7 @@ export default function AnalysisWorkspace({ mode }: { mode: AnalysisMode }) {
                 {mode === 'change'
                   ? `Compare ${beforeYear} → ${afterYear}`
                   : mode === 'landcover'
-                    ? 'Estimate land cover'
+                    ? 'Estimate land types'
                     : mode === 'sar'
                       ? 'Answer with radar'
                       : 'Answer with satellite image'}
@@ -192,7 +192,7 @@ function RunTimer() {
   }, []);
   return (
     <span className="run-timer" aria-live="off">
-      {seconds} s{seconds >= 20 ? ' · large areas can take 1–3 minutes' : ''}
+      {seconds} s
     </span>
   );
 }

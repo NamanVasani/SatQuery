@@ -13,6 +13,19 @@ export function PreviewPicture({ src, alt, label }: { src: string; alt: string; 
   );
 }
 
+/**
+ * Placeholder while a Full HD picture is still being made: a soft moving shimmer with plain text,
+ * never an empty dark box (Naman, 15 Dec: dark boxes looked broken).
+ */
+export function ImageLoading({ text = "Making the Full HD picture…" }: { text?: string }) {
+  return (
+    <output className="image-loading" aria-live="polite">
+      <span className="image-loading-spinner" aria-hidden="true" />
+      <span>{text}</span>
+    </output>
+  );
+}
+
 /** For pages with their own run button: start a preview, drop it when the full result is shown. */
 export function useQuickPreview() {
   const [src, setSrc] = useState<string | null>(null);

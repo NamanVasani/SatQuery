@@ -3000,8 +3000,10 @@ html, body { font-size: 16px; line-height: 1.5; }
 }
 .before-after {
   position: relative; width: 100%; max-width: 720px; aspect-ratio: 1 / 1; overflow: hidden;
-  border-radius: 10px; background: var(--sq-text); touch-action: none; user-select: none; cursor: ew-resize;
+  border-radius: 10px; background: var(--sq-soft); touch-action: none; user-select: none; cursor: ew-resize;
+  margin: 0 auto;
 }
+.before-after-preview { display: block; font-size: 16px; line-height: 1.4; color: var(--sq-text); text-align: center; }
 .before-after-large { max-width: min(76vh, 92vw); margin: 0 auto; }
 .before-after-dialog { z-index: 1100; max-height: 96vh; overflow: auto; }
 .before-after img,
@@ -3556,3 +3558,66 @@ html[data-theme="graphite"] .leaflet-container {
 .topbar:has(.notifications-panel) { z-index: 1100; }
 /* Dark theme: the green "Checked" badge text must stay readable. */
 [data-theme="graphite"] .watch-state-ok { color: #6ee7b7; }
+
+/* Picture still being made or decoded: a calm shimmer with readable text, never an empty dark box. */
+.image-loading {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 16px;
+  text-align: center;
+  color: var(--sq-text);
+  font-size: 16px;
+  line-height: 1.4;
+  background: linear-gradient(100deg, var(--sq-soft) 30%, var(--sq-surface) 50%, var(--sq-soft) 70%) var(--sq-soft);
+  background-size: 300% 100%;
+  animation: image-loading-shimmer 1.6s ease-in-out infinite;
+}
+.image-loading-spinner {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 3px solid var(--sq-border);
+  border-top-color: var(--sq-primary);
+  animation: image-loading-spin 0.9s linear infinite;
+}
+@keyframes image-loading-shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
+@keyframes image-loading-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .image-loading, .image-loading-spinner { animation: none; }
+}
+.image-decoding { position: absolute; inset: 0; z-index: 1; pointer-events: none; background: var(--sq-soft); }
+/* A preview inside a picture box: its note sits at the top so it never covers the picture's own label. */
+.result-image .quick-preview,
+.image-decoding .quick-preview { position: absolute; inset: 0; }
+.result-image .quick-preview img { height: 100%; border-radius: 0; }
+.result-image .quick-preview figcaption { top: 12px; bottom: auto; }
+:root .result-image:not(.nodata-hatch) { background: var(--sq-soft); }
+.result-image .image-caption { z-index: 2; }
+.module-page .comparison-images .image-caption, .module-page .image-caption { font-size: 16px; }
+/* Run progress: real milestones, time so far and the usual range. */
+.run-progress { display: grid; gap: 10px; width: 100%; max-width: 560px; text-align: left; }
+.module-empty .run-progress-title { margin: 0; font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.module-empty .run-progress-estimate, .module-empty .run-progress-slow { max-width: none; font-size: 16px; line-height: 1.5; }
+.module-empty .run-progress-slow { color: var(--sq-text); background: var(--sq-surface); border: 1px solid var(--sq-border); border-radius: 10px; padding: 10px 12px; }
+.run-progress-steps { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 8px; }
+.run-progress-steps li { display: flex; align-items: center; gap: 10px; font-size: 16px; line-height: 1.4; color: var(--sq-muted); }
+.run-progress-steps li[data-state="done"] { color: var(--sq-text); }
+.run-progress-steps li[data-state="now"] { color: var(--sq-text); font-weight: 700; }
+.run-progress-steps i { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; font-style: normal; font-size: 16px; border: 2px solid var(--sq-border); background: var(--sq-surface); }
+.run-progress-steps li[data-state="done"] i { background: var(--sq-primary); border-color: var(--sq-primary); color: #fff; }
+.run-progress-steps li[data-state="now"] i { border-color: var(--sq-primary); color: var(--sq-primary); animation: image-loading-spin-pulse 1.4s ease-in-out infinite; }
+@keyframes image-loading-spin-pulse { 50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--sq-primary) 25%, transparent); } }
+@media (prefers-reduced-motion: reduce) { .run-progress-steps li[data-state="now"] i { animation: none; } }
+.glance-figure.landcover-figure { padding-left: 22px; }
+.landcover-map-key { margin-top: 12px; }
+.landcover-legend-title { font-size: 16px; font-weight: 700; margin: 0 0 6px; }
+.answer-card.landcover-details { border-top-width: 1px; border-top-color: var(--sq-border); }
+@media (max-width: 640px) {
+  :root .glance-figures.landcover-figures { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .glance-figure.landcover-figure strong { font-size: 24px; }
+}

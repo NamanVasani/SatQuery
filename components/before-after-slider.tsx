@@ -8,6 +8,8 @@ type Props = {
   afterSrc: string;
   beforeDate: string;
   afterDate: string;
+  /** Quick low-detail pictures are shown until both Full HD ones arrive. */
+  previewing?: boolean;
 };
 type Highlight = { beforeSrc: string; afterSrc: string; label: string };
 
@@ -97,6 +99,7 @@ export default function BeforeAfterSlider({ highlight, legend, ...base }: Props 
           <Maximize2 size={16} aria-hidden="true" /> Full screen
         </button>
       </div>
+      {props.previewing && <output className="before-after-preview">Quick preview – the full HD pictures are still loading…</output>}
       <Comparison {...props} />
       {layer === 'highlight' && legend}
       <p className="module-note">Drag the divider, or focus it and use the arrow keys (Shift for bigger steps).</p>

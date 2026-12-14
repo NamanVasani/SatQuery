@@ -64,6 +64,16 @@ Per place, live model / older U-Net: Bhopal 77.9 / 64.8, Coimbatore 75.5 / 67.2,
 Accra 60.1 / 15.6, Toronto 81.9 / 81.8, Ankara 62.6 / 67.3, Perth 82.0 / 74.0, Kraków 62.4 / 61.3, Santiago 88.3 / 85.4.
 The U-Net (trained on Dynamic World) is worse on 8 of 9 places and fails on Accra; it is not used in the live app.
 
+**Tried 15 Dec 2026 to lift the weak "other land" class (₹0, no new training), not shipped:** class re-weighting of the
+model's probabilities (other land ×0.8–2.2, built-up and trees ×0.8–1.2) and wider smoothing (3×3, 5×5, 7×7), 189 settings,
+chosen only on the model's own 23 held-out test boxes (`eval/landcover/places.json`, split = test; never on the 9 places
+above). The best setting raised pixel agreement there from 74.0 % to 75.2 % but **lowered** macro F1 (0.745 → 0.744): it
+only moves errors between classes. Using ESA WorldCover itself as a prior would score higher here, but only because the
+check *is* WorldCover, so that would be fudging. The live model is unchanged and the numbers above still hold.
+Real progress needs more farm / grass / bare training places (a retrain), which is the next step.
+The app now says so on the result: when our map agrees with the official map on under 60 % of a box, it tells the person
+that for fields, grass and bare ground the official map is usually more reliable.
+
 ### 2. Flood risk (fresh check, run for this report)
 
 - **What the model learnt from**: MODIS flood maps 2000–2018 (Global Flood Database).

@@ -1,7 +1,7 @@
 'use client';
 import { landcoverModelDates } from "@/lib/landcover-dates";
 import Image from 'next/image';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import { BarChart2, PieChart as PieIcon, Activity } from 'lucide-react';
@@ -22,14 +22,16 @@ import {
 import { useSatQuery } from '@/components/satquery-provider';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import BeforeAfterSlider from '@/components/before-after-slider';
-import { PreviewPicture } from '@/components/preview-picture';
+import RunProgress from '@/components/run-progress';
+import { ImageLoading, PreviewPicture } from '@/components/preview-picture';
 import type { AnalysisMode } from '@/lib/modules';
 import { plainAnswer, plainLimitations } from '@/lib/plain-text';
 import { isHighlightIndex } from '@/lib/questions';
 import { changeGlance, formatKm2, opticalGlance } from '@/lib/result-summary';
+import { landcoverHeadline, landcoverMeaning, landcoverTrustNote } from '@/lib/run-progress';
 
 // Leaflet needs the browser, so the deep-zoom viewer loads only on the client.
-const ZoomMap = dynamic(() => import('@/components/zoom-map'), { ssr: false, loading: () => <output className="image-failure">Loading zoom viewer…</output> });
+const ZoomMap = dynamic(() => import('@/components/zoom-map'), { ssr: false, loading: () => <ImageLoading text="Loading zoom viewer…" /> });
 type BBox4 = [number, number, number, number];
 
 const INDEX_NAMES = { ndvi: 'Vegetation', ndwi: 'Surface water', ndbi: 'Built-up', mndwi: 'Open water', ndmi: 'Leaf moisture', bsi: 'Bare soil' } as const;
@@ -59,7 +61,15 @@ const INDEX_COLORS: Record<keyof typeof INDEX_NAMES, string> = { ndvi: '#10b981'
 export function EvidenceImage({ src, alt, slot, bbox, overlay }: { src?: string; alt: string; slot?: 'image' | 'before' | 'after' | 'evidence' | 'beforeEvidence' | 'afterEvidence'; bbox?: BBox4; overlay?: { src?: string; label: string } }) {
   const { imageErrors, retryImage, loadHdImage, previews } = useSatQuery();
   const [failed, setFailed] = useState(false);
+  // A Full HD PNG takes a moment to decode: keep the preview (or a loading shimmer) on top until it shows.
+  const [shown, setShown] = useState(false);
   const [retry, setRetry] = useState(0);
+  const trigger = useRef<HTMLButtonElement>(null);
+  // A picture already decoded before React attached onLoad (cache, quick data URI) counts as shown.
+  useEffect(() => {
+    const img = trigger.current?.querySelector('img');
+    if (img?.complete && img.naturalWidth > 0) setShown(true);
+  }, [src, retry]);
   const [open, setOpen] = useState(false);
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
@@ -77,13 +87,19 @@ export function EvidenceImage({ src, alt, slot, bbox, overlay }: { src?: string;
   );
   if (!src) {
     const preview = slot ? previews[slot] : undefined;
-    return preview ? <PreviewPicture src={preview} alt={alt} /> : <output className="image-failure">Loading image…</output>;
+    return preview ? <PreviewPicture src={preview} alt={alt} /> : <ImageLoading />;
   }
+  const waitingPreview = slot ? previews[slot] : undefined;
   return (
     <Dialog open={open} onOpenChange={value => { setOpen(value); reset(); }}>
-      <button type="button" className="evidence-image-trigger" aria-label={`Inspect ${alt}`} onClick={() => setOpen(true)}>
-        <Image key={`${src}-${retry}`} src={src} alt={alt} fill unoptimized style={{ objectFit: "contain" }} onError={() => setFailed(true)} />
+      <button ref={trigger} type="button" className="evidence-image-trigger" aria-label={`Inspect ${alt}`} onClick={() => setOpen(true)}>
+        <Image key={`${src}-${retry}`} src={src} alt={alt} fill unoptimized style={{ objectFit: "contain" }} onLoad={() => setShown(true)} onError={() => setFailed(true)} />
       </button>
+      {!shown && (
+        <div className="image-decoding" aria-hidden="true">
+          {waitingPreview ? <PreviewPicture src={waitingPreview} alt={alt} /> : <ImageLoading text="Showing the Full HD picture…" />}
+        </div>
+      )}
       <DialogContent className="image-lightbox">
         <DialogTitle>{alt}</DialogTitle>
         {bbox ? (
@@ -151,7 +167,7 @@ function WorldCoverReferenceCard({
   const date = landcoverModelDates(analysis);
   return (
     <div className="worldcover-reference">
-      <h3>Official ESA WorldCover {ref.year} (10 m map)</h3>
+      <h3>Check against the official ESA WorldCover map ({ref.year}, 10 m)</h3>
       <ul className="landcover-legend">
         {ref.classes.filter((item) => item.fraction >= 0.0005).map((item) => (
           <li key={item.code}>
@@ -669,18 +685,24 @@ export default function EvidencePanel({
   if (!matches)
     return (
       <div className="module-empty" aria-live="polite">
-        <p>
-          {status === 'searching'
-            ? 'Processing your request…'
-            : mode
-              ? 'Your result will appear here.'
-              : 'No report is ready yet.'}
-        </p>
-        <span>
-          {status === 'searching'
-            ? 'The source imagery and analysis are being checked.'
-            : 'Choose an area and run an analysis.'}
-        </span>
+        {status === 'searching' && mode ? (
+          <RunProgress mode={mode} />
+        ) : (
+          <>
+            <p>
+              {status === 'searching'
+                ? 'Processing your request…'
+                : mode
+                  ? 'Your result will appear here.'
+                  : 'No report is ready yet.'}
+            </p>
+            <span>
+              {status === 'searching'
+                ? 'The source imagery and analysis are being checked.'
+                : 'Choose an area and run an analysis.'}
+            </span>
+          </>
+        )}
         {status === 'searching' && earlyPreviews.length > 0 && (
           <div className={earlyPreviews.length > 1 ? 'quick-preview-pair' : undefined}>
             {earlyPreviews.map(([slot, label]) => <PreviewPicture key={slot} src={previews[slot]!} alt={label} label={earlyPreviews.length > 1 ? label : undefined} />)}
@@ -721,27 +743,26 @@ export default function EvidencePanel({
       {landcoverAnalysis ? (
         <>
           <div className="answer-card verified">
-            <p>{landcoverAnalysis.reference ? 'Land cover: official map and latest-date estimate' : 'Land-cover estimate'}</p>
-            <h2>{plainAnswer(landcoverAnalysis.answer)}</h2>
-            {landcoverAnalysis.reference && <WorldCoverReferenceCard analysis={landcoverAnalysis} />}
-            <span>
-              Clear area used: {(landcoverAnalysis.valid_fraction * 100).toFixed(1)}%.
-            </span>
-            {landcoverAnalysis.valid_fraction < 0.995 && (
+            <p>Land types · SatQuery estimate for {landcoverModelDates(landcoverAnalysis)}</p>
+            <h2>{landcoverHeadline(landcoverAnalysis.classes)}</h2>
+          </div>
+          <section className="result-glance" aria-label="Land types at a glance">
+            <div className="glance-figures landcover-figures">
+              {[...landcoverAnalysis.classes].sort((a, b) => b.fraction - a.fraction).map((item) => (
+                <div className="glance-figure landcover-figure" key={item.id} style={{ boxShadow: `inset 6px 0 0 ${item.color}` }}>
+                  <strong>{(item.fraction * 100).toFixed(0)}%</strong>
+                  <span>{item.name || item.label.replace(/_/g, ' ')}</span>
+                </div>
+              ))}
+            </div>
+            <p className="glance-meaning"><b>What this means:</b> {landcoverMeaning(landcoverAnalysis.classes)}{landcoverTrustNote(landcoverAnalysis.reference?.model_agreement)}</p>
+          </section>
+          {landcoverAnalysis.valid_fraction < 0.995 && (
               <p className="nodata-note" role="note">
                 <span className="nodata-swatch" aria-hidden="true" />
                 Striped grey = no satellite data here (only clouds or no clear picture on your dates). These parts are left out of the percentages. Pick a longer date range to fill them.
               </p>
             )}
-            <ul className="landcover-legend">
-              {landcoverAnalysis.classes.map((item) => (
-                <li key={item.id}>
-                  <i style={{ backgroundColor: item.color }} /> {item.name || item.label.replace(/_/g, ' ')}:{' '}
-                  {(item.fraction * 100).toFixed(1)}%
-                </li>
-              ))}
-            </ul>
-          </div>
         </>
       ) : changeAnalysis ? (
         <>
@@ -823,9 +844,10 @@ export default function EvidencePanel({
         </div>
       ) : changeAnalysis ? (
         <>
-        {beforeImageUrl && afterImageUrl && (
+        {(beforeImageUrl || previews.before) && (afterImageUrl || previews.after) && (
           <BeforeAfterSlider
-            beforeSrc={beforeImageUrl} afterSrc={afterImageUrl}
+            beforeSrc={(beforeImageUrl || previews.before)!} afterSrc={(afterImageUrl || previews.after)!}
+            previewing={!beforeImageUrl || !afterImageUrl}
             beforeDate={changeAnalysis.before_scene.datetime.slice(0, 10)}
             afterDate={changeAnalysis.after_scene.datetime.slice(0, 10)}
             highlight={beforeEvidenceImageUrl && afterEvidenceImageUrl ? { beforeSrc: beforeEvidenceImageUrl, afterSrc: afterEvidenceImageUrl, label: `${INDEX_NAMES[changeAnalysis.index]} highlight` } : undefined}
@@ -922,6 +944,25 @@ export default function EvidencePanel({
           <div className="image-caption">No image</div>
         </div>
       ))}
+      {landcoverAnalysis && view !== 'graphs' && (
+        <div className="landcover-map-key">
+          <h3 className="landcover-legend-title">Colours on the SatQuery map</h3>
+          <ul className="landcover-legend">
+            {landcoverAnalysis.classes.map((item) => (
+              <li key={item.id}>
+                <i style={{ backgroundColor: item.color }} /> {item.name || item.label.replace(/_/g, ' ')}:{' '}
+                {(item.fraction * 100).toFixed(1)}%
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {landcoverAnalysis && (
+        <div className="answer-card landcover-details">
+          {landcoverAnalysis.reference && <WorldCoverReferenceCard analysis={landcoverAnalysis} />}
+          <span>Clear area used: {(landcoverAnalysis.valid_fraction * 100).toFixed(1)}%.</span>
+        </div>
+      )}
       {view !== 'images' && (landcoverAnalysis ? (<LandcoverCharts validFraction={landcoverAnalysis.valid_fraction} classes={landcoverAnalysis.classes} bbox={resultQuery?.bbox as number[] | null} />) : changeAnalysis ? (<ChangeCharts change={changeAnalysis} history={infrastructureHistory} />) : sarAnalysis ? (<SarCharts sar={sarAnalysis} />) : analysis ? (<SpectralCharts analysis={analysis} />) : null)}
       <details className="result-details">
         <summary>Details · area, limitations, sources</summary>

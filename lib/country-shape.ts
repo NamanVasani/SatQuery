@@ -29,6 +29,20 @@ export function pointInCountry(lon: number, lat: number, geometry: CountryGeomet
 }
 
 /**
+ * The country outlines are simplified (about 1:50 million), so real coastal places such as Kochi,
+ * Goa, Visakhapatnam or the Fort area of Mumbai fall a few km "into the sea". A spot counts as in the
+ * country when it, or a point up to COAST_TOLERANCE degrees (about 7 km) around it, is inside.
+ */
+export const COAST_TOLERANCE = 0.06;
+export function nearCountry(lon: number, lat: number, geometry: CountryGeometry, tolerance = COAST_TOLERANCE): boolean {
+  if (pointInCountry(lon, lat, geometry)) return true;
+  const t = tolerance;
+  return [[t, 0], [-t, 0], [0, t], [0, -t], [t, t], [t, -t], [-t, t], [-t, -t]].some(([dx, dy]) =>
+    pointInCountry(lon + dx, lat + dy, geometry),
+  );
+}
+
+/**
  * The same country check as a map click, for typed "lat, lon" centres and drawn or typed corner boxes:
  * "" when the box centre is inside the country (or no country is chosen yet), else a plain message.
  */
@@ -40,7 +54,7 @@ export function boxOutsideCountry(
   if (!geometry) return "";
   const lon = (box[0] + box[2]) / 2,
     lat = (box[1] + box[3]) / 2;
-  if (pointInCountry(lon, lat, geometry)) return "";
+  if (nearCountry(lon, lat, geometry)) return "";
   return `That spot (${lat.toFixed(4)}, ${lon.toFixed(4)}) is outside ${countryName || "the chosen country"}. Type or click a place inside the country, or change the country above.`;
 }
 

@@ -64,3 +64,13 @@ def test_analyze_multispectral_end_to_end():
     assert shares["artificial_surface"] < 0.2
     assert "WorldCover" in result["model"]
     assert all(len(line) > 20 for line in result["limitations"])
+
+
+def test_more_threads_give_identical_answers(monkeypatch):
+    """The 4-thread speed-up (Dec 2026) must not change a single probability."""
+    refl = np.random.default_rng(1).uniform(0, 0.4, (6, 48, 48)).astype("float32")
+    clear = np.ones((48, 48), bool)
+    monkeypatch.setattr(landcover_s2, "PREDICT_THREADS", 1)
+    one = landcover_s2.probabilities(refl, clear)
+    monkeypatch.setattr(landcover_s2, "PREDICT_THREADS", 4)
+    assert np.array_equal(one, landcover_s2.probabilities(refl, clear))
