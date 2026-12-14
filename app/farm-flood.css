@@ -78,3 +78,6 @@
 .score-bar-scale { display: grid; grid-template-columns: 45fr 25fr 30fr; margin-top: 6px; font-size: 16px; color: var(--sq-muted); }
 .score-bar-scale span:nth-child(2) { text-align: center; }
 .score-bar-scale span:last-child { text-align: right; }
+/* Same look as the country search on the other tabs: one box, no inner grey field. */
+:root .box-country-input { background: var(--sq-soft); border-radius: 10px; padding: 0 12px; }
+:root .box-country-input input { flex: 1; min-width: 0; min-height: 44px; border: 0 !important; background: transparent !important; box-shadow: none !important; outline: none; padding: 0; }

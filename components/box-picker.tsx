@@ -189,7 +189,7 @@ export default function BoxPicker({
                 chooseCountry(event.currentTarget.value);
               }
             }}
-            placeholder={countries.length ? "Type a country, e.g. India" : "Loading countries…"}
+            placeholder={countries.length ? "Search a country" : "Loading countries…"}
             aria-label={`Country for this ${noun} check`}
             disabled={disabled}
           />

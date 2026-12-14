@@ -1190,7 +1190,7 @@
 .module-tabs {
   position: sticky;
   top: 0;
-  z-index: 20;
+  z-index: 1050; /* above Leaflet maps (up to 1000), under the phone menu (1100) */
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -1239,3 +1239,4 @@
   outline: 3px solid var(--sq-secondary);
   outline-offset: 2px;
 }
+.nav-caption-account { margin-top: 18px !important; }
