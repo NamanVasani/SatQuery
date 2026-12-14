@@ -1,5 +1,6 @@
 "use client";
 import { askForArea } from "@/lib/area-guard";
+import { PreviewPicture, recentWindow, useQuickPreview } from "@/components/preview-picture";
 import { notifyOutput } from "@/components/module-jobs";
 
 import { useState } from "react";
@@ -195,6 +196,7 @@ export default function FarmHealth() {
   const [months, setMonths] = useState(6);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const quick = useQuickPreview();
   const [result, setResult] = useState<FarmResult | null>(null);
   const run = async () => {
     if (!box) return askForArea("Select your area on the map first: click the map or draw your own box, then press the button again.");
@@ -203,6 +205,7 @@ export default function FarmHealth() {
     setError("");
     try {
       const [west, south, east, north] = box;
+      quick.start("/api/satellite/image", { west, south, east, north, country: selectedOption?.country || undefined, ...recentWindow(45), max_cloud_cover: 40 });
       const response = await apiFetch(`${API_URL}/api/analysis/farm-health`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -233,6 +236,7 @@ export default function FarmHealth() {
       ); notifyOutput("/farm", false, problem instanceof Error ? problem.message : "");;
     } finally {
       setBusy(false);
+      quick.clear();
     }
   };
   const pct = (v: number) => `${(v * 100).toFixed(0)}%`;
@@ -300,7 +304,9 @@ export default function FarmHealth() {
         </section>
         <section className="module-card" aria-label="Farm health result">
           <h2>3. Crop health</h2>
-          {!result ? (
+          {!result && busy && quick.src ? (
+            <PreviewPicture src={quick.src} alt="Your field" />
+          ) : !result ? (
             <p className="module-note">Mark your field and press “Check crop health”. The result appears here.</p>
           ) : (
             <>

@@ -1,5 +1,6 @@
 "use client";
 import { askForArea } from "@/lib/area-guard";
+import { PreviewPicture, useQuickPreview } from "@/components/preview-picture";
 import { notifyOutput } from "@/components/module-jobs";
 import { useState } from "react";
 import PlacePicker from "@/components/place-picker";
@@ -41,6 +42,7 @@ export default function CityReportView() {
   const [busy, setBusy] = useState<"" | "build" | "pdf">("");
   const [error, setError] = useState("");
   const [report, setReport] = useState<CityReport | null>(null);
+  const quick = useQuickPreview();
   const city = place.replace(/ — (city|state\/province)$/, "");
   const body = () => JSON.stringify({ bbox, city, country: selectedOption?.country || undefined, year_a: yearA, year_b: yearB });
 
@@ -48,6 +50,12 @@ export default function CityReportView() {
     if (!areaReady) return askForArea();
     setBusy("build");
     setError("");
+    // Sentinel-2 pictures exist from 2017: a quick look at the later year while the report is made.
+    if (yearB >= 2017 && bbox) {
+      const today = new Date().toISOString().slice(0, 10);
+      const end = `${yearB}-12-31` < today ? `${yearB}-12-31` : today;
+      quick.start("/api/satellite/image", { west: bbox[0], south: bbox[1], east: bbox[2], north: bbox[3], country: selectedOption?.country || undefined, date_from: `${yearB}-01-01`, date_to: end, max_cloud_cover: 20 });
+    }
     try {
       const response = await apiFetch(`${API_URL}/api/cityreport/build`, { method: "POST", headers: { "Content-Type": "application/json" }, body: body() });
       const payload = await response.json().catch(() => null);
@@ -67,6 +75,7 @@ export default function CityReportView() {
       setError(err instanceof Error ? err.message : "The city report could not be made."); notifyOutput("/city-report", false, err instanceof Error ? err.message : "");;
     } finally {
       setBusy("");
+      quick.clear();
     }
   };
 
@@ -134,7 +143,7 @@ export default function CityReportView() {
         ) : (
           <div className={styles.card}>
             <h2>Result</h2>
-            <div className="module-empty"><p>{busy === "build" ? "Making the report…" : "Your result will appear here."}</p><span>Choose a city and two years, then press “Make report card”.</span></div>
+            <div className="module-empty"><p>{busy === "build" ? "Making the report…" : "Your result will appear here."}</p><span>Choose a city and two years, then press “Make report card”.</span>{busy === "build" && quick.src && <PreviewPicture src={quick.src} alt={`${city} in ${yearB}`} label={`${city} in ${yearB}`} />}</div>
           </div>
         )}
       </div>

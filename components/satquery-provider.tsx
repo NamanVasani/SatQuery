@@ -7,6 +7,7 @@ import { geometryBBox, matchPlaces } from "@/lib/geography";
 import { findCountry, type CountryGeometry } from "@/lib/country-shape";
 import { clearSavedLocations, locationKey } from "@/lib/module-location";
 import { API_URL, apiError, apiFetch } from "@/lib/api";
+import { fetchPreview } from "@/lib/preview";
 import { describeArea, type AreaCity, type AreaState } from "@/lib/area-description";
 import { ANALYSIS_ROUTES } from "@/lib/modules";
 import { isAreaReady } from "@/lib/area-guard";
@@ -333,6 +334,8 @@ function useWorkspaceState(pagePath: string) {
     afterEvidence: afterEvidenceImageUrl,
   } = images;
   const [imageErrors, setImageErrors] = useState<Partial<Record<ImageSlot, string>>>({});
+  // Quick low-detail pictures shown until the Full HD ones arrive (never saved to Reports).
+  const [previews, setPreviews] = useState<Partial<Record<ImageSlot, string>>>({});
   const [searchNotice, setSearchNotice] = useState("");
   const imageRun = useRef(new AbortController());
   const imageJobs = useRef<Partial<Record<ImageSlot, () => Promise<void>>>>({});
@@ -614,6 +617,15 @@ function useWorkspaceState(pagePath: string) {
   }, []);
 
   const imageData = useRef(new Map<string, Promise<string>>());
+  function loadPreview(slot: ImageSlot, endpoint: string, body: object) {
+    const controller = imageRun.current;
+    void fetchPreview(endpoint, body, controller.signal).then(url => {
+      if (!url) return;
+      if (controller.signal.aborted) { URL.revokeObjectURL(url); return; }
+      imageUrls.current.add(url);
+      setPreviews(current => ({ ...current, [slot]: url }));
+    });
+  }
   // Pictures still on their way for this run: the pop-up waits for them (whole output, not half).
   const [imagesLoading, setImagesLoading] = useState(0);
   function loadImage(slot: ImageSlot, label: string, endpoint: string, body: object) {
@@ -724,6 +736,7 @@ function useWorkspaceState(pagePath: string) {
     setImageErrors({});
     setSearchNotice("");
     setImages({});
+    setPreviews({});
     setImageSources({});
     setResultQuery(null);
     setLandcoverAnalysis(null);
@@ -880,6 +893,7 @@ function useWorkspaceState(pagePath: string) {
         throw new Error(land ? "No clear satellite picture was found for this area, even after allowing more clouds and a wider date range. Try another area or period." : OPEN_SEA_MESSAGE);
       }
       const selected = scenes[0];
+      loadPreview("image", "/api/satellite/image", { ...searchBody, scene_id: selected.id });
       const searchStep: TraceStep = {
         name: "CDSE STAC scene search",
         duration_ms: Math.round(performance.now() - searchStarted),
@@ -967,6 +981,13 @@ function useWorkspaceState(pagePath: string) {
       width: Number(resolution) || 1920,
       height: Number(resolution) || 1920,
     };
+    for (const period of ["before", "after"] as const)
+      loadPreview(period, "/api/satellite/image", {
+        west: bbox[0], south: bbox[1], east: bbox[2], north: bbox[3], country: moduleCountry,
+        date_from: period === "before" ? requestBody.before_from : requestBody.after_from,
+        date_to: period === "before" ? requestBody.before_to : requestBody.after_to,
+        max_cloud_cover: cloud[0],
+      });
     try {
       const analysisStarted = performance.now();
       const response = await request(`${API_URL}/api/analysis/change`, {
@@ -1056,6 +1077,7 @@ function useWorkspaceState(pagePath: string) {
       analysis_index: analysisIndex,
       question_id: questionId,
     };
+    loadPreview("image", "/api/satellite/sar-image", { ...requestBody, question: undefined, analysis_index: undefined, question_id: undefined });
     try {
       const analysisStarted = performance.now();
       const response = await request(`${API_URL}/api/analysis/sar`, {
@@ -1122,6 +1144,7 @@ function useWorkspaceState(pagePath: string) {
     if (file) form.append("file", file);
     const started = performance.now();
     setLandcoverReference(null);
+    if (!file) loadPreview("image", "/api/satellite/image", requestBody);
     if (!file) {
       void request(`${API_URL}/api/analysis/landcover/reference`, {
         method: "POST",
@@ -1424,6 +1447,7 @@ function useWorkspaceState(pagePath: string) {
     sarAnalysis,
     imageSources,
     imageErrors,
+    previews,
     searchNotice,
     retryImage: (slot: ImageSlot) => { void imageJobs.current[slot]?.(); },
     loadHdImage,

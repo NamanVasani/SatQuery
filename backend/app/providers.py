@@ -24,7 +24,7 @@ import threading
 from .config import get_settings
 import time
 from collections import OrderedDict
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 import contextlib
 import contextvars
 from datetime import datetime, timedelta, timezone
@@ -85,6 +85,17 @@ SCL_LOOKAHEAD = 4
 # Gap filling stops starting new downloads after this many seconds (provider timeout is BACKUP_TIMEOUT).
 GAP_FILL_SECONDS = 110
 MAX_SAR_ITEMS = 6
+# Quick preview pictures (shown while the Full HD result is made): at most this many scenes, and a
+# few percent of cloud gaps are fine because the preview is replaced moments later.
+PREVIEW_MAX_ITEMS = 3
+PREVIEW_STOP_FRACTION = 0.05
+# Previews may read an overview up to this much coarser than their pixels (4x fewer bytes).
+PREVIEW_OVERVIEW_TOLERANCE = 2.0
+# Analysis numbers (not pictures) of big boxes read the 20 m overview once the 1920 grid has pixels
+# of 12.5 m or more (boxes from about 24 km): 4x fewer bytes, and the shares barely move (measured
+# 14 Dec 2026, 30 km boxes, vegetation / water / built-up %: India 88.5/0.33/2.71 at 10 m vs
+# 89.1/0.32/2.52 from the overview; Kenya 99.17/0.18/0.26 vs 99.4/0.18/0.22). Pictures keep full 10 m detail.
+ANALYSIS_OVERVIEW_TOLERANCE = 1.6
 # Sentinel-2 scene classes treated as clear (same as the Copernicus evalscripts).
 CLEAR_SCL = (4, 5, 6, 7)
 # Retry Copernicus this long after it refused processing for quota.
@@ -591,7 +602,7 @@ def _read_source_locked(href: str, bbox, target_res_deg: float, coarser: int = 1
                 cached = WINDOWS.get(key)
                 if cached is not None:
                     return cached
-                value = _download(src, bbox, left, bottom, right, top, level)
+                value = _download_hedged(href, src, bbox, left, bottom, right, top, level)
                 if value is not None:
                     WINDOWS.put(key, value)
                     DISK_WINDOWS.put(_request_key(href, bbox, target_res_deg, coarser), value)
@@ -599,6 +610,53 @@ def _read_source_locked(href: str, bbox, target_res_deg: float, coarser: int = 1
         finally:
             with _INFLIGHT_LOCK:
                 _INFLIGHT.pop(key, None)
+
+
+# Hedged reads (14 Dec 2026, measured): most band reads take 2-12 s, but now and then one connection
+# stalls until GDAL's 60 s timeout and its retry (Kenya 10 km: one B03 read took 67 s while the other
+# 29 took 0.4-12 s), and the whole analysis waited for it. When a read is much slower than its size
+# should need, a second copy of the same read starts on a fresh connection; the first to finish wins.
+HEDGE_BASE_SECONDS = 8.0
+HEDGE_PIXELS_PER_SECOND = 100_000
+_hedge_executor = ThreadPoolExecutor(max_workers=12, thread_name_prefix="cog-hedge")
+
+
+def hedge_after(pixels: int) -> float:
+    """Seconds to wait before starting a second copy of a read of this many pixels."""
+    return HEDGE_BASE_SECONDS + pixels / HEDGE_PIXELS_PER_SECOND
+
+
+def _download_fresh(href, bbox, left, bottom, right, top, level):
+    import rasterio
+
+    with rasterio.Env(**GDAL_ENV), rasterio.open(href) as src:
+        return _download(src, bbox, left, bottom, right, top, level)
+
+
+def _download_hedged(href, src, bbox, left, bottom, right, top, level):
+    """_download, plus a second copy on a fresh connection when the first one is stuck."""
+    from rasterio.windows import from_bounds as window_from_bounds
+
+    window = window_from_bounds(left, bottom, right, top, src.transform)
+    pixels = int(abs(window.width * window.height) / max(1, level * level))
+    run = lambda: _hedge_executor.submit(  # noqa: E731
+        contextvars.copy_context().run, _download_fresh, href, bbox, left, bottom, right, top, level
+    )
+    first = run()
+    done, _ = wait([first], timeout=hedge_after(pixels))
+    if first in done:
+        return first.result()
+    check_abort()
+    log.info("COG read %s is slow; starting a second copy", href.split("?")[0].rsplit("/", 1)[-1])
+    pending = {first, run()}
+    error: BaseException | None = None
+    while pending:
+        done, pending = wait(pending, return_when=FIRST_COMPLETED)
+        for future in done:
+            if future.exception() is None:
+                return future.result()
+            error = future.exception()
+    raise error  # both copies failed: the normal retry in read_source takes over
 
 
 def _download(src, bbox, left, bottom, right, top, level):
@@ -721,7 +779,7 @@ def footprint_mask(item: dict, bbox, width: int, height: int) -> np.ndarray | No
 
 def fill_optical(
     items, provider, bands, bbox, width, height, resampling, out, filled, sources,
-    stop_fraction: float | None = None, deadline: float | None = None,
+    stop_fraction: float | None = None, deadline: float | None = None, max_items: int | None = None,
 ) -> None:
     """Fill still-empty pixels of `out` from clear pixels of `items` (best first), in place.
 
@@ -736,11 +794,13 @@ def fill_optical(
     """
     if stop_fraction is None:
         stop_fraction = MAIN_STOP_FRACTION
+    if max_items is None:
+        max_items = MAX_OPTICAL_ITEMS
     keys = S2_ASSETS[provider]
     reads = 0
     queue = list(items)
     while queue:
-        if (~filled).mean() <= stop_fraction or reads >= MAX_OPTICAL_ITEMS:
+        if (~filled).mean() <= stop_fraction or reads >= max_items:
             break
         check_abort()
         if deadline is not None and time.monotonic() > deadline:
@@ -766,7 +826,7 @@ def fill_optical(
                 continue
             planned |= gain
             picked.append((item, scl))
-            if len(picked) + reads >= MAX_OPTICAL_ITEMS or (~planned).mean() <= stop_fraction:
+            if len(picked) + reads >= max_items or (~planned).mean() <= stop_fraction:
                 break
         reads += len(picked)
         jobs = [
@@ -1339,6 +1399,8 @@ class ProviderClient(CDSEClient):
             optical_items(provider, request.bbox, start, end, request.max_cloud_cover, OPTICAL_SEARCH_LIMIT),
             scene,
         )
+        if getattr(request, "preview", False):
+            return self._optical_preview(provider, items, bands, request.bbox, width, height, resampling, start, end)
         values, mask, sources = mosaic_optical(
             items, provider, bands, request.bbox, width, height, resampling
         )
@@ -1363,6 +1425,24 @@ class ProviderClient(CDSEClient):
             raise HTTPException(422, NO_PIXELS)
         prefetch_picture_bands(items, provider, sources, request.bbox, width)
         return values, mask, sources, start, end
+
+    @staticmethod
+    def _optical_preview(provider, items, bands, bbox, width, height, resampling, start, end):
+        """Quick low-resolution picture: a few best scenes, small cloud gaps allowed, no gap filling.
+
+        At 512 px the reads come from the small overviews of each file, so this takes seconds; the
+        full-detail picture replaces it when ready (and never comes from this path)."""
+        out = {b: np.full((height, width), np.nan, dtype="float32") for b in bands}
+        filled = np.zeros((height, width), dtype=bool)
+        sources: list[dict] = []
+        with overview_tolerance(PREVIEW_OVERVIEW_TOLERANCE):
+            fill_optical(
+                items, provider, bands, bbox, width, height, resampling, out, filled, sources,
+                stop_fraction=PREVIEW_STOP_FRACTION, max_items=PREVIEW_MAX_ITEMS,
+            )
+        if not sources:
+            raise HTTPException(422, NO_PIXELS)
+        return out, filled, sources, start, end
 
     def _sar_backup(self, request: ImageRequest, scene: Scene, width, height, resampling="nearest"):
         start, end = fill_window(request, scene, 12)
@@ -1425,9 +1505,10 @@ class ProviderClient(CDSEClient):
 
         def backup(provider):
             a, b = pairs[index]
-            values, mask, sources, start, end = self._optical_backup(
-                provider, request, scene, (a, b), request.width, request.height
-            )
+            with overview_tolerance(ANALYSIS_OVERVIEW_TOLERANCE):
+                values, mask, sources, start, end = self._optical_backup(
+                    provider, request, scene, (a, b), request.width, request.height
+                )
             with np.errstate(divide="ignore", invalid="ignore"):
                 den = values[a] + values[b]
                 result = np.where(den == 0, 0, (values[a] - values[b]) / den).astype("float32")
@@ -1448,9 +1529,10 @@ class ProviderClient(CDSEClient):
 
     async def band_data(self, request: ImageRequest, scene: Scene):
         def backup(provider):
-            values, mask, sources, start, end = self._optical_backup(
-                provider, request, scene, OPTICAL_BANDS, request.width, request.height
-            )
+            with overview_tolerance(ANALYSIS_OVERVIEW_TOLERANCE):
+                values, mask, sources, start, end = self._optical_backup(
+                    provider, request, scene, OPTICAL_BANDS, request.width, request.height
+                )
             raster = _tiff(
                 np.stack([values[b] for b in OPTICAL_BANDS] + [mask.astype("float32")]),
                 request.bbox,
@@ -1537,7 +1619,8 @@ class ProviderClient(CDSEClient):
     async def sar_image(self, request: ImageRequest, scene: Scene, native: bool = False):
         def backup(provider):
             width, height = native_size(request.bbox) if native else (request.width, request.height)
-            vv, vh, mask, sources, start, end = self._sar_backup(request, scene, width, height, "bilinear")
+            with overview_tolerance(PREVIEW_OVERVIEW_TOLERANCE if request.preview else 1.0):
+                vv, vh, mask, sources, start, end = self._sar_backup(request, scene, width, height, "bilinear")
             data = sharpen_png(_png(sar_rgba(vv, vh, mask)))
             return data, self._provenance("sentinel-1-grd", start, end, "mostRecent", sources, data, provider)
 

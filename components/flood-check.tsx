@@ -1,5 +1,6 @@
 "use client";
 import { plainAnswer } from "@/lib/plain-text";
+import { PreviewPicture, recentWindow, useQuickPreview } from "@/components/preview-picture";
 import { askForArea } from "@/lib/area-guard";
 import { notifyOutput } from "@/components/module-jobs";
 
@@ -44,6 +45,7 @@ export default function FloodCheck() {
   const [box, setBox] = useState<FieldBox | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const quick = useQuickPreview();
   const [result, setResult] = useState<FloodResult | null>(null);
   const run = async () => {
     if (!box) return askForArea("Select your area on the map first: click the map or draw your own box, then press the button again.");
@@ -52,6 +54,7 @@ export default function FloodCheck() {
     setError("");
     try {
       const [west, south, east, north] = box;
+      quick.start("/api/satellite/sar-image", { west, south, east, north, country: selectedOption?.country || undefined, ...recentWindow(24) });
       const response = await apiFetch(`${API_URL}/api/analysis/flood-check`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -80,6 +83,7 @@ export default function FloodCheck() {
       ); notifyOutput("/flood", false, problem instanceof Error ? problem.message : "");;
     } finally {
       setBusy(false);
+      quick.clear();
     }
   };
   return (
@@ -133,7 +137,9 @@ export default function FloodCheck() {
         </section>
         <section className="module-card" aria-label="Flood check result">
           <h2>3. Result</h2>
-          {!result ? (
+          {!result && busy && quick.src ? (
+            <PreviewPicture src={quick.src} alt="Latest radar picture" />
+          ) : !result ? (
             <p className="module-note">Choose an area and press “Check for flooding”. The result appears here.</p>
           ) : (
             <>
