@@ -1,0 +1,131 @@
+# How accurate are SatQuery's own models?
+
+Checked 14 December 2026. Every number below comes from data the model was **not** trained or tuned on.
+Raw results: [`backend/eval/accuracy/results.json`](../backend/eval/accuracy/results.json).
+Script: [`backend/eval/accuracy/run.py`](../backend/eval/accuracy/run.py). Only free data was used (₹0).
+
+## Plain-English summary
+
+| Model (where you see it) | Checked against | Where | Main score | Verdict |
+|---|---|---|---|---|
+| Land cover, live model (Land Cover page) | ESA WorldCover 2021, 10 m (official EU map) | 9 **new** places, 8 countries: India (Bhopal, Coimbatore), Vietnam, Ghana, Canada, Turkey, Australia, Poland, Chile | **74.4 %** of pixels agree (per place 60–88 %) | Okay |
+| Land cover, older U-Net (not used live any more) | same | same 9 places | 65.7 % (Accra only 16 %) | Weak |
+| Flood risk (Flood risk page) | JRC Global Surface Water, Landsat 1984–2020 (a different satellite record from the one it learnt from) | the 7 Indian regions the app covers | ranking score **0.91** (1.0 = perfect, 0.5 = guessing); 79 % of wet places marked high risk; 46 % of high-risk area actually seen wet | Good at ranking, high risk is broad |
+| Crop type (Crop type page) | AgriFieldNet ground survey (held-out map blocks) | Uttar Pradesh and Bihar, India, winter 2021-22 | **57 %** of 1,015 unseen fields right (always saying "wheat" gets 41 %) | Weak |
+| Questions about a picture (RSVQA-LR) | official public test set | Netherlands-wide Sentinel-2 images | **75.5 %** of 10,004 questions | Okay |
+| Questions about changes (CDVQA) | official public test sets | China (SECOND images) | **68.9 %** (Test), 64.1 % (Test2) | Okay |
+| Mixed picture questions (VRSBench VQA) | official public test set | worldwide aerial images | **54.0 %** of 37,409 questions | Weak |
+| Picture descriptions (VRSBench captions) | official public test set | worldwide aerial images | CIDEr 0.21, BLEU-4 0.10 | Weak (rough descriptions) |
+| Aerial RGB land cover for uploads (`landcover.onnx`) | not checked | — | — | Not ours: a ready-made DeepLabV3 model (PUTvision); no free labelled test set matches its 4 classes |
+
+In short: **water and built-up areas are reliable; trees are fair; crops / grass / bare ground and crop types are rough; flood
+risk ranks places well but "high risk" covers more ground than actually floods each year.**
+
+## What was checked, and how
+
+### 1. Land cover (fresh check, run for this report)
+
+- **Places**: 9 boxes (0.13° × 0.107°, about 14 × 12 km, the size the app uses), centred on Bhopal, Coimbatore,
+  Hanoi, Accra, Toronto, Ankara, Perth, Kraków and Santiago. None of them is in `backend/eval/landcover/places.json`
+  (the training and earlier test places), and each is more than 200 km from any of those.
+- **Imagery**: Sentinel-2 L2A from 2021 (same year as the truth map), clearest scene(s) in a dry or clear season
+  per place, read from Microsoft Planetary Computer. All boxes were 90–100 % cloud-free.
+- **Truth**: ESA WorldCover 2021 v200 (CC BY 4.0), 10 m, mapped to the app's four classes the same way as training:
+  tree / shrub / mangrove → trees and shrubs; built-up → built-up; water → water; grass, crop, bare, snow, wetland, moss → other land.
+- **Grid**: 1440 × 1440 pixels per box (about 10 m, WorldCover's own size). The live model runs exactly the app path
+  (`landcover_s2.predict_for_bbox` + the sand fix `sand_is_not_built`).
+- **Honest caveats**: WorldCover is itself a model (about 77 % accurate by ESA's own check for v200), so this measures agreement
+  with the best free global map, not with ground truth. The boxes are city-centred, so built-up is 59 % of all pixels;
+  numbers for farm and forest land are less certain. The live model was **trained** on WorldCover labels in other places,
+  so it is checked against the same kind of map, but never on these places.
+
+Pooled over the 9 places (live model, 17.9 million pixels):
+
+| Class | Precision | Recall | F1 | IoU | Share of truth |
+|---|---|---|---|---|---|
+| Other land (crops, grass, bare) | 0.40 | 0.54 | 0.46 | 0.30 | 13 % |
+| Built-up | 0.88 | 0.78 | 0.82 | 0.70 | 59 % |
+| Trees and shrubs | 0.64 | 0.68 | 0.66 | 0.50 | 20 % |
+| Water | 0.90 | 0.99 | 0.94 | 0.89 | 8 % |
+
+Overall accuracy 74.4 %, macro F1 0.72. Confusion matrix (rows = WorldCover, columns = model; order as above):
+
+```
+other   1,295,737    558,040    510,361     35,100
+built   1,463,076  8,239,549    815,024     82,596
+trees     459,847    614,396  2,402,355     37,870
+water       1,480      6,124      7,771  1,396,173
+```
+
+Main error: 1.46 million WorldCover built-up pixels called "other land" (parks, yards, bare plots inside cities),
+and other land called built-up or trees.
+
+Per place, live model / older U-Net: Bhopal 77.9 / 64.8, Coimbatore 75.5 / 67.2, Hanoi 78.6 / 76.4,
+Accra 60.1 / 15.6, Toronto 81.9 / 81.8, Ankara 62.6 / 67.3, Perth 82.0 / 74.0, Kraków 62.4 / 61.3, Santiago 88.3 / 85.4.
+The U-Net (trained on Dynamic World) is worse on 8 of 9 places and fails on Accra; it is not used in the live app.
+
+### 2. Flood risk (fresh check, run for this report)
+
+- **What the model learnt from**: MODIS flood maps 2000–2018 (Global Flood Database).
+- **What it is checked against**: JRC Global Surface Water v1.3 *seasonality* (Landsat, 1984–2020, 30 m) — a different
+  satellite and a much longer record. A ~1 km cell counts as "gets flooded" when at least 10 % of it is seasonal water
+  (water for 1–11 months of a year). Cells that are mostly permanent water (≥ 50 %) are left out, as in training.
+- **Scores used**: the out-of-fold risk grid the app shows (each cell was scored by a model that never saw its ~55 km block).
+
+| Region | Cells | Seasonal-water share | Ranking score (ROC-AUC) | Wet places marked high | High-risk area seen wet |
+|---|---|---|---|---|---|
+| Assam | 244,799 | 11.6 % | 0.965 | 89 % | 58 % |
+| Bihar | 164,525 | 11.8 % | 0.914 | 91 % | 31 % |
+| Kerala | 74,050 | 3.2 % | 0.820 | 20 % | 91 % |
+| Gujarat | 218,554 | 14.6 % | 0.914 | 67 % | 75 % |
+| Eastern UP | 112,146 | 4.6 % | 0.916 | 76 % | 32 % |
+| West Bengal | 57,187 | 10.3 % | 0.833 | 79 % | 25 % |
+| Odisha | 41,650 | 13.0 % | 0.911 | 76 % | 51 % |
+| **All** | **912,911** | **10.8 %** | **0.914** | **79 %** | **46 %** |
+
+Honest notes: seasonal water is not the same thing as a flood (it also counts seasonal lakes, wetlands and flooded rice
+fields), and rare big floods that Landsat missed under cloud are not in it — so "high-risk area seen wet" understates real
+flood risk. Even so: in Bihar, eastern UP and West Bengal the "high" class is broad (only a quarter to a third was ever seen wet),
+and in Kerala the model is cautious (it marks only 20 % of wet places high). The model only covers 7 Indian regions,
+so no other country could be checked. The model's own blocked cross-validation (against its training source) is in
+[`backend/ml/flood_risk/MODEL_CARD.md`](../backend/ml/flood_risk/MODEL_CARD.md): ROC-AUC 0.962.
+
+### 3. Crop type (existing held-out test, not re-run)
+
+The only free field-survey crop labels for India are AgriFieldNet (UP and Bihar, rabi 2021-22). The model was tested on
+10 whole 20 km map blocks it never saw (1,015 fields): 57.2 % accuracy, macro F1 0.41 (always "wheat": 41.5 %).
+Per class F1: wheat 0.71, mustard 0.54, fallow 0.48, sugarcane 0.42, other crops 0.20; rice and maize had too few test
+fields to measure. Full table: [`docs/CROP_TYPE_MODEL.md`](CROP_TYPE_MODEL.md).
+
+**Why no independent check**: there is no other free, ground-surveyed crop-type label set for India (checked: CropHarvest
+has no Indian crop types, ESA WorldCereal is a model-made map, SICKLE needs a request and is non-commercial, EuroCrops and
+LUCAS are Europe-only and have different crops and seasons). Testing in another country would mean testing crops and
+seasons the model was never built for, which says nothing useful. Re-running the held-out test needs about 1,000 Sentinel-2
+time series to be downloaded again (hours on a home connection), so the frozen result is reported as-is.
+
+### 4. Picture question and caption models (existing frozen public tests, not re-run)
+
+These were scored once on the official test splits after all choices were frozen (predictions saved before answers were read).
+Evidence and protocols: [`docs/VALIDATION_INDEX.md`](VALIDATION_INDEX.md) and
+[`backend/validation/BENCHMARK_STATUS.md`](../backend/validation/BENCHMARK_STATUS.md).
+RSVQA-LR 75.46 % (presence 90.5 %, rural/urban 83 %, count 69.5 %, comparison 68.5 %); CDVQA 68.87 % / 64.11 %;
+VRSBench VQA 54.02 % (count 39 %, position 36 %, existence 88 %); VRSBench captions CIDEr 0.208, BLEU-4 0.103.
+These tests use aerial and Sentinel-2 images from the benchmarks' own areas; how well they transfer to live
+Sentinel-2 views elsewhere is **not measured** (there is no free labelled question set for that).
+
+## How to re-run
+
+From `backend/` with the project's Python environment:
+
+```bash
+python -m eval.accuracy.run landcover   # ~25 min, a few hundred MB read, one box at a time
+python -m eval.accuracy.run flood       # ~3 min, reads JRC map windows only
+python -m eval.accuracy.run summary     # copies the frozen results of the other models
+```
+
+Results are written to `backend/eval/accuracy/results.json` (a finished place is skipped on a re-run; delete the file to
+start fresh). Nothing large is saved. Only Microsoft Planetary Computer (free, anonymous) is used; the Copernicus
+processing quota is never touched. Newer imagery can make small differences (±1–2 points) if a scene is reprocessed.
+
+Data credits: ESA WorldCover 2021 (© ESA WorldCover project, CC BY 4.0); JRC Global Surface Water (EC JRC/Google, Pekel et al. 2016);
+Copernicus Sentinel-2 data 2021; AgriFieldNet (Radiant Earth & IDinsight, CC BY 4.0).
