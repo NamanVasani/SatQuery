@@ -48,22 +48,22 @@ export default function PlacePicker({ map = false, wholeCountry = false }: { map
           onChange={(event) => {
             setPlace(event.target.value);
             if (
-              placeOptions.some((option) => option.label === event.target.value)
+              placeOptions.some((option) => option.kind === 'country' && option.label === event.target.value)
             )
-              resolvePlace(event.target.value);
+              resolvePlace(event.target.value, true);
           }}
           onKeyDown={(event) => {
             if (event.key === 'Enter') {
               event.preventDefault();
-              resolvePlace(event.currentTarget.value);
+              resolvePlace(event.currentTarget.value, true);
             }
           }}
-          placeholder="Search any place, lake or farm — or type lat, lon"
-          aria-label="Search worldwide locations"
+          placeholder="Search a country"
+          aria-label="Search a country"
           disabled={status === 'searching'}
         />
         <datalist id={listId}>
-          {placeOptions.map((option, index) => (
+          {placeOptions.filter((option) => option.kind === 'country').map((option, index) => (
             <option
               key={`${option.kind}-${option.label}-${index}`}
               value={option.label}
@@ -117,7 +117,7 @@ export default function PlacePicker({ map = false, wholeCountry = false }: { map
             ` This ${selectedOption.kind} is larger than the 2° (~220 km) satellite processing limit, so a sample box at its centre is used. Pick a ${selectedOption.kind === 'country' ? (selectedOption.country === 'IND' ? 'state' : 'city') : 'city'} below, or search a smaller place above.`}
         </p>
       )}
-      <small className="module-note">Press Enter to search. Other names are looked up on OpenStreetMap.</small>
+      <small className="module-note">Search a country, then pick a state or city from the list or click the map.</small>
       {locationError && (
         <p className="api-error" role="alert">
           {locationError}
