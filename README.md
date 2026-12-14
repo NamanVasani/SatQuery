@@ -19,7 +19,6 @@ SatQuery AI fetches live **Sentinel-2** (optical) and **Sentinel-1** (radar) dat
 | **SAR Radar** | Sentinel-1 radar, which sees through clouds and at night. One date: water / flood signal, calm water, vegetation-like signal, rough surfaces, ships or boats, oil-slick-like calm patches at sea. Two dates (FROM vs TO): flood extent change, forest loss, new construction, crop growth / harvest, ground surface change. Each answer has a %, a findings map and an honest caveat. |
 | **DL Land Cover** | A deep-learning model that maps water, trees, built-up and other land. |
 | **Flood risk** | A gradient-boosting model trained on 2000–2018 satellite flood maps: risk map, % high-risk land and top reasons for four India sample regions. Statistical risk, not a forecast. See [the model card](backend/ml/flood_risk/MODEL_CARD.md). |
-| **GeoTIFF Uploads** | Analyse your own image: ask questions, get a caption, compare two images. |
 | **Reports & Evidence** | Every run is saved automatically in your browser. Reopen it, download it as JSON, or delete it. |
 
 ## Screenshots
@@ -66,8 +65,6 @@ Scores are on held-out test sets that were never used for training or model sele
 | Image captioning | Image-conditioned decoder | VRSBench, 9,350 images | BLEU-4 0.103 · CIDEr 0.208 · METEOR 0.178 | not measured | [results](backend/validation/vrs-caption-final-v2-deduplicated/results.json) |
 
 Question-answering baselines come from [`scripts/answer_prior_baselines.py`](scripts/answer_prior_baselines.py) (answer priors fitted on the training split only, scored with the same exact-match rule; output in [`answer-prior-baselines.json`](backend/validation/answer-prior-baselines.json)). The RSVQA-LR score can be re-checked from the tracked per-question predictions. Captioning scores are modest: the captions are short and generic, so treat them as rough descriptions.
-
-The separate RGB model used for **uploaded** GeoTIFFs is weaker: on an external building test its building IoU was only 3.1% (it mostly predicts "not building"), so upload land-cover results are rough estimates. Details in [docs/TECHNICAL_NOTES.md](docs/TECHNICAL_NOTES.md).
 
 **Known weaknesses:** counting and position questions score lowest, and building detection is the weakest land-cover class. The app warns about these in its answers. Full evidence: [docs/TECHNICAL_NOTES.md](docs/TECHNICAL_NOTES.md).
 
@@ -190,7 +187,7 @@ Ports are fixed: frontend **3000**, API **8004**, Ollama **11434**. The API list
 ## When the Copernicus key fails or expires
 
 The app does not go dead: a banner explains that satellite runs are paused, while
-saved reports, uploads, the map and demo mode keep working.
+saved reports, the map and demo mode keep working.
 
 **Admin → Copernicus satellite key** shows whether the key works, which key is in use
 (last 4 characters only), when it last worked, the last failure and its expiry date.

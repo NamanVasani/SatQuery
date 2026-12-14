@@ -11,29 +11,24 @@ import json
 from typing import Literal
 import httpx
 import numpy as np
-from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, Response, UploadFile
+from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import JSONResponse
 from rasterio.errors import RasterioIOError
-from rasterio.io import MemoryFile
 from starlette.concurrency import run_in_threadpool
-from .landcover import analyze_rgb
 from . import cache_limits
 from . import crop_type
 from . import crop_atlas
 from . import country_regions
-from .upload_change import analyze_pair
 from .satellite_model import analyze_multispectral
 from . import worldcover
 from .fusion import joint_statistics
-from .upload_fusion import FusionUploadSpec, analyze_uploaded_fusion
-from pydantic import BaseModel, Field, model_validator, ValidationError
+from pydantic import BaseModel, Field, model_validator
 from .scene_question import answer_scene, class_question, caption_question
 from .caption import caption_image
 from .vqa import answer_image, validate_question as validate_vqa_question
 from .grounding import target_class, ground_mask
-from .change_vqa import answer_pair as answer_change_pair, normalize_question as validate_change_question
 from .performance import processing_calls, peak_rss_mib
 from .api_docs import api_docs
 from .optical_questions import INDEX_ONLY, built_change_masks, measure_bands, optical_question_id
@@ -60,7 +55,6 @@ from .planet_chat import router as planet_router
 from .city_report import router as city_report_router
 from .nightlights import router as nightlights_router
 from .flood_risk import router as flood_risk_router
-from .request_limits import UploadBodyLimit
 from .watch_routes import router as watch_router
 from . import watch
 from .assistant import QuestionInterpreter, QuestionPlan, QuestionRequest
@@ -79,7 +73,6 @@ from .models import (
     InfrastructureFeaturesResponse,
     InfrastructureHistoryRequest,
     InfrastructureHistoryResponse,
-    RasterMetadata,
     LandcoverAnalysisResponse,
     WorldCoverReference,
     SarAnalysisRequest,
@@ -90,9 +83,6 @@ from .models import (
     SpectralAnalysisRequest,
     SpectralAnalysisResponse,
 )
-
-MAX_UPLOAD_BYTES = 50 * 1024 * 1024
-TIFF_SIGNATURES = (b"II*\x00", b"MM\x00*", b"II+\x00", b"MM\x00+")
 
 app = FastAPI(
     title="SatQuery API",
@@ -111,7 +101,6 @@ app.add_middleware(
     expose_headers=["X-SatQuery-Provenance", "X-SatQuery-Demo", "Content-Disposition"],
 )
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"])
-app.add_middleware(UploadBodyLimit, max_bytes=MAX_UPLOAD_BYTES + 1024 * 1024)
 request_times: dict[tuple[str, str], deque[float]] = defaultdict(deque)
 landcover_jobs = asyncio.Semaphore(1)
 # Same scene + same box = same answer: repeat land-cover requests return instantly.
@@ -232,10 +221,6 @@ async def local_security(request: Request, call_next):
         and origin != str(request.base_url).rstrip("/")
     ):
         return JSONResponse({"detail": "Browser origin is not allowed"}, status_code=403)
-    if request.url.path.startswith("/api/uploads/"):
-        length = request.headers.get("content-length")
-        if length and (not length.isdecimal() or int(length) > MAX_UPLOAD_BYTES + 1024 * 1024):
-            return JSONResponse({"detail": "Upload request exceeds the 50 MiB file limit"}, status_code=413)
     if request.url.path.startswith("/api/reports"):
         length = request.headers.get("content-length")
         if length and (not length.isdecimal() or int(length) > MAX_REPORT_BYTES):
@@ -250,8 +235,6 @@ async def local_security(request: Request, call_next):
             if request.url.path.startswith("/api/auth/")
             else "reports"
             if request.url.path.startswith(("/api/reports", "/api/admin/"))
-            else "upload"
-            if "/uploads/" in request.url.path
             else "image"
             if request.url.path.endswith(("/image", "/sar-image"))
             else "planner"
@@ -264,7 +247,6 @@ async def local_security(request: Request, call_next):
             "auth": 30,
             "session": 600,
             "reports": 600,
-            "upload": 60,
             "image": 300,
             "planner": 120,
             "analysis": 120,
@@ -1342,186 +1324,6 @@ async def sar_image(request: ImageRequest, client: CDSEClient = Depends(service)
         media_type="image/png",
         headers={"X-SatQuery-Scene-Id": scene.id, "X-SatQuery-Provenance": provenance.model_dump_json()},
     )
-
-
-def inspect_geotiff(data: bytes, filename: str):
-    """Native raster parsing runs in the worker pool, outside the API event loop."""
-    try:
-        with MemoryFile(data) as memory_file, memory_file.open() as dataset:
-            bounds = dataset.bounds
-            transform = dataset.transform
-            if (
-                dataset.width * dataset.height > 100_000_000
-                or dataset.width > 20_000
-                or dataset.height > 20_000
-                or dataset.count > 32
-            ):
-                raise HTTPException(422, "Raster dimensions or band count exceed safe limits")
-            if not all(math.isfinite(v) for v in (*bounds, *transform)) or transform.determinant == 0:
-                raise HTTPException(422, "Raster georeferencing is invalid")
-            return RasterMetadata(
-                filename=filename,
-                driver=dataset.driver,
-                width=dataset.width,
-                height=dataset.height,
-                band_count=dataset.count,
-                data_types=list(dataset.dtypes),
-                crs=str(dataset.crs) if dataset.crs else None,
-                bounds=list(bounds),
-                has_georeferencing=bool(dataset.crs and not transform.is_identity),
-                size_bytes=len(data),
-            )
-    except RasterioIOError as exc:
-        raise HTTPException(422, "TIFF is corrupt or unsupported") from exc
-
-
-async def read_geotiff(file: UploadFile):
-    """Read and validate an uploaded GeoTIFF; return its bytes and metadata."""
-    filename = Path(file.filename or "upload.tif").name
-    if Path(filename).suffix.lower() not in {".tif", ".tiff"}:
-        raise HTTPException(415, "Only .tif and .tiff files are accepted")
-    try:
-        data = await file.read(MAX_UPLOAD_BYTES + 1)
-    finally:
-        await file.close()
-    if not data or len(data) > MAX_UPLOAD_BYTES:
-        raise HTTPException(413, "GeoTIFF must be non-empty and no larger than 50 MiB")
-    if not data.startswith(TIFF_SIGNATURES):
-        raise HTTPException(415, "File content is not a TIFF")
-    return data, await run_in_threadpool(inspect_geotiff, data, filename)
-
-
-@app.post("/api/uploads/geotiff/validate", response_model=RasterMetadata)
-async def validate_geotiff(file: UploadFile = File(...)):
-    """Check an uploaded GeoTIFF and return its metadata."""
-    _, metadata = await read_geotiff(file)
-    return metadata
-
-
-@app.post("/api/uploads/geotiff/analyze", response_model=LandcoverAnalysisResponse)
-async def analyze_geotiff(file: UploadFile = File(...)):
-    """Classify the land cover of an uploaded GeoTIFF."""
-    data, metadata = await read_geotiff(file)
-    return await classify_upload(data, metadata)
-
-
-async def classify_upload(data, metadata, require_georeferencing=True):
-    """Run land-cover classification on uploaded raster bytes."""
-    if require_georeferencing and not metadata.has_georeferencing:
-        raise HTTPException(422, "GeoTIFF analysis requires a CRS and georeferencing.")
-    async with landcover_jobs:
-        result = await run_in_threadpool(analyze_rgb, data)
-    return LandcoverAnalysisResponse(**result, raster=metadata)
-
-
-@app.post("/api/uploads/geotiff/question")
-async def uploaded_scene_question(
-    file: UploadFile = File(...),
-    question: str = Form(..., min_length=3, max_length=500),
-    vqa_profile: Literal["rsvqa_lr", "vrsbench"] = Form("rsvqa_lr"),
-):
-    """Answer a question about an uploaded image."""
-    target = target_class(question)
-    if target:
-        pass
-    elif class_question(question):
-        answer_scene(question, [])
-    else:
-        validate_vqa_question(question, vqa_profile)
-    data, metadata = await read_geotiff(file)
-    result = await classify_upload(data, metadata, require_georeferencing=False)
-    payload = result.model_dump(mode="json")
-    payload["question"] = question
-    if not metadata.has_georeferencing:
-        payload["limitations"].append(
-            "This RGB TIFF has no verified geographic grid. Its bounds are pixel coordinates; no geographic location, area or acquisition date is inferred."
-        )
-    if target:
-        payload.update(ground_mask(result.mask_png, payload["classes"], target, None))
-    elif class_question(question):
-        payload["answer"] = answer_scene(question, payload["classes"])
-    else:
-        async with landcover_jobs:
-            try:
-                payload.update(await run_in_threadpool(answer_image, data, question, vqa_profile))
-            except Exception as exc:
-                payload["vqa_error"] = (
-                    exc.detail
-                    if isinstance(exc, HTTPException)
-                    else "VQA inference failed; class estimates are still available."
-                )
-    payload["caption"] = (
-        f"Experimental RGB model description: {result.answer} Source: {result.raster.filename}. Acquisition date was not supplied or verified."
-    )
-    if not target and caption_question(question):
-        async with landcover_jobs:
-            try:
-                payload.update(await run_in_threadpool(caption_image, data))
-            except Exception as exc:
-                payload["caption_error"] = (
-                    exc.detail
-                    if isinstance(exc, HTTPException)
-                    else "Caption inference failed; class estimates are still available."
-                )
-    return payload
-
-
-@app.post("/api/uploads/geotiff/change")
-async def analyze_uploaded_pair(
-    before: UploadFile = File(...), after: UploadFile = File(...), question: str = Form("", max_length=500)
-):
-    """Compare two uploaded GeoTIFFs and optionally answer a change question."""
-    if question.strip():
-        validate_change_question(question)
-    before_data, before_meta = await read_geotiff(before)
-    after_data, after_meta = await read_geotiff(after)
-    if not before_meta.has_georeferencing or not after_meta.has_georeferencing:
-        raise HTTPException(422, "Both GeoTIFFs require a CRS and georeferencing.")
-    async with landcover_jobs:
-        result = await run_in_threadpool(analyze_pair, before_data, after_data)
-        if question.strip():
-            if result["mean_absolute_rgb_difference"] == 0:
-                result["change_answer"] = (
-                    "No RGB difference was observed in the common sampled pixels. Change Q&A was not used to invent semantic changes; supply distinct dated observations if needed."
-                )
-                result["change_answer_kind"] = "no_sampled_rgb_difference"
-            else:
-                try:
-                    result.update(
-                        await run_in_threadpool(answer_change_pair, before_data, after_data, question)
-                    )
-                except Exception as exc:
-                    result["change_vqa_error"] = (
-                        exc.detail
-                        if isinstance(exc, HTTPException)
-                        else "Change Q&A inference failed; measured differences are still available."
-                    )
-    return result
-
-
-@app.post("/api/uploads/geotiff/optical-sar")
-async def uploaded_optical_sar(
-    optical: UploadFile = File(...), sar: UploadFile = File(...), metadata: str = Form(..., max_length=10000)
-):
-    """Fuse uploaded optical and radar rasters."""
-    try:
-        spec = FusionUploadSpec.model_validate(json.loads(metadata))
-    except (ValueError, TypeError, ValidationError) as exc:
-        raise HTTPException(
-            422,
-            "Invalid calibration metadata. Supply explicit band identities, units, source sensors, timezone-qualified dates and calibration reference.",
-        ) from exc
-    optical_data, optical_meta = await read_geotiff(optical)
-    sar_data, sar_meta = await read_geotiff(sar)
-    if not optical_meta.has_georeferencing or not sar_meta.has_georeferencing:
-        raise HTTPException(422, "Both sources require a CRS and georeferencing.")
-    async with landcover_jobs:
-        result = await run_in_threadpool(analyze_uploaded_fusion, optical_data, sar_data, spec)
-    result["rasters"] = {
-        "optical": optical_meta.model_dump(mode="json"),
-        "sar": sar_meta.model_dump(mode="json"),
-    }
-    return result
 
 
 @app.post("/api/analysis/scene-question")

@@ -58,9 +58,9 @@ def test_dlp_removes_configured_identifier_and_inline_coordinates():
     assert set(categories)=={'credential','coordinates'}
 
 @pytest.mark.parametrize('request_args,status',[
- ({'method':'POST','url':'/api/uploads/geotiff/validate','headers':{'Origin':'https://hostile.example'}},403),
+ ({'method':'POST','url':'/api/satellite/search','headers':{'Origin':'https://hostile.example'}},403),
  ({'method':'GET','url':'/health','headers':{'host':'hostile.example'}},400),
- ({'method':'POST','url':'/api/uploads/geotiff/validate','headers':{'Content-Length':str(52*1024**2)}},413),
+ ({'method':'POST','url':'/api/reports','headers':{'Content-Length':str(121*1024**2)}},413),
 ])
 def test_early_security_rejections_keep_security_headers(request_args,status):
     response=TestClient(app).request(**request_args)
@@ -207,33 +207,6 @@ def test_authentication_retry_is_bounded_and_does_not_retry_bad_credentials(fail
     else:
         assert asyncio.run(run())=='local-test-token' and len(calls)==2
 
-def test_chunked_upload_is_bounded_before_unlimited_multipart_spooling():
-    from app.request_limits import UploadBodyLimit
-    consumed=[]
-    async def inner(scope,receive,send):
-        while True:
-            message=await receive();consumed.append(len(message.get('body',b'')))
-            if not message.get('more_body'):break
-    chunks=iter([{'type':'http.request','body':b'x'*8,'more_body':True} for _ in range(4)])
-    async def receive():return next(chunks)
-    async def send(message):raise AssertionError('Rejected request cannot produce success')
-    with pytest.raises(HTTPException) as raised:
-        asyncio.run(UploadBodyLimit(inner,max_bytes=10)({'type':'http','path':'/api/uploads/geotiff/analyze'},receive,send))
-    assert raised.value.status_code==413 and consumed==[8]
-
-def test_multipart_stream_limit_returns_413_through_actual_exception_and_header_stack():
-    from app.request_limits import UploadBodyLimit
-    client=TestClient(app)
-    client.get('/health')
-    layer=app.middleware_stack
-    while not isinstance(layer,UploadBodyLimit):layer=layer.app
-    original=layer.max_bytes;layer.max_bytes=100
-    try:
-        body=b'--test\r\nContent-Disposition: form-data; name="file"; filename="test.tif"\r\nContent-Type: image/tiff\r\n\r\n'+b'x'*200+b'\r\n--test--\r\n'
-        response=client.post('/api/uploads/geotiff/analyze',content=(body[i:i+50] for i in range(0,len(body),50)),headers={'Content-Type':'multipart/form-data; boundary=test'})
-        assert response.status_code==413,response.text
-        assert response.headers['x-content-type-options']=='nosniff'
-    finally:layer.max_bytes=original
 
 def test_non_rgb_band_identity_is_not_silently_used_as_rgb():
     from app.landcover import read_rgb

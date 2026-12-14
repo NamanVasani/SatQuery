@@ -22,9 +22,6 @@ def api_docs(schema):
         + options
         + '''</select>
 <p><label>JSON body (see schemas)<br><textarea id="body" rows="12" cols="55">{}</textarea></label></p>
-<p><label>First GeoTIFF for upload endpoints <input type="file" id="file" accept=".tif,.tiff"></label></p>
-<p><label>Second GeoTIFF for paired uploads <input type="file" id="paired-file" accept=".tif,.tiff"></label></p>
-<p>For paired uploads choose before/after, or optical/SAR, in that order. Enter scalar form fields in the JSON body; calibration metadata may be a JSON object under the metadata key.</p>
 <button type="submit">Send local request</button><button type="button" id="cancel">Cancel</button></form><pre id="result" aria-live="polite"></pre>
 <style nonce="'''
         + nonce
@@ -41,15 +38,7 @@ document.querySelector('#explorer').onsubmit=async event=>{
  try {
   const init={method,signal:AbortSignal.any([controller.signal,AbortSignal.timeout(130000)])};
   if(method==='POST') {
-   if(path.includes('/uploads/')) {
-    const form=new FormData(),file=document.querySelector('#file').files[0];if(!file)throw new Error('Choose a GeoTIFF');
-    const roles=path.endsWith('/optical-sar')?['optical','sar']:path.endsWith('/change')?['before','after']:null;
-    form.append(roles?roles[0]:'file',file);
-    if(roles){const second=document.querySelector('#paired-file').files[0];if(!second)throw new Error('Choose the second GeoTIFF');form.append(roles[1],second);}
-    for(const [key,value] of Object.entries(JSON.parse(document.querySelector('#body').value))){if(value!==null)form.append(key,typeof value==='string'?value:JSON.stringify(value));}
-    init.body=form;
-   }
-   else {init.body=JSON.stringify(JSON.parse(document.querySelector('#body').value));init.headers={'Content-Type':'application/json'};}
+   init.body=JSON.stringify(JSON.parse(document.querySelector('#body').value));init.headers={'Content-Type':'application/json'};
   }
   const response=await fetch(path,init);const type=response.headers.get('content-type')||'';
   result.textContent='HTTP '+response.status+'\\n'+(type.includes('json')?JSON.stringify(await response.json(),null,2):type.startsWith('image/')?'Image returned; use the application to inspect imagery and provenance.':await response.text());

@@ -43,8 +43,8 @@ REPLAYED = frozenset(
 )
 
 # Other live-data endpoints answer "not in demo" instead of calling Copernicus
-# for numbers that would not match the sample. GeoTIFF uploads and the map's
-# OpenStreetMap overlay (/api/infrastructure/features) still work as usual.
+# for numbers that would not match the sample. The map's
+# OpenStreetMap overlay (/api/infrastructure/features) still works as usual.
 LIVE_ONLY_PREFIXES = ("/api/analysis/", "/api/satellite/", "/api/infrastructure/history")
 
 

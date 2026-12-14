@@ -16,7 +16,7 @@ Script: [`backend/eval/accuracy/run.py`](../backend/eval/accuracy/run.py). Only 
 | Questions about changes (CDVQA) | official public test sets | China (SECOND images) | **68.9 %** (Test), 64.1 % (Test2) | Okay |
 | Mixed picture questions (VRSBench VQA) | official public test set | worldwide aerial images | **54.0 %** of 37,409 questions | Weak |
 | Picture descriptions (VRSBench captions) | official public test set | worldwide aerial images | CIDEr 0.21, BLEU-4 0.10 | Weak (rough descriptions) |
-| Aerial RGB land cover for uploads (`landcover.onnx`) | not checked | — | — | Not ours: a ready-made DeepLabV3 model (PUTvision); no free labelled test set matches its 4 classes |
+| Aerial RGB land cover (`landcover.onnx`, benchmark scripts only; uploads removed) | not checked | — | — | Not ours: a ready-made DeepLabV3 model (PUTvision); no free labelled test set matches its 4 classes |
 
 In short: **water and built-up areas are reliable; trees are fair; crops / grass / bare ground and crop types are rough; flood
 risk ranks places well but "high risk" covers more ground than actually floods each year.**

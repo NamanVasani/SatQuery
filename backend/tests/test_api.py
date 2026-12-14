@@ -2,8 +2,6 @@ from datetime import datetime, timezone
 from fastapi.testclient import TestClient
 from app.main import app, infrastructure_service, service
 from app.models import InfrastructureFeaturesResponse, InfrastructureHistoryResponse, InfrastructureYear, ProcessingProvenance, Scene
-from rasterio.io import MemoryFile
-from rasterio.transform import from_bounds
 import numpy as np
 import pytest
 
@@ -61,17 +59,10 @@ def test_security_headers():
     assert response.headers["content-security-policy"].startswith("default-src 'none'")
     assert response.headers["cross-origin-resource-policy"]=="same-site"
 
-def test_geotiff_validation():
-    profile={"driver":"GTiff","width":2,"height":2,"count":1,"dtype":"uint8","crs":"EPSG:4326","transform":from_bounds(72.5,22.9,72.7,23.1,2,2)}
-    with MemoryFile() as memory:
-        with memory.open(**profile) as dataset: dataset.write(np.ones((1,2,2),dtype="uint8"))
-        response=client.post("/api/uploads/geotiff/validate",files={"file":("aoi.tif",memory.read(),"image/tiff")})
-    assert response.status_code==200
-    assert response.json()["has_georeferencing"] is True
+def test_geotiff_upload_feature_is_removed():
+    response=client.post("/api/uploads/geotiff/analyze",files={"file":("aoi.tif",b"II*\x00","image/tiff")})
+    assert response.status_code in (404,405)
 
-def test_rejects_fake_tiff():
-    response=client.post("/api/uploads/geotiff/validate",files={"file":("fake.tif",b"not a tiff","image/tiff")})
-    assert response.status_code==415
 
 def test_verified_question_analysis():
     response=client.post("/api/analysis/question",json={**base,"width":512,"height":512,"question":"Where is vegetation concentrated?"})
