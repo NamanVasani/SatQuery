@@ -30,7 +30,7 @@ export SATQUERY_DEMO
 echo "SatQuery mode: $([ "$SATQUERY_DEMO" = 1 ] && echo 'demo (no database)' || echo 'full app (Postgres)')"
 
 cd /app/backend
-"$PY" -m uvicorn app.main:app --host 127.0.0.1 --port 8004 --timeout-graceful-shutdown 15 &
+"$PY" -m uvicorn app.main:app --host 127.0.0.1 --port 8004 --no-proxy-headers --timeout-graceful-shutdown 15 &
 
 cd /app
 /opt/wrangler/node_modules/.bin/wrangler dev --config dist/server/wrangler.json \
