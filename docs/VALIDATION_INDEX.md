@@ -9,6 +9,7 @@ rows marked "Read first".**
 
 | What | Result | Evidence |
 |---|---|---|
+| **Plain-English accuracy of every own model (independent checks)** | Land cover 74 % vs WorldCover on 9 new places; flood risk ROC-AUC 0.91 vs JRC water | [`MODEL_ACCURACY.md`](MODEL_ACCURACY.md) |
 | Overall benchmark status (all public datasets) | Summary of every evaluation below, with gates and caveats | [`BENCHMARK_STATUS.md`](../backend/validation/BENCHMARK_STATUS.md) |
 | RSVQA-LR VQA specialist, frozen final test | 75.46 % on 10,004 questions / 100 images | [`rsvqa-lr-final-v2/results.json`](../backend/validation/rsvqa-lr-final-v2/results.json), protocol in [`rsvqa-candidate-v2/`](../backend/validation/rsvqa-candidate-v2/) |
 | CDVQA change-VQA specialist, frozen final | Test 68.87 % / 39,686 q; Test2 64.11 % / 31,036 q | [`cdvqa-final-v1/results.json`](../backend/validation/cdvqa-final-v1/results.json) |

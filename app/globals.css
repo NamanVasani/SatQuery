@@ -3492,3 +3492,43 @@ html[data-theme="graphite"] .leaflet-container {
 /* Crop map: hide the tiles until the map is fitted to the country (avoids a world-view flash). */
 .atlas-map:not(.atlas-fitted) .leaflet-pane { opacity: 0; }
 .atlas-map .leaflet-pane { transition: opacity 0.2s ease; }
+
+/* "How accurate is this?" box on module pages (numbers: docs/MODEL_ACCURACY.md). */
+.accuracy-note {
+  max-width: 1392px;
+  margin: 0 auto 32px;
+  width: calc(100% - 80px);
+  padding: 20px 24px;
+  border: 1px solid var(--sq-border);
+  border-radius: 12px;
+  background: var(--sq-surface);
+  color: var(--sq-text);
+  font-size: 16px;
+  line-height: 1.7;
+}
+.accuracy-note h2 {
+  margin: 0 0 8px;
+  font-size: 18px;
+}
+.accuracy-note p {
+  margin: 0 0 8px;
+}
+.accuracy-note > div + div {
+  margin-top: 16px;
+}
+.accuracy-note p:last-child {
+  margin: 0;
+  color: var(--sq-muted);
+}
+.accuracy-verdict {
+  display: inline-block;
+  padding: 0 8px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--sq-muted) 14%, transparent);
+}
+@media (max-width: 760px) {
+  .accuracy-note {
+    width: calc(100% - 32px);
+    padding: 16px;
+  }
+}

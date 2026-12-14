@@ -1,0 +1,1573 @@
+{
+ "flood": {
+  "truth": "JRC Global Surface Water v1.3 seasonality (Landsat 1984-2020): a cell counts as 'gets flooded' when at least 10% of it is seasonal water (water for 1-11 months a year)",
+  "per_region": {
+   "assam": {
+    "cells": 244799,
+    "jrc_flooded_share": 0.116,
+    "roc_auc": 0.965,
+    "high_risk_precision": 0.581,
+    "high_risk_recall": 0.892,
+    "medium_or_high_recall": 0.957,
+    "share_flagged_high": 0.178
+   },
+   "bihar": {
+    "cells": 164525,
+    "jrc_flooded_share": 0.118,
+    "roc_auc": 0.914,
+    "high_risk_precision": 0.31,
+    "high_risk_recall": 0.908,
+    "medium_or_high_recall": 0.963,
+    "share_flagged_high": 0.344
+   },
+   "kerala": {
+    "cells": 74050,
+    "jrc_flooded_share": 0.032,
+    "roc_auc": 0.82,
+    "high_risk_precision": 0.914,
+    "high_risk_recall": 0.199,
+    "medium_or_high_recall": 0.378,
+    "share_flagged_high": 0.007
+   },
+   "gujarat": {
+    "cells": 218554,
+    "jrc_flooded_share": 0.146,
+    "roc_auc": 0.914,
+    "high_risk_precision": 0.748,
+    "high_risk_recall": 0.668,
+    "medium_or_high_recall": 0.789,
+    "share_flagged_high": 0.13
+   },
+   "east_up": {
+    "cells": 112146,
+    "jrc_flooded_share": 0.046,
+    "roc_auc": 0.916,
+    "high_risk_precision": 0.32,
+    "high_risk_recall": 0.763,
+    "medium_or_high_recall": 0.906,
+    "share_flagged_high": 0.11
+   },
+   "west_bengal": {
+    "cells": 57187,
+    "jrc_flooded_share": 0.103,
+    "roc_auc": 0.833,
+    "high_risk_precision": 0.254,
+    "high_risk_recall": 0.785,
+    "medium_or_high_recall": 0.923,
+    "share_flagged_high": 0.317
+   },
+   "odisha": {
+    "cells": 41650,
+    "jrc_flooded_share": 0.13,
+    "roc_auc": 0.911,
+    "high_risk_precision": 0.509,
+    "high_risk_recall": 0.763,
+    "medium_or_high_recall": 0.912,
+    "share_flagged_high": 0.195
+   }
+  },
+  "pooled": {
+   "cells": 912911,
+   "jrc_flooded_share": 0.108,
+   "roc_auc": 0.914,
+   "high_risk_precision": 0.461,
+   "high_risk_recall": 0.785,
+   "medium_or_high_recall": 0.883
+  },
+  "run_at": "2026-12-14T17:53:14+00:00"
+ },
+ "landcover": {
+  "per_place": {
+   "bhopal": {
+    "country": "India",
+    "bbox": [
+     77.3476,
+     23.2066,
+     77.4776,
+     23.3132
+    ],
+    "imagery_window": [
+     "2021-02-01",
+     "2021-04-30"
+    ],
+    "scenes": [
+     "S2A_MSIL2A_20210426T051651_R062_T43QGF_20210426T133710"
+    ],
+    "clear_share": 0.987,
+    "live": {
+     "pixels": 2047545,
+     "overall_accuracy": 0.7792,
+     "macro_f1": 0.7812,
+     "per_class": {
+      "Other land (crops, grass, bare)": {
+       "precision": 0.66,
+       "recall": 0.799,
+       "f1": 0.723,
+       "iou": 0.566,
+       "truth_share": 0.26
+      },
+      "Built-up": {
+       "precision": 0.834,
+       "recall": 0.893,
+       "f1": 0.862,
+       "iou": 0.758,
+       "truth_share": 0.436
+      },
+      "Trees and shrubs": {
+       "precision": 0.77,
+       "recall": 0.462,
+       "f1": 0.577,
+       "iou": 0.406,
+       "truth_share": 0.225
+      },
+      "Water": {
+       "precision": 0.937,
+       "recall": 0.989,
+       "f1": 0.962,
+       "iou": 0.927,
+       "truth_share": 0.08
+      }
+     },
+     "confusion": [
+      [
+       424910,
+       78163,
+       22943,
+       5586
+      ],
+      [
+       54103,
+       796278,
+       40226,
+       1279
+      ],
+      [
+       164084,
+       79976,
+       212820,
+       4054
+      ],
+      [
+       510,
+       883,
+       333,
+       161397
+      ]
+     ]
+    },
+    "unet": {
+     "pixels": 2047545,
+     "overall_accuracy": 0.6475,
+     "macro_f1": 0.6319,
+     "per_class": {
+      "Other land (crops, grass, bare)": {
+       "precision": 0.825,
+       "recall": 0.341,
+       "f1": 0.482,
+       "iou": 0.318,
+       "truth_share": 0.26
+      },
+      "Built-up": {
+       "precision": 0.577,
+       "recall": 0.995,
+       "f1": 0.73,
+       "iou": 0.575,
+       "truth_share": 0.436
+      },
+      "Trees and shrubs": {
+       "precision": 0.775,
+       "recall": 0.226,
+       "f1": 0.35,
+       "iou": 0.212,
+       "truth_share": 0.225
+      },
+      "Water": {
+       "precision": 0.992,
+       "recall": 0.94,
+       "f1": 0.965,
+       "iou": 0.933,
+       "truth_share": 0.08
+      }
+     },
+     "confusion": [
+      [
+       181064,
+       319960,
+       29796,
+       782
+      ],
+      [
+       3989,
+       887249,
+       509,
+       139
+      ],
+      [
+       28677,
+       327709,
+       104219,
+       329
+      ],
+      [
+       5662,
+       4107,
+       0,
+       153354
+      ]
+     ]
+    }
+   },
+   "coimbatore": {
+    "country": "India",
+    "bbox": [
+     76.8908,
+     10.9635,
+     77.0208,
+     11.0701
+    ],
+    "imagery_window": [
+     "2021-01-15",
+     "2021-04-15"
+    ],
+    "scenes": [
+     "S2A_MSIL2A_20210403T050651_R019_T43PGN_20210404T065504"
+    ],
+    "clear_share": 0.989,
+    "live": {
+     "pixels": 2049197,
+     "overall_accuracy": 0.7549,
+     "macro_f1": 0.7566,
+     "per_class": {
+      "Other land (crops, grass, bare)": {
+       "precision": 0.503,
+       "recall": 0.867,
+       "f1": 0.636,
+       "iou": 0.467,
+       "truth_share": 0.205
+      },
+      "Built-up": {
+       "precision": 0.921,
+       "recall": 0.779,
+       "f1": 0.844,
+       "iou": 0.73,
+       "truth_share": 0.564
+      },
+      "Trees and shrubs": {
+       "precision": 0.816,
+       "recall": 0.573,
+       "f1": 0.673,
+       "iou": 0.508,
+       "truth_share": 0.218
+      },
+      "Water": {
+       "precision": 0.78,
+       "recall": 0.989,
+       "f1": 0.872,
+       "iou": 0.774,
+       "truth_share": 0.013
+      }
+     },
+     "confusion": [
+      [
+       364097,
+       28970,
+       22609,
+       4301
+      ],
+      [
+       219950,
+       900694,
+       34886,
+       720
+      ],
+      [
+       140430,
+       47858,
+       256009,
+       2325
+      ],
+      [
+       39,
+       126,
+       117,
+       26066
+      ]
+     ]
+    },
+    "unet": {
+     "pixels": 2049197,
+     "overall_accuracy": 0.6716,
+     "macro_f1": 0.5688,
+     "per_class": {
+      "Other land (crops, grass, bare)": {
+       "precision": 0.475,
+       "recall": 0.519,
+       "f1": 0.496,
+       "iou": 0.33,
+       "truth_share": 0.205
+      },
+      "Built-up": {
+       "precision": 0.729,
+       "recall": 0.969,
+       "f1": 0.832,
+       "iou": 0.712,
+       "truth_share": 0.564
+      },
+      "Trees and shrubs": {
+       "precision": 0.541,
+       "recall": 0.035,
+       "f1": 0.065,
+       "iou": 0.034,
+       "truth_share": 0.218
+      },
+      "Water": {
+       "precision": 0.94,
+       "recall": 0.831,
+       "f1": 0.882,
+       "iou": 0.789,
+       "truth_share": 0.013
+      }
+     },
+     "confusion": [
+      [
+       218085,
+       188819,
+       11960,
+       1113
+      ],
+      [
+       34394,
+       1120655,
+       1201,
+       0
+      ],
+      [
+       205075,
+       225713,
+       15539,
+       295
+      ],
+      [
+       1657,
+       2797,
+       0,
+       21894
+      ]
+     ]
+    }
+   },
+   "hanoi": {
+    "country": "Vietnam",
+    "bbox": [
+     105.7692,
+     20.9745,
+     105.8992,
+     21.0811
+    ],
+    "imagery_window": [
+     "2021-09-15",
+     "2021-12-31"
+    ],
+    "scenes": [
+     "S2A_MSIL2A_20211219T033141_R018_T48QWJ_20211219T104147",
+     "S2B_MSIL2A_20211204T033119_R018_T48QWJ_20211204T162317"
+    ],
+    "clear_share": 0.906,
+    "live": {
+     "pixels": 1876351,
+     "overall_accuracy": 0.7859,
+     "macro_f1": 0.6685,
+     "per_class": {
+      "Other land (crops, grass, bare)": {
+       "precision": 0.263,
+       "recall": 0.179,
+       "f1": 0.213,
+       "iou": 0.119,
+       "truth_share": 0.089
+      },
+      "Built-up": {
+       "precision": 0.879,
+       "recall": 0.862,
+       "f1": 0.87,
+       "iou": 0.77,
+       "truth_share": 0.59
+      },
+      "Trees and shrubs": {
+       "precision": 0.68,
+       "recall": 0.727,
+       "f1": 0.703,
+       "iou": 0.542,
+       "truth_share": 0.214
+      },
+      "Water": {
+       "precision": 0.802,
+       "recall": 0.994,
+       "f1": 0.888,
+       "iou": 0.798,
+       "truth_share": 0.106
+      }
+     },
+     "confusion": [
+      [
+       30030,
+       42556,
+       85258,
+       9908
+      ],
+      [
+       77945,
+       954111,
+       51442,
+       23708
+      ],
+      [
+       6148,
+       88295,
+       291926,
+       15297
+      ],
+      [
+       236,
+       550,
+       419,
+       198522
+      ]
+     ]
+    },
+    "unet": {
+     "pixels": 1876351,
+     "overall_accuracy": 0.764,
+     "macro_f1": 0.623,
+     "per_class": {
+      "Other land (crops, grass, bare)": {
+       "precision": 0.277,
+       "recall": 0.168,
+       "f1": 0.209,
+       "iou": 0.117,
+       "truth_share": 0.089
+      },
+      "Built-up": {
+       "precision": 0.771,
+       "recall": 0.977,
+       "f1": 0.862,
+       "iou": 0.757,
+       "truth_share": 0.59
+      },
+      "Trees and shrubs": {
+       "precision": 0.765,
+       "recall": 0.326,
+       "f1": 0.457,
+       "iou": 0.296,
+       "truth_share": 0.214
+      },
+      "Water": {
+       "precision": 0.965,
+       "recall": 0.963,
+       "f1": 0.964,
+       "iou": 0.93,
+       "truth_share": 0.106
+      }
+     },
+     "confusion": [
+      [
+       28166,
+       110349,
+       25754,
+       3483
+      ],
+      [
+       9314,
+       1082213,
+       14451,
+       1228
+      ],
+      [
+       61042,
+       207381,
+       130988,
+       2255
+      ],
+      [
+       3282,
+       4107,
+       96,
+       192242
+      ]
+     ]
+    }
+   },
+   "accra": {
+    "country": "Ghana",
+    "bbox": [
+     -0.252,
+     5.5504,
+     -0.122,
+     5.657
+    ],
+    "imagery_window": [
+     "2021-11-01",
+     "2022-02-28"
+    ],
+    "scenes": [
+     "S2B_MSIL2A_20220222T101019_R022_T30NZM_20240517T154056"
+    ],
+    "clear_share": 0.999,
+    "live": {
+     "pixels": 2072136,
+     "overall_accuracy": 0.6009,
+     "macro_f1": 0.6397,
+     "per_class": {
+      "Other land (crops, grass, bare)": {
+       "precision": 0.162,
+       "recall": 0.86,
+       "f1": 0.273,
+       "iou": 0.158,
+       "truth_share": 0.085
+      },
+      "Built-up": {
+       "precision": 0.965,
+       "recall": 0.576,
+       "f1": 0.722,
+       "iou": 0.564,
+       "truth_share": 0.799
+      },
+      "Trees and shrubs": {
+       "precision": 0.859,
+       "recall": 0.434,
+       "f1": 0.577,
+       "iou": 0.405,
+       "truth_share": 0.086
+      },
+      "Water": {
+       "precision": 0.984,
+       "recall": 0.992,
+       "f1": 0.988,
+       "iou": 0.975,
+       "truth_share": 0.031
+      }
+     },
+     "confusion": [
+      [
+       150855,
+       18865,
+       4727,
+       1023
+      ],
+      [
+       693289,
+       954039,
+       7931,
+       18
+      ],
+      [
+       84755,
+       15833,
+       77154,
+       14
+      ],
+      [
+       194,
+       314,
+       26,
+       63099
+      ]
+     ]
+    },
+    "unet": {
+     "pixels": 2072136,
+     "overall_accuracy": 0.1561,
+     "macro_f1": 0.3998,
+     "per_class": {
+      "Other land (crops, grass, bare)": {
+       "precision": 0.046,
+       "recall": 0.405,
+       "f1": 0.083,
+       "iou": 0.043,
+       "truth_share": 0.085
+      },
+      "Built-up": {
+       "precision": 0.965,
+       "recall": 0.016,
+       "f1": 0.032,
+       "iou": 0.016,
+       "truth_share": 0.799
+      },
+      "Trees and shrubs": {
+       "precision": 0.38,
+       "recall": 0.947,
+       "f1": 0.543,
+       "iou": 0.372,
+       "truth_share": 0.086
+      },
+      "Water": {
+       "precision": 1.0,
+       "recall": 0.889,
+       "f1": 0.941,
+       "iou": 0.889,
+       "truth_share": 0.031
+      }
+     },
+     "confusion": [
+      [
+       71148,
+       768,
+       103554,
+       0
+      ],
+      [
+       1457006,
+       27249,
+       171022,
+       0
+      ],
+      [
+       9164,
+       181,
+       168411,
+       0
+      ],
+      [
+       7022,
+       32,
+       0,
+       56579
+      ]
+     ]
+    }
+   },
+   "toronto": {
+    "country": "Canada",
+    "bbox": [
+     -79.4482,
+     43.5999,
+     -79.3182,
+     43.7065
+    ],
+    "imagery_window": [
+     "2021-06-01",
+     "2021-09-15"
+    ],
+    "scenes": [
+     "S2B_MSIL2A_20210824T160829_R140_T17TPJ_20210825T063652"
+    ],
+    "clear_share": 0.952,
+    "live": {
+     "pixels": 1973562,
+     "overall_accuracy": 0.8187,
+     "macro_f1": 0.6946,
+     "per_class": {
+      "Other land (crops, grass, bare)": {
+       "precision": 0.821,
+       "recall": 0.175,
+       "f1": 0.289,
+       "iou": 0.169,
+       "truth_share": 0.047
+      },
+      "Built-up": {
+       "precision": 0.909,
+       "recall": 0.709,
+       "f1": 0.796,
+       "iou": 0.662,
+       "truth_share": 0.421
+      },
+      "Trees and shrubs": {
+       "precision": 0.583,
+       "recall": 0.916,
+       "f1": 0.712,
+       "iou": 0.553,
+       "truth_share": 0.212
+      },
+      "Water": {
+       "precision": 0.969,
+       "recall": 0.993,
+       "f1": 0.981,
+       "iou": 0.962,
+       "truth_share": 0.32
+      }
+     },
+     "confusion": [
+      [
+       16301,
+       25711,
+       45234,
+       5692
+      ],
+      [
+       3121,
+       588486,
+       227217,
+       11595
+      ],
+      [
+       375,
+       31722,
+       383938,
+       3081
+      ],
+      [
+       55,
+       1657,
+       2410,
+       626967
+      ]
+     ]
+    },
+    "unet": {
+     "pixels": 1973562,
+     "overall_accuracy": 0.8179,
+     "macro_f1": 0.6017,
+     "per_class": {
+      "Other land (crops, grass, bare)": {
+       "precision": 0.498,
+       "recall": 0.021,
+       "f1": 0.041,
+       "iou": 0.021,
+       "truth_share": 0.047
+      },
+      "Built-up": {
+       "precision": 0.713,
+       "recall": 0.995,
+       "f1": 0.831,
+       "iou": 0.71,
+       "truth_share": 0.421
+      },
+      "Trees and shrubs": {
+       "precision": 0.883,
+       "recall": 0.396,
+       "f1": 0.547,
+       "iou": 0.376,
+       "truth_share": 0.212
+      },
+      "Water": {
+       "precision": 0.996,
+       "recall": 0.983,
+       "f1": 0.989,
+       "iou": 0.978,
+       "truth_share": 0.32
+      }
+     },
+     "confusion": [
+      [
+       1970,
+       71409,
+       18507,
+       1052
+      ],
+      [
+       449,
+       826162,
+       2998,
+       810
+      ],
+      [
+       825,
+       251530,
+       165889,
+       872
+      ],
+      [
+       711,
+       9805,
+       465,
+       620108
+      ]
+     ]
+    }
+   },
+   "ankara": {
+    "country": "Turkey",
+    "bbox": [
+     32.7947,
+     39.8801,
+     32.9247,
+     39.9867
+    ],
+    "imagery_window": [
+     "2021-05-01",
+     "2021-09-30"
+    ],
+    "scenes": [
+     "S2B_MSIL2A_20210928T083719_R064_T36TVK_20210929T003140"
+    ],
+    "clear_share": 0.962,
+    "live": {
+     "pixels": 1995614,
+     "overall_accuracy": 0.6257,
+     "macro_f1": 0.4275,
+     "per_class": {
+      "Other land (crops, grass, bare)": {
+       "precision": 0.237,
+       "recall": 0.26,
+       "f1": 0.248,
+       "iou": 0.142,
+       "truth_share": 0.179
+      },
+      "Built-up": {
+       "precision": 0.742,
+       "recall": 0.748,
+       "f1": 0.745,
+       "iou": 0.594,
+       "truth_share": 0.661
+      },
+      "Trees and shrubs": {
+       "precision": 0.634,
+       "recall": 0.528,
+       "f1": 0.576,
+       "iou": 0.404,
+       "truth_share": 0.16
+      },
+      "Water": {
+       "precision": 0.078,
+       "recall": 0.696,
+       "f1": 0.141,
+       "iou": 0.076,
+       "truth_share": 0.001
+      }
+     },
+     "confusion": [
+      [
+       92735,
+       203602,
+       58100,
+       2148
+      ],
+      [
+       288515,
+       986975,
+       38966,
+       4715
+      ],
+      [
+       9306,
+       139617,
+       168205,
+       1685
+      ],
+      [
+       12,
+       226,
+       80,
+       727
+      ]
+     ]
+    },
+    "unet": {
+     "pixels": 1995614,
+     "overall_accuracy": 0.6727,
+     "macro_f1": 0.2382,
+     "per_class": {
+      "Other land (crops, grass, bare)": {
+       "precision": 0.369,
+       "recall": 0.007,
+       "f1": 0.013,
+       "iou": 0.007,
+       "truth_share": 0.179
+      },
+      "Built-up": {
+       "precision": 0.67,
+       "recall": 0.999,
+       "f1": 0.802,
+       "iou": 0.67,
+       "truth_share": 0.661
+      },
+      "Trees and shrubs": {
+       "precision": 0.982,
+       "recall": 0.069,
+       "f1": 0.13,
+       "iou": 0.069,
+       "truth_share": 0.16
+      },
+      "Water": {
+       "precision": 1.0,
+       "recall": 0.004,
+       "f1": 0.008,
+       "iou": 0.004,
+       "truth_share": 0.001
+      }
+     },
+     "confusion": [
+      [
+       2433,
+       353893,
+       259,
+       0
+      ],
+      [
+       1166,
+       1317865,
+       140,
+       0
+      ],
+      [
+       2971,
+       293731,
+       22111,
+       0
+      ],
+      [
+       20,
+       1018,
+       3,
+       4
+      ]
+     ]
+    }
+   },
+   "perth": {
+    "country": "Australia",
+    "bbox": [
+     115.7963,
+     -32.0056,
+     115.9263,
+     -31.899
+    ],
+    "imagery_window": [
+     "2021-09-15",
+     "2021-12-31"
+    ],
+    "scenes": [
+     "S2A_MSIL2A_20211222T021351_R060_T50HLK_20211223T042135"
+    ],
+    "clear_share": 0.959,
+    "live": {
+     "pixels": 1988250,
+     "overall_accuracy": 0.8202,
+     "macro_f1": 0.7657,
+     "per_class": {
+      "Other land (crops, grass, bare)": {
+       "precision": 0.475,
+       "recall": 0.71,
+       "f1": 0.569,
+       "iou": 0.398,
+       "truth_share": 0.09
+      },
+      "Built-up": {
+       "precision": 0.887,
+       "recall": 0.861,
+       "f1": 0.874,
+       "iou": 0.776,
+       "truth_share": 0.593
+      },
+      "Trees and shrubs": {
+       "precision": 0.73,
+       "recall": 0.588,
+       "f1": 0.652,
+       "iou": 0.483,
+       "truth_share": 0.169
+      },
+      "Water": {
+       "precision": 0.949,
+       "recall": 0.988,
+       "f1": 0.968,
+       "iou": 0.938,
+       "truth_share": 0.148
+      }
+     },
+     "confusion": [
+      [
+       126706,
+       25578,
+       21376,
+       4916
+      ],
+      [
+       107090,
+       1015253,
+       49194,
+       7375
+      ],
+      [
+       32717,
+       102261,
+       197396,
+       3265
+      ],
+      [
+       357,
+       926,
+       2343,
+       291497
+      ]
+     ]
+    },
+    "unet": {
+     "pixels": 1988250,
+     "overall_accuracy": 0.7397,
+     "macro_f1": 0.4735,
+     "per_class": {
+      "Other land (crops, grass, bare)": {
+       "precision": 0.263,
+       "recall": 0.003,
+       "f1": 0.007,
+       "iou": 0.003,
+       "truth_share": 0.09
+      },
+      "Built-up": {
+       "precision": 0.696,
+       "recall": 1.0,
+       "f1": 0.821,
+       "iou": 0.696,
+       "truth_share": 0.593
+      },
+      "Trees and shrubs": {
+       "precision": 0.971,
+       "recall": 0.057,
+       "f1": 0.108,
+       "iou": 0.057,
+       "truth_share": 0.169
+      },
+      "Water": {
+       "precision": 0.998,
+       "recall": 0.923,
+       "f1": 0.959,
+       "iou": 0.92,
+       "truth_share": 0.148
+      }
+     },
+     "confusion": [
+      [
+       609,
+       177005,
+       536,
+       426
+      ],
+      [
+       141,
+       1178639,
+       10,
+       122
+      ],
+      [
+       142,
+       316168,
+       19206,
+       123
+      ],
+      [
+       1426,
+       21403,
+       30,
+       272264
+      ]
+     ]
+    }
+   },
+   "krakow": {
+    "country": "Poland",
+    "bbox": [
+     19.88,
+     50.0114,
+     20.01,
+     50.118
+    ],
+    "imagery_window": [
+     "2021-05-01",
+     "2021-09-15"
+    ],
+    "scenes": [
+     "S2B_MSIL2A_20210909T095029_R079_T34UDA_20210909T195616"
+    ],
+    "clear_share": 0.904,
+    "live": {
+     "pixels": 1874029,
+     "overall_accuracy": 0.6236,
+     "macro_f1": 0.5328,
+     "per_class": {
+      "Other land (crops, grass, bare)": {
+       "precision": 0.902,
+       "recall": 0.157,
+       "f1": 0.267,
+       "iou": 0.154,
+       "truth_share": 0.181
+      },
+      "Built-up": {
+       "precision": 0.853,
+       "recall": 0.451,
+       "f1": 0.59,
+       "iou": 0.419,
+       "truth_share": 0.385
+      },
+      "Trees and shrubs": {
+       "precision": 0.558,
+       "recall": 0.972,
+       "f1": 0.709,
+       "iou": 0.55,
+       "truth_share": 0.418
+      },
+      "Water": {
+       "precision": 0.404,
+       "recall": 0.938,
+       "f1": 0.564,
+       "iou": 0.393,
+       "truth_share": 0.016
+      }
+     },
+     "confusion": [
+      [
+       53136,
+       41472,
+       243415,
+       1286
+      ],
+      [
+       5276,
+       325828,
+       357709,
+       32915
+      ],
+      [
+       454,
+       14841,
+       762245,
+       6261
+      ],
+      [
+       21,
+       17,
+       1766,
+       27387
+      ]
+     ]
+    },
+    "unet": {
+     "pixels": 1874029,
+     "overall_accuracy": 0.6125,
+     "macro_f1": 0.6266,
+     "per_class": {
+      "Other land (crops, grass, bare)": {
+       "precision": 0.374,
+       "recall": 0.297,
+       "f1": 0.331,
+       "iou": 0.199,
+       "truth_share": 0.181
+      },
+      "Built-up": {
+       "precision": 0.569,
+       "recall": 0.988,
+       "f1": 0.722,
+       "iou": 0.565,
+       "truth_share": 0.385
+      },
+      "Trees and shrubs": {
+       "precision": 0.953,
+       "recall": 0.393,
+       "f1": 0.557,
+       "iou": 0.386,
+       "truth_share": 0.418
+      },
+      "Water": {
+       "precision": 0.921,
+       "recall": 0.871,
+       "f1": 0.896,
+       "iou": 0.811,
+       "truth_share": 0.016
+      }
+     },
+     "confusion": [
+      [
+       100939,
+       226252,
+       11899,
+       219
+      ],
+      [
+       4712,
+       713095,
+       3261,
+       660
+      ],
+      [
+       162300,
+       311797,
+       308406,
+       1298
+      ],
+      [
+       1879,
+       1736,
+       137,
+       25439
+      ]
+     ]
+    }
+   },
+   "santiago": {
+    "country": "Chile",
+    "bbox": [
+     -70.7343,
+     -33.5022,
+     -70.6043,
+     -33.3956
+    ],
+    "imagery_window": [
+     "2021-10-01",
+     "2022-01-31"
+    ],
+    "scenes": [
+     "S2B_MSIL2A_20220128T143719_R096_T19HCD_20220213T092752"
+    ],
+    "clear_share": 0.988,
+    "live": {
+     "pixels": 2048815,
+     "overall_accuracy": 0.8825,
+     "macro_f1": 0.4842,
+     "per_class": {
+      "Other land (crops, grass, bare)": {
+       "precision": 0.511,
+       "recall": 0.27,
+       "f1": 0.353,
+       "iou": 0.214,
+       "truth_share": 0.067
+      },
+      "Built-up": {
+       "precision": 0.901,
+       "recall": 0.988,
+       "f1": 0.942,
+       "iou": 0.891,
+       "truth_share": 0.849
+      },
+      "Trees and shrubs": {
+       "precision": 0.785,
+       "recall": 0.31,
+       "f1": 0.444,
+       "iou": 0.285,
+       "truth_share": 0.083
+      },
+      "Water": {
+       "precision": 0.176,
+       "recall": 0.225,
+       "f1": 0.197,
+       "iou": 0.109,
+       "truth_share": 0.001
+      }
+     },
+     "confusion": [
+      [
+       36967,
+       93123,
+       6699,
+       240
+      ],
+      [
+       13787,
+       1717885,
+       7453,
+       271
+      ],
+      [
+       21578,
+       93993,
+       52662,
+       1888
+      ],
+      [
+       56,
+       1425,
+       277,
+       511
+      ]
+     ]
+    },
+    "unet": {
+     "pixels": 2048815,
+     "overall_accuracy": 0.8543,
+     "macro_f1": 0.2638,
+     "per_class": {
+      "Other land (crops, grass, bare)": {
+       "precision": 0.926,
+       "recall": 0.003,
+       "f1": 0.005,
+       "iou": 0.003,
+       "truth_share": 0.067
+      },
+      "Built-up": {
+       "precision": 0.854,
+       "recall": 1.0,
+       "f1": 0.921,
+       "iou": 0.854,
+       "truth_share": 0.849
+      },
+      "Trees and shrubs": {
+       "precision": 0.995,
+       "recall": 0.062,
+       "f1": 0.117,
+       "iou": 0.062,
+       "truth_share": 0.083
+      },
+      "Water": {
+       "precision": 0.452,
+       "recall": 0.006,
+       "f1": 0.012,
+       "iou": 0.006,
+       "truth_share": 0.001
+      }
+     },
+     "confusion": [
+      [
+       348,
+       136659,
+       22,
+       0
+      ],
+      [
+       7,
+       1739348,
+       33,
+       8
+      ],
+      [
+       21,
+       159515,
+       10576,
+       9
+      ],
+      [
+       0,
+       2255,
+       0,
+       14
+      ]
+     ]
+    }
+   }
+  },
+  "pooled_live": {
+   "pixels": 17925499,
+   "overall_accuracy": 0.7438,
+   "macro_f1": 0.7224,
+   "per_class": {
+    "Other land (crops, grass, bare)": {
+     "precision": 0.402,
+     "recall": 0.54,
+     "f1": 0.461,
+     "iou": 0.3,
+     "truth_share": 0.134
+    },
+    "Built-up": {
+     "precision": 0.875,
+     "recall": 0.777,
+     "f1": 0.823,
+     "iou": 0.7,
+     "truth_share": 0.591
+    },
+    "Trees and shrubs": {
+     "precision": 0.643,
+     "recall": 0.684,
+     "f1": 0.663,
+     "iou": 0.496,
+     "truth_share": 0.196
+    },
+    "Water": {
+     "precision": 0.9,
+     "recall": 0.989,
+     "f1": 0.942,
+     "iou": 0.891,
+     "truth_share": 0.079
+    }
+   },
+   "confusion": [
+    [
+     1295737,
+     558040,
+     510361,
+     35100
+    ],
+    [
+     1463076,
+     8239549,
+     815024,
+     82596
+    ],
+    [
+     459847,
+     614396,
+     2402355,
+     37870
+    ],
+    [
+     1480,
+     6124,
+     7771,
+     1396173
+    ]
+   ],
+   "places": 9,
+   "countries": [
+    "Australia",
+    "Canada",
+    "Chile",
+    "Ghana",
+    "India",
+    "Poland",
+    "Turkey",
+    "Vietnam"
+   ],
+   "per_place_accuracy_range": [
+    0.6009,
+    0.8825
+   ]
+  },
+  "pooled_unet": {
+   "pixels": 17925499,
+   "overall_accuracy": 0.6574,
+   "macro_f1": 0.5915,
+   "per_class": {
+    "Other land (crops, grass, bare)": {
+     "precision": 0.232,
+     "recall": 0.252,
+     "f1": 0.242,
+     "iou": 0.137,
+     "truth_share": 0.134
+    },
+    "Built-up": {
+     "precision": 0.705,
+     "recall": 0.839,
+     "f1": 0.766,
+     "iou": 0.621,
+     "truth_share": 0.591
+    },
+    "Trees and shrubs": {
+     "precision": 0.704,
+     "recall": 0.269,
+     "f1": 0.389,
+     "iou": 0.242,
+     "truth_share": 0.196
+    },
+    "Water": {
+     "precision": 0.989,
+     "recall": 0.951,
+     "f1": 0.969,
+     "iou": 0.941,
+     "truth_share": 0.079
+    }
+   },
+   "confusion": [
+    [
+     604762,
+     1585114,
+     202287,
+     7075
+    ],
+    [
+     1511178,
+     8892475,
+     193625,
+     2967
+    ],
+    [
+     470217,
+     2093725,
+     945345,
+     5181
+    ],
+    [
+     21659,
+     47260,
+     731,
+     1341898
+    ]
+   ],
+   "places": 9,
+   "countries": [
+    "Australia",
+    "Canada",
+    "Chile",
+    "Ghana",
+    "India",
+    "Poland",
+    "Turkey",
+    "Vietnam"
+   ],
+   "per_place_accuracy_range": [
+    0.1561,
+    0.8543
+   ]
+  },
+  "truth": "ESA WorldCover 2021 v200 (10 m), mapped to the app's four classes",
+  "run_at": "2026-12-14T18:01:01+00:00"
+ },
+ "frozen": {
+  "rsvqa_lr": 0.7545981607357057,
+  "cdvqa_test": 0.6886559492012296,
+  "cdvqa_test2": 0.6410619925248099,
+  "vrsbench_vqa": 0.5402443262316555,
+  "vrsbench_caption": {
+   "BLEU_1": 0.4047577170872331,
+   "BLEU_2": 0.2488946977373862,
+   "BLEU_3": 0.1584646135456552,
+   "BLEU_4": 0.10328840787479276,
+   "ROUGE_L": 0.33038951688664076,
+   "CIDEr": 0.2077683165538686,
+   "METEOR": 0.1775298760042499
+  },
+  "crop_type_holdout": {
+   "overall_accuracy": 0.5724,
+   "macro_f1": 0.4138,
+   "macro_f1_tested_classes": 0.4703,
+   "per_class": {
+    "wheat": {
+     "precision": 0.6724,
+     "recall": 0.7458,
+     "f1": 0.7072,
+     "support": 421,
+     "tested": true
+    },
+    "mustard": {
+     "precision": 0.5034,
+     "recall": 0.5887,
+     "f1": 0.5428,
+     "support": 248,
+     "tested": true
+    },
+    "sugarcane": {
+     "precision": 0.3387,
+     "recall": 0.5676,
+     "f1": 0.4242,
+     "support": 37,
+     "tested": true
+    },
+    "rice": {
+     "precision": 0.0,
+     "recall": 0.0,
+     "f1": 0.0,
+     "support": 0,
+     "tested": false
+    },
+    "maize": {
+     "precision": 0.375,
+     "recall": 1.0,
+     "f1": 0.5455,
+     "support": 6,
+     "tested": false
+    },
+    "other_crop": {
+     "precision": 0.2459,
+     "recall": 0.1705,
+     "f1": 0.2013,
+     "support": 88,
+     "tested": true
+    },
+    "fallow": {
+     "precision": 0.6752,
+     "recall": 0.3674,
+     "f1": 0.4759,
+     "support": 215,
+     "tested": true
+    }
+   }
+  },
+  "flood_cv_calibrated": {
+   "cells": 957969,
+   "flooded_share": 0.19623808286071887,
+   "roc_auc": 0.9615672109418619,
+   "pr_auc": 0.8683868333831424,
+   "brier": 0.06053797090440423,
+   "recall_high": 0.7362359699984041,
+   "precision_high": 0.8121215321785664,
+   "share_flagged_high": 0.17790137259138866,
+   "recall_medium_or_high": 0.9151550614394383,
+   "precision_medium_or_high": 0.6378797653741481,
+   "share_flagged_medium_or_high": 0.2815393817545244
+  }
+ }
+}
