@@ -1,5 +1,5 @@
-import AccuracyNote from "@/components/accuracy-note";
-import CropTypeTabs from "@/components/crop-type-tabs";
-export default function CropTypePage() {
-  return <><CropTypeTabs /><AccuracyNote models={["crop-type"]} /></>;
+import { redirect } from "next/navigation";
+// Old address (before the 6 modules): it now lives at /farms/crop.
+export default function CropTypeRedirect() {
+  redirect("/farms/crop");
 }

@@ -99,3 +99,18 @@
 }
 @keyframes sq-drawer-in { from { transform: translateX(-100%); } to { transform: none; } }
 @media (prefers-reduced-motion: reduce) { :root .module-sidebar[data-open] { animation: none; } }
+
+/* Phone: module tabs scroll sideways inside their own row (never the page). */
+@media (max-width: 760px) {
+  :root .module-tabs { padding: 10px 12px; gap: 6px; }
+  :root .module-tabs-title { font-size: 17px; }
+  :root .module-tabs-row {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    width: 100%;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  :root .module-tabs-row::-webkit-scrollbar { display: none; }
+  :root .module-tabs-row a { flex: none; min-height: 44px; }
+}

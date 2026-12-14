@@ -1,4 +1,4 @@
-import NightLightsView from "@/components/night-lights-view";
-export default function NightLightsPage() {
-  return <NightLightsView />;
+// Drawn (and kept alive) by components/kept-pages.tsx.
+export default function NightLightsRoute() {
+  return null;
 }

@@ -10,6 +10,7 @@ import { API_URL, apiError, apiFetch } from "@/lib/api";
 import { fetchPreview } from "@/lib/preview";
 import { describeArea, type AreaCity, type AreaState } from "@/lib/area-description";
 import { ANALYSIS_ROUTES } from "@/lib/modules";
+import { pageKey, urlForKey } from "@/lib/routes";
 import { isAreaReady } from "@/lib/area-guard";
 import { namedPlaces } from "@/lib/question-place";
 import { plainLimitations } from "@/lib/plain-text";
@@ -19,7 +20,7 @@ import { isHighlightIndex, type OpticalQuestionId, type SarQuestionId } from "@/
 import { buildModuleReport, reportArea } from "@/lib/module-report";
 import { COPERNICUS, NATURAL_EARTH, OSM, blobToDataUrl, fullHdPicture, newReportId, saveReport, toDataUrl, type ReportChart, type ReportInput } from "@/lib/reports";
 
-const MODULE_NAMES: Record<string, string> = { current: "Optical Analysis", change: "Historical Change", sar: "SAR Radar", landcover: "Land Cover" };
+const MODULE_NAMES: Record<string, string> = { current: "Land & change · Greenness today", change: "Land & change · Before / after", sar: "Floods · Radar measurements", landcover: "Land & change · Land types" };
 const INDEX_LABELS = { ndvi: "Vegetation", ndwi: "Surface water", ndbi: "Built-up", mndwi: "Open water", ndmi: "Leaf moisture", bsi: "Bare soil" } as const;
 const round = (value: number) => Math.round(value * 100) / 100;
 
@@ -365,7 +366,6 @@ function useWorkspaceState(pagePath: string) {
   const [resultQuery, setResultQuery] = useState<Record<string, unknown> | null>(null);
   const [error, setError] = useState("");
   const [trace, setTrace] = useState<TraceStep[]>([]);
-  const [uploadResult, setUploadResult] = useState("");
   const [landcoverAnalysis, setLandcoverAnalysis] = useState<LandcoverAnalysis | null>(null);
   // Official ESA WorldCover answer, shown within seconds while our own model still runs.
   const [landcoverReference, setLandcoverReference] = useState<LandcoverAnalysis["reference"]>(null);
@@ -741,7 +741,6 @@ function useWorkspaceState(pagePath: string) {
     setResultQuery(null);
     setLandcoverAnalysis(null);
     setLandcoverReference(null);
-    setUploadResult("");
   }
   async function runSmartQuery() {
     if (status === "searching" || !hasSelectedLocation || question.trim().length < 3) return;
@@ -793,7 +792,7 @@ function useWorkspaceState(pagePath: string) {
         planMs: Math.round(performance.now() - started),
       });
       setStatus("ready");
-      router.push(destination);
+      router.push(urlForKey(destination));
     } catch (cause) {
       setError(failureMessage(cause, "Could not understand the question. Try rewording it."));
       setStatus("error");
@@ -1108,7 +1107,7 @@ function useWorkspaceState(pagePath: string) {
     }
   }
 
-  async function runLandcover(file?: File, plan: QueryPlan | null = null) {
+  async function runLandcover(plan: QueryPlan | null = null) {
     setQueryPlan(plan);
     setStatus("searching");
     setError("");
@@ -1119,16 +1118,6 @@ function useWorkspaceState(pagePath: string) {
     setInfrastructureHistory(null);
     setTrace([]);
     clearResultImages();
-    if (file && file.size > 50 * 1024 * 1024) {
-      setUploadResult(`${file.name}: not analysed (see the reason below)`);
-      setError("File is larger than 50 MiB");
-      setStatus("error");
-      return;
-    }
-    if (file) {
-      setQueryPlan(null);
-      setUploadResult("Analyzing on this computer…");
-    }
     const requestBody = {
       west: bbox[0],
       south: bbox[1],
@@ -1140,12 +1129,10 @@ function useWorkspaceState(pagePath: string) {
       width: 1920,
       height: 1920,
     };
-    const form = new FormData();
-    if (file) form.append("file", file);
     const started = performance.now();
     setLandcoverReference(null);
-    if (!file) loadPreview("image", "/api/satellite/image", requestBody);
-    if (!file) {
+    loadPreview("image", "/api/satellite/image", requestBody);
+    {
       void request(`${API_URL}/api/analysis/landcover/reference`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -1156,11 +1143,11 @@ function useWorkspaceState(pagePath: string) {
     }
     try {
       const response = await request(
-        `${API_URL}${file ? "/api/uploads/geotiff/analyze" : "/api/analysis/landcover"}`,
+        `${API_URL}/api/analysis/landcover`,
         {
           method: "POST",
-          headers: file ? undefined : { "Content-Type": "application/json" },
-          body: file ? form : JSON.stringify(requestBody),
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(requestBody),
         },
       );
       const payload = (await response.json()) as LandcoverAnalysis & {
@@ -1171,24 +1158,13 @@ function useWorkspaceState(pagePath: string) {
       setScene(payload.scene);
       setImageSources(payload.provenance ? { Satellite: payload.provenance } : {});
       setImages({ image: payload.preview_png, evidence: payload.mask_png });
-      setResultQuery(
-        file
-          ? {
-              analysis_mode: "landcover",
-              source: "uploaded_geotiff",
-              filename: file.name,
-              question: `What land cover is in ${file.name}?`,
-              sha256: payload.source_sha256,
-              analysis_resolution: 1920,
-            }
-          : {
-              bbox,
-              analysis_mode: "landcover",
-              source: "sentinel-2",
-              question: plan ? question : "What land cover is in this area?",
-              ...requestBody,
-            },
-      );
+      setResultQuery({
+        bbox,
+        analysis_mode: "landcover",
+        source: "sentinel-2",
+        question: plan ? question : "What land cover is in this area?",
+        ...requestBody,
+      });
       setTrace([
         {
           name: "Local DeepLabV3+ land-cover segmentation",
@@ -1196,18 +1172,12 @@ function useWorkspaceState(pagePath: string) {
           status: "complete",
         },
       ]);
-      if (file)
-        setUploadResult(
-          `${file.name}: done · ${payload.raster?.width}×${payload.raster?.height} pixels`,
-        );
       setCompletedAt(new Date().toISOString());
       setStatus("complete");
     } catch (cause) {
       const message = failureMessage(cause, "Land-cover analysis failed");
       setError(message);
       setStatus("error");
-      // The reason is shown once, in the red alert; the status line only names the file.
-      if (file) setUploadResult(`${file.name}: not analysed (see the reason below)`);
     }
   }
   // Save each completed run to Reports; re-save (same id) as late images arrive.
@@ -1237,17 +1207,17 @@ function useWorkspaceState(pagePath: string) {
     const timer = window.setTimeout(save, 300);
     return () => window.clearTimeout(timer);
   }, [status, completedAt, resultQuery, images, analysis, changeAnalysis, sarAnalysis, landcoverAnalysis, infrastructureHistory]);
-  /** Save a result from one of the extra panels (scene question, uploads, joint check). */
-  async function saveExtraReport(input: Pick<ReportInput, "module" | "question" | "answer"> & Partial<Omit<ReportInput, "images">> & { uploaded?: boolean; box?: BBox; sizeNote?: string; images?: Record<string, string | null | undefined> }) {
-    const { uploaded, box, sizeNote, ...rest } = input;
+  /** Save a result from one of the extra panels (scene question, joint check). */
+  async function saveExtraReport(input: Pick<ReportInput, "module" | "question" | "answer"> & Partial<Omit<ReportInput, "images">> & { box?: BBox; sizeNote?: string; images?: Record<string, string | null | undefined> }) {
+    const { box, sizeNote, ...rest } = input;
     const described = describeArea(box ?? bbox, areaCities, areaStates, box ? "" : place);
     const named = box ? "" : place;
     await saveReport(
       newReportId(),
       await buildModuleReport(
         {
-          area: uploaded ? "Uploaded file" : reportArea(named, described.label || described.near || `centred at ${described.centre}`, sizeNote ?? described.size),
-          credits: uploaded ? ["Image: your uploaded file."] : [COPERNICUS("Sentinel-2", ""), NATURAL_EARTH],
+          area: reportArea(named, described.label || described.near || `centred at ${described.centre}`, sizeNote ?? described.size),
+          credits: [COPERNICUS("Sentinel-2", ""), NATURAL_EARTH],
           ...rest,
         },
         fullHdPicture,
@@ -1258,17 +1228,14 @@ function useWorkspaceState(pagePath: string) {
     if (!resultQuery) return null;
     const text = (value: unknown) => (typeof value === "string" ? value : "");
     const mode = text(resultQuery.analysis_mode);
-    const uploaded = resultQuery.source === "uploaded_geotiff";
     const box = Array.isArray(resultQuery.bbox) && resultQuery.bbox.length === 4 ? (resultQuery.bbox as BBox) : null;
     const described = box ? describeArea(box, areaCities, areaStates, place) : null;
-    const area = uploaded
-      ? `Uploaded file: ${text(resultQuery.filename) || "GeoTIFF"}`
-      : described
-        ? reportArea(place, described.label || described.near || `centred at ${described.centre}`, described.size)
-        : place || "Selected area";
+    const area = described
+      ? reportArea(place, described.label || described.near || `centred at ${described.centre}`, described.size)
+      : place || "Selected area";
     const year = (value?: string) => (value ? value.slice(0, 4) : "");
-    const page = uploaded ? "GeoTIFF Upload" : MODULE_NAMES[mode] ?? "Analysis";
-    const moduleName = queryPlan ? `AI Query · ${page}` : page;
+    const page = MODULE_NAMES[mode] ?? "Analysis";
+    const moduleName = queryPlan ? `Ask SatQuery · ${page}` : page;
     const slotNames: Partial<Record<ImageSlot, string>> = {};
     let answer = "", details: string[] = [], limitations: string[] = [], credits: string[] = [], charts: ReportChart[] = [];
     if (analysis) {
@@ -1319,7 +1286,7 @@ function useWorkspaceState(pagePath: string) {
     } else if (landcoverAnalysis) {
       answer = landcoverAnalysis.answer;
       limitations = plainLimitations(landcoverAnalysis.limitations);
-      credits = uploaded ? ["Image: your uploaded file."] : [COPERNICUS("Sentinel-2", year(landcoverAnalysis.scene?.datetime), landcoverAnalysis.provenance?.provider_label)];
+      credits = [COPERNICUS("Sentinel-2", year(landcoverAnalysis.scene?.datetime), landcoverAnalysis.provenance?.provider_label)];
       charts = [{ title: "Land-cover share", unit: "%", bars: landcoverAnalysis.classes.map((item) => ({ label: item.name || item.label.replace(/_/g, " "), value: round(item.fraction * 100) })) }];
       const ref = landcoverAnalysis.reference;
       if (ref) {
@@ -1329,7 +1296,7 @@ function useWorkspaceState(pagePath: string) {
       }
       Object.assign(slotNames, { image: "Source image", evidence: "Land-cover classes" });
     } else return null;
-    if (!uploaded) credits.push(NATURAL_EARTH);
+    credits.push(NATURAL_EARTH);
     lastSlotNames.current = slotNames;
     const pictures: Record<string, string> = {};
     for (const [slot, name] of Object.entries(slotNames) as Array<[ImageSlot, string]>) {
@@ -1375,7 +1342,7 @@ function useWorkspaceState(pagePath: string) {
         setChangeIndex(plan.index);
         await runChangeAnalysis(before, after, plan.index, plan);
       } else if (plan.mode === "landcover") {
-        await runLandcover(undefined, plan);
+        await runLandcover(plan);
       } else if (plan.mode === "sar") {
         // Free wording: the radar tool decides from the words and refuses what it cannot measure.
         await runSarAnalysis(undefined, plan);
@@ -1460,7 +1427,6 @@ function useWorkspaceState(pagePath: string) {
     resultQuery,
     error,
     trace,
-    uploadResult,
     landcoverAnalysis,
     landcoverReference,
     placeOptions,
@@ -1479,7 +1445,7 @@ function useWorkspaceState(pagePath: string) {
     runAnalysis: (index?: QueryPlan["index"], asked?: string, questionId?: OpticalQuestionId) => execute(() => runAnalysis(index, null, asked, questionId)),
     runChangeAnalysis: () => execute(() => runChangeAnalysis()),
     runSarAnalysis: (index?: QueryPlan["index"], asked?: string, questionId?: SarQuestionId) => execute(() => runSarAnalysis(index, null, asked, questionId)),
-    runLandcover: (file?: File) => execute(() => runLandcover(file)),
+    runLandcover: () => execute(() => runLandcover()),
     cancelRun,
     completedAt,
     historyError,
@@ -1507,7 +1473,7 @@ export function SatQueryProvider({ children, pagePath }: { children: ReactNode; 
 
 /** The open page's workspace, for the top bar (which sits outside every page). */
 export function useOpenPageWorkspace() {
-  return useWorkspaceAt<ReturnType<typeof useWorkspaceState>>(locationKey(usePathname()));
+  return useWorkspaceAt<ReturnType<typeof useWorkspaceState>>(pageKey(usePathname()));
 }
 
 export function useSatQuery() {
@@ -1520,6 +1486,6 @@ export function useSatQuery() {
 export function usePageNotify() {
   const own = useContext(PagePathContext);
   const live = usePathname();
-  const path = locationKey(own ?? live);
+  const path = own ?? pageKey(live);
   return useCallback((ok = true, detail = "") => notifyOutput(path, ok, detail), [path]);
 }

@@ -1010,7 +1010,6 @@ button {
   line-height: 1.4;
   text-align: center;
 }
-.upload-button,
 .report-button {
   display: flex;
   align-items: center;
@@ -1025,16 +1024,6 @@ button {
   padding: 8px;
   font-size: 12px;
   font-weight: 700;
-}
-.upload-button input {
-  display: none;
-}
-.upload-result {
-  margin: 7px 0 0;
-  color: var(--sq-muted);
-  font-size: 12px;
-  line-height: 1.4;
-  overflow-wrap: anywhere;
 }
 .report-button {
   margin-top: 12px;
@@ -1841,12 +1830,6 @@ button {
   color: #f4f8fd;
   cursor: pointer;
 }
-.module-page .upload-result {
-  color: var(--sq-primary);
-  font-size: 16px;
-  line-height: 1.8;
-  overflow-wrap: anywhere;
-}
 .reports-page {
   max-width: 1100px;
 }
@@ -2297,9 +2280,6 @@ button {
 }
 
 .image-failure { position: absolute; inset: 0; display: grid; place-content: center; padding: 1rem; overflow: auto; }
-.upload-fusion fieldset { min-width: 0; border: 0; padding: 0; }
-.upload-fusion :is(input, select) { box-sizing: border-box; width: 100%; min-width: 0; max-width: 100%; }
-.upload-fusion figure { margin: 1rem 0; overflow-wrap: anywhere; }
 .workspace-status button { margin-left: .75rem; text-decoration: underline; cursor: pointer; }
 
 /* Interactive Analytics & Chart Components */
@@ -3194,9 +3174,6 @@ small.module-note,
   max-width: 640px;
 }
 /* Crop page tabs + "where is it grown" atlas */
-.crop-tabs { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
-.crop-tabs button { font-size: 17px; min-height: 46px; padding: 8px 18px; border: 1px solid var(--border); border-radius: 10px; background: var(--sq-surface); cursor: pointer; font-weight: 600; }
-.crop-tabs button.active { background: var(--sq-success); color: #fff; border-color: var(--sq-success); }
 .atlas-form { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) 200px; gap: 14px; align-items: end; }
 @media (max-width: 900px) { .atlas-form { grid-template-columns: minmax(0, 1fr); } .atlas-form select, .atlas-form .run-button, .atlas-field { width: 100%; min-width: 0; max-width: 100%; } }
 .atlas-field { display: flex; flex-direction: column; gap: 6px; font-size: 17px; font-weight: 600; }

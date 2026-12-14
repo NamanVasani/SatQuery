@@ -1185,3 +1185,58 @@
 :root .map-row-controls .coordinate-box { display: none; }
 :root .farm-flood-page .stat-row { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
 :root .farm-flood-page .season-chart svg { max-height: 380px; }
+
+/* Module tabs (Floods, Farms & crops, Land & change, Ask SatQuery): one bar at the top of the module. */
+.module-tabs {
+  position: sticky;
+  top: 0;
+  z-index: 1050; /* above Leaflet maps (up to 1000), under the phone menu (1100) */
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 14px 24px 12px;
+  background: var(--sq-bg);
+  border-bottom: 1px solid var(--sq-border);
+}
+.module-tabs-title {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--sq-text);
+}
+.module-tabs-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+.module-tabs-row a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 8px 16px;
+  border: 1px solid var(--sq-border);
+  border-radius: 999px;
+  background: var(--sq-surface);
+  color: var(--sq-text);
+  font-size: 16px;
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.module-tabs-row a:hover {
+  border-color: var(--sq-primary);
+}
+.module-tabs-row a.active {
+  background: var(--sq-primary);
+  border-color: var(--sq-primary);
+  color: var(--sq-onprimary);
+  font-weight: 700;
+}
+.module-tabs-row a:focus-visible {
+  outline: 3px solid var(--sq-secondary);
+  outline-offset: 2px;
+}
+.nav-caption-account { margin-top: 18px !important; }

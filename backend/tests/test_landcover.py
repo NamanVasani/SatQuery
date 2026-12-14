@@ -1,4 +1,3 @@
-import hashlib
 import importlib.util
 from pathlib import Path
 
@@ -23,39 +22,6 @@ def rgb_tiff(dtype="uint8", count=4, georeferenced=True):
         with memory.open(**profile) as dataset:
             dataset.write(values)
         return memory.read()
-
-
-def test_upload_analysis_preserves_hash_and_excludes_nodata(monkeypatch):
-    monkeypatch.setattr(landcover, "predict_labels", lambda rgb: np.full((512, 512), 2, dtype="uint8"))
-    main.request_times.clear()
-    data = rgb_tiff()
-    response = TestClient(main.app).post("/api/uploads/geotiff/analyze", files={"file": ("source.tif", data, "image/tiff")})
-    assert response.status_code == 200
-    result = response.json()
-    assert result["raster"]["filename"] == "source.tif"
-    assert result["raster"]["crs"] == "EPSG:4326"
-    assert result["scene"] is None
-    assert result["source_sha256"] == hashlib.sha256(data).hexdigest()
-    assert result["valid_fraction"] == 0.5
-    assert result["classes"][2]["fraction"] == 1.0
-    assert sum(item["fraction"] for item in result["classes"]) == 1.0
-    assert "confidence" not in result
-    assert result["model_sha256"] == landcover.MODEL_SHA256
-    assert result["mask_png"].startswith("data:image/png;base64,")
-    import base64
-    for field in ("preview","mask"):
-        assert result[field+"_sha256"]==hashlib.sha256(base64.b64decode(result[field+"_png"].split(',',1)[1])).hexdigest()
-    assert "derived" in result["preprocessing"]
-
-
-@pytest.mark.parametrize("options", [{"dtype": "uint16"}, {"count": 1}, {"georeferenced": False}])
-def test_rejects_incompatible_upload_before_inference(options, monkeypatch):
-    def fail(*args):
-        pytest.fail("Invalid upload reached inference")
-    monkeypatch.setattr(landcover, "predict_labels", fail)
-    main.request_times.clear()
-    response = TestClient(main.app).post("/api/uploads/geotiff/analyze", files={"file": ("source.tif", rgb_tiff(**options), "image/tiff")})
-    assert response.status_code == 422
 
 
 def test_missing_and_modified_checkpoints_fail_closed(tmp_path, monkeypatch):

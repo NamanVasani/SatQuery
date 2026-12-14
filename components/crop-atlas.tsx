@@ -173,7 +173,7 @@ export default function CropAtlas() {
       await loadShapes(body.country.iso3, "adm1");
       if (lvl === "adm2") await loadShapes(body.country.iso3, "adm2");
       setLevel(lvl);
-      setResult(body); notifyOutput("/crop-type");
+      setResult(body); notifyOutput("/crop-atlas");
       void saveExtraReport({
         module: "Crop map",
         area: body.country.name,
@@ -189,7 +189,7 @@ export default function CropAtlas() {
       // Start the comparison with the two biggest growers, so it is useful straight away.
       setCompare(body.states.slice(0, 2).map((s) => s.id));
     } catch (err) {
-      setError((err as Error).message); notifyOutput("/crop-type", false, err instanceof Error ? err.message : "");;
+      setError((err as Error).message); notifyOutput("/crop-atlas", false, err instanceof Error ? err.message : "");;
     } finally {
       setBusy(false);
     }

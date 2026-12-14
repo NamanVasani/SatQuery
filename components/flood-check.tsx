@@ -90,7 +90,7 @@ export default function FloodCheck() {
     <section className="module-page farm-flood-page">
       <header className="page-heading">
         <p>Radar · works through clouds</p>
-        <h1>Flood check</h1>
+        <h1>Is it flooded now?</h1>
         <span>Is my area flooded? Compares the latest Sentinel-1 radar pass with a dry-season picture of the same place.</span>
       </header>
       <div className="farm-flood-grid">

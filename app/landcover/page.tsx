@@ -1,6 +1,5 @@
-import AccuracyNote from "@/components/accuracy-note";
-import AnalysisWorkspace from "@/components/analysis-workspace";
-import SceneQuestion from "@/components/scene-question";
-export default function LandcoverPage() {
-  return <><AnalysisWorkspace mode="landcover" /><SceneQuestion /><AccuracyNote models={["landcover", "picture-questions"]} /></>;
+import { redirect } from "next/navigation";
+// Old address (before the 6 modules): it now lives at /land/types.
+export default function LandcoverRedirect() {
+  redirect("/land/types");
 }

@@ -17,7 +17,7 @@ rows marked "Read first".**
 | VRSBench VQA, frozen final | 54.02 % on 37,409 questions | [`vrs-vqa-final-v1/results.json`](../backend/validation/vrs-vqa-final-v1/results.json) |
 | Dynamic World land-cover U-Net, 48-scene holdout | Evaluated once, gates passed | [`dynamicworld-final-amended-20261114/REPORT.md`](../backend/validation/dynamicworld-final-amended-20261114/REPORT.md) |
 | No-image answer-prior baselines (is the model really using the image?) | Per-dataset prior vs model | [`answer-prior-baselines.json`](../backend/validation/answer-prior-baselines.json) |
-| Uploaded optical + SAR fusion | Method and checks | [`UPLOADED_OPTICAL_SAR.md`](../backend/validation/UPLOADED_OPTICAL_SAR.md) |
+| Uploaded optical + SAR fusion (feature removed; historical) | Method and checks | [`UPLOADED_OPTICAL_SAR.md`](../backend/validation/UPLOADED_OPTICAL_SAR.md) |
 | Question planner (210-question benchmark, dev + holdout) | See README "Planner accuracy" | [`backend/eval/`](../backend/eval/) |
 
 ## Honesty trail (failures and fixes that were kept, not hidden)

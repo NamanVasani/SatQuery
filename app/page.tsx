@@ -22,10 +22,10 @@ export default function EarthHome() {
             At street zoom, open gold building outlines and pink hospitals to see their mapped
             details. Enable map details to use public street maps.
           </p>
-          <Link className="module-link" href="/query">
+          <Link className="module-link" href="/ask">
             Ask about this area →
           </Link>
-          <Link className="module-link" href="/analysis">
+          <Link className="module-link" href="/land">
             Run satellite analysis →
           </Link>
           <Link className="module-link" href="/reports">

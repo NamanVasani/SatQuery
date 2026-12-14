@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
-export default function ExplorePage() {
+// Old address (before the 6 modules): it now lives at /.
+export default function ExploreRedirect() {
   redirect("/");
 }

@@ -10,7 +10,6 @@ import ObservationSettings from '@/components/observation-settings';
 import EvidencePanel from '@/components/evidence-panel';
 import QuestionPicker from '@/components/question-picker';
 import { useSatQuery } from '@/components/satquery-provider';
-import { MODULES, ANALYSIS_ROUTES } from '@/lib/modules';
 import type { AnalysisMode } from '@/lib/modules';
 import {
   OPTICAL_QUESTIONS,
@@ -30,6 +29,13 @@ function scrollToTop(element: HTMLElement) {
   if (box) box.scrollBy({ top: offset, behavior: 'smooth' });
   else window.scrollBy({ top: offset, behavior: 'smooth' });
 }
+
+const PAGE_INFO: Record<AnalysisMode, { title: string; description: string }> = {
+  current: { title: 'Greenness today', description: 'Measure vegetation, leaf moisture, water, built-up and bare-soil signals from free satellite pictures.' },
+  change: { title: 'Before / after', description: 'Compare two years with before/after pictures and measured changes.' },
+  sar: { title: 'Radar measurements', description: 'Satellite radar sees through clouds: water, vegetation and rough surfaces; changes between two dates (floods, forest loss, construction, crops, landslides); ships and oil-like patches at sea.' },
+  landcover: { title: 'Land types', description: 'Estimate how much of an area is water, trees, built-up or other land.' },
+};
 
 export default function AnalysisWorkspace({ mode }: { mode: AnalysisMode }) {
   const workspace = useSatQuery();
@@ -65,9 +71,7 @@ export default function AnalysisWorkspace({ mode }: { mode: AnalysisMode }) {
     if (wasRunning.current && status === 'complete' && resultRef.current) scrollToTop(resultRef.current);
     wasRunning.current = status === 'searching';
   }, [status]);
-  const moduleInfo = MODULES.find(
-    (item) => item.href === ANALYSIS_ROUTES[mode],
-  )!;
+  const moduleInfo = PAGE_INFO[mode];
   const run = () => {
     if (status === 'searching') return;
     if (!areaReady) return askForArea();
@@ -160,7 +164,7 @@ export default function AnalysisWorkspace({ mode }: { mode: AnalysisMode }) {
           )}
           </div>
           {mode !== 'current' && mode !== 'sar' && (
-            <Link className="module-link" href="/query">
+            <Link className="module-link" href="/ask">
               Ask in your own words instead →
             </Link>
           )}

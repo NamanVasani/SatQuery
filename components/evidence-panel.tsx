@@ -629,10 +629,8 @@ function ChangeGlance({ change }: { change: NonNullable<ReturnType<typeof useSat
 
 export default function EvidencePanel({
   mode,
-  uploaded = false,
 }: {
   mode?: AnalysisMode;
-  uploaded?: boolean;
 }) {
   const [view, setView] = useState<"both" | "images" | "graphs">("images");
   const {
@@ -667,8 +665,7 @@ export default function EvidencePanel({
   const matches =
     resultQuery &&
     (!mode ||
-      (resultQuery.analysis_mode === mode &&
-        (resultQuery.source === 'uploaded_geotiff') === uploaded));
+      resultQuery.analysis_mode === mode);
   if (!matches)
     return (
       <div className="module-empty" aria-live="polite">
@@ -682,14 +679,14 @@ export default function EvidencePanel({
         <span>
           {status === 'searching'
             ? 'The source imagery and analysis are being checked.'
-            : 'Choose an area and run an analysis, or upload an RGB GeoTIFF.'}
+            : 'Choose an area and run an analysis.'}
         </span>
         {status === 'searching' && earlyPreviews.length > 0 && (
           <div className={earlyPreviews.length > 1 ? 'quick-preview-pair' : undefined}>
             {earlyPreviews.map(([slot, label]) => <PreviewPicture key={slot} src={previews[slot]!} alt={label} label={earlyPreviews.length > 1 ? label : undefined} />)}
           </div>
         )}
-        {mode === 'landcover' && !uploaded && status === 'searching' && landcoverReference && (
+        {mode === 'landcover' && status === 'searching' && landcoverReference && (
           <div className="answer-card verified worldcover-early" aria-live="polite">
             <p>Official answer ready · our latest-date model is still working</p>
             <h2>
@@ -718,7 +715,7 @@ export default function EvidencePanel({
         )}
       </div>
     );
-  const areaBox = !uploaded && Array.isArray(resultQuery.bbox) && resultQuery.bbox.length === 4 ? (resultQuery.bbox as BBox4) : undefined;
+  const areaBox = Array.isArray(resultQuery.bbox) && resultQuery.bbox.length === 4 ? (resultQuery.bbox as BBox4) : undefined;
   return (
     <div className="evidence-view">
       {landcoverAnalysis ? (
@@ -744,11 +741,6 @@ export default function EvidencePanel({
                 </li>
               ))}
             </ul>
-            {landcoverAnalysis.raster && (
-              <span>
-                Uploaded file: {landcoverAnalysis.raster.filename}
-              </span>
-            )}
           </div>
         </>
       ) : changeAnalysis ? (
@@ -808,7 +800,7 @@ export default function EvidencePanel({
           <div className="result-image nodata-hatch">
             <EvidenceImage
               key={imageUrl} src={imageUrl} slot="image"
-              alt={uploaded ? "Your uploaded image" : "Natural-colour satellite image"}
+              alt="Natural-colour satellite image"
             />
             <div className="image-caption">Image</div>
           </div>
@@ -962,7 +954,7 @@ export default function EvidencePanel({
       {sarAnalysis?.before_scene && <p className="module-note">Compared with the earlier radar picture of {sarAnalysis.before_scene.datetime.slice(0, 10)}.</p>}
       {(() => {
         const used = analysis?.provenance ?? sarAnalysis?.provenance ?? changeAnalysis?.after_provenance ?? landcoverAnalysis?.provenance ?? Object.values(imageSources)[0];
-        return uploaded ? null : <p className="module-note provider-note">Pictures: Copernicus Sentinel data{used?.provider && used.provider !== 'copernicus' ? ' (from a backup source)' : ''}.</p>;
+        return <p className="module-note provider-note">Pictures: Copernicus Sentinel data{used?.provider && used.provider !== 'copernicus' ? ' (from a backup source)' : ''}.</p>;
       })()}
           <ul className="result-limitations">
             {plainLimitations((landcoverAnalysis ?? changeAnalysis ?? sarAnalysis ?? analysis)?.limitations ?? []).map((limitation) => (

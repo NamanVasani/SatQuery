@@ -1,4 +1,5 @@
-import FarmHealth from "@/components/farm-health";
-export default function FarmPage() {
-  return <FarmHealth />;
+import { redirect } from "next/navigation";
+// Old address (before the 6 modules): it now lives at /farms.
+export default function FarmRedirect() {
+  redirect("/farms");
 }

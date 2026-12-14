@@ -6,7 +6,8 @@ import { AlertTriangle, Home, Info, LogOut, Menu, Satellite, ShieldCheck, X } fr
 import ThemeSwitch from "@/components/theme-switch";
 import { useEffect, useState, type ReactNode } from "react";
 import { API_URL, apiFetch } from "@/lib/api";
-import { MODULES } from "@/lib/modules";
+import { ACCOUNT_PAGES, MODULES } from "@/lib/modules";
+import { findTab } from "@/lib/routes";
 import { useOpenPageWorkspace } from "@/components/satquery-provider";
 import { useAuth } from "@/components/auth-provider";
 import NotificationsBell from "@/components/notifications-bell";
@@ -55,6 +56,17 @@ export default function ModuleShell({ children }: { children: ReactNode }) {
       active = false;
     };
   }, [signedIn]);
+  // Never locked: a running module keeps working in the background while you open others.
+  const navLink = ({ href, title, icon: Icon }: { href: string; title: string; icon: typeof Home }) => (
+    <Link
+      key={href}
+      href={href}
+      aria-current={pathname === href || findTab(pathname)?.section.base === href ? "page" : undefined}
+    >
+      <Icon size={20} />
+      <span>{title}</span>
+    </Link>
+  );
   return (
     <div className="modules-app">
       <header className="topbar">
@@ -135,23 +147,14 @@ export default function ModuleShell({ children }: { children: ReactNode }) {
         <aside id="module-sidebar" className="module-sidebar" data-open={menuOpen || undefined}>
           <p className="nav-caption">Analysis tools</p>
           <nav className="module-nav" aria-label="Project modules">
+            {[{ href: "/", title: "Home", icon: Home }, ...MODULES].map(navLink)}
+          </nav>
+          <p className="nav-caption nav-caption-account">Your account</p>
+          <nav className="module-nav" aria-label="Your account">
             {[
-              { href: "/", title: "Home", icon: Home },
-              ...MODULES,
+              ...ACCOUNT_PAGES,
               ...(user?.is_admin && !demoMode ? [{ href: "/admin", title: "Admin", icon: ShieldCheck }] : []),
-            ].map(
-              ({ href, title, icon: Icon }) => (
-                <Link
-                  key={href}
-                  href={href}
-                  aria-current={pathname === href ? "page" : undefined}
-                  // Never locked: a running module keeps working in the background while you open others.
-                >
-                  <Icon size={20} />
-                  <span>{title}</span>
-                </Link>
-              ),
-            )}
+            ].map(navLink)}
           </nav>
           <div className="sidebar-theme">
             <ThemeSwitch userId={user?.id} />

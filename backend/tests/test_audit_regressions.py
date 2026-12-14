@@ -130,19 +130,19 @@ def test_analysis_raster_must_match_requested_grid(sar, monkeypatch):
     assert raised.value.status_code == 502
 
 
-def test_untrusted_browser_origin_is_rejected_before_upload_processing():
+def test_untrusted_browser_origin_is_rejected_before_processing():
     main.request_times.clear()
-    response = TestClient(main.app).post("/api/uploads/geotiff/validate",
-        headers={"Origin": "https://untrusted.example"}, files={"file": ("x.tif", b"invalid", "image/tiff")})
+    response = TestClient(main.app).post("/api/satellite/search",
+        headers={"Origin": "https://untrusted.example"}, json={})
     assert response.status_code == 403
 
 
 @pytest.mark.parametrize("origin", [None, "http://localhost:3000", "http://127.0.0.1:3000", "http://testserver"])
-def test_allowed_local_clients_still_reach_upload_validation(origin):
+def test_allowed_local_clients_still_reach_request_validation(origin):
     main.request_times.clear()
-    response = TestClient(main.app).post("/api/uploads/geotiff/validate",
-        headers={"Origin": origin} if origin else {}, files={"file": ("x.tif", b"invalid", "image/tiff")})
-    assert response.status_code == 415
+    response = TestClient(main.app).post("/api/satellite/search",
+        headers={"Origin": origin} if origin else {}, json={})
+    assert response.status_code == 422
 
 
 def test_imbalanced_metrics_expose_majority_only_classifier():
