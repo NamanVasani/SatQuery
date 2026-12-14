@@ -1,7 +1,8 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import "./wireframe-theme.css";
+import "./phone.css";
 import { THEME_BOOT_SCRIPT } from "@/components/theme-switch";
 import { AuthProvider } from "@/components/auth-provider";
 import AppFrame from "@/components/app-frame";
@@ -32,6 +33,13 @@ export const metadata: Metadata = {
     description: "Answers about any place on Earth from satellite images",
     images: ["/og.png"],
   },
+};
+
+// Phones: real device width, notch-safe (viewport-fit=cover pairs with the safe-area padding in phone.css).
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
 };
 
 export default function RootLayout({
