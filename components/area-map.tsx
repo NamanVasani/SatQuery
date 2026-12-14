@@ -124,10 +124,10 @@ export default function AreaMap({ before, wholeCountry = false }: { before?: Rea
         <p className="box-step-hint">Click inside {countryName || "the country"} to put a {SIZES.find((s) => s.metres === size)?.label} box there, or draw your own.</p>
       )}
       <FieldMap
-        key={`${countryCode || "world"}-${isSampleBox ? "country" : "box"}`}
+        key={countryCode || "world"}
         box={box}
-        start={(isSampleBox ? null : box) ?? countryBounds ?? WORLD_VIEW}
-        fitToBox={!isSampleBox}
+        start={countryBounds ?? (isSampleBox ? null : box) ?? WORLD_VIEW}
+        fitToBox={false}
         drawing={drawing}
         satellite={false}
         onBox={(next) => {
