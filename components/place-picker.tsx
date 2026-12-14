@@ -99,7 +99,7 @@ export default function PlacePicker({ map = false, wholeCountry = false }: { map
           )}
         </label>
       )}
-      {hasSelectedLocation && (
+      {hasSelectedLocation && !wholeCountry && (
         <div className="coordinate-box" title="Bounding box (WGS84: west, south, east, north)">
           <span>Coordinates</span>
           <code>{bboxLabel}</code>
