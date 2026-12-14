@@ -108,7 +108,7 @@ export default function FieldMap({
   view = null,
   onPoint,
   onOutside,
-  fitToBox = true,
+  fitToBox = false,
 }: {
   box: FieldBox | null;
   start: FieldBox;
@@ -123,7 +123,7 @@ export default function FieldMap({
   view?: FieldBox | null;
   onPoint?: (lon: number, lat: number) => void;
   onOutside?: () => void;
-  /** Zoom to the box whenever it changes (off when the box is only a country's sample box). */
+  /** Zoom to the box whenever it changes. Off by default: a click only draws the box, the user zooms. */
   fitToBox?: boolean;
 }) {
   return (
@@ -150,9 +150,8 @@ export default function FieldMap({
         <TileLayer
           url="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
           maxZoom={19}
-          maxNativeZoom={19}
-          // Sharp satellite background on high-resolution (Retina) screens: loads tiles one zoom level deeper.
-          detectRetina
+          // Esri has real imagery to about level 17 everywhere; deeper levels are stretched instead of blank.
+          maxNativeZoom={17}
           attribution="Imagery &copy; Esri, Maxar, Earthstar Geographics"
         />
       ) : (
@@ -160,6 +159,7 @@ export default function FieldMap({
           url="https://tile.openstreetmap.de/{z}/{x}/{y}.png"
           className="sq-street-tiles"
           maxZoom={19}
+          maxNativeZoom={18}
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, labels in English and local script by <a href="https://www.openstreetmap.de">openstreetmap.de</a>'
         />
       )}
@@ -182,6 +182,15 @@ export default function FieldMap({
           ]}
           interactive={false}
           pathOptions={{ color: "#facc15", weight: 2, fillOpacity: 0 }}
+        />
+      )}
+      {box && !drawing && (
+        // A pin at the box centre, so a small box is easy to find before zooming in.
+        <CircleMarker
+          center={[(box[1] + box[3]) / 2, (box[0] + box[2]) / 2]}
+          radius={6}
+          interactive={false}
+          pathOptions={{ color: "#facc15", weight: 2, fillColor: "#facc15", fillOpacity: 0.6 }}
         />
       )}
       {country && (
