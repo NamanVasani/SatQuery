@@ -359,8 +359,8 @@ async def optical_dry_ground(
     """Dry bare-soil pixels from a cloud-free optical picture taken close to the radar pass (None when there is none).
 
     Only a picture within 3 days of the radar pass may veto radar water: floods recede within days, so an
-    optical picture from two weeks later shows drying mud where the radar really saw water (seen on the
-    Sindh floods of September 2022, where the older rule removed about 40 km² of real flood)."""
+    optical picture taken up to 24 days away (the old rule) can show drying mud where the radar really saw
+    water on its own date."""
     try:
         params = SearchParams(
             west=bbox[0],

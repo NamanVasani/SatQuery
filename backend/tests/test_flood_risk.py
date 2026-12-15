@@ -134,7 +134,7 @@ def test_reference_fallback_dates_handle_leap_day():
 
 
 def test_optical_check_ignores_pictures_far_from_the_radar_pass():
-    """Sindh 2022: an optical picture 2 weeks after the radar pass wrongly removed real flood water."""
+    """An optical picture 2 weeks away from the radar pass must not veto the water radar saw on its own date."""
     from datetime import datetime
     from types import SimpleNamespace
 
