@@ -16,8 +16,9 @@ export const MODEL_ACCURACY: Record<"ask" | "city-report" | "night-lights" | "la
   "city-report": [
     {
       title: "City report card",
-      headline: "PLACEHOLDER",
-      detail: "PLACEHOLDER",
+      headline: "Built-up change matched what is known for 12 of 13 cities on 6 continents (Dubai, Lagos, Dhaka grew; Paris, Tokyo stayed flat)",
+      detail:
+        "Built-up land 2017→2023 from the yearly 10 m land map: Dhaka +11 points, Lagos +9, Dubai +8.5, Nairobi +3, Paris +0.3, Tokyo +0.2, São Paulo +0.1. The miss: tiny Tromsø (+1.6 where flat was expected). The level is high: the map counts tree-lined suburbs as built-up, so built-up is 4–16 points above the official ESA map in dense cities (Paris 92% vs 76%) and up to 30–44 points in green suburbs (Houston, Dhaka, Sydney); trees are undercounted the same way. Trust the change more than the level. Green plants and summer heat follow the weather of those summers (Delhi's very wet May 2023 looked 7 °C cooler). Night lights and flood risk are the same numbers as their own pages.",
       verdict: "Okay",
     },
   ],
