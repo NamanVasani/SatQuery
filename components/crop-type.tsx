@@ -149,6 +149,7 @@ export default function CropType() {
           noun="farm"
           overlay={result ? { png: result.map_png, bbox: result.bbox } : null}
           disabled={busy}
+          smallBoxNote={false}
           mapExtra={
             result && (
               <div className="map-legend">

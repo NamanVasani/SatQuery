@@ -54,6 +54,7 @@ export default function BoxPicker({
   overlay,
   disabled,
   mapExtra,
+  smallBoxNote = true,
 }: {
   box: FieldBox | null;
   setBox: (box: FieldBox | null) => void;
@@ -66,6 +67,8 @@ export default function BoxPicker({
   disabled?: boolean;
   /** Shown under the map (e.g. the result legend). */
   mapExtra?: ReactNode;
+  /** The "small box looks soft" hint; off where a single field is the normal choice. */
+  smallBoxNote?: boolean;
 }) {
   const { bbox, hasSelectedLocation, place, setPlace, placeOptions, resolvePlace, selectedOption, countryShapes } = useSatQuery();
   const listId = useId();
@@ -288,7 +291,7 @@ export default function BoxPicker({
           <Crosshair size={18} /> Centre of {place || "selected area"}
         </button>
       )}
-      <SelectedAreaSummary box={box} noun={noun} />
+      <SelectedAreaSummary box={box} noun={noun} smallBoxNote={smallBoxNote} />
       {problem && (
         <p className="api-error" role="alert">
           {problem}

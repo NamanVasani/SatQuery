@@ -270,6 +270,7 @@ export default function FarmHealth() {
           noun="field"
           overlay={result ? { png: result.patch_map_png, bbox: result.bbox } : null}
           disabled={busy}
+          smallBoxNote={false}
           mapExtra={result && (
           <div className="map-legend">
             <span><i style={{ background: "rgba(34,160,80,.6)" }} /> Healthy</span>
