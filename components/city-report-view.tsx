@@ -98,17 +98,17 @@ export default function CityReportView() {
     }
     try {
       const started = await apiFetch(`${API_URL}/api/cityreport/start`, { method: "POST", headers: { "Content-Type": "application/json" }, body: body() });
-      const job = await started.json().catch(() => null);
-      if (!started.ok) throw new Error(apiError(job, "The city report could not be made. Try again."));
+      const job = (await started.json().catch(() => null)) as { job: string } | null;
+      if (!started.ok || !job) throw new Error(apiError(job, "The city report could not be made. Try again."));
       let made: CityReport | null = null;
       for (let tries = 0; tries < 900 && !made; tries++) {
         await wait(1000);
         const response = await apiFetch(`${API_URL}/api/cityreport/job/${job.job}`);
-        const state = await response.json().catch(() => null);
-        if (!response.ok) throw new Error(apiError(state, "The city report could not be made. Try again."));
+        const state = (await response.json().catch(() => null)) as { status: string; done?: string[]; error?: string; report?: CityReport } | null;
+        if (!response.ok || !state) throw new Error(apiError(state, "The city report could not be made. Try again."));
         setDone(state.done ?? []);
         if (state.status === "error") throw new Error(state.error || "The city report could not be made. Try again.");
-        if (state.status === "done") made = state.report as CityReport;
+        if (state.status === "done" && state.report) made = state.report;
       }
       if (!made) throw new Error("The city report took too long. Try again in a few minutes.");
       setReport(made);

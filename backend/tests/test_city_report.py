@@ -41,8 +41,8 @@ class RecordedLandsat:
     def __init__(self):
         self.reads = 0
 
-    def search(self, bbox, year, whole_year=False):
-        if whole_year:
+    def search(self, bbox, year, whole_year=False, month=None):
+        if whole_year or not month:
             return []
         return [
             {"id": f"LC08_TEST_{year}_{i}", "properties": {"datetime": f"{year}-04-{10 + i}T05:00:00Z", "platform": "landsat-8", "eo:cloud_cover": 1.0}}
@@ -212,11 +212,11 @@ def test_api_jobs_build_pdf_and_errors(monkeypatch):
 
 def test_no_scene_and_network_errors_are_plain():
     class Empty(RecordedLandsat):
-        def search(self, bbox, year, whole_year=False):
+        def search(self, bbox, year, whole_year=False, month=None):
             return []
 
     class Offline(RecordedLandsat):
-        def search(self, bbox, year, whole_year=False):
+        def search(self, bbox, year, whole_year=False, month=None):
             raise httpx.ConnectError("down")
 
     with pytest.raises(cr.CityReportError) as err:
@@ -273,3 +273,10 @@ def test_report_pictures_are_full_hd_with_true_proportions():
         img = Image.open(io.BytesIO(base64.b64decode(report["images"][key])))
         assert max(img.size) == 1920
         assert abs(img.size[0] / img.size[1] - SHAPE[1] / SHAPE[0]) < 0.02
+
+
+def test_every_year_is_compared_around_the_same_dry_month():
+    """Delhi 2018 (May, dry) vs 2023 (July, monsoon) once showed green plants 7% -> 33%."""
+    assert cr.target_month((77.0, 28.5, 77.35, 28.8)) == 5  # Delhi: before the monsoon
+    assert cr.target_month((2.22, 48.8, 2.47, 48.91)) in (5, 6, 7, 8)
+    assert cr.month_window(2023, 1)[0] == "2022-12-06" and cr.month_window(2023, 12)[0].startswith("2022-11")

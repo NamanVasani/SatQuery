@@ -50,7 +50,7 @@ LANDMAP_COLLECTION = "io-lulc-annual-v02"
 LANDMAP_SAS = f"{PC}/sas/v1/token/{LANDMAP_COLLECTION}"
 LANDMAP_FIRST, LANDMAP_LAST = 2017, 2023
 CACHE = Path(__file__).resolve().parents[1] / "data" / "cache" / "city_report"
-CACHE_VERSION = "v2"  # merged pictures (v1 cached single scenes)
+CACHE_VERSION = "v3"  # merged pictures around the same month every year (v1 cached single scenes)
 MAX_PIXELS = 1024  # longest side of the analysed grid (about 30 m pixels; bigger boxes are averaged)
 MAX_SPAN_DEGREES = 0.6  # a city, not a region (about 65 km)
 FIRST_YEAR = 1985
@@ -130,6 +130,39 @@ def summer_window(lat: float, year: int) -> tuple[str, str, str]:
     return f"{year - 1}-12-01", f"{year}-02-28", "December-February"
 
 
+WINDOW_MONTHS = {
+    "March-May (pre-monsoon heat)": (3, 4, 5),
+    "May-August": (5, 6, 7, 8),
+    "September-November": (9, 10, 11),
+    "December-February": (12, 1, 2),
+}
+MONTH_NAMES = ("January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December")
+
+
+def target_month(bbox) -> int:
+    """The driest month of the hot season at this place (WorldClim usual rain), so every year is compared
+    around the same, clearest weeks. Delhi: May (before the monsoon greens everything); Tokyo: May; Lagos: March."""
+    lat, lon = (bbox[1] + bbox[3]) / 2, (bbox[0] + bbox[2]) / 2
+    months = WINDOW_MONTHS[summer_window(lat, 2000)[2]]
+    try:
+        from .flood_features import monthly_rain
+
+        rain = monthly_rain(lon, lat)
+    except Exception:  # noqa: BLE001 - no rain record: the middle of the season
+        rain = None
+    if not rain:
+        return months[len(months) // 2]
+    return min(months, key=lambda m: rain[m - 1])
+
+
+def month_window(year: int, month: int, days: int = 40) -> tuple[str, str]:
+    from datetime import timedelta
+
+    # December belongs to the southern summer that ends in `year` (Dec 2022 - Feb 2023 is "2023").
+    mid = date(year - 1 if month == 12 else year, month, 15)
+    return (mid - timedelta(days=days)).isoformat(), (mid + timedelta(days=days)).isoformat()
+
+
 def satellite_label(platform: str) -> str:
     """'landsat-8' -> 'satellite picture (Landsat 8)'; plain words for the page and the PDF."""
     name = (platform or "").replace("-", " ").replace("_", " ").strip()
@@ -173,9 +206,11 @@ class LandsatSource:
             self._token = (token, time.time() + 45 * 60)
             return token
 
-    def search(self, bbox, year: int, whole_year: bool = False) -> list[dict]:
-        """Least-cloudy scenes of that year's summer (or of the whole year), least cloudy first."""
+    def search(self, bbox, year: int, whole_year: bool = False, month: int | None = None) -> list[dict]:
+        """Least-cloudy scenes around `month`, else of that year's summer (or of the whole year)."""
         start, end, _ = summer_window((bbox[1] + bbox[3]) / 2, year)
+        if month:
+            start, end = month_window(year, month)
         if whole_year:
             start, end = f"{year}-01-01", f"{year}-12-31"
         body = {
@@ -343,13 +378,8 @@ def fetch_year(bbox, year: int, source=None) -> dict:
     shape = grid_shape(bbox)
     lat = (bbox[1] + bbox[3]) / 2
     season = summer_window(lat, year)[2]
-    try:
-        items = source.search(bbox, year)[:MAX_SCENES]
-    except httpx.HTTPError as exc:
-        raise CityReportError(
-            "The free Landsat archive (Microsoft Planetary Computer) could not be reached. Retry later."
-        ) from exc
-    scenes, used, last_error = [], [], None
+    month = target_month(bbox)
+    scenes, used, last_error, seen = [], [], None, set()
 
     def read_all(batch):
         nonlocal last_error
@@ -367,18 +397,29 @@ def fetch_year(bbox, year: int, source=None) -> dict:
                 scenes.append(layers)
                 used.append(item)
 
-    read_all(items)
-    clear = np.stack([clear_mask(s["qa"], s["blue"]) for s in scenes]).any(0).mean() if scenes else 0.0
-    whole_year = False
-    if clear < 0.8:  # a cloudy summer: add the clearest pictures from the rest of the year
+    def covered() -> float:
+        return float(np.stack([clear_mask(s["qa"], s["blue"]) for s in scenes]).any(0).mean()) if scenes else 0.0
+
+    # Around the same (driest) month every year first; the whole season, then the whole year, only when
+    # that is too cloudy. At most MAX_SCENES new pictures per step.
+    tiers = (("month", {"month": month}), ("season", {}), ("year", {"whole_year": True}))
+    reached = "month"
+    for tier, (name, kwargs) in enumerate(tiers):
+        if tier and covered() >= 0.8:
+            break
         try:
-            seen = {item.get("id") for item in items}
-            more = [i for i in source.search(bbox, year, whole_year=True) if i.get("id") not in seen][:MAX_SCENES]
-        except httpx.HTTPError:
-            more = []
-        if more:
-            whole_year = True
-            read_all(more)
+            found = [i for i in source.search(bbox, year, **kwargs) if i.get("id") not in seen][:MAX_SCENES]
+        except httpx.HTTPError as exc:
+            if tier == 0:
+                raise CityReportError(
+                    "The free Landsat archive (Microsoft Planetary Computer) could not be reached. Retry later."
+                ) from exc
+            break
+        seen.update(i.get("id") for i in found)
+        if found:
+            reached = name
+            read_all(found)
+    whole_year = reached == "year"
     if not scenes:
         if last_error is not None:
             raise CityReportError("The Landsat images could not be read just now. Retry in a few minutes.") from last_error
@@ -403,7 +444,11 @@ def fetch_year(bbox, year: int, source=None) -> dict:
         "dates": dates,
         "pictures": len(used),
         "clear_share": round(share, 3),
-        "season": "the whole year (the summer was too cloudy)" if whole_year else season,
+        "season": (
+            "the whole year (the summer was too cloudy)"
+            if whole_year
+            else f"around {MONTH_NAMES[month - 1]}" if reached == "month" else season
+        ),
         "whole_year": whole_year,
     }
     CACHE.mkdir(parents=True, exist_ok=True)
