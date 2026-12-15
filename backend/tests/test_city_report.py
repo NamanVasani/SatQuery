@@ -123,10 +123,11 @@ def test_years_outside_the_land_map_are_moved_in_and_said_plainly():
 
 def test_score_formula_is_documented_and_bounded():
     assert cr.score({}) == 50
-    assert cr.score({"trees_pp": 2, "greenery_pp": 5, "water_pp": 2, "heat_c": -1}) == 50 + 3 + 5 + 2 + 2
-    assert cr.score({"heat_c": 40}) == 40  # heat counts at most ±5 °C
+    assert cr.score({"trees_pp": 2, "greenery_pp": 10, "water_pp": 2, "heat_c": -2}) == 50 + 3 + 3 + 2 + 1
+    assert cr.score({"heat_c": 40}) == 48  # heat counts at most ±5 °C
     assert cr.score({"water_pp": 40}) == 55  # water counts at most ±5 points (sea and lagoons flicker)
-    assert cr.score({"heat_c": 40, "greenery_pp": -40}) == 0 and cr.score({"greenery_pp": 100}) == 100
+    assert cr.score({"trees_pp": -40}) == 0 and cr.score({"trees_pp": 40}) == 100
+    assert cr.score({"greenery_pp": 20, "heat_c": -7}) == 58  # a wet, cool summer alone cannot make an A
     assert cr.score({"night_lights_pct": 900}) == 55
     assert "50 +" in cr.SCORE_FORMULA
 

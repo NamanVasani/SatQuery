@@ -51,7 +51,10 @@ LANDMAP_SAS = f"{PC}/sas/v1/token/{LANDMAP_COLLECTION}"
 LANDMAP_FIRST, LANDMAP_LAST = 2017, 2023
 CACHE = Path(__file__).resolve().parents[1] / "data" / "cache" / "city_report"
 CACHE_VERSION = "v3"  # merged pictures around the same month every year (v1 cached single scenes)
-MAX_PIXELS = 1024  # longest side of the analysed grid (about 30 m pixels; bigger boxes are averaged)
+# Longest side of the analysed grid: 30 m pixels up to about 20 km, coarser for bigger boxes. Reading
+# Landsat's own half-size copy (overview) for big cities cut the bytes four times (Lagos: 320 s -> see
+# docs/MODEL_ACCURACY.md); the shares barely move because they are averages over thousands of pixels.
+MAX_PIXELS = 640
 MAX_SPAN_DEGREES = 0.6  # a city, not a region (about 65 km)
 FIRST_YEAR = 1985
 MAX_SCENES = 3  # summer pictures merged per year (6 when the summer is very cloudy)
@@ -82,15 +85,15 @@ CLASS_WORDS = {
 NO_DATA_CODES = (0, 10)  # no data, clouds
 
 SCORE_FORMULA = (
-    "score = 50 + 1.5 x (tree cover change, % points) + 1 x (green plants change, % points) "
+    "score = 50 + 1.5 x (tree cover change, % points) + 0.3 x (green plants change, % points) "
     "+ 1 x (water change, % points, limited to ±5) - 0.5 x (built-up change, % points) "
-    "- 2 x (summer ground heat change, °C, limited to ±5) + 0.05 x (night-light change, %, limited to ±100), "
+    "- 0.5 x (summer ground heat change, °C, limited to ±5) + 0.05 x (night-light change, %, limited to ±100), "
     "then kept between 0 and 100. 50 means 'about the same'. A missing measurement counts as no change."
 )
 SCORE_EXPLAINED = (
-    "How the score works: 50 means the city stayed about the same. More trees, more green plants or a cooler "
-    "summer push the score up; losing trees, plants or water, a hotter summer or a lot of new building push it "
-    "down. Night lights count a little. The score always stays between 0 and 100. It is a quick summary, not a "
+    "How the score works: 50 means the city stayed about the same. More trees or water push the score up; "
+    "losing trees or water, or a lot of new building, push it down. Green plants, summer heat and night lights "
+    "count only a little, because the weather of one summer moves them. The score always stays between 0 and 100. It is a quick summary, not a "
     "ranking of how good a city is to live in."
 )
 
@@ -348,7 +351,7 @@ def _merge(scenes: list[dict], shape) -> dict:
 
 
 def _cache_key(bbox, year: int) -> str:
-    raw = json.dumps([CACHE_VERSION, [round(v, 4) for v in bbox], year])
+    raw = json.dumps([CACHE_VERSION, [round(v, 4) for v in bbox], year, list(grid_shape(bbox))])
     return hashlib.sha256(raw.encode()).hexdigest()[:24]
 
 
@@ -405,7 +408,7 @@ def fetch_year(bbox, year: int, source=None) -> dict:
     tiers = (("month", {"month": month}), ("season", {}), ("year", {"whole_year": True}))
     reached = "month"
     for tier, (name, kwargs) in enumerate(tiers):
-        if tier and covered() >= 0.8:
+        if tier and (covered() >= (0.8 if tier == 1 else 0.6) or len(scenes) >= 2 * MAX_SCENES):
             break
         try:
             found = [i for i in source.search(bbox, year, **kwargs) if i.get("id") not in seen][:MAX_SCENES]
@@ -591,10 +594,10 @@ def score(diff: dict) -> int:
     value = (
         50
         + 1.5 * (diff.get("trees_pp") or 0)
-        + 1.0 * (diff.get("greenery_pp") or 0)
+        + 0.3 * (diff.get("greenery_pp") or 0)  # weather moves green plants and heat a lot: small weights
         + 1.0 * max(-5.0, min(5.0, diff.get("water_pp") or 0))
         - 0.5 * (diff.get("built_pp") or 0)
-        - 2 * max(-5.0, min(5.0, diff.get("heat_c") or 0))
+        - 0.5 * max(-5.0, min(5.0, diff.get("heat_c") or 0))
         + 0.05 * max(-100.0, min(100.0, lights or 0))
     )
     return int(round(max(0.0, min(100.0, value))))
@@ -699,6 +702,11 @@ def build_notes(city, year_a, year_b, land, codes, merged_a, merged_b, common, l
                 f"Green plants (trees, gardens, fields and grass) covered {ga:.0f}% of the area in {year_a} and {gb:.0f}% in {year_b}; "
                 "a wet or dry year moves this a lot."
             )
+    few = [str(y) for y, m in ((year_a, merged_a), (year_b, merged_b)) if m["meta"].get("pictures", 1) < 2]
+    if few:
+        notes.append(
+            f"Only one clear picture was found for {' and '.join(few)}, so green plants and heat for that year rest on a single day."
+        )
     if heat[0] is not None and heat[1] is not None:
         notes.append(
             f"Summer ground temperature (the middle value of the clear summer days) went from {heat[0]} °C to {heat[1]} °C "
@@ -1163,6 +1171,7 @@ def _job_worker(job_id: str, request: CityReportRequest, a: int, b: int) -> None
             job = _JOBS.get(job_id)
             if job and step not in job["done"]:
                 job["done"].append(step)
+                job["timings"][step] = round(time.time() - job["started"], 1)
 
     try:
         report = _run(request, a, b, progress)
@@ -1175,6 +1184,8 @@ def _job_worker(job_id: str, request: CityReportRequest, a: int, b: int) -> None
     with _JOBS_LOCK:
         if job_id in _JOBS:
             _JOBS[job_id].update(state, finished=time.time())
+            log.info("city report %s: %s in %.0f s, steps %s", request.city, state["status"],
+                     time.time() - _JOBS[job_id]["started"], _JOBS[job_id]["timings"])
 
 
 @router.post("/api/cityreport/start")
@@ -1185,7 +1196,7 @@ async def city_report_start(request: CityReportRequest):
     with _JOBS_LOCK:
         for old in [k for k, j in _JOBS.items() if now - j.get("finished", now) > 900 or now - j["started"] > 3600]:
             _JOBS.pop(old, None)
-        _JOBS[job_id] = {"status": "running", "done": [], "started": now}
+        _JOBS[job_id] = {"status": "running", "done": [], "timings": {}, "started": now}
     _POOL.submit(_job_worker, job_id, request, a, b)
     return {"job": job_id, "steps": list(STEPS)}
 
@@ -1196,7 +1207,8 @@ async def city_report_job(job_id: str):
         job = _JOBS.get(job_id)
         if job is None:
             raise HTTPException(404, "This city report run was not found (the server may have restarted). Press the button again.")
-        out = {"status": job["status"], "done": list(job["done"]), "seconds": round(time.time() - job["started"], 1)}
+        out = {"status": job["status"], "done": list(job["done"]), "timings": dict(job["timings"]),
+               "seconds": round(time.time() - job["started"], 1)}
         if job["status"] == "done":
             out["report"] = job["report"]
         elif job["status"] == "error":

@@ -245,7 +245,7 @@ const METRIC_ROWS: Row[] = [
 ];
 
 const SCORE_EXPLAINED =
-  "How the score works: 50 means the city stayed about the same. More trees, more green plants or a cooler summer push the score up; losing trees, plants or water, a hotter summer or a lot of new building push it down. Night lights count a little. The score always stays between 0 and 100.";
+  "How the score works: 50 means the city stayed about the same. More trees or water push the score up; losing trees or water, or a lot of new building, push it down. Green plants, summer heat and night lights count only a little, because the weather of one summer moves them. The score always stays between 0 and 100.";
 /** "landsat-8" -> "satellite picture (Landsat 8)" (older saved reports carry the raw name). */
 function satelliteLabel(platform: string) {
   const name = (platform || "").replace(/[-_]/g, " ").trim().replace(/\b\w/g, (c) => c.toUpperCase());
