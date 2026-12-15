@@ -50,7 +50,7 @@ LANDMAP_COLLECTION = "io-lulc-annual-v02"
 LANDMAP_SAS = f"{PC}/sas/v1/token/{LANDMAP_COLLECTION}"
 LANDMAP_FIRST, LANDMAP_LAST = 2017, 2023
 CACHE = Path(__file__).resolve().parents[1] / "data" / "cache" / "city_report"
-CACHE_VERSION = "v4"  # merged pictures around the same month every year (v1 cached single scenes)
+CACHE_VERSION = "v5"  # merged pictures around the same month every year (v1 cached single scenes)
 # Longest side of the analysed grid: 30 m pixels up to about 20 km, coarser for bigger boxes. Reading
 # Landsat's own half-size copy (overview) for big cities cut the bytes four times (Lagos: 320 s -> see
 # docs/MODEL_ACCURACY.md); the shares barely move because they are averages over thousands of pixels.
@@ -222,7 +222,7 @@ class LandsatSource:
             "datetime": f"{start}T00:00:00Z/{end}T23:59:59Z",
             "query": {"eo:cloud_cover": {"lt": 60}, "platform": {"in": platforms(year)}},
             "sortby": [{"field": "eo:cloud_cover", "direction": "asc"}],
-            "limit": 12,
+            "limit": 20,
         }
         response = self.client.post(STAC, json=body)
         response.raise_for_status()
@@ -355,6 +355,25 @@ def _merge(scenes: list[dict], shape) -> dict:
     return out
 
 
+def spread_over_tracks(items: list[dict], limit: int) -> list[dict]:
+    """Least-cloudy pictures, taking turns between the satellite's tracks (path/row).
+
+    A city on the edge of one track (Cairo: 30-44 % of every picture of path 177 is outside the scene)
+    is only fully covered when the next track's pictures are merged in too.
+    """
+    groups: dict[tuple, list[dict]] = {}
+    for item in items:  # already least-cloudy first
+        props = item.get("properties", {})
+        groups.setdefault((props.get("landsat:wrs_path"), props.get("landsat:wrs_row")), []).append(item)
+    out: list[dict] = []
+    queues = list(groups.values())
+    while len(out) < limit and any(queues):
+        for queue in queues:
+            if queue and len(out) < limit:
+                out.append(queue.pop(0))
+    return out
+
+
 def _cache_key(bbox, year: int) -> str:
     raw = json.dumps([CACHE_VERSION, [round(v, 4) for v in bbox], year, list(grid_shape(bbox))])
     return hashlib.sha256(raw.encode()).hexdigest()[:24]
@@ -416,7 +435,9 @@ def fetch_year(bbox, year: int, source=None) -> dict:
         if tier and (covered() >= (0.8 if tier == 1 else 0.6) or len(scenes) >= 2 * MAX_SCENES):
             break
         try:
-            found = [i for i in source.search(bbox, year, **kwargs) if i.get("id") not in seen][:MAX_SCENES]
+            fresh = [i for i in source.search(bbox, year, **kwargs) if i.get("id") not in seen]
+            tracks = {(i.get("properties", {}).get("landsat:wrs_path"), i.get("properties", {}).get("landsat:wrs_row")) for i in fresh}
+            found = spread_over_tracks(fresh, MAX_SCENES + (1 if len(tracks) > 1 else 0))
         except httpx.HTTPError as exc:
             if tier == 0:
                 raise CityReportError(

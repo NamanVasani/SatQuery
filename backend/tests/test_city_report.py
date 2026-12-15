@@ -288,3 +288,8 @@ def test_bright_desert_sand_is_ground_not_cloud():
     qa = np.full((1, 2), 21824, dtype="uint16")
     blue, red = _dn(np.array([[0.24, 0.30]])), _dn(np.array([[0.38, 0.31]]))
     assert cr.clear_mask(qa, blue, red).tolist() == [[True, False]]  # sand stays, white cloud goes
+
+
+def test_pictures_take_turns_between_tracks():
+    items = [{"id": str(n), "properties": {"landsat:wrs_path": p, "landsat:wrs_row": 39}} for n, p in enumerate((177, 177, 177, 176))]
+    assert [i["id"] for i in cr.spread_over_tracks(items, 3)] == ["0", "3", "1"]
