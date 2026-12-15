@@ -1,6 +1,6 @@
 # How accurate are SatQuery's own models?
 
-Checked 14 December 2026. Every number below comes from data the model was **not** trained or tuned on.
+Checked 14 December 2026; flood risk re-done worldwide 15 December 2026. Every number below comes from data the model was **not** trained or tuned on.
 Raw results: [`backend/eval/accuracy/results.json`](../backend/eval/accuracy/results.json).
 Script: [`backend/eval/accuracy/run.py`](../backend/eval/accuracy/run.py). Only free data was used (₹0).
 
@@ -10,7 +10,8 @@ Script: [`backend/eval/accuracy/run.py`](../backend/eval/accuracy/run.py). Only 
 |---|---|---|---|---|
 | Land cover, live model (Land Cover page) | ESA WorldCover 2021, 10 m (official EU map) | 9 **new** places, 8 countries: India (Bhopal, Coimbatore), Vietnam, Ghana, Canada, Turkey, Australia, Poland, Chile | **74.4 %** of pixels agree (per place 60–88 %) | Okay |
 | Land cover, older U-Net (not used live any more) | same | same 9 places | 65.7 % (Accra only 16 %) | Weak |
-| Flood risk (Flood risk page) | JRC Global Surface Water, Landsat 1984–2020 (a different satellite record from the one it learnt from) | the 7 Indian regions the app covers | ranking score **0.91** (1.0 = perfect, 0.5 = guessing); 79 % of wet places marked high risk; 46 % of high-risk area actually seen wet | Good at ranking, high risk is broad |
+| Flood risk, worldwide v3 (Flood risk page, any country, since 15 Dec 2026) | JRC Global Surface Water, Landsat 1984–2020 (a different record from the one it learnt from) | 7 **held-out** regions: Pakistan, Sudan, Bolivia, USA, Germany, Kerala, Odisha | ranking score **0.78–0.91** in 6 regions, **0.52** in Bolivia (pooled 0.78; 1.0 = perfect, 0.5 = guessing); "very high" seen wet 92 % Kerala, 85 % Sudan, 54 % Odisha, 45 % Pakistan | Okay (weak in flooded forest/grass plains) |
+| Flood risk, old India-only v2 (replaced) | same | its own 7 Indian training regions | 0.91; 46 % of "high" area seen wet | Was good at ranking in India, too broad, India only |
 | Crop type (Crop type page) | AgriFieldNet ground survey (held-out map blocks) | Uttar Pradesh and Bihar, India, winter 2021-22 | **57 %** of 1,015 unseen fields right (always saying "wheat" gets 41 %) | Weak |
 | Questions about a picture (RSVQA-LR) | official public test set | Netherlands-wide Sentinel-2 images | **75.5 %** of 10,004 questions | Okay |
 | Questions about changes (CDVQA) | official public test sets | China (SECOND images) | **68.9 %** (Test), 64.1 % (Test2) | Okay |
@@ -19,7 +20,8 @@ Script: [`backend/eval/accuracy/run.py`](../backend/eval/accuracy/run.py). Only 
 | Aerial RGB land cover (`landcover.onnx`, benchmark scripts only; uploads removed) | not checked | — | — | Not ours: a ready-made DeepLabV3 model (PUTvision); no free labelled test set matches its 4 classes |
 
 In short: **water and built-up areas are reliable; trees are fair; crops / grass / bare ground and crop types are rough; flood
-risk ranks places well but "high risk" covers more ground than actually floods each year.**
+risk now works in any country and ranks places well in most test regions, but is rough in tropical wetland plains and
+"high risk" is still broader than what floods every year.**
 
 ## What was checked, and how
 
@@ -74,7 +76,50 @@ Real progress needs more farm / grass / bare training places (a retrain), which 
 The app now says so on the result: when our map agrees with the official map on under 60 % of a box, it tells the person
 that for fields, grass and bare ground the official map is usually more reliable.
 
-### 2. Flood risk (fresh check, run for this report)
+### 2a. Flood risk, worldwide model v3 (15 Dec 2026 — the one the app uses now)
+
+Owner rule: nothing may be India-only. The India-only grid (section 2 below) was replaced by a model that works anywhere on land.
+
+- **Inputs, read on the fly for any box** (`backend/app/flood_features.py`, all free and global): Copernicus DEM 90 m
+  (slope and how low a cell is versus the land within 2 and 15 km), ASF Global HAND 30 m (height above the nearest stream,
+  share of ground < 5 m above it, distance to a channel), ESA WorldCover 2021 (crop/built/tree/wetland shares) and WorldClim
+  monthly rain (wettest three months and the year). Absolute height above sea level is deliberately left out (it does not
+  carry between countries).
+- **Labels**: Global Flood Database v1.4 (MODIS, 2000–2018); a ~1 km cell is "flooded" when ≥ 10 % was flood water in any event.
+- **Training**: 10 regions of 2° × 2° on 6 continents (Bihar, Assam, Bangladesh, Cambodia, Nigeria, Mozambique, Mississippi,
+  Paraná, Tisza, Queensland), LightGBM + isotonic calibration on 5-fold 0.5°-block cross-validation. The five levels
+  (very low < 10 %, low 10–20 %, medium 20–50 %, high 50–80 %, very high ≥ 80 %) were fixed before any test.
+- **Test**: 7 other regions, never used for training or any choice. Re-run: `FLOOD_DATA_DIR=… python -m ml.flood_global.build`,
+  then `python -m ml.flood_global.train` and `python -m eval.accuracy.run flood_global` (about 1.5 h of downloads on a home
+  link; training ~5 min; re-training gave identical numbers). Full numbers: `backend/models/flood_global/metrics.json` and
+  `results.json → flood_global`.
+
+| Held-out region | vs GFD (same kind of label) ROC-AUC | vs JRC Landsat water ROC-AUC | "Very high" area seen wet (JRC) | "High or very high" seen wet (JRC) |
+|---|---|---|---|---|
+| Pakistan, Sindh | 0.82 | 0.78 | 45 % | 63 % |
+| Sudan, Gezira | 0.85 | 0.83 | 85 % | 46 % |
+| Bolivia, Beni | 0.72 | **0.52** | 5 % | 5 % |
+| USA, Red River | 0.72 | 0.86 | 100 % (tiny area) | 85 % |
+| Germany, Elbe | 0.85 | 0.91 | 12 % | 9 % |
+| India, Kerala | 0.95 | 0.83 | 92 % | 70 % |
+| India, Odisha | 0.87 | 0.88 | 54 % | 37 % |
+| **Pooled** | 0.72 | 0.78 | 18 % | 18 % |
+
+Inside the training regions (cross-validated): ROC-AUC 0.95, "very high" truly flooded 90 %, "high or above" 77 %.
+Leaving a whole training region out: 0.69 (Bangladesh) to 0.99 (Nigeria).
+
+Honest notes:
+- **Before vs after in India**: the old model scored 0.82 (Kerala) and 0.91 (Odisha) against JRC *on regions it was trained
+  on*; the new one scores 0.83 and 0.88 there without ever seeing them. So India stayed about the same, and every other
+  country now works.
+- **"High" is still broad in places**: in Pakistan and Odisha only about half of "very high" land was seen wet by Landsat;
+  Elbe floods are rare (2002, 2013), so Landsat's seasonal water barely shows them.
+- **Bolivia (Amazon plains) fails against JRC** (0.52): GFD shows 57 % flooded there, but the water sits under grass and
+  forest, which Landsat (and radar) cannot see. Treat results in big tropical wetland plains as rough.
+- Pooled scores are lower than per-region ones because regions have very different flood shares (Red River 70 %, Elbe 5 %).
+- Not covered: coastal storm surge, flash floods in steep valleys, city drainage floods.
+
+### 2. Flood risk, old India-only v2 (replaced 15 Dec 2026; kept for the record)
 
 - **What the model learnt from**: MODIS flood maps 2000–2018 (Global Flood Database).
 - **What it is checked against**: JRC Global Surface Water v1.3 *seasonality* (Landsat, 1984–2020, 30 m) — a different
