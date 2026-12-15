@@ -56,6 +56,7 @@ from . import accounts, demo, quota_guard
 from .account_routes import MAX_REPORT_BYTES, router as account_router
 from .monsoon import router as monsoon_router
 from .planet_chat import router as planet_router
+from .ask_route import router as ask_router
 from .city_report import router as city_report_router
 from .nightlights import router as nightlights_router
 from .flood_risk import router as flood_risk_router
@@ -388,6 +389,7 @@ app.include_router(monsoon_router)
 app.include_router(nightlights_router)
 app.include_router(city_report_router)
 app.include_router(flood_risk_router)
+app.include_router(ask_router)
 accounts.seed_admin_from_env()
 
 
