@@ -265,7 +265,7 @@ export default function NightLightsView() {
             ? "Sample mode answers at once."
             : status?.mode === "nasa" && !wholeCountry
             ? "The first run can take a few minutes; later runs for the same years are instant."
-            : "Usually 10–30 seconds the first time; later runs for the same years take a second or two."}
+            : "Usually 10–30 seconds the first time; later runs for the same years take under 10 seconds."}
         </p>}
         {busy && (
           <RunProgress
