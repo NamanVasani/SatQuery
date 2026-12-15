@@ -53,8 +53,9 @@ CAVEATS = [
     "District numbers are estimates spread from state statistics, not field counts.",
     "Suitable means the climate, soil and slope suit the crop without irrigation (GAEZ model). "
     "Irrigated crops such as rice and sugarcane can also be grown in places marked not suitable.",
-    "Village-level data is not available from free global sources, so the smallest unit is the district (India) "
-    "or the state / province (other countries).",
+    "Village-level data is not available from free global sources. Lists are by state / province (and by district "
+    "for India, the only country with free district shapes and statistics here); the 5.5 km map shows finer "
+    "detail for every country.",
     "Production numbers are from 2010 and only exist for some crops; area numbers are from about 2020.",
     "The yearly trend is for the whole country (FAOSTAT). Free yearly numbers per state or district are not "
     "available as open data, so state and district comparisons use the about-2020 map only.",
@@ -74,11 +75,11 @@ class AtlasError(ValueError):
     pass
 
 
-# ---------------------------------------------------------------- fine (5.5 km) India picture
+# ---------------------------------------------------------------- fine (5.5 km) picture, any country
 
 FINE_SOURCE = (
     "CROPGRIDS v1.08 harvested area on its native 0.05° grid (about 5.5 km squares), about 2020 "
-    "(Tang et al., Scientific Data 2024, CC BY 4.0). State lines: geoBoundaries / DataMeet."
+    "(Tang et al., Scientific Data 2024, CC BY 4.0). Borders: Natural Earth / geoBoundaries."
 )
 # Legend stops: hectares of the crop per km² of ground (100 = every hectare is this crop).
 FINE_STOPS = [
@@ -90,32 +91,64 @@ FINE_STOPS = [
     (60, (0, 60, 30)),
 ]
 FULL_HD = 1920
+FINE_CELL = 0.05
+# Stored by scripts/build_crop_atlas_world.py: one byte per square, log scale 0.1 .. 100 ha/km².
+FINE_LOG_MIN, FINE_LOG_DECADES = 0.1, 3.0
+FINE_DIR = DATA_DIR / "fine"
 
 
-@lru_cache(maxsize=1)
-def _fine():
-    path = DATA_DIR / "india_fine.npz"
-    if not path.exists():
+@lru_cache(maxsize=6)
+def fine_grid(crop: str) -> np.ndarray | None:
+    """Whole-world 0.05° grid (3600 x 7200, north-up) of hectares of this crop per km² of ground."""
+    path = FINE_DIR / f"{crop}.npz"
+    if not path.is_file():
         return None
-    data = np.load(path)
-    return {"keys": set(data["keys"].tolist()), "window": tuple(float(v) for v in data["window"]), "data": data}
+    q = np.load(path)["q"]
+    lut = np.zeros(256, dtype="float32")
+    lut[1:] = FINE_LOG_MIN * 10 ** ((np.arange(1, 256) - 1) / 254 * FINE_LOG_DECADES)
+    return lut[q]
 
 
-@lru_cache(maxsize=1)
-def _india_mask(h: int, w: int, window: tuple) -> np.ndarray:
-    """True for 0.05° squares inside India's state shapes (CROPGRIDS also covers the neighbours)."""
+def fine_density_at(crop: str, lon: float, lat: float) -> float:
+    """Hectares of this crop per km² in the 5.5 km square around a point (0 when none)."""
+    grid = fine_grid(crop)
+    if grid is None:
+        return 0.0
+    row = min(3599, max(0, int((90 - lat) / FINE_CELL)))
+    col = min(7199, max(0, int((lon + 180) / FINE_CELL)))
+    return float(grid[row, col])
+
+
+def _country_polys(iso3: str):
+    for shape in json.loads(geometry(iso3, "adm1")):
+        g = shape["g"]
+        yield from (g["coordinates"] if g["type"] == "MultiPolygon" else [g["coordinates"]])
+
+
+def _mask(iso3: str, window: tuple, h: int, w: int) -> np.ndarray:
+    """True for squares inside the country's shapes (CROPGRIDS also covers the neighbours)."""
     from PIL import Image, ImageDraw
 
     west, south, east, north = window
     img = Image.new("L", (w, h), 0)
     draw = ImageDraw.Draw(img)
-    for shape in json.loads(geometry("IND", "adm1")):
-        g = shape["g"]
-        for poly in g["coordinates"] if g["type"] == "MultiPolygon" else [g["coordinates"]]:
-            ring = [((x - west) / (east - west) * w, (north - y) / (north - south) * h) for x, y in poly[0]]
-            if len(ring) >= 3:
-                draw.polygon(ring, fill=1, outline=1)
+    for poly in _country_polys(iso3):
+        ring = [((x - west) / (east - west) * w, (north - y) / (north - south) * h) for x, y in poly[0]]
+        if len(ring) >= 3:
+            draw.polygon(ring, fill=1, outline=1)
     return np.asarray(img, bool)
+
+
+@lru_cache(maxsize=300)
+def country_window(iso3: str) -> tuple[float, float, float, float]:
+    """Bounding box of the country on the 0.05° grid."""
+    xs, ys = [], []
+    for poly in _country_polys(iso3):
+        for x, y in poly[0]:
+            xs.append(x)
+            ys.append(y)
+    snap = lambda v, up: (np.ceil if up else np.floor)(v / FINE_CELL) * FINE_CELL  # noqa: E731
+    return (float(snap(min(xs), False)), float(snap(min(ys), False)), float(snap(max(xs), True)), float(snap(max(ys), True)))
 
 
 def _fine_rgba(density: np.ndarray) -> np.ndarray:
@@ -129,22 +162,53 @@ def _fine_rgba(density: np.ndarray) -> np.ndarray:
     return np.dstack([rgb, alpha]).astype("uint8")
 
 
-def fine_map(crop: str) -> dict | None:
-    """Full HD picture of where the crop is grown in India, on 5.5 km squares, with legend and bounds."""
+def fine_map(crop: str, iso3: str = "IND") -> dict | None:
+    """Full HD picture of where the crop is grown in one country, on 5.5 km squares, with legend and bounds.
+
+    The picture is cut to where the crop grows in the country (plus a margin), so far-away islands or
+    Alaska do not shrink the farmland to a speck."""
     import base64
     import io
 
     from PIL import Image, ImageDraw
 
-    fine = _fine()
-    if fine is None or crop not in fine["keys"]:
+    grid = fine_grid(crop)
+    if grid is None:
         return None
-    density = fine["data"][crop].astype("float32") / 10
-    west, south, east, north = fine["window"]
+    west, south, east, north = country_window(iso3)
+    if east - west > 180:  # crosses the date line (Fiji, Russia, USA with the Aleutians): use the crop's own extent
+        west, east = -180.0, 180.0
+    r0, r1 = int(round((90 - north) / FINE_CELL)), int(round((90 - south) / FINE_CELL))
+    c0, c1 = int(round((west + 180) / FINE_CELL)), int(round((east + 180) / FINE_CELL))
+    window = (west, south, east, north)
+    density = grid[r0:r1, c0:c1]
+    inside = _mask(iso3, window, *density.shape)
+    density = np.where(inside, density, 0)
+    rows, cols = np.nonzero(density >= 1)
+    if len(rows) == 0:
+        return None
+    # Crop to where the crop is (2 % of the area left out at each edge so one stray square does not stretch it).
+    pad = 10
+    ra, rb = np.percentile(rows, [0.5, 99.5]).astype(int)
+    ca, cb = np.percentile(cols, [0.5, 99.5]).astype(int)
+    ra, rb = max(0, ra - pad), min(density.shape[0], rb + pad + 1)
+    ca, cb = max(0, ca - pad), min(density.shape[1], cb + pad + 1)
+    # Keep the picture from becoming a thin strip.
+    min_side = 40
+    if rb - ra < min_side:
+        mid = (ra + rb) // 2
+        ra, rb = max(0, mid - min_side // 2), min(density.shape[0], mid + min_side // 2)
+    if cb - ca < min_side:
+        mid = (ca + cb) // 2
+        ca, cb = max(0, mid - min_side // 2), min(density.shape[1], mid + min_side // 2)
+    density = density[ra:rb, ca:cb]
+    west, north = west + ca * FINE_CELL, north - ra * FINE_CELL
+    east, south = west + density.shape[1] * FINE_CELL, north - density.shape[0] * FINE_CELL
     h, w = density.shape
-    density = np.where(_india_mask(h, w, fine["window"]), density, 0)
     scale = FULL_HD / w  # owner rule: every picture is Full HD, 1920 pixels wide
-    size = (round(w * scale), round(h * scale))
+    size = (FULL_HD, max(1, round(h * scale)))
+    if size[1] > 2 * FULL_HD:  # very tall countries (Chile): keep the height reasonable
+        size = (max(1, round(w * 2 * FULL_HD / h)), 2 * FULL_HD)
     base = Image.new("RGBA", size, (246, 248, 250, 255))
     layer = Image.fromarray(_fine_rgba(density), "RGBA").resize(size, Image.NEAREST)
     base.alpha_composite(layer)
@@ -153,7 +217,7 @@ def fine_map(crop: str) -> dict | None:
     def px(lon, lat):
         return ((lon - west) / (east - west) * size[0], (north - lat) / (north - south) * size[1])
 
-    for shape in json.loads(geometry("IND", "adm1")):
+    for shape in json.loads(geometry(iso3, "adm1")):
         g = shape["g"]
         polys = g["coordinates"] if g["type"] == "MultiPolygon" else [g["coordinates"]]
         for poly in polys:
@@ -162,12 +226,13 @@ def fine_map(crop: str) -> dict | None:
     buf = io.BytesIO()
     base.convert("RGB").save(buf, "PNG", optimize=True)
     grown_cells = int((density >= 1).sum())
-    cell_km2 = 5.5 * 5.5
+    mid_lat = (north + south) / 2
+    cell_km2 = (FINE_CELL * 111.32) ** 2 * max(0.05, np.cos(np.radians(mid_lat)))
     return {
         "png": base64.b64encode(buf.getvalue()).decode(),
         "width": size[0],
         "height": size[1],
-        "bounds": [west, south, east, north],
+        "bounds": [round(float(v), 3) for v in (west, south, east, north)],
         "cell_km": 5.5,
         "unit": "hectares of this crop per km² of ground",
         "legend": [{"value": v, "color": "#%02x%02x%02x" % c} for v, c in FINE_STOPS],
@@ -190,10 +255,18 @@ def crop_list():
     return list(crops.values())
 
 
+@lru_cache(maxsize=1)
 def country_list():
-    _, regions, _ = load()
-    items = [{"iso3": iso, "name": v["country"], "districts": iso == "IND"} for iso, v in regions["adm1"].items()]
-    return sorted(items, key=lambda c: (c["iso3"] != "IND", c["name"]))
+    """Countries in A-Z order (no country put first), leaving out places with no crops at all
+    (Antarctica, uninhabited islands, military bases)."""
+    _, regions, stats = load()
+    items = []
+    for iso, v in regions["adm1"].items():
+        ids = [str(r[0]) for r in v["regions"]]
+        farmed = sum(stats["adm1"][crop].get(i, [0])[0] or 0 for crop in stats["adm1"] for i in ids)
+        if farmed >= MIN_GROWN_HA:
+            items.append({"iso3": iso, "name": v["country"], "districts": iso == "IND"})
+    return sorted(items, key=lambda c: c["name"])
 
 
 @lru_cache(maxsize=300)
@@ -320,14 +393,14 @@ def analyse(crop: str, iso3: str) -> dict:
     label = meta["label"]
     unit = "states" if iso3 == "IND" else "states / provinces"
     if not grown:
-        summary = f"{label} is hardly grown in {country['country']} according to the data."
+        summary = f"{label}: hardly grown in {country['country']} according to the data."
     else:
-        summary = f"{label} is mainly grown in {_names(grown)}."
+        summary = f"{label}: mainly grown in {_names(grown)}."
         if len(grown) > 5:
-            summary += f" It is grown in {len(grown)} {unit} in total."
+            summary += f" Grown in {len(grown)} {unit} in total."
     if meta["has_suitability"]:
         if suitable:
-            summary += f" It could also suit parts of {_names(suitable, 4)}, where little is grown today."
+            summary += f" Could also suit parts of {_names(suitable, 4)}, where little is grown today."
         else:
             summary += " No other large area is rated suitable without irrigation."
     else:
@@ -346,9 +419,9 @@ def analyse(crop: str, iso3: str) -> dict:
             "districts_grown": sum(r["status"] == "grown" for r in districts),
             "districts_suitable": sum(r["status"] == "suitable" for r in districts),
         },
-        "sources": {**SOURCES, **({"fine_map": {"name": FINE_SOURCE, "year": "about 2020", "licence": "CC BY 4.0",
-                                                   "url": SOURCES["grown_now"]["url"]}} if iso3 == "IND" else {})},
+        "sources": {**SOURCES, "fine_map": {"name": FINE_SOURCE, "year": "about 2020", "licence": "CC BY 4.0",
+                                            "url": SOURCES["grown_now"]["url"]}},
         "caveats": CAVEATS,
-        "fine": fine_map(crop) if iso3 == "IND" else None,
+        "fine": fine_map(crop, iso3),
         "trend": trend(crop, iso3),
     }

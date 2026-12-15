@@ -30,7 +30,7 @@ SPOTS = [(32.58, 0.35), (77.2, 28.6), (12.5, 41.9), (10.75, 59.9), (18.95, 69.65
 @pytest.mark.parametrize("lon,lat", SPOTS)
 def test_every_listed_box_size_is_accepted(lon, lat):
     # Bug: limits in raw degrees refused the bigger listed sizes away from the equator.
-    for km in (0.15, 0.3, 0.6, 1, 1.5, 2):  # Farm health sizes
+    for km in (0.15, 0.3, 0.6, 1, 2, 5, 10, 20, 30):  # Farm health sizes
         w, s, e, n = square(lon, lat, km)
         FarmHealthRequest(west=w, south=s, east=e, north=n)
     for km in (2, 5, 10, 20, 30):  # Flood check sizes
@@ -42,7 +42,7 @@ def test_every_listed_box_size_is_accepted(lon, lat):
 
 def test_boxes_really_too_big_are_still_refused():
     with pytest.raises(ValueError):
-        w, s, e, n = square(77.2, 28.6, 8)
+        w, s, e, n = square(77.2, 28.6, 40)
         FarmHealthRequest(west=w, south=s, east=e, north=n)
     with pytest.raises(ValueError):
         w, s, e, n = square(77.2, 28.6, 80)

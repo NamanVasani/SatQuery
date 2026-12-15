@@ -253,19 +253,38 @@ def test_crop_atlas_fine_map_is_full_hd_india_only_with_legend():
     values = [s["value"] for s in fine["legend"]]
     assert values == sorted(values) and fine["squares_with_crop"] > 1000
     assert "fine_map" in india["sources"] and "0.05°" in fine["source"]
-    assert crop_atlas.analyse("wheat", "PAK")["fine"] is None  # districts / fine grid only for India
+    # Worldwide since the farms quality round: every country gets the fine 5.5 km map.
+    for iso in ("PAK", "USA", "BRA", "KEN", "FRA", "AUS"):
+        other = crop_atlas.analyse("wheat" if iso != "BRA" else "soybean", iso)["fine"]
+        assert other and other["width"] == 1920 and other["squares_with_crop"] > 50
 
 
 def test_crop_atlas_fine_map_masks_neighbour_countries():
     from app import crop_atlas
 
-    fine = crop_atlas._fine()
-    h, w = fine["data"]["wheat"].shape
-    mask = crop_atlas._india_mask(h, w, fine["window"])
-    west, south, east, north = fine["window"]
+    window = crop_atlas.country_window("IND")
+    h, w = int(round((window[3] - window[1]) / 0.05)), int(round((window[2] - window[0]) / 0.05))
+    mask = crop_atlas._mask("IND", window, h, w)
+    west, south, east, north = window
     lahore = (int((north - 31.55) / 0.05), int((74.34 - west) / 0.05))  # Pakistan: outside
     delhi = (int((north - 28.61) / 0.05), int((77.21 - west) / 0.05))
     assert not mask[lahore] and mask[delhi]
+
+
+def test_crop_atlas_is_worldwide():
+    from app import crop_atlas
+
+    names = [c["name"] for c in crop_atlas.country_list()]
+    assert names == sorted(names) and "Antarctica" not in names  # A-Z, no country first, no empty places
+    import re
+
+    labels = " ".join(c["label"] for c in crop_atlas.crop_list())
+    for indian_only in ("makka", "sarson", "aloo", "pyaz", "jau", "til", "moongphali", "mosambi", "bajra", "jowar"):
+        assert not re.search(rf"\b{indian_only}\b", labels.lower()), indian_only
+    for crop in ("Grapes", "Olives", "Apples", "Sugar beet"):
+        assert crop in labels
+    grape = crop_atlas.analyse("grape", "FRA")
+    assert "Gironde" in grape["summary"] and grape["fine"]
 
 
 def test_keyed_ohsome_failure_falls_back_to_free_overpass(monkeypatch):

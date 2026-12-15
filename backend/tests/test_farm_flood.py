@@ -100,7 +100,8 @@ def run_farm(client, **extra):
 
 def test_field_grid_is_native_10m():
     assert fh.field_grid([72.5, 23.0, 72.506, 23.005]) == (61, 55)
-    assert fh.field_grid([72.5, 23.0, 72.55, 23.05]) == (256, 256)  # capped
+    assert fh.field_grid([72.5, 23.0, 72.55, 23.05]) == (512, 553)  # 5 km: still 10 m
+    assert max(fh.field_grid([72.5, 23.0, 72.8, 23.3])) == 600  # 30 km: coarser pixels, capped side
 
 
 def test_month_windows_cross_year():
@@ -131,11 +132,12 @@ def test_farm_health_season_curve_patches_and_notes():
     assert "irrigation" in notes and "drier leaves" in notes
     assert "Not agronomic advice" in result["limitations"][0]
     image = Image.open(io.BytesIO(base64.b64decode(result["patch_map_png"])))
-    assert image.mode == "RGBA" and image.size == fh.field_grid(result["bbox"])
+    w, h = fh.field_grid(result["bbox"])
+    assert image.mode == "RGBA" and image.size == (1920, round(1920 * h / w))  # Full HD, sharp squares
     # The weak corner is red, the rest light green.
     pixels = np.array(image)
-    assert tuple(pixels[2, -2][:3]) in {(220, 38, 38), (127, 29, 29)}
-    assert tuple(pixels[-2, 2][:3]) == (34, 160, 80)
+    assert tuple(pixels[120, -20][:3]) in {(220, 38, 38), (127, 29, 29)}
+    assert tuple(pixels[-20, 20][:3]) == (34, 160, 80)
 
 
 def test_even_field_gets_even_growth_note():
@@ -153,7 +155,7 @@ def test_bare_field_skips_patch_checks():
     assert result["patch_shares"]["healthy"] == 0 and result["patch_shares"]["bare"] == 1.0
     notes = " ".join(result["notes"])
     assert "harvest" in notes and "bare or fallow" in notes
-    assert result["score_label"] == "Low"
+    assert result["score_label"] == "Bare"  # between crops: not "Low" health
 
 
 def test_quota_exhausted_mid_season_keeps_processed_points():
@@ -168,14 +170,15 @@ def test_quota_exhausted_from_start_is_friendly_503():
     assert caught.value.status_code == 503 and "allowance" in caught.value.detail
 
 
-def test_all_cloudy_is_404_with_monsoon_hint():
+def test_all_cloudy_is_404_with_worldwide_hint():
     with pytest.raises(HTTPException) as caught:
         run_farm(FakeFarmClient({"2026-12": ("2026-12-03", 0.7, 0.2, 0, 0, 0.1)}))
-    assert caught.value.status_code == 404 and "monsoon" in caught.value.detail
+    assert caught.value.status_code == 404 and "rainy or cloudy season" in caught.value.detail
+    assert "monsoon" not in caught.value.detail
 
 
 @pytest.mark.parametrize("box", [
-    dict(west=72.5, south=23.0, east=72.6, north=23.01),  # too wide
+    dict(west=72.5, south=23.0, east=72.9, north=23.01),  # too wide (over 30 km)
     dict(west=72.5, south=23.0, east=72.5005, north=23.01),  # too narrow
 ])
 def test_field_size_limits(box):
@@ -332,7 +335,7 @@ def test_routes_wired(no_dem):
         assert response.status_code == 200, response.text
         assert response.json()["flooded"]
         app.dependency_overrides[shared_client] = lambda: FakeFarmClient(SEASON)
-        too_big = api.post("/api/analysis/farm-health", json=dict(west=72.0, south=23.0, east=72.2, north=23.2))
+        too_big = api.post("/api/analysis/farm-health", json=dict(west=72.0, south=23.0, east=72.4, north=23.4))
         assert too_big.status_code == 422
     finally:
         app.dependency_overrides.pop(shared_client, None)

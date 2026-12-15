@@ -45,6 +45,7 @@ from rasterio.io import MemoryFile
 from .box_limits import too_big, too_small
 from .models import ImageRequest, SearchParams
 from .country_check import CountryChecked
+from . import farm_series, providers
 
 FARM_EVALSCRIPT = """//VERSION=3
 function setup(){return {input:["B04","B08","B11","SCL","dataMask"],output:{bands:3,sampleType:"FLOAT32"}}}
@@ -58,7 +59,11 @@ WEAK_RELATIVE = 0.20
 DRY_NDMI_GAP = 0.10
 ZONE_WEAK_RELATIVE = 0.15
 ZONE_DRY_GAP = 0.08
-MAX_FIELD_DEGREES = 0.05  # about 5 km: a field or a small group of fields
+MAX_FIELD_DEGREES = 0.30  # about 33 km: a field up to a whole farming district's worth of fields
+# Above this side length the box holds more than farmland (towns, forest, water), so only the pixels the
+# ESA WorldCover 2021 map calls cropland are measured. One field is measured as drawn.
+CROPLAND_ONLY_ABOVE_M = 2500
+MIN_CROPLAND_SHARE = 0.03
 MIN_FIELD_DEGREES = 0.0009  # about 100 m
 PIXEL_M = 10.0
 
@@ -94,7 +99,7 @@ class FarmHealthRequest(CountryChecked):
             raise ValueError("Field box must satisfy west < east and south < north")
         if too_big(self.west, self.south, self.east, self.north, MAX_FIELD_DEGREES):
             raise ValueError(
-                "Field is too large: draw a box under about 5 km per side (one field or a few fields)."
+                "Area is too large: draw a box under about 30 km per side."
             )
         if too_small(self.west, self.south, self.east, self.north, MIN_FIELD_DEGREES):
             raise ValueError(
@@ -108,27 +113,18 @@ class FarmHealthRequest(CountryChecked):
 
 
 def field_grid(bbox: list[float]) -> tuple[int, int]:
-    """Pixel grid (width, height) close to Sentinel-2's native 10 m for a WGS84 box."""
+    """Pixel grid (width, height): Sentinel-2's native 10 m for a field, coarser for a large area."""
+    width, height, _ = farm_series.grid_for(bbox)
+    return width, height
+
+
+def box_side_m(bbox: list[float]) -> float:
     west, south, east, north = bbox
     lat = math.radians((south + north) / 2)
-    width_m = (east - west) * 111_320 * math.cos(lat)
-    height_m = (north - south) * 110_574
-    clamp = lambda metres: int(min(256, max(12, round(metres / PIXEL_M))))  # noqa: E731
-    return clamp(width_m), clamp(height_m)
+    return max((east - west) * 111_320 * math.cos(lat), (north - south) * 110_574)
 
 
-def month_windows(end: date, months: int) -> list[tuple[date, date]]:
-    """Calendar-month windows, oldest first, ending with the month containing `end` (cut at `end`)."""
-    windows = []
-    year, month = end.year, end.month
-    for _ in range(months):
-        first = date(year, month, 1)
-        last = min(date(year, month, calendar.monthrange(year, month)[1]), end)
-        windows.append((first, last))
-        month -= 1
-        if month == 0:
-            year, month = year - 1, 12
-    return windows[::-1]
+month_windows = farm_series.month_windows
 
 
 def is_quota_error(exc: HTTPException) -> bool:
@@ -144,7 +140,9 @@ def health_score(ndvi: float, ndmi: float) -> int:
     return int(round(100 * (0.7 * green + 0.3 * wet)))
 
 
-def score_label(score: int) -> str:
+def score_label(score: int, bare: bool = False) -> str:
+    if bare:
+        return "Bare"
     if score >= 70:
         return "Good"
     if score >= 45:
@@ -201,8 +199,11 @@ def patch_classes(ndvi: np.ndarray, ndmi: np.ndarray, mask: np.ndarray) -> np.nd
     return classes
 
 
-def classes_png(classes: np.ndarray) -> str:
-    """Colour the patch classes as a transparent PNG (base64)."""
+FULL_HD = 1920
+
+
+def classes_png(classes: np.ndarray, full_hd: bool = False) -> str:
+    """Colour the patch classes as a transparent PNG (base64); Full HD (1920 px wide, sharp squares) on request."""
     palette = np.array(
         [
             [0, 0, 0, 0],
@@ -215,6 +216,9 @@ def classes_png(classes: np.ndarray) -> str:
         dtype=np.uint8,
     )
     image = Image.fromarray(palette[classes], "RGBA")
+    if full_hd:
+        rows, cols = classes.shape
+        image = image.resize((FULL_HD, max(1, round(FULL_HD * rows / cols))), Image.NEAREST)
     buffer = io.BytesIO()
     image.save(buffer, "PNG")
     return base64.b64encode(buffer.getvalue()).decode("ascii")
@@ -319,10 +323,12 @@ def trend_notes(points: list[dict]) -> list[str]:
     season_peak = max(p["ndvi_mean"] for p in points)
     if len(points) >= 3 and season_peak < NEVER_CROP_NDVI:
         # A city block or a road is "bare" every month: never call it fallow between crops (bug: Ludhiana city).
+        # A city block is "bare" every month, but so is a farm between harvests, in a dry season or in
+        # winter (bug: a French wheat field checked Jul-Dec was called "buildings or roads").
         notes.append(
-            f"This box was never crop-green this season (greenest value {season_peak:.2f}). It looks like "
-            "buildings, roads, water or bare land rather than a farm field, so the score says little about a crop. "
-            "Move the box onto farmland."
+            f"This box was never crop-green in these months (greenest value {season_peak:.2f}). Either no crop was "
+            "growing in this period (after harvest, in a dry season or in winter) or it is not farmland (buildings, "
+            "roads, water or bare land). Choose 12 months to include the main growing season."
         )
     elif latest["ndvi_mean"] <= CROP_PRESENT_NDVI:
         notes.append(
@@ -337,8 +343,10 @@ LIMITATIONS = [
     "water, fertiliser or pesticide.",
     "Satellite pixels are 10 m x 10 m, so field edges, bunds, trees and paths mix into border pixels; very small "
     "fields (under about 1 acre) give rough results.",
-    "Clouds hide the field in the monsoon. Cloudy months are shown as gaps; one picture per month is used to "
-    "save the free satellite allowance.",
+    "Clouds hide the ground in the rainy season (and in winter in cloudy climates). Cloudy months are shown as "
+    "gaps; one picture per month is used.",
+    "The health score is a rule of thumb from greenness and leaf moisture. It is not trained on harvests, so "
+    "it says how green and wet the crop looks, not how much it will yield.",
     "Different crops and growth stages have different normal greenness: compare a field with itself over time, "
     "not with a neighbour's crop.",
     "The box is a rectangle: if it includes a road, pond or a neighbour's field, those pixels are counted too.",
@@ -404,61 +412,128 @@ async def pick_monthly_scenes(
     return [(first.strftime("%Y-%m"), scene) for (first, _), scene in zip(windows, picked)]
 
 
-async def run_farm_health(client, request: FarmHealthRequest, today: date | None = None) -> dict:
-    """Build the season curve, patch map and notes for one field."""
-    end = request.end_date or today or date.today()
-    end = min(end, today or date.today())
+def use_direct_reads(client) -> bool:
+    """Read free COGs directly (fast, no quota) when the live client cannot use Copernicus processing."""
+    return isinstance(client, providers.ProviderClient) and not providers.copernicus_usable()
+
+
+async def _months_via_processing(client, request: FarmHealthRequest, end: date) -> tuple[list[tuple], bool]:
+    """(month, scene, arrays | exception | None) per month through the processing client (Copernicus)."""
     months = await pick_monthly_scenes(client, request, end)
-    timeline: list[dict] = []
-    valid: list[dict] = []
-    latest_arrays = None
-    quota_hit = False
-    # All months are downloaded at the same time (one after another took 6x as long); the
-    # results are then used in month order exactly as before.
+    # All months are downloaded at the same time (one after another took 6x as long).
     fetched = await asyncio.gather(
         *(fetch_field(client, request, scene) for _, scene in months if scene is not None),
         return_exceptions=True,
     )
     results = iter(fetched)
+    rows = []
     for month, scene in months:
         if scene is None:
+            rows.append((month, None, None, None))
+            continue
+        rows.append((month, scene.id, scene.datetime.date(), round(scene.cloud_cover, 1), next(results)))
+    return rows, False
+
+
+async def _months_direct(request: FarmHealthRequest, end: date) -> list[tuple]:
+    pictures, *_ = await asyncio.to_thread(
+        farm_series.monthly_pictures, request.bbox, end, request.months, request.max_cloud_cover, MIN_CLEAR_SHARE
+    )
+    rows = []
+    for pic in pictures:
+        if pic.scene_id is None:
+            rows.append((pic.month, None, None, None))
+        else:
+            rows.append((pic.month, pic.scene_id, pic.day, pic.cloud, (pic.ndvi, pic.ndmi, pic.mask)))
+    return rows
+
+
+def cropland_mask(bbox: list[float], width: int, height: int) -> np.ndarray | None:
+    """True where ESA WorldCover 2021 maps cropland, on the analysis grid (None when it cannot be read)."""
+    from . import worldcover
+
+    try:
+        size = max(width, height)
+        codes = worldcover.read_codes(bbox, size)
+    except Exception:  # the land map is a refinement; without it the whole box is measured
+        return None
+    if codes is None:
+        return None
+    image = Image.fromarray(codes).resize((width, height), Image.NEAREST)
+    return np.asarray(image) == 40
+
+
+async def run_farm_health(client, request: FarmHealthRequest, today: date | None = None) -> dict:
+    """Build the season curve, patch map and notes for one field or a farming area."""
+    end = request.end_date or today or date.today()
+    end = min(end, today or date.today())
+    side_m = box_side_m(request.bbox)
+    area_mode = side_m > CROPLAND_ONLY_ABOVE_M
+    width, height = field_grid(request.bbox)
+
+    async def no_mask():
+        return None
+
+    # The farmland map is read at the same time as the months (one after the other added ~8 s).
+    months_job = _months_direct(request, end) if use_direct_reads(client) else _months_via_processing(client, request, end)
+    mask_job = asyncio.to_thread(cropland_mask, request.bbox, width, height) if area_mode else no_mask()
+    months, farmland = await asyncio.gather(months_job, mask_job)
+    if not use_direct_reads(client):
+        months = months[0]
+    if area_mode:
+        if farmland is not None and farmland.mean() < MIN_CROPLAND_SHARE:
+            raise HTTPException(
+                422,
+                f"Only {farmland.mean() * 100:.0f}% of this area is farmland on the ESA WorldCover 2021 map, "
+                "too little to judge crops. Move the box onto farmland.",
+            )
+    timeline: list[dict] = []
+    valid: list[dict] = []
+    latest_arrays = None
+    quota_hit = False
+    for row in months:
+        month, scene_id, day = row[0], row[1], row[2]
+        if scene_id is None:
             timeline.append({"month": month, "status": "no_scene", "date": None})
             continue
-        result = next(results)
+        cloud, result = row[3], row[4]
         if quota_hit:
-            timeline.append(
-                {"month": month, "status": "not_processed", "date": scene.datetime.date().isoformat()}
-            )
+            timeline.append({"month": month, "status": "not_processed", "date": day.isoformat()})
             continue
         if isinstance(result, BaseException):
             if isinstance(result, HTTPException) and is_quota_error(result):
                 quota_hit = True
-                timeline.append(
-                    {"month": month, "status": "not_processed", "date": scene.datetime.date().isoformat()}
-                )
+                timeline.append({"month": month, "status": "not_processed", "date": day.isoformat()})
                 continue
             raise result
         ndvi, ndmi, mask = result
-        stats = scene_stats(ndvi, ndmi, mask)
-        entry = {
-            "month": month,
-            "date": scene.datetime.date().isoformat(),
-            "scene_id": scene.id,
-            "scene_cloud_cover": round(scene.cloud_cover, 1),
-        }
+        if farmland is not None and farmland.shape == mask.shape:
+            mask = mask & farmland
+            # Clear share is judged on the farmland only (scene_stats would compare with the whole box).
+            clear_farm = float(mask.sum() / farmland.sum()) if farmland.sum() else 0.0
+            stats = None
+            if clear_farm >= MIN_CLEAR_SHARE and mask.sum() >= 4:
+                stats = scene_stats(ndvi, ndmi, mask | ~farmland)  # clear share of the box passes the gate
+                if stats is not None:
+                    v, m = ndvi[mask], ndmi[mask]
+                    stats.update(
+                        clear_share=round(clear_farm, 3),
+                        ndvi_mean=round(float(v.mean()), 3),
+                        ndvi_p10=round(float(np.percentile(v, 10)), 3),
+                        ndvi_p90=round(float(np.percentile(v, 90)), 3),
+                        ndmi_mean=round(float(m.mean()), 3),
+                        score=health_score(float(v.mean()), float(m.mean())),
+                    )
+        else:
+            stats = scene_stats(ndvi, ndmi, mask)
+        entry = {"month": month, "date": day.isoformat(), "scene_id": scene_id, "scene_cloud_cover": cloud}
         if stats is None:
             entry.update(status="too_cloudy", clear_share=round(float(mask.mean()), 3))
             timeline.append(entry)
             continue
         entry.update(status="ok", **stats)
         timeline.append(entry)
-        valid.append(
-            {
-                **entry,
-                "ndvi_zones": zone_means(ndvi, mask),
-                "ndmi_zones": zone_means(ndmi, mask),
-            }
-        )
+        valid.append({**entry, "ndvi_zones": zone_means(ndvi, mask), "ndmi_zones": zone_means(ndmi, mask)})
         latest_arrays = (ndvi, ndmi, mask)
     if quota_hit and not valid:
         raise HTTPException(503, QUOTA_MESSAGE)
@@ -466,32 +541,50 @@ async def run_farm_health(client, request: FarmHealthRequest, today: date | None
         raise HTTPException(
             404,
             "No clear picture of this field was found in the last "
-            f"{request.months} months under the {request.max_cloud_cover:g}% cloud limit. In the monsoon, raise the "
-            "cloud limit or look back more months.",
+            f"{request.months} months under the {request.max_cloud_cover:g}% cloud limit. In a rainy or cloudy season, "
+            "look back more months.",
         )
     classes = patch_classes(*latest_arrays)
     analysed = int((classes > 0).sum())
     share = lambda *codes: round(float(np.isin(classes, codes).sum()) / analysed, 4) if analysed else 0.0  # noqa: E731
     latest = valid[-1]
+    bare = latest["ndvi_mean"] <= CROP_PRESENT_NDVI
     zones = zone_notes(valid)
     notes = trend_notes(valid) + zones
-    if latest["ndvi_mean"] > CROP_PRESENT_NDVI and not zones:
+    if not bare and not zones:
         notes.append(evenness_note(share(2, 4)))
     if quota_hit:
         notes.append(
             "Some months could not be processed because the free satellite allowance ran out; they are shown as gaps."
         )
+    noun = "area" if area_mode else "field"
+    if area_mode:
+        notes = [
+            n.replace("Field greenness", "Farmland greenness").replace("of the field", "of the farmland").replace("the field", "the farmland")
+            for n in notes
+        ]
+    pixel_m = farm_series.grid_for(request.bbox)[2]
     return {
         "bbox": request.bbox,
         "score": latest["score"],
-        "score_label": score_label(latest["score"]),
+        "score_label": score_label(latest["score"], bare),
         "latest_date": latest["date"],
         "latest_ndvi": latest["ndvi_mean"],
         "latest_ndmi": latest["ndmi_mean"],
         "timeline": timeline,
-        "patch_map_png": classes_png(classes),
+        "patch_map_png": classes_png(classes, full_hd=True),
+        "patch_map_size": [FULL_HD, max(1, round(FULL_HD * height / width))],
         "patch_shares": {"healthy": share(1), "weak": share(2, 4), "dry": share(3, 4), "bare": share(5)},
-        "pixel_size_m": PIXEL_M,
+        "pixel_size_m": round(pixel_m, 1),
+        "area_mode": area_mode,
+        "noun": noun,
+        "farmland_share": None if farmland is None else round(float(farmland.mean()), 3),
+        "farmland_note": (
+            f"Only farmland is measured: {farmland.mean() * 100:.0f}% of this box is cropland on the ESA WorldCover "
+            "2021 map; towns, trees, water and grassland are left out (shown clear on the map)."
+            if farmland is not None
+            else None
+        ),
         "notes": notes,
         "limitations": LIMITATIONS,
         "quota_limited": quota_hit,
