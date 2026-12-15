@@ -12,7 +12,7 @@ const ICONS: Record<string, typeof Bot> = {
 
 const DESCRIPTIONS: Record<string, string> = {
   "/ask": "Ask a question in your own words, about one area or many places at once.",
-  "/floods": "Is it flooded now, how likely is it to flood, the monsoon season and radar measurements.",
+  "/floods": "Is it flooded now, how likely is it to flood, floods in the rainy season and radar measurements. Any country.",
   "/farms": "Field health over the season, which crop a field grows, and where a crop grows.",
   "/land": "Greenness today, before / after two years, and how much land is water, trees or built-up.",
   "/night-lights": "How bright a country or state is at night over the years, and blackouts (NASA Black Marble).",

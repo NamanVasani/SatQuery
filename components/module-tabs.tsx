@@ -1,5 +1,5 @@
 "use client";
-// The tab bar of a module (e.g. Floods: Flooded now · Flood risk · Monsoon season · Radar).
+// The tab bar of a module (e.g. Floods: Flooded now · Flood risk · Rainy season · Radar).
 // Each tab is a real address (/floods/risk), so links, reloads and the Back button work.
 import Link from "next/link";
 import { useEffect, useRef } from "react";

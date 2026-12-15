@@ -6,10 +6,12 @@ import { Check } from "lucide-react";
 import { useSatQuery } from "@/components/satquery-provider";
 import { estimateSeconds, formatEstimate, type ProgressMode } from "@/lib/run-progress";
 
-type Step = { label: string; done: boolean };
+export type Step = { label: string; done: boolean };
 
-export default function RunProgress({ mode }: { mode: ProgressMode }) {
-  const { bbox, previews, landcoverReference } = useSatQuery();
+/** `steps` / `box`: pages that do not use the shared workspace (Floods) pass their own milestones and box. */
+export default function RunProgress({ mode, steps: ownSteps, box }: { mode: ProgressMode; steps?: Step[]; box?: [number, number, number, number] | null }) {
+  const { bbox: sharedBox, previews, landcoverReference } = useSatQuery();
+  const bbox = box ?? sharedBox;
   const [started] = useState(() => Date.now());
   const [seconds, setSeconds] = useState(0);
   useEffect(() => {
@@ -17,8 +19,8 @@ export default function RunProgress({ mode }: { mode: ProgressMode }) {
     return () => window.clearInterval(timer);
   }, [started]);
   const [, high] = estimateSeconds(mode, bbox as [number, number, number, number]);
-  const steps: Step[] =
-    mode === "change"
+  const steps: Step[] = ownSteps ??
+    (mode === "change"
       ? [
           { label: "Find a clear picture of the earlier year", done: Boolean(previews.before) },
           { label: "Find a clear picture of the later year", done: Boolean(previews.after) },
@@ -36,7 +38,7 @@ export default function RunProgress({ mode }: { mode: ProgressMode }) {
             { label: "Find a clear satellite picture", done: Boolean(previews.image) },
             { label: "Measure the signal in every clear pixel", done: false },
             { label: "Make the Full HD pictures", done: false },
-          ];
+          ]);
   const current = steps.findIndex((step) => !step.done);
   return (
     <div className="run-progress" aria-live="polite">

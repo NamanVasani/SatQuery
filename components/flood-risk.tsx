@@ -1,93 +1,65 @@
 "use client";
 import { notifyOutput } from "@/components/module-jobs";
-import { useCallback, useEffect, useRef, useState } from "react";
-import dynamic from "next/dynamic";
-import { AlertTriangle, Waves } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { AlertTriangle, ScanSearch, Waves } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import BoxPicker from "@/components/box-picker";
+import RunProgress from "@/components/run-progress";
+import type { FieldBox } from "@/components/field-map";
 import { API_URL, apiError, apiFetch } from "@/lib/api";
-import MapRow, { CoordinateInputs, SelectedAreaSummary } from "@/components/map-row";
+import { askForArea } from "@/lib/area-guard";
 import { useSatQuery } from "@/components/satquery-provider";
-import { degreeBoxSize } from "@/lib/area-description";
+import { NATURAL_EARTH } from "@/lib/reports";
+import "@/app/farm-flood.css";
 
-const FloodRiskMap = dynamic(() => import("@/components/flood-risk-map"), {
-  ssr: false,
-  loading: () => <div className="map-loading">Loading map…</div>,
-});
-
-type Box = [number, number, number, number];
-type Region = { id: string; name: string; bbox: Box; flood_events_used: number | null; roc_auc: number | null };
-type Model = {
-  model: string;
-  test: string;
-  roc_auc: number;
-  pr_auc: number;
-  recall_high: number;
-  precision_high: number;
-  baseline_roc_auc: number;
-  baseline_pr_auc: number;
-  flooded_share: number;
-  held_out_regions?: Array<{ id: string; name: string; roc_auc: number; baseline_roc_auc: number }>;
-};
+type Level = { id: string; label: string; from: number; share: number; colour: string };
 type Reason = { feature: string; label: string; direction: "raises" | "lowers"; area_value: string; region_value: string; effect: number };
+type Model = {
+  roc_auc_median: number | null;
+  roc_auc_range: [number, number] | null;
+  held_out_regions?: Array<{ id: string; name: string; roc_auc: number | null }>;
+};
 type AreaResult = {
-  region_name: string;
-  bounds: Box;
+  bounds: FieldBox;
   cells: number;
   cell_km: number;
-  level: "low" | "medium" | "high";
-  share_high: number;
-  share_medium: number;
-  share_low: number;
+  level: string;
+  level_label: string;
+  levels: Level[];
+  headline: string;
+  meaning: string;
   mean_probability: number;
-  past_flooded_share: number;
   overlay_png: string;
   reasons: Reason[];
-  thresholds: { medium: number; high: number };
   model: Model;
   caveats: string[];
 };
 
-// A well-known flood-prone place in each region, used as the first area.
-const START: Record<string, [number, number]> = {
-  assam: [94.2, 26.95],
-  bihar: [85.9, 26.1],
-  kerala: [76.4, 9.4],
-  gujarat: [73.0, 21.7],
-  east_up: [83.0, 26.7],
-  west_bengal: [88.2, 22.6],
-  odisha: [86.2, 20.4],
-};
-const SIZES = [0.25, 0.5, 1, 2];
-// The real width × height at this latitude (east-west shrinks away from the equator).
-const sizeLabel = (deg: number, lat: number) => {
-  const text = degreeBoxSize(deg, lat);
-  return text.charAt(0).toUpperCase() + text.slice(1);
-};
-const pct = (value: number) => `${(value * 100).toFixed(value < 0.1 ? 1 : 0)}%`;
-
-function boxAround(lon: number, lat: number, size: number, region: Box): Box {
-  const half = size / 2;
-  const cx = Math.min(Math.max(lon, region[0] + half), region[2] - half);
-  const cy = Math.min(Math.max(lat, region[1] + half), region[3] - half);
-  return [cx - half, cy - half, cx + half, cy + half].map((v) => Math.round(v * 1000) / 1000) as Box;
-}
+const SIZES = [
+  { label: "Town and fields (~10 km)", metres: 10_000 },
+  { label: "District part (~25 km)", metres: 25_000 },
+  { label: "District (~50 km)", metres: 50_000 },
+  { label: "Large area (~100 km)", metres: 100_000 },
+];
+const pct = (value: number) => `${(value * 100).toFixed(value > 0 && value < 0.1 ? 1 : 0)}%`;
+const chance = (lv: Level, next?: Level) => (next ? `${pct(lv.from)}–${pct(next.from)} chance` : `${pct(lv.from)} or more`);
+const testedIn = (model: Model) =>
+  [...new Set((model.held_out_regions ?? []).map((r) => r.name.split(":")[0].split("/")[0].trim()))].join(", ");
 
 export default function FloodRisk() {
-  const { saveExtraReport } = useSatQuery();
+  const { saveExtraReport, selectedOption } = useSatQuery();
   const saveReportRef = useRef(saveExtraReport);
   useEffect(() => {
     saveReportRef.current = saveExtraReport;
   });
-  const [regions, setRegions] = useState<Region[]>([]);
-  const [model, setModel] = useState<Model | null>(null);
-  const [regionId, setRegionId] = useState("");
-  const [size, setSize] = useState(0.5);
-  const [area, setArea] = useState<Box | null>(null);
+  const [box, setBox] = useState<FieldBox | null>(null);
   const [result, setResult] = useState<AreaResult | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const region = regions.find((item) => item.id === regionId);
 
-  const run = useCallback(async (box: Box, save = true) => {
+  const run = async () => {
+    if (!box) return askForArea("Select your area on the map first: click the map or draw your own box, then press the button again.");
+    if (busy) return;
     setBusy(true);
     setError("");
     try {
@@ -95,220 +67,173 @@ export default function FloodRisk() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ bbox: box }),
+        signal: AbortSignal.timeout(180_000),
       });
-      const body: unknown = await response.json();
+      const body: unknown = await response.json().catch(() => null);
       if (!response.ok) throw new Error(apiError(body, "Could not work out the flood risk for this area."));
       const risk = body as AreaResult;
-      setResult(risk); notifyOutput("/flood-risk");
-      // The sample shown when the page opens is not saved; only areas the person picks go to Reports.
-      if (save) void saveReportRef.current({
-        module: "Flood risk",
-        box,
-        area: `Part of ${risk.region_name}, India, centred ${((box[1] + box[3]) / 2).toFixed(2)}°N, ${((box[0] + box[2]) / 2).toFixed(2)}°E`,
-        question: `How likely is this part of ${risk.region_name} to flood?`,
-        answer: `Flood risk is ${risk.level}: ${Math.round(risk.share_high * 100)}% of the area is high risk, ${Math.round(risk.share_medium * 100)}% medium.`,
-        details: risk.reasons.map((r) => `${r.label} ${r.direction} the risk (${r.area_value} here vs ${r.region_value} in the region).`),
-        limitations: risk.caveats,
-        credits: [],
-        images: { "Flood risk map": risk.overlay_png },
-      }).catch(() => setError("The result is shown, but it could not be saved to Reports."));
+      setResult(risk);
+      notifyOutput("/flood-risk");
+      void saveReportRef
+        .current({
+          module: "Flood risk",
+          box,
+          question: "How likely is this area to flood in a big flood year?",
+          answer: `${risk.level_label} flood risk. ${risk.headline} ${risk.meaning}`,
+          details: risk.reasons.map((r) => `${r.label}: ${r.area_value} here (${r.direction} the risk).`),
+          limitations: risk.caveats,
+          credits: [NATURAL_EARTH],
+          images: { "Flood risk map": risk.overlay_png },
+        })
+        .catch(() => setError("The result is shown, but it could not be saved to Reports."));
     } catch (err) {
       setResult(null);
-      setError((err as Error).message); notifyOutput("/flood-risk", false, err instanceof Error ? err.message : "");;
+      const message = err instanceof Error && err.name !== "TimeoutError" ? err.message : "This took too long. Please try again.";
+      setError(message);
+      notifyOutput("/flood-risk", false, message);
     } finally {
       setBusy(false);
     }
-  }, []);
-
-  const startRegion = useCallback(
-    (next: Region, boxSize: number, save = true) => {
-      const [lon, lat] = START[next.id] ?? [(next.bbox[0] + next.bbox[2]) / 2, (next.bbox[1] + next.bbox[3]) / 2];
-      const box = boxAround(lon, lat, boxSize, next.bbox);
-      setArea(box);
-      void run(box, save);
-    },
-    [run],
-  );
-
-  useEffect(() => {
-    apiFetch(`${API_URL}/api/flood-risk/regions`)
-      .then(async (response) => {
-        const body: unknown = await response.json();
-        if (!response.ok) throw new Error(apiError(body, "Could not load the flood-risk regions."));
-        const data = body as { regions: Region[]; model: Model };
-        setRegions(data.regions);
-        setModel(data.model);
-      })
-      .catch((err: Error) => setError(err.message));
-  }, []);
-
-  const pick = (lon: number, lat: number, newSize = size) => {
-    if (!region) return;
-    const box = boxAround(lon, lat, newSize, region.bbox);
-    setArea(box);
-    void run(box);
-  };
-
-  const [coordProblem, setCoordProblem] = useState("");
-  const typedPoint = (lon: number, lat: number) => {
-    if (!region) return;
-    const [w, so, e, n] = region.bbox;
-    if (lon < w || lon > e || lat < so || lat > n) {
-      setCoordProblem(`That point is outside the ${region.name} region. Type a point inside the dashed region.`);
-      return;
-    }
-    setCoordProblem("");
-    pick(lon, lat);
   };
 
   return (
-    <section className="module-page flood-page">
+    <section className="module-page farm-flood-page">
       <header className="page-heading">
-        <p>Flood risk · India sample regions</p>
-        <h1>Flood risk</h1>
-        <span>Will this area flood in a heavy monsoon? Learning from 2000–2018 satellite flood maps, SatQuery shows how likely each 1 km cell is to flood, and why.</span>
+        <p>Flood risk · any country</p>
+        <h1>How likely is this area to flood?</h1>
+        <span>
+          For each 1 km of land, the chance of getting flood water in a big flood year, learnt from satellite flood maps of 2000–2018
+          on six continents, and the main reasons why.
+        </span>
       </header>
 
       <div className="flood-warning" role="note">
         <AlertTriangle size={22} aria-hidden />
         <p>
-          <b>Statistical risk from past floods, not a forecast.</b> Not for insurance, legal, property or evacuation decisions. For warnings follow IMD, CWC and your state disaster authority.
+          <b>Risk from past floods, not a forecast.</b> Not for insurance, legal, property or evacuation decisions. For warnings follow your
+          national weather and disaster authority.
         </p>
       </div>
 
-      <div className="flood-layout">
-        <MapRow
-          label="Pick an area"
-          side={
-            <div className="map-row-controls flood-controls">
-          <h2><Waves size={22} aria-hidden /> Pick an area</h2>
-          <label className="flood-field">
-            Region
-            <select value={regionId} onChange={(event) => {
-                const next = regions.find((item) => item.id === event.target.value);
-                setRegionId(event.target.value);
-                if (next) startRegion(next, size);
-              }} disabled={!regions.length}>
-              {!region && <option value="">Choose a region</option>}
-              {regions.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="flood-field">
-            Area size
-            <select
-              value={size}
-              onChange={(event) => {
-                const next = Number(event.target.value);
-                setSize(next);
-                if (area) pick((area[0] + area[2]) / 2, (area[1] + area[3]) / 2, next);
-              }}
-            >
-              {SIZES.map((value) => (
-                <option key={value} value={value}>
-                  {sizeLabel(value, area ? (area[1] + area[3]) / 2 : region ? (region.bbox[1] + region.bbox[3]) / 2 : 0)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <CoordinateInputs
-            box={area}
-            disabled={busy || !region}
-            onProblem={setCoordProblem}
-            onCentre={typedPoint}
-            onBox={(box) => typedPoint((box[0] + box[2]) / 2, (box[1] + box[3]) / 2)}
-          />
-          <p className="box-step-hint">Click inside the dashed region on the map. Typed corners use their centre (fixed area sizes).</p>
-          <SelectedAreaSummary box={area} />
-          {coordProblem && <p className="api-error" role="alert">{coordProblem}</p>}
-          <ul className="flood-legend" aria-label="Map colours">
-            <li><i className="flood-swatch high" /> High risk (≥ {pct(result?.thresholds.high ?? 0.5)} chance)</li>
-            <li><i className="flood-swatch medium" /> Medium ({pct(result?.thresholds.medium ?? 0.2)}–{pct(result?.thresholds.high ?? 0.5)})</li>
-            <li><i className="flood-swatch low" /> Low (below {pct(result?.thresholds.medium ?? 0.2)})</li>
-          </ul>
-            </div>
-          }
-          map={
-        <div className="flood-map-wrap map-row-mapbox">
-          {regions.length ? (
-            <FloodRiskMap region={region?.bbox ?? null} area={area} overlay={result ? { url: result.overlay_png, bounds: result.bounds } : null} onPick={pick} />
-          ) : (
-            <div className="map-loading">{error ? "Map unavailable" : "Loading regions…"}</div>
-          )}
-          {busy && <div className="flood-busy">Working out the risk…</div>}
-        </div>
+      <div className="farm-flood-grid">
+        <BoxPicker
+          box={box}
+          setBox={(next) => {
+            setBox(next);
+            setResult(null);
+          }}
+          sizes={SIZES}
+          defaultSize={25_000}
+          maxDegrees={1.05}
+          noun="area"
+          overlay={result ? { png: result.overlay_png, bbox: result.bounds } : null}
+          disabled={busy}
+          mapExtra={
+            result && (
+              <div className="map-legend">
+                {result.levels.map((lv) => (
+                  <span key={lv.id}>
+                    <i style={{ background: lv.colour }} /> {lv.label}
+                  </span>
+                ))}
+              </div>
+            )
           }
         />
-
-      <div className="layout-a-result">
-      {error && (
-        <p className="api-error" role="alert">
-          {error}
-        </p>
-      )}
-
-      {!result && (
-        <section className="module-card">
-          <h2>Result</h2>
-          <div className="module-empty">
-            <p>{busy ? "Working out the risk…" : "Your result will appear here."}</p>
-            <span>Pick a region, then click inside the dashed region on the map.</span>
-          </div>
-        </section>
-      )}
-      {result && (
-        <div className="flood-results">
-          <section className={`module-card flood-answer ${result.level}`}>
-            <h2>
-              {result.level === "high" ? "High" : result.level === "medium" ? "Medium" : "Low"} flood risk in a heavy monsoon
-            </h2>
-            <div className="flood-stats">
-              <div><b>{pct(result.share_high)}</b><span>of land is high risk</span></div>
-              <div><b>{pct(result.share_medium)}</b><span>medium risk</span></div>
-              <div><b>{pct(result.mean_probability)}</b><span>average chance per cell</span></div>
-              <div><b>{pct(result.past_flooded_share)}</b><span>was seen flooded in 2000–2018</span></div>
-            </div>
-            <p className="module-note">
-              {result.cells.toLocaleString()} land cells of about {result.cell_km} km in {result.region_name}. Rivers, lakes and sea are left out.
-            </p>
-          </section>
-
-          <section className="module-card flood-reasons">
-            <h2>Top reasons</h2>
-            <ol>
-              {result.reasons.map((reason) => (
-                <li key={reason.feature}>
-                  <b>{reason.label}</b>: {reason.area_value} here vs {reason.region_value} across the region.{" "}
-                  <span className={reason.direction === "raises" ? "flood-up" : "flood-down"}>{reason.direction === "raises" ? "Raises" : "Lowers"} risk</span>
-                </li>
-              ))}
-            </ol>
-            <p className="module-note">Each reason shows whether it pushes the flood risk in this area up or down.</p>
-          </section>
-
-          <section className="module-card flood-model">
-            <h2>How reliable is it?</h2>
-            {model && (
-              <ul>
-                <li>Checked on places it had never seen.</li>
-                <li>
-                  Of all land that really flooded, it marks <b>{pct(model.recall_high)}</b> as high risk; <b>{pct(model.precision_high)}</b> of the land it marks high risk really flooded.
-                </li>
-              </ul>
+        <section className="module-card farm-flood-run">
+          <h2>2. Check</h2>
+          <Button className="run-button" onClick={() => void run()} disabled={busy}>
+            {busy ? (
+              <>
+                <ScanSearch className="animate-pulse" /> Working out the risk…
+              </>
+            ) : (
+              <>
+                <Waves /> Show flood risk
+              </>
             )}
-            <h2>Limits</h2>
-            <ul>
-              {result.caveats.map((caveat) => (
-                <li key={caveat}>{caveat}</li>
-              ))}
-            </ul>
-          </section>
-        </div>
-      )}
-      </div>
+          </Button>
+          <p className="module-note">Works in any country. Up to about 100 km a side.</p>
+          {error && (
+            <p className="api-error" role="alert">
+              {error}
+            </p>
+          )}
+        </section>
+        <section className="module-card" aria-label="Flood risk result">
+          <h2>3. Result</h2>
+          {busy ? (
+            <RunProgress
+              mode="floodrisk"
+              box={box}
+              steps={[
+                { label: "Read the height of the land and of nearby streams (free global maps)", done: false },
+                { label: "Read land cover and usual rainfall", done: false },
+                { label: "Work out the chance for every 1 km of land", done: false },
+              ]}
+            />
+          ) : !result ? (
+            <p className="module-note">
+              {selectedOption ? "Choose an area and press “Show flood risk”. The result appears here." : "Start by searching a country above the map."}
+            </p>
+          ) : (
+            <div className="flood-risk-result">
+              <p className={`flood-answer risk-${result.level}`}>
+                <b>{result.level_label} flood risk.</b> {result.headline}
+              </p>
+              <h3>What this means</h3>
+              <p>{result.meaning}</p>
+              <ul className="risk-levels" aria-label="Share of land at each risk level">
+                {result.levels
+                  .slice()
+                  .reverse()
+                  .map((lv, i) => (
+                    <li key={lv.id}>
+                      <i style={{ background: lv.colour }} aria-hidden />
+                      <span>
+                        <b>{lv.label}</b> ({chance(lv, result.levels[result.levels.length - i])})
+                      </span>
+                      <strong>{pct(lv.share)}</strong>
+                    </li>
+                  ))}
+              </ul>
+              <p className="module-note">
+                “Very high” means at least 8 in 10 such places flooded in past big floods; “medium” 2–5 in 10. {result.cells.toLocaleString()} land
+                cells of about {result.cell_km} km; rivers, lakes and sea are left out.
+              </p>
+              {result.reasons.length > 0 && (
+                <>
+                  <h3>Main reasons</h3>
+                  <ol className="flood-reasons-list">
+                    {result.reasons.map((reason) => (
+                      <li key={reason.feature}>
+                        <b>{reason.label}</b>: {reason.area_value} here
+                        {reason.region_value ? ` (typical: ${reason.region_value})` : ""}.{" "}
+                        <span className={reason.direction === "raises" ? "flood-up" : "flood-down"}>
+                          {reason.direction === "raises" ? "Raises" : "Lowers"} the risk
+                        </span>
+                      </li>
+                    ))}
+                  </ol>
+                </>
+              )}
+              <h3>How reliable is it?</h3>
+              {result.model.roc_auc_range && (
+                <p>
+                  Tested on regions it never learnt from ({testedIn(result.model)}): it ranks places that really flooded above dry ones
+                  {" "}{pct(result.model.roc_auc_range[0])}–{pct(result.model.roc_auc_range[1])} of the time (50% would be guessing). Weakest in big
+                  tropical wetland plains, where floods hide under grass and forest.
+                </p>
+              )}
+              <h3>Please keep in mind</h3>
+              <ul className="caveat-list">
+                {result.caveats.map((caveat) => (
+                  <li key={caveat}>{caveat}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </section>
       </div>
     </section>
   );

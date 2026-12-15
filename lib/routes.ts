@@ -22,7 +22,7 @@ export const SECTIONS: ModuleSection[] = [
     tabs: [
       { slug: "", key: "/flood", label: "Flooded now" },
       { slug: "risk", key: "/flood-risk", label: "Flood risk" },
-      { slug: "monsoon", key: "/monsoon", label: "Monsoon season" },
+      { slug: "monsoon", key: "/monsoon", label: "Rainy season" },
       { slug: "radar", key: "/radar", label: "Radar measurements" },
     ],
   },

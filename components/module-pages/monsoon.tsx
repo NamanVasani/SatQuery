@@ -1,240 +1,202 @@
 "use client";
-import "@/app/planet.css";
-import { useEffect, useMemo, useState } from "react";
-import dynamic from "next/dynamic";
-import Link from "next/link";
-import MapRow from "@/components/map-row";
-import { CloudRain } from "lucide-react";
+// Rainy season (any country): the place's own wet season from usual monthly rain, then a radar check
+// of how much land was under water at the end of its last rainy season compared with its dry season.
+import { useEffect, useState } from "react";
+import { CloudRain, ScanSearch } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import BoxPicker from "@/components/box-picker";
+import RunProgress from "@/components/run-progress";
+import FloodResultView, { type FloodResult } from "@/components/flood-result";
+import type { FieldBox } from "@/components/field-map";
 import { API_URL, apiError, apiFetch } from "@/lib/api";
-import { useAuth } from "@/components/auth-provider";
-import type { MapBox } from "@/components/box-map";
+import { askForArea } from "@/lib/area-guard";
+import { notifyOutput } from "@/components/module-jobs";
+import { useSatQuery } from "@/components/satquery-provider";
+import { COPERNICUS, NATURAL_EARTH } from "@/lib/reports";
+import { lastSeasonEnd, seasonText, type Season } from "@/lib/rainy-season";
+import "@/app/farm-flood.css";
 
-const BoxMap = dynamic(() => import("@/components/box-map"), {
-  ssr: false,
-  loading: () => <div className="map-loading">Loading map…</div>,
-});
-
-type Props = {
-  id: string;
-  name: string;
-  label?: string;
-  state: string;
-  week: string | null;
-  flooded_km2: number | null;
-  flooded_percent: number | null;
-  radar_date: string | null;
-  change_km2: number | null;
-  previous_week: string | null;
-  sample: boolean;
-  problem?: string;
-};
-type Latest = {
-  features: { properties: Props; geometry: { coordinates: number[][][] } }[];
-  last_updated: string | null;
-  last_run: { status: string; note: string } | null;
-  state: "off_season" | "paused" | "quota" | "active";
-  season_months: number[];
-  quota_blocked_until: string | null;
-  weekly_budget: number;
-  sample_values: boolean;
-  source: string;
-  caveats: string[];
-  running: { done: number; total: number; reused: number; checking: string[]; started_at: string | null } | null;
-};
-
-const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-const SCALE = [
-  { upTo: 0.5, color: "#dbeafe", label: "under 0.5%" },
-  { upTo: 2, color: "#93c5fd", label: "0.5–2%" },
-  { upTo: 5, color: "#3b82f6", label: "2–5%" },
-  { upTo: Infinity, color: "#1e3a8a", label: "5% or more" },
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const SIZES = [
+  { label: "Town (~5 km)", metres: 5000 },
+  { label: "Area (~10 km)", metres: 10000 },
+  { label: "Wide area (~20 km)", metres: 20000 },
+  { label: "District part (~40 km)", metres: 40000 },
 ];
-const NO_DATA = "#d1d5db";
-const colorFor = (p: number | null) => (p === null ? NO_DATA : SCALE.find((s) => p < s.upTo)!.color);
 
-function stateText(data: Latest) {
-  const months = data.season_months.map((m) => MONTHS[m - 1]);
-  const season = months.length ? `${months[0]} to ${months[months.length - 1]}` : "the monsoon";
-  const last = data.last_updated
-    ? new Date(data.last_updated).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })
-    : "";
-  if (data.state === "off_season")
-    return last
-      ? `Off-season: the weekly check runs from ${season}. Showing the last check, from ${last}.`
-      : `Off-season: the weekly check runs from ${season}. No check is stored yet.`;
-  if (data.state === "paused") return "The weekly check is switched off by the operator.";
-  if (data.state === "quota")
-    return `Satellite processing is paused until ${data.quota_blocked_until} (the free Copernicus allowance is used up).`;
-  return `The check runs once a week from ${season}.`;
-}
-
-export default function MonsoonPage() {
-  const { user } = useAuth();
-  const [data, setData] = useState<Latest | null>(null);
+export default function RainySeasonPage() {
+  const { saveExtraReport, selectedOption } = useSatQuery();
+  const [box, setBox] = useState<FieldBox | null>(null);
+  const [season, setSeason] = useState<Season | null>(null);
+  const [seasonError, setSeasonError] = useState("");
+  const [result, setResult] = useState<FloodResult | null>(null);
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [adminNote, setAdminNote] = useState("");
 
-  const load = () =>
-    apiFetch(`${API_URL}/api/monsoon/latest`)
-      .then(async (r) => {
-        const payload = await r.json().catch(() => null);
-        if (!r.ok) throw new Error(apiError(payload, "The flood map could not be loaded."));
-        setData(payload as Latest);
+  useEffect(() => {
+    if (!box) return;
+    let active = true;
+    const lon = (box[0] + box[2]) / 2;
+    const lat = (box[1] + box[3]) / 2;
+    apiFetch(`${API_URL}/api/flood-risk/season?lon=${lon.toFixed(4)}&lat=${lat.toFixed(4)}`)
+      .then(async (response) => {
+        const body: unknown = await response.json().catch(() => null);
+        if (!response.ok) throw new Error(apiError(body, "The usual rain for this place could not be read."));
+        if (active) {
+          setSeason(body as Season);
+          setSeasonError("");
+        }
       })
-      .catch((e: Error) => setError(e.message));
-  useEffect(() => {
-    void load();
-  }, []);
-  // While a run is going, refresh every 10 seconds so finished districts appear one by one.
-  useEffect(() => {
-    if (!data?.running) return;
-    const timer = window.setTimeout(() => void load(), 10_000);
-    return () => window.clearTimeout(timer);
-  }, [data]);
+      .catch((problem: Error) => {
+        if (active) {
+          setSeason(null);
+          setSeasonError(problem.message);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [box]);
 
-  async function runNow() {
-    setAdminNote("Starting…");
-    const response = await apiFetch(`${API_URL}/api/admin/monsoon/run`, { method: "POST" });
-    const payload = (await response.json().catch(() => null)) as { run?: { status: string; note: string } } | null;
-    if (!response.ok) return setAdminNote(apiError(payload, "The run could not start."));
-    const run = payload?.run;
-    setAdminNote(run ? `Run ${run.status.replaceAll("_", " ")}. ${run.note}` : "Run started. Refresh in a few minutes.");
-    void load();
-  }
+  const run = async () => {
+    if (!box) return askForArea("Select your area on the map first: click the map or draw your own box, then press the button again.");
+    if (busy || !season) return;
+    setBusy(true);
+    setError("");
+    try {
+      const [west, south, east, north] = box;
+      const end = lastSeasonEnd(season.wet_months, new Date());
+      const response = await apiFetch(`${API_URL}/api/analysis/flood-check`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ west, south, east, north, date_to: end, country: selectedOption?.country || undefined }),
+        signal: AbortSignal.timeout(600_000),
+      });
+      const body = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(apiError(body, "The rainy-season check could not be completed. Please try again."));
+      const flood = body as FloodResult;
+      setResult(flood);
+      notifyOutput("/monsoon");
+      void saveExtraReport({
+        module: "Rainy season floods",
+        box,
+        question: `How much land was under water at the end of the last rainy season (${seasonText(season.wet_months)})?`,
+        answer: flood.answer,
+        details: flood.notes,
+        limitations: flood.limitations,
+        credits: [COPERNICUS("Sentinel-1", ""), NATURAL_EARTH],
+        images: { "Flood map": flood.flood_map_png },
+      }).catch(() => setError("The result is shown, but it could not be saved to Reports."));
+    } catch (problem) {
+      const message =
+        problem instanceof Error && problem.name !== "TimeoutError" ? problem.message : "The satellite service took too long. Please try again.";
+      setError(message);
+      notifyOutput("/monsoon", false, message);
+    } finally {
+      setBusy(false);
+    }
+  };
 
-  const boxes: MapBox[] = useMemo(
-    () =>
-      (data?.features ?? []).map(({ properties: p, geometry }) => {
-        const ring = geometry.coordinates[0];
-        return {
-          id: p.id,
-          bbox: [ring[0][0], ring[0][1], ring[2][0], ring[2][1]],
-          color: colorFor(p.flooded_percent),
-          label: `${p.label || p.name}, ${p.state}`,
-          detail:
-            p.flooded_percent === null
-              ? "No check stored yet"
-              : `${p.flooded_km2?.toFixed(1)} km² newly flooded (${p.flooded_percent.toFixed(1)}%) · radar ${p.radar_date}`,
-        };
-      }),
-    [data],
-  );
-  const rows = [...(data?.features ?? [])].sort(
-    (a, b) => (b.properties.flooded_km2 ?? -1) - (a.properties.flooded_km2 ?? -1),
-  );
-
+  const max = season ? Math.max(...season.monthly_rain_mm, 1) : 1;
   return (
-    <section className="module-page planet-page">
+    <section className="module-page farm-flood-page">
       <header className="page-heading">
-        <p>Public · Satellite radar</p>
-        <h1>Monsoon floods</h1>
-        <span>A weekly radar check of flood-prone districts in India. Radar sees through monsoon clouds.</span>
+        <p>Rainy season · any country</p>
+        <h1>Floods in the rainy season</h1>
+        <span>
+          Finds this place’s own rainy season from its usual monthly rain, then measures with radar how much land was under water at the end of
+          the last rainy season, compared with its dry season.
+        </span>
       </header>
-      {!user && (
-        <p className="planet-meta">
-          <span>
-            This page is public. <Link href="/login">Sign in</Link> to use the other SatQuery tools.
-          </span>
-        </p>
-      )}
-      {error && (
-        <p className="api-error" role="alert">
-          {error}
-        </p>
-      )}
-      {data && (
-        <div className="planet-grid">
-          <MapRow
-            label="Monsoon flood status"
-            side={
-              <div className="map-row-controls">
-            <h2>
-              <CloudRain size={20} />
-              Newly flooded land by district
-            </h2>
-            {data.sample_values && <p className="planet-banner">Sample values for testing: not real satellite measurements.</p>}
-            <p className="planet-banner is-info">
-              {stateText(data)}
-            </p>
-            {data.running && (
-              <p className="planet-progress-note" aria-live="polite">
-                A check is running now: {data.running.done} of {data.running.total} districts done
-                {data.running.reused ? ` (${data.running.reused} reused from earlier this week, instant)` : ""}.
-                {data.running.checking.length ? ` Checking ${data.running.checking.join(" and ")}.` : ""} Each district
-                takes 1 to 5 minutes; this page updates by itself.
+      <div className="farm-flood-grid">
+        <BoxPicker
+          box={box}
+          setBox={(next) => {
+            setBox(next);
+            setResult(null);
+            if (!next) setSeason(null);
+          }}
+          sizes={SIZES}
+          defaultSize={10000}
+          maxDegrees={0.5}
+          noun="area"
+          overlay={result ? { png: result.flood_map_png, bbox: result.bbox } : null}
+          disabled={busy}
+        />
+        <section className="module-card farm-flood-run">
+          <h2>2. This place’s seasons</h2>
+          {!box ? (
+            <p className="module-note">Pick an area to see its usual rain month by month.</p>
+          ) : seasonError ? (
+            <p className="api-error" role="alert">{seasonError}</p>
+          ) : !season ? (
+            <p className="module-note">Reading the usual rain…</p>
+          ) : (
+            <div className="season-block">
+              <p>
+                <b>Rainy season: {seasonText(season.wet_months)}</b> ({Math.round(season.wet_share * 100)}% of the year’s {season.annual_rain_mm.toLocaleString()} mm).
+                Dry season: {seasonText(season.dry_months)}.
               </p>
-            )}
-            <p className="planet-meta">
-              <span>{data.state === "off_season" ? "Last check" : "Last updated"}: {data.last_updated ? new Date(data.last_updated).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : "no check stored yet"}</span>
-              <span>Weekly budget: {data.weekly_budget} district checks</span>
-            </p>
-            {data.last_run?.note && <output className="module-note">Last run: {data.last_run.note}</output>}
-            <div className="planet-legend">
-              {SCALE.map((s) => (
-                <span key={s.label}>
-                  <i className="planet-swatch" style={{ background: s.color }} />
-                  {s.label}
-                </span>
-              ))}
-              <span>
-                <i className="planet-swatch" style={{ background: NO_DATA }} />
-                No check yet
-              </span>
-            </div>
-              </div>
-            }
-            map={
-              <div className="map-row-mapbox">
-            <BoxMap boxes={boxes} bounds={[[7, 68], [30, 97]]} />
-              </div>
-            }
-          />
-          <section className="module-card">
-            <h2>Districts</h2>
-            <table className="planet-table">
-              <thead>
-                <tr>
-                  <th>District</th>
-                  <th className="num">Flooded km²</th>
-                  <th className="num">%</th>
-                  <th className="num">Week change</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map(({ properties: p }) => (
-                  <tr key={p.id}>
-                    <td>
-                      <i className="planet-swatch" style={{ background: colorFor(p.flooded_percent) }} />
-                      {p.label || p.name}, {p.state}
-                      {p.problem && <small className="monsoon-problem">{p.problem}</small>}
-                    </td>
-                    <td className="num">{p.flooded_km2 === null ? "–" : p.flooded_km2.toFixed(1)}</td>
-                    <td className="num">{p.flooded_percent === null ? "–" : `${p.flooded_percent.toFixed(1)}%`}</td>
-                    <td className="num">
-                      {p.change_km2 === null ? "–" : `${p.change_km2 > 0 ? "+" : ""}${p.change_km2.toFixed(1)} km²`}
-                    </td>
-                  </tr>
+              {!season.seasonal && (
+                <p className="module-note">
+                  Rain here is {season.annual_rain_mm < 100 ? "very low all year" : "spread over the year"}, so there is no clear rainy season. The check still
+                  compares the wettest months with the driest.
+                </p>
+              )}
+              <ol className="rain-bars" aria-label="Usual rain per month">
+                {season.monthly_rain_mm.map((mm, i) => (
+                  <li key={MONTHS[i]} data-wet={season.wet_months.includes(i + 1) || undefined}>
+                    <span className="rain-col">
+                      <span className="rain-bar" style={{ height: `${Math.max(2, (mm / max) * 100)}%` }} />
+                    </span>
+                    <b>{MONTHS[i]}</b>
+                    <small>{mm} mm</small>
+                  </li>
                 ))}
-              </tbody>
-            </table>
-            <h2 style={{ marginTop: 18 }}>Please read</h2>
-            <ul className="planet-notes">
-              {data.caveats.map((c) => (
-                <li key={c}>{c}</li>
-              ))}
-              <li>District boxes: {data.source}</li>
-            </ul>
-            {user?.is_admin && (
-              <p className="planet-meta">
-                <button className="run-button" type="button" onClick={runNow}>
-                  Run the flood check now (admin)
-                </button>
-                {adminNote && <span>{adminNote}</span>}
-              </p>
+              </ol>
+              <p className="module-note">{season.source}.</p>
+            </div>
+          )}
+          <Button className="run-button" onClick={() => void run()} disabled={busy || (Boolean(box) && !season)}>
+            {busy ? (
+              <>
+                <ScanSearch className="animate-pulse" /> Comparing radar pictures…
+              </>
+            ) : (
+              <>
+                <CloudRain /> Check the last rainy season
+              </>
             )}
-          </section>
-        </div>
-      )}
+          </Button>
+          {season && <p className="module-note">Uses radar passes from the last 24 days up to {lastSeasonEnd(season.wet_months, new Date())}.</p>}
+          {error && (
+            <p className="api-error" role="alert">
+              {error}
+            </p>
+          )}
+        </section>
+        <section className="module-card" aria-label="Rainy season result">
+          <h2>3. Result</h2>
+          {busy ? (
+            <RunProgress
+              mode="flood"
+              box={box}
+              steps={[
+                { label: "Find radar passes at the end of the last rainy season", done: false },
+                { label: "Find a radar picture from the dry season", done: false },
+                { label: "Compare the two and mask hills, towns and forests", done: false },
+                { label: "Make the Full HD flood map", done: false },
+              ]}
+            />
+          ) : !result ? (
+            <p className="module-note">
+              {selectedOption ? "Choose an area and press “Check the last rainy season”. The result appears here." : "Start by searching a country above the map."}
+            </p>
+          ) : (
+            <FloodResultView result={result} />
+          )}
+        </section>
+      </div>
     </section>
   );
 }

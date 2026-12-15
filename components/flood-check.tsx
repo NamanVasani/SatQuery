@@ -1,5 +1,4 @@
 "use client";
-import { plainAnswer } from "@/lib/plain-text";
 import { PreviewPicture, recentWindow, useQuickPreview } from "@/components/preview-picture";
 import { askForArea } from "@/lib/area-guard";
 import { notifyOutput } from "@/components/module-jobs";
@@ -13,24 +12,8 @@ import { API_URL, apiError, apiFetch } from "@/lib/api";
 import { useSatQuery } from "@/components/satquery-provider";
 import { COPERNICUS, NATURAL_EARTH } from "@/lib/reports";
 import "@/app/farm-flood.css";
-
-type FloodResult = {
-  bbox: FieldBox;
-  latest_scene: { id: string; date: string };
-  reference_scene: { id: string; date: string };
-  reference_window: [string, string];
-  flooded_share: number;
-  flooded_km2: number;
-  permanent_water_km2: number;
-  analysed_km2: number;
-  terrain_masked: boolean;
-  dry_ground_checked: boolean;
-  flooded: boolean;
-  answer: string;
-  flood_map_png: string;
-  notes: string[];
-  limitations: string[];
-};
+import RunProgress from "@/components/run-progress";
+import FloodResultView, { type FloodResult } from "@/components/flood-result";
 
 const SIZES = [
   { label: "Village (~2 km)", metres: 2000 },
@@ -89,7 +72,7 @@ export default function FloodCheck() {
   return (
     <section className="module-page farm-flood-page">
       <header className="page-heading">
-        <p>Radar · works through clouds</p>
+        <p>Radar · works through clouds · any country</p>
         <h1>Is it flooded now?</h1>
         <span>Is my area flooded? Compares the latest Sentinel-1 radar pass with a dry-season picture of the same place.</span>
       </header>
@@ -128,7 +111,7 @@ export default function FloodCheck() {
               </>
             )}
           </Button>
-          <p className="module-note">Uses the newest radar pass from the last 24 days and one from the dry season (Feb–Apr in India).</p>
+          <p className="module-note">Uses the newest radar pass from the last 24 days and one from this place’s own dry season (found from its usual monthly rain). Works in any country.</p>
           {error && (
             <p className="api-error" role="alert">
               {error}
@@ -137,56 +120,24 @@ export default function FloodCheck() {
         </section>
         <section className="module-card" aria-label="Flood check result">
           <h2>3. Result</h2>
-          {!result && busy && quick.src ? (
-            <PreviewPicture src={quick.src} alt="Latest radar picture" />
-          ) : !result ? (
-            <p className="module-note">Choose an area and press “Check for flooding”. The result appears here.</p>
-          ) : (
+          {busy ? (
             <>
-              <p className={`flood-answer ${result.flooded ? "is-flooded" : ""}`}>{plainAnswer(result.answer)}</p>
-              <div className="stat-row">
-                <div className="stat-tile">
-                  <span>New water</span>
-                  <strong>{(Math.floor(result.flooded_share * 1000 + 0.5 + 1e-9) / 10).toFixed(1)}%</strong>
-                  <small>of checked land</small>
-                </div>
-                <div className="stat-tile">
-                  <span>Flooded area</span>
-                  <strong>{result.flooded_km2.toFixed(2)} km²</strong>
-                  <small>of {result.analysed_km2.toFixed(1)} km² checked</small>
-                </div>
-                <div className="stat-tile">
-                  <span>Usual water</span>
-                  <strong>{result.permanent_water_km2.toFixed(2)} km²</strong>
-                  <small>not counted</small>
-                </div>
-              </div>
-              <dl className="scene-dates">
-                <dt>Latest radar pass</dt>
-                <dd>{result.latest_scene.date}</dd>
-                <dt>Dry-season picture</dt>
-                <dd>
-                  {result.reference_scene.date} (searched {result.reference_window[0]} to {result.reference_window[1]})
-                </dd>
-                <dt>Hill masking</dt>
-                <dd>{result.terrain_masked ? "Yes (Copernicus 30 m terrain)" : "Not available this time"}</dd>
-                <dt>Dry-ground check</dt>
-                <dd>{result.dry_ground_checked ? "Yes (cloud-free optical picture)" : "No cloud-free optical picture"}</dd>
-              </dl>
-              {result.notes.length > 0 && (
-                <ul className="advice-list">
-                  {result.notes.map((note) => (
-                    <li key={note}>{note}</li>
-                  ))}
-                </ul>
-              )}
-              <h3>Please keep in mind</h3>
-              <ul className="caveat-list">
-                {result.limitations.map((item) => (
-                  <li key={item}>{item}</li>
-                ))}
-              </ul>
+              <RunProgress
+                mode="flood"
+                box={box}
+                steps={[
+                  { label: "Find the newest radar pass (last 24 days)", done: Boolean(quick.src) },
+                  { label: "Find a radar picture from this place's dry season", done: false },
+                  { label: "Compare the two and mask hills, towns and forests", done: false },
+                  { label: "Make the Full HD flood map", done: false },
+                ]}
+              />
+              {quick.src && <PreviewPicture src={quick.src} alt="Latest radar picture (quick preview)" />}
             </>
+          ) : !result ? (
+            <p className="module-note">{selectedOption ? "Choose an area and press “Check for flooding”. The result appears here." : "Start by searching a country above the map."}</p>
+          ) : (
+            <FloodResultView result={result} />
           )}
         </section>
       </div>
