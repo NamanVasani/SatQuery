@@ -110,9 +110,12 @@ export default function RainySeasonPage() {
   useEffect(() => {
     autoRunFn.current = run;
   });
+  const autoDone = useRef(0);
   useEffect(() => {
-    if (autoRun) void autoRunFn.current();
-  }, [autoRun]);
+    if (!autoRun || !season || autoDone.current === autoRun) return;
+    autoDone.current = autoRun;
+    void autoRunFn.current();
+  }, [autoRun, season]);
 
   return (
     <section className="module-page farm-flood-page">

@@ -26,6 +26,14 @@ export function boxAround(lon: number, lat: number, metres: number): FieldBox {
   return [r(lon - dLon), r(lat - dLat), r(lon + dLon), r(lat + dLat)];
 }
 
+/** A view at least `span` degrees wide (very small views have no map tiles). */
+function atLeast(box: FieldBox, span: number): FieldBox {
+  const [w, s, e, n] = box;
+  const cx = (w + e) / 2, cy = (s + n) / 2;
+  const hx = Math.max(e - w, span) / 2, hy = Math.max(n - s, span) / 2;
+  return [cx - hx, cy - hy, cx + hx, cy + hy];
+}
+
 /** The box with room around it (three times its size), so the map shows where it sits. */
 function widen(box: FieldBox): FieldBox {
   const dx = box[2] - box[0];
@@ -328,7 +336,7 @@ export default function BoxPicker({
         overlay={overlay}
         country={shape}
         countryBounds={countryBounds}
-        view={typedView ?? (focusBox ? widen(focusBox) : null) ?? regionView ?? mainBounds}
+        view={typedView ?? (focusBox ? atLeast(widen(focusBox), 0.06) : null) ?? regionView ?? mainBounds}
         onPoint={
           disabled
             ? undefined

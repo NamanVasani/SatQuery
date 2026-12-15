@@ -110,9 +110,12 @@ export default function CityReportView() {
   useEffect(() => {
     autoRunFn.current = build;
   });
+  const autoDone = useRef(0);
   useEffect(() => {
-    if (autoRun) void autoRunFn.current();
-  }, [autoRun]);
+    if (!autoRun || !areaReady || autoDone.current === autoRun) return;
+    autoDone.current = autoRun;
+    void autoRunFn.current();
+  }, [autoRun, areaReady]);
 
   return (
     <section className={`module-page ${styles.page}`}>

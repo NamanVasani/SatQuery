@@ -467,6 +467,43 @@ def nearest_farmland(lat: float, lon: float, half_km: float = 12.0) -> tuple[flo
     return round(float(new_lat), 5), round(float(new_lon), 5), round(float(km[r, c]), 1)
 
 
+def nearest_floodplain(lat: float, lon: float, bbox: list[float]) -> tuple[float, float, float] | None:
+    """For a big place (a state or a whole country), the ~10 km square nearest its centre that has a river or
+    wetland next to farmland or town (where river floods happen), as (lat, lon, km away). None if unreadable."""
+    import math
+
+    import numpy as np
+    from scipy.ndimage import uniform_filter
+
+    from . import worldcover
+
+    w, s_, e, n = bbox
+    half = 1.0  # look at most ~110 km from the centre
+    box = (max(w, lon - half), max(s_, lat - half), min(e, lon + half), min(n, lat + half))
+    size = 220  # about 1 km pixels
+    try:
+        codes = worldcover.read_codes(box, size=size)
+    except Exception:  # noqa: BLE001
+        return None
+    if codes is None:
+        return None
+    wet = uniform_filter(np.isin(codes, (80, 90)).astype("float32"), size=10)
+    used = uniform_filter(np.isin(codes, (40, 50)).astype("float32"), size=10)
+    good = (wet >= 0.03) & (wet <= 0.5) & (used >= 0.3)
+    if not good.any():
+        return None
+    rows, cols = np.mgrid[0:size, 0:size]
+    ky = (box[3] - box[1]) * 110.574 / size
+    kx = (box[2] - box[0]) * 111.32 * max(0.1, math.cos(math.radians(lat))) / size
+    cy = (box[3] - lat) / (box[3] - box[1]) * size
+    cx = (lon - box[0]) / (box[2] - box[0]) * size
+    km = np.hypot((rows - cy) * ky, (cols - cx) * kx)
+    r, c = np.unravel_index(int(np.argmin(np.where(good, km, np.inf))), km.shape)
+    new_lat = box[3] - (r + 0.5) * (box[3] - box[1]) / size
+    new_lon = box[0] + (c + 0.5) * (box[2] - box[0]) / size
+    return round(float(new_lat), 5), round(float(new_lon), 5), round(float(km[r, c]), 0)
+
+
 AREA_ROUTES = {"flood_now", "flood_risk", "monsoon", "farm", "crop_type", "landcover", "current", "change", "sar"}
 COUNTRY_OK = {"night_lights", "crop_atlas", "places"}
 
@@ -584,6 +621,16 @@ async def plan_question(body: AskIn) -> AskOut:
             place.center = [found[0], found[1]]
             notes.append(f"The centre of {place.name} is not farmland, so the nearest fields (about {found[2]:.0f} km "
                          "away) are checked. Click the map to move the box.")
+    if route in ("flood_now", "monsoon") and place.from_question and place.kind in ("state", "country", "area") \
+            and max(place.bbox[2] - place.bbox[0], place.bbox[3] - place.bbox[1]) > 0.5:
+        import asyncio
+
+        found = await asyncio.to_thread(nearest_floodplain, place.center[0], place.center[1], place.bbox)
+        if found:
+            place.center = [found[0], found[1]]
+            notes.append(f"{place.name} is large, so a 10 km area by a river with fields or towns (where floods "
+                         f"usually happen), about {found[2]:.0f} km from its centre, is checked. Name a town for "
+                         "another spot, or click the map.")
     plan.place = place
     plan.summary = describe(route, plan)
     return plan
