@@ -50,7 +50,7 @@ LANDMAP_COLLECTION = "io-lulc-annual-v02"
 LANDMAP_SAS = f"{PC}/sas/v1/token/{LANDMAP_COLLECTION}"
 LANDMAP_FIRST, LANDMAP_LAST = 2017, 2023
 CACHE = Path(__file__).resolve().parents[1] / "data" / "cache" / "city_report"
-CACHE_VERSION = "v3"  # merged pictures around the same month every year (v1 cached single scenes)
+CACHE_VERSION = "v4"  # merged pictures around the same month every year (v1 cached single scenes)
 # Longest side of the analysed grid: 30 m pixels up to about 20 km, coarser for bigger boxes. Reading
 # Landsat's own half-size copy (overview) for big cities cut the bytes four times (Lagos: 320 s -> see
 # docs/MODEL_ACCURACY.md); the shares barely move because they are averages over thousands of pixels.
@@ -302,13 +302,14 @@ def reflectance(dn: np.ndarray) -> np.ndarray:
     return dn.astype("float64") * 2.75e-05 - 0.2
 
 
-def clear_mask(qa: np.ndarray, blue: np.ndarray | None = None) -> np.ndarray:
+def clear_mask(qa: np.ndarray, blue: np.ndarray | None = None, red: np.ndarray | None = None) -> np.ndarray:
     """Cloud-free ground from Landsat QA_PIXEL, stricter than USGS's own 'clear' bit.
 
     Drops fill (bit 0), dilated cloud (1), cirrus (2), cloud (3), cloud shadow (4) and snow (5), plus high
     cloud or cirrus confidence. Thick monsoon cloud was sometimes flagged only as 'snow' (Dhaka, July 2025:
-    the whole city read as 100 % water at -123 °C). Very bright blue light (reflectance over 0.2) is cloud or
-    haze almost everywhere on Earth, so it is dropped too.
+    the whole city read as 100 % water at -123 °C). Bright, white light (blue reflectance over 0.2 and not
+    redder than blue) is cloud or haze, so it is dropped too. Desert sand is as bright but clearly redder
+    (Cairo, Dubai), so it stays.
     """
     qa = qa.astype("uint16")
     bad = (qa & 0b111111) != 0
@@ -316,14 +317,18 @@ def clear_mask(qa: np.ndarray, blue: np.ndarray | None = None) -> np.ndarray:
     bad |= ((qa >> 14) & 3) == 3
     bad |= qa == 0
     if blue is not None:
-        bad |= (blue == 0) | (reflectance(blue) > 0.2)
+        b = reflectance(blue)
+        white = b > 0.2
+        if red is not None:
+            white &= reflectance(red) < 1.15 * b
+        bad |= (blue == 0) | white
     return ~bad
 
 
 def _merge(scenes: list[dict], shape) -> dict:
     """Pixel-by-pixel middle value of the clear parts of several scenes."""
     keys = ("red", "green", "blue", "nir", "swir")
-    good = np.stack([clear_mask(s["qa"], s["blue"]) for s in scenes])
+    good = np.stack([clear_mask(s["qa"], s["blue"], s["red"]) for s in scenes])
     out: dict[str, np.ndarray] = {}
     with np.errstate(all="ignore"):
         import warnings
@@ -401,7 +406,7 @@ def fetch_year(bbox, year: int, source=None) -> dict:
                 used.append(item)
 
     def covered() -> float:
-        return float(np.stack([clear_mask(s["qa"], s["blue"]) for s in scenes]).any(0).mean()) if scenes else 0.0
+        return float(np.stack([clear_mask(s["qa"], s["blue"], s["red"]) for s in scenes]).any(0).mean()) if scenes else 0.0
 
     # Around the same (driest) month every year first; the whole season, then the whole year, only when
     # that is too cloudy. At most MAX_SCENES new pictures per step.
@@ -430,7 +435,7 @@ def fetch_year(bbox, year: int, source=None) -> dict:
             f"No Landsat picture of this area was found for {year}. Try a year or two earlier or later.", status=404
         )
     # Least-cloudy scene first (it fills the picture where nothing was ever clear).
-    order = sorted(range(len(scenes)), key=lambda i: -clear_mask(scenes[i]["qa"], scenes[i]["blue"]).mean())
+    order = sorted(range(len(scenes)), key=lambda i: -clear_mask(scenes[i]["qa"], scenes[i]["blue"], scenes[i]["red"]).mean())
     scenes, used = [scenes[i] for i in order], [used[i] for i in order]
     merged = _merge(scenes, shape)
     share = float(merged["clear"].mean())

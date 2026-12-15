@@ -281,3 +281,10 @@ def test_every_year_is_compared_around_the_same_dry_month():
     assert cr.target_month((77.0, 28.5, 77.35, 28.8)) == 5  # Delhi: before the monsoon
     assert cr.target_month((2.22, 48.8, 2.47, 48.91)) in (5, 6, 7, 8)
     assert cr.month_window(2023, 1)[0] == "2022-12-06" and cr.month_window(2023, 12)[0].startswith("2022-11")
+
+
+def test_bright_desert_sand_is_ground_not_cloud():
+    """Cairo once lost a quarter of every picture: bright sand was taken for cloud."""
+    qa = np.full((1, 2), 21824, dtype="uint16")
+    blue, red = _dn(np.array([[0.24, 0.30]])), _dn(np.array([[0.38, 0.31]]))
+    assert cr.clear_mask(qa, blue, red).tolist() == [[True, False]]  # sand stays, white cloud goes
