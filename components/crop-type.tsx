@@ -158,6 +158,7 @@ export default function CropType() {
       <div className="farm-flood-grid">
         <BoxPicker
           box={box}
+          focusBox={asked ? box : null}
           setBox={(next) => {
             setBox(next);
             setResult(null);

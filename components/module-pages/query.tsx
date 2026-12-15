@@ -2,6 +2,7 @@
 import Link from 'next/link';
 import { Bot, Send } from 'lucide-react';
 import PlacePicker from '@/components/place-picker';
+import AccuracyNote from '@/components/accuracy-note';
 import ObservationSettings from '@/components/observation-settings';
 import { useSatQuery } from '@/components/satquery-provider';
 export default function QueryPage() {
@@ -101,6 +102,7 @@ export default function QueryPage() {
           )}
         </section>
       </div>
+      <AccuracyNote models={['ask']} />
     </section>
   );
 }

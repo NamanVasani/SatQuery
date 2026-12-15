@@ -387,11 +387,21 @@ def _countries() -> tuple:
     return tuple(world)
 
 
-def country_at(lon: float, lat: float) -> str:
-    """ISO3 code of the country at a point ('' at sea or when the outlines are missing)."""
+def _country_exact(lon: float, lat: float) -> str:
     for iso3, (w, s, e, n), outer, holes in _countries():
         if w <= lon <= e and s <= lat <= n and _inside_ring(lon, lat, outer) and not any(_inside_ring(lon, lat, h) for h in holes):
             return iso3
+    return ""
+
+
+def country_at(lon: float, lat: float) -> str:
+    """ISO3 code of the country at a point; coastal cities (Lagos, Mumbai) may sit just outside the simplified
+    outlines, so nearby points up to ~15 km away are tried too ('' far out at sea)."""
+    for d in (0.0, 0.05, 0.1, 0.15):
+        for dx, dy in ((0, 0),) if d == 0 else ((d, 0), (-d, 0), (0, d), (0, -d), (d, d), (-d, -d), (d, -d), (-d, d)):
+            iso3 = _country_exact(lon + dx, lat + dy)
+            if iso3:
+                return iso3
     return ""
 
 

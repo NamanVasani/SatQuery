@@ -55,6 +55,7 @@ export default function BoxPicker({
   disabled,
   mapExtra,
   smallBoxNote = true,
+  focusBox = null,
 }: {
   box: FieldBox | null;
   setBox: (box: FieldBox | null) => void;
@@ -69,6 +70,8 @@ export default function BoxPicker({
   mapExtra?: ReactNode;
   /** The "small box looks soft" hint; off where a single field is the normal choice. */
   smallBoxNote?: boolean;
+  /** Zoom the map to this box (a place Ask SatQuery handed over). */
+  focusBox?: FieldBox | null;
 }) {
   const { bbox, hasSelectedLocation, place, setPlace, placeOptions, resolvePlace, selectedOption, countryShapes } = useSatQuery();
   const listId = useId();
@@ -325,7 +328,7 @@ export default function BoxPicker({
         overlay={overlay}
         country={shape}
         countryBounds={countryBounds}
-        view={typedView ?? regionView ?? mainBounds}
+        view={typedView ?? (focusBox ? widen(focusBox) : null) ?? regionView ?? mainBounds}
         onPoint={
           disabled
             ? undefined

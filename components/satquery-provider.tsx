@@ -806,13 +806,17 @@ function useWorkspaceState(pagePath: string) {
     const p = asked.place;
     if (!p || !p.from_question) return { ...loc, locationError: "" };
     const plain = (label: string) => englishOnly(label.replace(/ — (country|state\/province|city)$/, "").split(",")[0]).trim().toLocaleLowerCase();
-    const countryOption = placeOptions.find((o) => o.kind === "country" && o.country === p.country) ?? null;
+    const countryOption =
+      placeOptions.find((o) => o.kind === "country" && o.country === p.country) ??
+      placeOptions.find((o) => o.kind === "country" && p.country_name && englishOnly(o.countryName).toLocaleLowerCase() === p.country_name.toLocaleLowerCase()) ??
+      null;
     const name = p.name.toLocaleLowerCase();
     const known =
       p.kind === "country"
         ? countryOption
         : (placeOptions.find((o) => o.kind !== "country" && o.country === p.country && plain(o.label) === englishOnly(name).trim()) ?? null);
     const [lat, lon] = p.center;
+    const shortLabel = p.kind === "country" || !p.country_name || p.country_name === p.name ? p.name : `${p.name}, ${p.country_name}`;
     const smallBox = (metres: number) => {
       const dLat = metres / 2 / 110_574;
       const dLon = metres / 2 / (111_320 * Math.max(0.1, Math.cos((lat * Math.PI) / 180)));
@@ -822,7 +826,7 @@ function useWorkspaceState(pagePath: string) {
     const wholePlace = asked.route === "night_lights" || asked.route === "city_report";
     const option: PlaceOption | null = wholePlace
       ? (known ?? {
-          label: p.label.split(",").slice(0, 2).join(",").trim(),
+          label: shortLabel,
           center: p.center,
           bbox: p.bbox,
           viewBounds: p.bbox,
@@ -833,10 +837,10 @@ function useWorkspaceState(pagePath: string) {
           coversWhole: false,
         })
       : countryOption;
-    const box = wholePlace ? (option?.bbox ?? p.bbox) : smallBox(20_000);
+    const box = wholePlace ? (option?.bbox ?? p.bbox) : smallBox(10_000);
     return {
       locationError: "",
-      place: wholePlace && option ? option.label.replace(/ — (country|state\/province|city)$/, "") : p.label.split(",").slice(0, 2).join(",").trim(),
+      place: wholePlace && option ? option.label.replace(/ — (country|state\/province|city)$/, "") : shortLabel,
       countryPrompt: countryOption ? countryOption.label.replace(/ — country$/, "") : "",
       savedMapView: null,
       center: p.center,

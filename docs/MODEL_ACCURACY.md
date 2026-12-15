@@ -8,6 +8,7 @@ Script: [`backend/eval/accuracy/run.py`](../backend/eval/accuracy/run.py). Only 
 
 | Model (where you see it) | Checked against | Where | Main score | Verdict |
 |---|---|---|---|---|
+| Ask SatQuery question router (Ask SatQuery page, since 15 Dec 2026) | 55 new questions written before the check (2 sets), never used for tuning | 6 continents; English, misspelt and Hinglish; impossible questions included | right check **53 / 55 (96 %)**, right check **and** place **51 / 55 (93 %)**; old helper 11 / 38 (29 %) | Good |
 | Land cover, live model (Land Cover page) | ESA WorldCover 2021, 10 m (official EU map) | 9 **new** places, 8 countries: India (Bhopal, Coimbatore), Vietnam, Ghana, Canada, Turkey, Australia, Poland, Chile | **74.4 %** of pixels agree (per place 60–88 %) | Okay |
 | Land cover, older U-Net (not used live any more) | same | same 9 places | 65.7 % (Accra only 16 %) | Weak |
 | Flood risk, worldwide v3 (Flood risk page, any country, since 15 Dec 2026) | JRC Global Surface Water, Landsat 1984–2020 (a different record from the one it learnt from) | 7 **held-out** regions: Pakistan, Sudan, Bolivia, USA, Germany, Kerala, Odisha | ranking score **0.78–0.91** in 6 regions, **0.52** in Bolivia (pooled 0.78; 1.0 = perfect, 0.5 = guessing); "very high" seen wet 92 % Kerala, 85 % Sudan, 54 % Odisha, 45 % Pakistan | Okay (weak in flooded forest/grass plains) |
@@ -182,6 +183,33 @@ has no Indian crop types, ESA WorldCereal is a model-made map, SICKLE needs a re
 LUCAS are Europe-only and have different crops and seasons). Testing in another country would mean testing crops and
 seasons the model was never built for, which says nothing useful. Re-running the held-out test needs about 1,000 Sentinel-2
 time series to be downloaded again (hours on a home connection), so the frozen result is reported as-is.
+
+### 3b. Ask SatQuery: understanding the question (15 Dec 2026)
+
+Ask SatQuery turns a free-text question into one of the modules (flooded now, flood risk, rainy season, field
+health, which crop, where a crop grows, land types, greenness today, before / after, radar, night lights, city
+report, many places) plus the place and years. It uses fixed word rules (no language model, under a second,
+same answer every time, works on the online Space) and OpenStreetMap to look up the place in English.
+
+How it was checked: three question sets in [`backend/eval/ask/`](../backend/eval/ask/), each line = question,
+accepted modules, expected place. Score with `python -m eval.ask.score` from `backend/`.
+
+| Set | Questions | Right module | Right module and place |
+|---|---|---|---|
+| Practice set (used to build the rules) | 38 | 38 (100 %) — the old LLM helper: 11 (29 %) | 38 (100 %) |
+| New set 1 (first try, before any fix) | 30 | 28 (93 %) | 27 (90 %) |
+| New set 2 (never tuned on) | 25 | 25 (100 %) | 24 (96 %) |
+| **Both new sets, first try** | **55** | **53 (96 %)** | **51 (93 %)** |
+
+Misses on the first try: “what is grown in the fields near Kano” (went to City report), “Did the Aral Sea shrink”
+(“sea” was not a water word), “flooding in Accra rite now” (the misspelt “rite” was taken as part of the place),
+“Is the river Ganges flooding Varanasi today?” (picked Ganges, not Varanasi). The first three are fixed; the last is a
+known weak spot: when a question names two places, the first is used. The person always sees the place, dates and
+module in a “You asked” box on the result page, and honest refusals explain what can be asked instead.
+
+Speed (real browser, signed in, ports 8153/3153): understanding the question takes about 0.5–2 s (most of it is the
+OpenStreetMap place search, cached after the first time). The answer time is the chosen module's own time; see the
+PR for the measured list.
 
 ### 4. Picture question and caption models (existing frozen public tests, not re-run)
 

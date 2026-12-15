@@ -96,6 +96,7 @@ export default function FloodCheck() {
       <div className="farm-flood-grid">
         <BoxPicker
           box={box}
+          focusBox={asked ? box : null}
           setBox={(next) => {
             setBox(next);
             setResult(null);
