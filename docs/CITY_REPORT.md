@@ -37,7 +37,7 @@ When an asked year is outside 2017–2023, the land part uses the nearest map ye
   blue; desert sand is redder and stays). The pixel value is the middle (median) of the clear pictures.
 * Only ground clear in **both** years is compared. Green plants = NDVI > 0.4. Summer ground heat =
   median surface temperature (ST band, values outside −40…75 °C dropped).
-* Grid: 30 m pixels up to ~20 km boxes, at most 640 pixels on the long side (bigger boxes read
+* Grid: 30 m pixels up to ~20 km boxes, at most 560 pixels on the long side (boxes over ~34 km read
   Landsat's half-size copy: 4× fewer bytes). Pictures are drawn with true proportions, longest side
   1920 px (Full HD).
 * Growth direction = compass direction of new built-up pixels from the box centre; "what it was

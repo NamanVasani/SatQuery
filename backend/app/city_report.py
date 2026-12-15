@@ -54,7 +54,7 @@ CACHE_VERSION = "v5"  # merged pictures around the same month every year (v1 cac
 # Longest side of the analysed grid: 30 m pixels up to about 20 km, coarser for bigger boxes. Reading
 # Landsat's own half-size copy (overview) for big cities cut the bytes four times (Lagos: 320 s -> see
 # docs/MODEL_ACCURACY.md); the shares barely move because they are averages over thousands of pixels.
-MAX_PIXELS = 640
+MAX_PIXELS = 560
 MAX_SPAN_DEGREES = 0.6  # a city, not a region (about 65 km)
 FIRST_YEAR = 1985
 MAX_SCENES = 3  # summer pictures merged per year (6 when the summer is very cloudy)
