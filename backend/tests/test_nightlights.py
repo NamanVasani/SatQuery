@@ -54,7 +54,7 @@ def test_blackout_detector_flags_sudden_drop_and_recovery():
 
 def test_sample_analysis_has_everything_and_says_it_is_sample():
     report = nl.analyse((72.5, 22.9, 72.8, 23.2), 2015, 2024, monthly_year=2023, place="Ahmedabad", source=nl.SampleSource())
-    assert report["sample"] and "SAMPLE DATA" in report["summary"]
+    assert report["sample"] and "Sample data" in report["summary"]
     assert len(report["series"]) == 10 and len(report["monthly"]) == 12
     assert report["change_pct"] > 0
     assert report["brightest"][0]["mean"] >= report["darkest"][0]["mean"]

@@ -13,6 +13,7 @@ import type { FieldBox } from "@/components/field-map";
 import { geometryBBox } from "@/lib/geography";
 import {
   WORLD_VIEW,
+  countryMainParts,
   boxOutsideCountry,
   findCountry,
 } from "@/lib/country-shape";
@@ -83,7 +84,8 @@ export default function AreaMap({
   const shape = countryCode ? (countryShapes[countryCode] ?? null) : null;
   const countryBounds = useMemo(
     () =>
-      (shape ? (geometryBBox(shape.coordinates) as FieldBox | null) : null) ??
+      // The main country, not its far-away islands (the Caribbean Netherlands, Hawaii, French Guiana).
+      (shape ? ((countryMainParts(shape)?.box ?? geometryBBox(shape.coordinates)) as FieldBox | null) : null) ??
       (countryOption?.viewBounds as FieldBox | undefined) ??
       null,
     [shape, countryOption],
@@ -198,7 +200,7 @@ export default function AreaMap({
         </p>
       ) : wholeCountry ? (
         <p className="box-step-hint">
-          Showing {countryName || "the country"}. Pick a state on the left to
+          Showing {countryName || "the country"}. Pick a city on the left to
           focus on it, or zoom the map yourself.
         </p>
       ) : (

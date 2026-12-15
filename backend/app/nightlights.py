@@ -398,19 +398,21 @@ class GibsSource:
         """Radiance on a width x height grid over exactly this box (coarser than native for a whole country)."""
         year, month = period
         cache_key = cache_key or json.dumps(["gibs", product, period, [round(v, 4) for v in bbox], width, height])
-        key = hashlib.sha256(cache_key.encode()).hexdigest()[:24]
-        cached = self.cache_dir / "areas" / f"{key}.npy"
-        if cached.exists():
-            return np.load(cached)
         if month is None:
             days = [date(year, m, d) for m, d in YEAR_SAMPLE_DAYS]
         else:
             days = [date(year, month, d) for d in MONTH_SAMPLE_DAYS]
         today = date.today()
         days = [d for d in days if GIBS_FIRST_DAY <= d < today - timedelta(days=3)]
-        # A yearly value needs most of the year: the current year is not finished yet.
+        # A yearly value needs most of the year: the current year counts once 4 of its 6 days are in.
         if not days or (month is None and len(days) < 4):
             return None
+        if year >= today.year:  # the running year: one cache entry per set of days used so far
+            cache_key += json.dumps([d.isoformat() for d in days])
+        key = hashlib.sha256(cache_key.encode()).hexdigest()[:24]
+        cached = self.cache_dir / "areas" / f"{key}.npy"
+        if cached.exists():
+            return np.load(cached)
         from concurrent.futures import ThreadPoolExecutor
 
         with ThreadPoolExecutor(self.workers) as pool:
@@ -420,7 +422,7 @@ class GibsSource:
         stack = np.stack(grids)
         with np.errstate(all="ignore"):
             out = np.nanmedian(stack, axis=0) if np.isfinite(stack).any() else stack[0]
-        if year < today.year:  # past periods never change
+        if len(grids) == len(days):  # complete: a past period never changes; a running one is keyed by its days
             cached.parent.mkdir(parents=True, exist_ok=True)
             np.save(cached, out)
         return out
@@ -629,7 +631,7 @@ def summary_text(
     parts = []
     if sample:
         parts.append(
-            "SAMPLE DATA (not real measurements): add a free NASA Earthdata token to see real lights."
+            "Sample data (not real measurements): add a free NASA Earthdata token to see real lights."
         )
     if change is None:
         parts.append(f"{who} had an average night-time brightness of {last['mean']:.1f} in {last['period']}.")
@@ -639,10 +641,12 @@ def summary_text(
             f"{who} was {trend} at night in {last['period']} {'as' if trend == 'about as bright' else 'than'} in {first['period']} "
             f"({change:+.1f}%, brightness {first['mean']:.1f} → {last['mean']:.1f})."
         )
-    if brightest:
+    if brightest and darkest:
         parts.append(
             f"The brightest part is the {brightest[0]['name'].lower()}; the darkest is the {darkest[0]['name'].lower()}."
         )
+    elif brightest:
+        parts.append(f"The brightest part is the {brightest[0]['name'].lower()}.")
     if blackouts:
         b = blackouts[0]
         tail = (
@@ -669,6 +673,30 @@ def _lit_sentence(growth: dict) -> str:
     )
 
 
+PERIOD_WORKERS = 4  # periods fetched at the same time (each also fetches its days in parallel)
+
+
+def fetch_periods(fetch: Callable, periods: list, workers: int = PERIOD_WORKERS) -> dict:
+    """{period: grid or None} for many years/months at once: a 10-year run waits for ~3 rounds, not 10."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    if len(periods) <= 1:
+        return {period: fetch(period) for period in periods}
+    with ThreadPoolExecutor(min(workers, len(periods))) as pool:
+        return dict(zip(periods, pool.map(fetch, periods)))
+
+
+def running_year_note(year: int) -> str:
+    """Plain note when the newest year shown is the year we are in (built from the days so far)."""
+    today = date.today()
+    if year != today.year:
+        return ""
+    return (
+        f"{year} is still running: its value is built from NASA's pictures of {year} so far "
+        f"(up to {today.strftime('%B')}), so it can still change a little."
+    )
+
+
 def analyse(
     bbox,
     start_year: int,
@@ -681,8 +709,11 @@ def analyse(
     """Full night-lights report for one box."""
     source = source or get_source()
     series, grids, missing = [], {}, []
+    periods = [(y, None) for y in range(start_year, end_year + 1)]
+    periods += [(monthly_year, m) for m in range(1, 13)] if monthly_year else []
+    fetched = fetch_periods(lambda period: source.grid(MONTHLY if period[1] else ANNUAL, period, bbox), periods)
     for year in range(start_year, end_year + 1):
-        grid = source.grid(ANNUAL, (year, None), bbox)
+        grid = fetched.get((year, None))
         if grid is None:
             missing.append(str(year))
             continue
@@ -697,7 +728,7 @@ def analyse(
     monthly = []
     if monthly_year:
         for month in range(1, 13):
-            grid = source.grid(MONTHLY, (monthly_year, month), bbox)
+            grid = fetched.get((monthly_year, month))
             if grid is not None:
                 monthly.append({"period": period_label((monthly_year, month)), **stats(grid)})
     years = sorted(grids)
@@ -760,7 +791,9 @@ def analyse(
         "capped_share": round(capped, 3),
         "source_label": SOURCE_LABELS.get(getattr(source, "kind", ""), ""),
         "summary": summary_text(place, series, change, brightest, darkest, blackouts, sample) + _lit_sentence(growth),
-        "caveats": CAVEATS + (FREE_CAVEATS if free else []),
+        "caveats": ([running_year_note(years[-1])] if running_year_note(years[-1]) else [])
+        + CAVEATS
+        + (FREE_CAVEATS if free else []),
         "free_map": FREE_MAP,
         "credit": (
             "Night lights: NASA Black Marble (free and open NASA data)."
@@ -808,6 +841,67 @@ def geometry_bounds(polygons: list) -> tuple[float, float, float, float]:
     return min(lons), min(lats), max(lons), max(lats)
 
 
+# Two parts of a country belong to the same picture when their boxes are at most this many degrees
+# apart (about 650 km): island chains such as Indonesia or Japan stay together, far-away overseas parts
+# (Hawaii, the Caribbean Netherlands, French Guiana) are left out so the country itself fills the picture.
+PART_GAP_DEGREES = 6.0
+# A part this large compared with the biggest one is always kept (Alaska for the USA).
+PART_KEEP_SHARE = 0.15
+
+
+def _box_area(box) -> float:
+    return (box[2] - box[0]) * (box[3] - box[1]) * math.cos(math.radians((box[1] + box[3]) / 2))
+
+
+def _box_gap(a, b) -> float:
+    return max(max(a[0], b[0]) - min(a[2], b[2]), max(a[1], b[1]) - min(a[3], b[3]), 0.0)
+
+
+def main_parts(polygons: list) -> tuple[list, int]:
+    """The polygons of the country's main picture and how many far-away parts were left out.
+
+    Parts across the 180° line are moved next to the main land (Chukotka for Russia, the Aleutians for
+    the USA, Fiji's eastern islands), so longitudes can run past 180 and the country is never split.
+    """
+    valid = [poly for poly in polygons if poly and len(poly[0]) >= 3]
+    if not valid:
+        return [], 0
+    boxes = [geometry_bounds([poly]) for poly in valid]
+    main = max(range(len(valid)), key=lambda i: _box_area(boxes[i]))
+    centre = (boxes[main][0] + boxes[main][2]) / 2
+    shifted = []
+    for poly, box in zip(valid, boxes):
+        mid = (box[0] + box[2]) / 2
+        # A ring that itself crosses 180° has points on both sides: bring each point next to the main land.
+        crosses = box[2] - box[0] > 180
+        shift = 0.0 if crosses else 360.0 * round((centre - mid) / 360.0)
+        rings = []
+        for ring in poly:
+            if crosses:
+                rings.append([[x + 360.0 if x < centre - 180 else x - 360.0 if x > centre + 180 else x, y, *rest]
+                              for x, y, *rest in ring])
+            else:
+                rings.append([[x + shift, y, *rest] for x, y, *rest in ring])
+        shifted.append(rings)
+    boxes = [geometry_bounds([poly]) for poly in shifted]
+    big = _box_area(boxes[main])
+    keep = {main} | {i for i, box in enumerate(boxes) if _box_area(box) >= PART_KEEP_SHARE * big}
+    grown = True
+    while grown:  # add every part near a part already kept (island chains link up step by step)
+        grown = False
+        for i, box in enumerate(boxes):
+            if i not in keep and any(_box_gap(box, boxes[k]) <= PART_GAP_DEGREES for k in keep):
+                keep.add(i)
+                grown = True
+    kept = [shifted[i] for i in sorted(keep)]
+    return kept, len(valid) - len(kept)
+
+
+def parts_geometry(polygons: list) -> dict:
+    """GeoJSON MultiPolygon of exactly the parts drawn, so the map border matches the picture."""
+    return {"type": "MultiPolygon", "coordinates": polygons}
+
+
 def country_grid_size(bbox) -> tuple[int, int]:
     """Width, height of the whole-country grid: 1920 px on the long side, never finer than NASA's 15" grid."""
     west, south, east, north = bbox
@@ -835,6 +929,21 @@ def country_mask(polygons: list, bbox, width: int, height: int) -> np.ndarray:
 
 def country_grid(source, product: str, period, bbox, width: int, height: int) -> Optional[np.ndarray]:
     """Coarse radiance grid of the whole box. Free NASA pictures are asked for at this size directly."""
+    west, south, east, north = bbox
+    if east > 180 or west < -180:
+        # Across the 180° line: ask for the two halves on the normal map and put them side by side.
+        split = 180.0 if east > 180 else -180.0
+        left_w = max(1, min(width - 1, round(width * (split - west) / (east - west))))
+        halves = [(west, split), (split, east)]
+        grids = []
+        for (a, b), w in zip(halves, (left_w, width - left_w)):
+            offset = -360.0 if a >= 180 else 360.0 if b <= -180 else 0.0
+            part = country_grid(source, product, period, (a + offset, south, b + offset, north), w, height)
+            if part is None:
+                part = np.full((height, w), np.nan)
+            grids.append(part)
+        joined = np.concatenate(grids, axis=1)
+        return joined if np.isfinite(joined).any() else None
     if hasattr(source, "grid_sized"):
         return source.grid_sized(product, period, bbox, width, height)
     grid = source.grid(product, period, bbox)
@@ -876,14 +985,14 @@ def country_png(grid: np.ndarray, inside: np.ndarray, vmax: float) -> str:
 
 
 def analyse_country(
-    geometry: dict, name: str, start_year: int, end_year: int, source=None
+    geometry: dict, name: str, start_year: int, end_year: int, source=None, monthly_year: int | None = None
 ) -> dict:
     """Night lights of a whole country on a coarser grid, measured and drawn only inside its border."""
     source = source or get_source()
     if getattr(source, "kind", "") == "nasa":
         # A whole country needs dozens of 100 MB NASA files per year; NASA's free daily pictures cover it.
         source = GibsSource(Path(__file__).resolve().parents[1] / "data" / "cache" / "nightlights_free", workers=6)
-    polygons = geometry_polygons(geometry)
+    polygons, left_out = main_parts(geometry_polygons(geometry))
     if not polygons:
         raise NightLightsError("The country outline is missing.", status=422)
     bbox = geometry_bounds(polygons)
@@ -891,9 +1000,14 @@ def analyse_country(
     inside = country_mask(polygons, bbox, width, height)
     if not inside.any():
         raise NightLightsError("The country outline is too small to measure.", status=422)
+    year_list = list(range(start_year, end_year + 1))
+    periods = [(y, None) for y in year_list] + ([(monthly_year, m) for m in range(1, 13)] if monthly_year else [])
+    fetched = fetch_periods(
+        lambda period: country_grid(source, MONTHLY if period[1] else ANNUAL, period, bbox, width, height), periods
+    )
     series, grids, missing = [], {}, []
-    for year in range(start_year, end_year + 1):
-        grid = country_grid(source, ANNUAL, (year, None), bbox, width, height)
+    for year in year_list:
+        grid = fetched.get((year, None))
         if grid is None:
             missing.append(str(year))
             continue
@@ -907,6 +1021,11 @@ def analyse_country(
         raise NightLightsError(
             "NASA has no night-light pictures for these years yet. Pick earlier years.", status=404
         )
+    monthly = []
+    for month in range(1, 13) if monthly_year else ():
+        grid = fetched.get((monthly_year, month))
+        if grid is not None:
+            monthly.append({"period": period_label((monthly_year, month)), **stats(np.where(inside, grid, np.nan))})
     years = sorted(grids)
     first_grid, last_grid = grids[years[0]], grids[years[-1]]
     change = pct_change(series[0]["mean"], series[-1]["mean"])
@@ -918,12 +1037,13 @@ def analyse_country(
     ranked = sorted(parts, key=lambda p: p["mean"], reverse=True)
     brightest = ranked[:3]
     darkest = [p for p in ranked[::-1] if p not in brightest][:3]
-    blackouts = find_blackouts(series, window=2)
-    vmax = max(max(float(np.nanpercentile(np.nan_to_num(g), 99.5)) for g in (first_grid, last_grid)), 1.0)
+    blackouts = find_blackouts(monthly) + find_blackouts(series, window=2)
+    vmax = max(max(float(np.nanpercentile(np.nan_to_num(g[inside]), 99.5)) for g in (first_grid, last_grid)), 1.0)
     sample = getattr(source, "kind", "") == "sample"
     free = getattr(source, "kind", "") == "nasa_free"
     first_label, last_label = str(years[0]), str(years[-1])
-    pixel_km = 111.32 * (bbox[2] - bbox[0]) / width
+    mid_lat = math.cos(math.radians((bbox[1] + bbox[3]) / 2))
+    pixel_km = 111.32 * (bbox[2] - bbox[0]) / width * mid_lat
     lit_first, lit_last = series[0].get("lit_km2"), series[-1].get("lit_km2")
     growth = {
         "from": first_label,
@@ -939,7 +1059,10 @@ def analyse_country(
     who = name or "This country"
     caveats = [
         f"Whole-country view: each square of this picture is about {pixel_km:.1f} km wide (NASA's own grid is "
-        "about 0.46 km), so towns blur together. Pick a state, city or your own box for street-level detail.",
+        "about 0.46 km), so towns blur together. Pick a city or your own box for street-level detail.",
+        *([f"Far-away islands or overseas parts of {who} ({left_out} small part{'s' if left_out > 1 else ''}) are "
+           "left out, so the main country fills the picture."] if left_out else []),
+        *([running_year_note(years[-1])] if running_year_note(years[-1]) else []),
         *CAVEATS,
         *(FREE_CAVEATS if free else []),
     ]
@@ -948,13 +1071,15 @@ def analyse_country(
         "sample": sample,
         "scope": "country",
         "country_name": name,
+        "geometry": parts_geometry(polygons),
+        "left_out_parts": left_out,
         "pixel_km": round(pixel_km, 2),
         "product": "NASA Black Marble, whole country",
         "layer": RADIANCE,
         "unit": UNIT,
         "bbox": list(bbox),
         "series": series,
-        "monthly": [],
+        "monthly": monthly,
         "missing_periods": missing,
         "change_pct": change,
         "sub_areas": parts,
@@ -981,7 +1106,10 @@ def analyse_country(
 
 
 def latest_year() -> int:
-    return date.today().year - 1
+    """Newest year to offer. The year we are in counts once 4 of its 6 sample days (15 Jan, Mar, May,
+    Jul, Sep, Nov) are in NASA's archive, i.e. from about 18 July; before that, last year."""
+    today = date.today()
+    return today.year if today >= date(today.year, 7, 18) else today.year - 1
 
 
 class NightLightsRequest(CountryChecked):
@@ -1044,14 +1172,17 @@ async def nightlights_analyze(request: NightLightsRequest):
         raise HTTPException(422, "The start year must be before the end year.")
     if end - start + 1 > MAX_YEARS:
         raise HTTPException(422, f"Pick at most {MAX_YEARS} years.")
-    if request.monthly_year and request.monthly_year > latest_year() + 1:
-        raise HTTPException(422, "Monthly data is only available for past months.")
+    if request.monthly_year and request.monthly_year > latest_year():
+        raise HTTPException(422, "Month by month is only available for past months.")
     try:
         return await run_in_threadpool(
             analyse, tuple(request.bbox), start, end, request.monthly_year, request.place.strip()
         )
     except NightLightsError as exc:
         raise HTTPException(exc.status, str(exc)) from exc
+    except Exception as exc:  # never a bare 500 (the browser would only say "Failed to fetch")
+        log.exception("night lights failed")
+        raise HTTPException(500, "Night lights could not be measured for this area. Please try again.") from exc
 
 
 class CountryLightsRequest(BaseModel):
@@ -1062,6 +1193,7 @@ class CountryLightsRequest(BaseModel):
     geometry: dict
     start_year: int = Field(default=FIRST_YEAR, ge=FIRST_YEAR)
     end_year: int = Field(default_factory=latest_year)
+    monthly_year: Optional[int] = Field(default=None, ge=FIRST_YEAR)
 
     @field_validator("geometry")
     @classmethod
@@ -1091,9 +1223,14 @@ async def nightlights_country(request: CountryLightsRequest):
         raise HTTPException(422, "The start year must be before the end year.")
     if end - start + 1 > MAX_YEARS:
         raise HTTPException(422, f"Pick at most {MAX_YEARS} years.")
+    if request.monthly_year and request.monthly_year > latest_year():
+        raise HTTPException(422, "Month by month is only available for past months.")
     try:
         return await run_in_threadpool(
-            analyse_country, request.geometry, request.name.strip(), start, end
+            analyse_country, request.geometry, request.name.strip(), start, end, None, request.monthly_year
         )
     except NightLightsError as exc:
         raise HTTPException(exc.status, str(exc)) from exc
+    except Exception as exc:  # never a bare 500 (the browser would only say "Failed to fetch")
+        log.exception("whole-country night lights failed")
+        raise HTTPException(500, "Night lights could not be measured for this country. Please try again.") from exc

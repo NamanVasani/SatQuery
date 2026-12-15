@@ -3,7 +3,7 @@
 import { boxAreaKm2 } from "./result-summary.ts";
 
 type BBox = [number, number, number, number];
-export type ProgressMode = "current" | "change" | "landcover" | "sar" | "flood" | "floodrisk" | "farm" | "crop";
+export type ProgressMode = "current" | "change" | "landcover" | "sar" | "flood" | "floodrisk" | "farm" | "crop" | "night" | "nightcountry";
 
 // Seconds = base + per km² (first run for a place; a repeat of the same box is much faster).
 // Measured (first runs): land types 10 km 22-30 s, 20 km 34-75 s, 50 km 65 s; before/after 20 km
@@ -21,6 +21,10 @@ const COST: Record<ProgressMode, { base: number; perKm2: number }> = {
   // 20 km 31-39 s for 6 months; crop map: see docs/MODEL_ACCURACY.md.
   farm: { base: 12, perKm2: 0.05 },
   crop: { base: 20, perKm2: 0.05 },
+  // Night lights (measured 16 Dec 2026, NASA's free daily pictures, first runs of 11 years): see
+  // docs/MODEL_ACCURACY.md. Size barely matters: the time is the number of NASA pictures fetched.
+  night: { base: 12, perKm2: 0 },
+  nightcountry: { base: 18, perKm2: 0 },
 };
 
 function round5(seconds: number) {

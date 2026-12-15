@@ -2,15 +2,15 @@
 import { askForArea } from "@/lib/area-guard";
 import { notifyOutput } from "@/components/module-jobs";
 import dynamic from "next/dynamic";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AskedNote, useAskHandoff } from "@/components/ask-handoff";
 import PlacePicker from "@/components/place-picker";
 import TrendChart, { type Point } from "@/components/trend-chart";
 import { useSatQuery } from "@/components/satquery-provider";
 import { API_URL, apiError, apiFetch } from "@/lib/api";
 import { NATURAL_EARTH } from "@/lib/reports";
-import { geometryBBox } from "@/lib/geography";
-import type { CountryGeometry } from "@/lib/country-shape";
+import { countryMainParts, type CountryGeometry } from "@/lib/country-shape";
+import RunProgress from "@/components/run-progress";
 import styles from "./insights.module.css";
 import { fmtBrightness, splitCappedParts } from "@/lib/night-lights-format";
 import type { FreeMap } from "@/components/night-lights-map";
@@ -33,6 +33,9 @@ export type NightLightsReport = {
   /** "country" = whole-country view, cut out along the border. */
   scope?: "country";
   country_name?: string;
+  /** The parts of the country actually drawn (far-away islands left out, parts across 180° moved). */
+  geometry?: CountryGeometry;
+  left_out_parts?: number;
   pixel_km?: number;
   unit: string;
   series: (Point & { valid_fraction: number })[];
@@ -87,7 +90,9 @@ export default function NightLightsView() {
     countryShape && selectedOption && selectedOption.bbox.every((value, index) => value === bbox[index]),
   );
   const countryName = selectedOption?.countryName || place;
-  const countryBox = countryShape ? (geometryBBox(countryShape.coordinates) as Box | null) : null;
+  // The main country (far-away islands left out; Russia and Fiji kept in one piece across 180°).
+  const countryParts = useMemo(() => (countryShape ? countryMainParts(countryShape) : null), [countryShape]);
+  const countryBox = countryParts ? (countryParts.box as Box) : null;
   const [status, setStatus] = useState<Status | null>(null);
   const [start, setStart] = useState(0);
   const [end, setEnd] = useState(0);
@@ -124,7 +129,7 @@ export default function NightLightsView() {
         ? await apiFetch(`${API_URL}/api/nightlights/country`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ country: selectedOption.country, name: countryName, geometry: countryShape, start_year: start, end_year: end }),
+            body: JSON.stringify({ country: selectedOption.country, name: countryName, geometry: countryShape, start_year: start, end_year: end, monthly_year: monthly ? monthlyYear : null }),
           })
         : await apiFetch(`${API_URL}/api/nightlights/analyze`, {
             method: "POST",
@@ -218,12 +223,12 @@ export default function NightLightsView() {
             </select>
           </label>
           <label className={styles.check}>
-            <input type="checkbox" checked={monthly && !wholeCountry} onChange={(e) => setMonthly(e.target.checked)} disabled={busy || wholeCountry} />
+            <input type="checkbox" checked={monthly} onChange={(e) => setMonthly(e.target.checked)} disabled={busy} />
             Check every month of
           </label>
           <label className={styles.field}>
             <span className="sr-only">Month year</span>
-            <select value={monthlyYear} onChange={(e) => setMonthlyYear(Number(e.target.value))} disabled={busy || !monthly || wholeCountry}>
+            <select value={monthlyYear} onChange={(e) => setMonthlyYear(Number(e.target.value))} disabled={busy || !monthly}>
               {range.map((y) => <option key={y}>{y}</option>)}
             </select>
           </label>
@@ -233,21 +238,32 @@ export default function NightLightsView() {
         </div>
         {wholeCountry && (
           <p className={styles.note}>
-            Whole {countryName}: the picture covers the entire country, cut out along its border. Month by month
-            needs a state, a city or your own box on the map.
+            Whole {countryName}: the picture covers the entire country, cut out along its border.
+            {countryParts?.leftOut ? " Far-away islands and overseas parts are left out so the country fills the picture." : ""}
           </p>
         )}
         <p className={styles.note}>
-          {wholeCountry
-            ? "A whole country takes about a minute the first time; later runs for the same years are instant."
-            : status?.mode === "nasa_free"
-            ? "10 years take about half a minute the first time; later runs for the same years are instant."
-            : "The first run can take a few minutes; later runs for the same years are instant."}
+          {status?.mode === "sample"
+            ? "Sample mode answers at once."
+            : status?.mode === "nasa" && !wholeCountry
+            ? "The first run can take a few minutes; later runs for the same years are instant."
+            : "Usually 10–30 seconds the first time; later runs for the same years take a second or two."}
         </p>
+        {busy && (
+          <RunProgress
+            mode={wholeCountry ? "nightcountry" : "night"}
+            box={wholeCountry ? countryBox : (bbox as Box)}
+            steps={[
+              { label: `Fetch NASA's night pictures for ${start}–${end}${monthly ? ` and every month of ${monthlyYear}` : ""}`, done: false },
+              { label: wholeCountry ? `Measure brightness inside the border of ${countryName}` : "Measure brightness in your area", done: false },
+              { label: "Draw the Full HD maps and the year-by-year chart", done: false },
+            ]}
+          />
+        )}
         {error && <p className={styles.error} role="alert">{error}</p>}
       </div>
       <div className="layout-a-result">
-      {!report && wholeCountry && countryShape && countryBox && (
+      {!report && wholeCountry && countryParts && countryBox && (
         <div className={styles.card}>
           <h2>{countryName}</h2>
           <p className={styles.note}>
@@ -257,7 +273,7 @@ export default function NightLightsView() {
           </p>
           <div className={styles.maps}>
             <figure>
-              <CountryLightsMap geometry={countryShape} box={countryBox} label={`Map of ${countryName}`} />
+              <CountryLightsMap geometry={countryParts.geometry} box={countryBox} label={`Map of ${countryName}`} />
               <figcaption>{countryName}: the whole country</figcaption>
             </figure>
           </div>
@@ -270,7 +286,9 @@ export default function NightLightsView() {
         </div>
       )}
       {report && <NightLightsResult report={report} />}
-      {report?.scope === "country" && countryShape && <CountryMaps report={report} geometry={countryShape} />}
+      {report?.scope === "country" && (report.geometry ?? countryParts?.geometry) && (
+        <CountryMaps report={report} geometry={(report.geometry ?? countryParts?.geometry) as CountryGeometry} />
+      )}
       {status?.free_map && hasSelectedLocation && !wholeCountry && report?.scope !== "country" && (
         <NightMaps box={(report?.bbox as Box | undefined) ?? box} freeMap={status.free_map} report={report} />
       )}
