@@ -3088,7 +3088,9 @@ html, body { font-size: 16px; line-height: 1.5; }
 .crop-result h2 { font-size: 28px; margin: 4px 0 12px; }
 .crop-confidence { font-size: 18px; color: var(--muted-foreground); font-weight: 500; }
 .crop-season { color: var(--muted-foreground); margin: 0; }
-.crop-probs { list-style: none; padding: 0; margin: 0 0 12px; }
+.crop-probs, .crop-shares { list-style: none; padding: 0; margin: 0 0 12px; }
+.crop-shares li { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) 56px; gap: 10px; align-items: center; padding: 5px 0; font-size: 16px; }
+@media (max-width: 640px) { .crop-shares li { grid-template-columns: 1fr 56px; } .crop-shares li .crop-bar { grid-column: 1 / -1; grid-row: 2; } }
 .crop-probs li { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) 70px; gap: 10px; align-items: center; padding: 5px 0; }
 .crop-probs li span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .crop-bar { height: 14px; background: var(--sq-soft); border-radius: 7px; overflow: hidden; }

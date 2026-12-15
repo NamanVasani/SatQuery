@@ -97,26 +97,23 @@ FINE_LOG_MIN, FINE_LOG_DECADES = 0.1, 3.0
 FINE_DIR = DATA_DIR / "fine"
 
 
-@lru_cache(maxsize=6)
-def fine_grid(crop: str) -> np.ndarray | None:
-    """Whole-world 0.05° grid (3600 x 7200, north-up) of hectares of this crop per km² of ground."""
+_LUT = np.zeros(256, dtype="float32")
+_LUT[1:] = FINE_LOG_MIN * 10 ** ((np.arange(1, 256) - 1) / 254 * FINE_LOG_DECADES)
+
+
+@lru_cache(maxsize=4)
+def _fine_codes(crop: str) -> np.ndarray | None:
+    """Whole-world 0.05° byte codes (3600 x 7200, north-up, 26 MB; decoded only per window)."""
     path = FINE_DIR / f"{crop}.npz"
     if not path.is_file():
         return None
-    q = np.load(path)["q"]
-    lut = np.zeros(256, dtype="float32")
-    lut[1:] = FINE_LOG_MIN * 10 ** ((np.arange(1, 256) - 1) / 254 * FINE_LOG_DECADES)
-    return lut[q]
+    return np.load(path)["q"]
 
 
-def fine_density_at(crop: str, lon: float, lat: float) -> float:
-    """Hectares of this crop per km² in the 5.5 km square around a point (0 when none)."""
-    grid = fine_grid(crop)
-    if grid is None:
-        return 0.0
-    row = min(3599, max(0, int((90 - lat) / FINE_CELL)))
-    col = min(7199, max(0, int((lon + 180) / FINE_CELL)))
-    return float(grid[row, col])
+def fine_grid(crop: str, rows: slice = slice(None), cols: slice = slice(None)) -> np.ndarray | None:
+    """Hectares of this crop per km² of ground on the 0.05° grid (a window of it, or the whole world)."""
+    codes = _fine_codes(crop)
+    return None if codes is None else _LUT[codes[rows, cols]]
 
 
 def _country_polys(iso3: str):
@@ -172,8 +169,7 @@ def fine_map(crop: str, iso3: str = "IND") -> dict | None:
 
     from PIL import Image, ImageDraw
 
-    grid = fine_grid(crop)
-    if grid is None:
+    if _fine_codes(crop) is None:
         return None
     west, south, east, north = country_window(iso3)
     if east - west > 180:  # crosses the date line (Fiji, Russia, USA with the Aleutians): use the crop's own extent
@@ -181,7 +177,7 @@ def fine_map(crop: str, iso3: str = "IND") -> dict | None:
     r0, r1 = int(round((90 - north) / FINE_CELL)), int(round((90 - south) / FINE_CELL))
     c0, c1 = int(round((west + 180) / FINE_CELL)), int(round((east + 180) / FINE_CELL))
     window = (west, south, east, north)
-    density = grid[r0:r1, c0:c1]
+    density = fine_grid(crop, slice(r0, r1), slice(c0, c1))
     inside = _mask(iso3, window, *density.shape)
     density = np.where(inside, density, 0)
     rows, cols = np.nonzero(density >= 1)

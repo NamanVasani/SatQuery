@@ -20,6 +20,7 @@ from starlette.concurrency import run_in_threadpool
 from . import cache_limits
 from . import crop_type
 from . import crop_atlas
+from . import crop_world
 from . import country_regions
 from .satellite_model import analyze_multispectral
 from . import worldcover
@@ -43,6 +44,9 @@ from . import key_store
 from .account_routes import _admin as admin_only
 from typing import Optional
 from datetime import date
+from typing import ClassVar
+from .box_limits import too_big, too_small
+from .country_check import CountryChecked
 from .imagery import metres_per_pixel
 from datetime import timedelta
 from .geocode import name_coordinates, search_place
@@ -433,11 +437,11 @@ PAGE_HINTS = (
     ),
     (
         re.compile(r"\b(crop type|which crop|what crop|wheat|mustard|sugarcane)\b", re.I),
-        "Tip: open Crop type and click a field in India.",
+        "Tip: open Farms & crops, then Which crop, and pick a field or a farming area in any country.",
     ),
     (
         re.compile(r"\b(flood risk|likely to flood|chance of flood)\b", re.I),
-        "Tip: open Flood risk (sample regions in India).",
+        "Tip: open Floods, then Flood risk, and pick an area in any country.",
     ),
 )
 
@@ -1533,6 +1537,56 @@ async def place_regions(iso3: str):
         return country_regions.regions(iso3)
     except crop_atlas.AtlasError as exc:
         raise HTTPException(404, str(exc)) from exc
+
+
+class CropMapRequest(CountryChecked):
+    """A field or farming area (up to ~30 km) and which 12 months to read."""
+
+    land_only: ClassVar[bool] = True
+    west: float = Field(ge=-180, le=180)
+    south: float = Field(ge=-90, le=90)
+    east: float = Field(ge=-180, le=180)
+    north: float = Field(ge=-90, le=90)
+    # None = the last 12 months; a year = January to December of that year.
+    year: int | None = Field(default=None, ge=2018, le=2100)
+
+    @model_validator(mode="after")
+    def check_box(self):
+        if self.west >= self.east or self.south >= self.north:
+            raise ValueError("The box must satisfy west < east and south < north.")
+        if too_big(self.west, self.south, self.east, self.north, 0.30):
+            raise ValueError("Area is too large: draw a box under about 30 km per side.")
+        if too_small(self.west, self.south, self.east, self.north, 0.0009):
+            raise ValueError("Area is too small: draw a box at least about 100 m per side.")
+        if self.year is not None and self.year >= date.today().year:
+            raise ValueError(f"Pick a finished year (up to {date.today().year - 1}) or the last 12 months.")
+        return self
+
+
+@app.get("/api/crop-map/model")
+async def crop_map_model():
+    """Worldwide crop model card: classes, held-out accuracy per country, sources."""
+    try:
+        _, card = crop_world.load_model()
+    except crop_world.ModelMissing as exc:
+        raise HTTPException(503, str(exc)) from exc
+    return {k: v for k, v in card.items() if k not in {"model_sha256"}}
+
+
+@app.post("/api/crop-map/area")
+async def crop_map_area(request: CropMapRequest):
+    """Which crops grow in a field or farming area: Full HD crop map, crop shares and the centre field's answer."""
+    from .farm_health import cropland_mask
+
+    end = date(request.year, 12, 31) if request.year else date.today()
+    bbox = [request.west, request.south, request.east, request.north]
+    try:
+        async with crop_jobs:
+            return await run_in_threadpool(crop_world.classify_box, bbox, end, cropland_mask)
+    except crop_world.ModelMissing as exc:
+        raise HTTPException(503, str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(503, "The free satellite archives did not answer. Please try again in a minute.") from exc
 
 
 @app.get("/api/crop-type/model")
