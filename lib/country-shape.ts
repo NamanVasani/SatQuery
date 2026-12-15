@@ -83,3 +83,74 @@ export function findCountry(lon: number, lat: number, shapes: Record<string, Cou
   for (const [code, geometry] of Object.entries(shapes)) if (pointInCountry(lon, lat, geometry)) return code;
   return "";
 }
+
+// Same rule as the night-lights server (backend/app/nightlights.py main_parts): parts whose boxes are
+// at most 6 degrees apart belong together (island chains such as Indonesia or Japan), and a part at
+// least 15% the size of the biggest is always kept (Alaska). Far-away overseas parts (Hawaii, the
+// Caribbean Netherlands, French Guiana) are left out, so the country itself fills the picture.
+const PART_GAP_DEGREES = 6;
+const PART_KEEP_SHARE = 0.15;
+type Box4 = [number, number, number, number];
+
+function ringsBox(rings: Ring[]): Box4 {
+  const outer = rings[0];
+  let w = Infinity, s = Infinity, e = -Infinity, n = -Infinity;
+  for (const [x, y] of outer) {
+    w = Math.min(w, x); e = Math.max(e, x); s = Math.min(s, y); n = Math.max(n, y);
+  }
+  return [w, s, e, n];
+}
+const boxArea = (b: Box4) => (b[2] - b[0]) * (b[3] - b[1]) * Math.cos((((b[1] + b[3]) / 2) * Math.PI) / 180);
+const boxGap = (a: Box4, b: Box4) =>
+  Math.max(Math.max(a[0], b[0]) - Math.min(a[2], b[2]), Math.max(a[1], b[1]) - Math.min(a[3], b[3]), 0);
+
+/**
+ * The country's main picture: parts across the 180° line moved next to the main land (so Russia, Fiji
+ * and the USA are never split; longitudes may run past 180), far-away parts left out.
+ * Returns the parts as a MultiPolygon, their box and how many parts were left out.
+ */
+export function countryMainParts(geometry: CountryGeometry): { geometry: CountryGeometry; box: Box4; leftOut: number } | null {
+  const valid = polygons(geometry).filter((poly) => poly[0] && poly[0].length >= 3);
+  if (!valid.length) return null;
+  let boxes = valid.map(ringsBox);
+  const main = boxes.reduce((best, box, i) => (boxArea(box) > boxArea(boxes[best]) ? i : best), 0);
+  const centre = (boxes[main][0] + boxes[main][2]) / 2;
+  const shifted = valid.map((poly, i) => {
+    const box = boxes[i];
+    const crosses = box[2] - box[0] > 180;
+    const shift = crosses ? 0 : 360 * Math.round((centre - (box[0] + box[2]) / 2) / 360);
+    return poly.map((ring) =>
+      ring.map(([x, y, ...rest]) => {
+        const nx = crosses ? (x < centre - 180 ? x + 360 : x > centre + 180 ? x - 360 : x) : x + shift;
+        return [nx, y, ...rest];
+      }),
+    );
+  });
+  boxes = shifted.map(ringsBox);
+  const big = boxArea(boxes[main]);
+  const keep = new Set<number>([main]);
+  boxes.forEach((box, i) => {
+    if (boxArea(box) >= PART_KEEP_SHARE * big) keep.add(i);
+  });
+  for (let grown = true; grown; ) {
+    grown = false;
+    boxes.forEach((box, i) => {
+      if (!keep.has(i) && [...keep].some((k) => boxGap(box, boxes[k]) <= PART_GAP_DEGREES)) {
+        keep.add(i);
+        grown = true;
+      }
+    });
+  }
+  const kept = [...keep].sort((a, b) => a - b);
+  const keptBoxes = kept.map((i) => boxes[i]);
+  return {
+    geometry: { type: "MultiPolygon", coordinates: kept.map((i) => shifted[i]) },
+    box: [
+      Math.min(...keptBoxes.map((b) => b[0])),
+      Math.min(...keptBoxes.map((b) => b[1])),
+      Math.max(...keptBoxes.map((b) => b[2])),
+      Math.max(...keptBoxes.map((b) => b[3])),
+    ],
+    leftOut: valid.length - kept.length,
+  };
+}

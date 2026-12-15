@@ -11,6 +11,9 @@ export default function TrendChart({ points, unit, label }: { points: Point[]; u
   if (valid.length < 2) return <p className={styles.note}>Not enough values to draw a trend.</p>;
   const W = 720, H = 260, L = 60, R = 16, T = 16, B = 40;
   const max = Math.max(...valid.map((p) => p.mean)) * 1.1 || 1;
+  // Enough digits that small values (0.044 → 0.076) do not all print as "0.0".
+  const digits = max < 0.2 ? 3 : max < 2 ? 2 : max < 10 ? 1 : 0;
+  const num = (v: number) => v.toFixed(Math.max(digits, 1));
   const x = (i: number) => L + (i * (W - L - R)) / (valid.length - 1);
   const y = (v: number) => T + (1 - v / max) * (H - T - B);
   const path = valid.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(p.mean).toFixed(1)}`).join(" ");
@@ -22,7 +25,7 @@ export default function TrendChart({ points, unit, label }: { points: Point[]; u
         {[0, 0.5, 1].map((f) => (
           <g key={f}>
             <line x1={L} x2={W - R} y1={y(max * f)} y2={y(max * f)} stroke="#e3eaf3" />
-            <text x={L - 8} y={y(max * f) + 5} textAnchor="end">{(max * f).toFixed(max < 10 ? 1 : 0)}</text>
+            <text x={L - 8} y={y(max * f) + 5} textAnchor="end">{(max * f).toFixed(digits)}</text>
           </g>
         ))}
         <path d={path} fill="none" stroke="#246bfe" strokeWidth={2} />
@@ -41,7 +44,7 @@ export default function TrendChart({ points, unit, label }: { points: Point[]; u
             <line x1={x(hover)} x2={x(hover)} y1={T} y2={H - B} stroke="#9fb3cc" strokeDasharray="3 3" />
             <rect x={Math.min(x(hover) + 8, W - 200)} y={T} width={190} height={30} rx={6} fill="#203c5e" />
             <text x={Math.min(x(hover) + 16, W - 192)} y={T + 21} style={{ fill: "#fff" }}>
-              {h.period}: {h.mean.toFixed(1)}{unit ? ` ${unit}` : ""}
+              {h.period}: {num(h.mean)}{unit ? ` ${unit}` : ""}
             </text>
           </g>
         )}
@@ -51,7 +54,7 @@ export default function TrendChart({ points, unit, label }: { points: Point[]; u
         <summary>Show as a table</summary>
         <table className={styles.table}>
           <thead><tr><th>Period</th><th>Average{unit ? ` (${unit})` : ""}</th></tr></thead>
-          <tbody>{points.map((p) => <tr key={p.period}><td>{p.period}</td><td>{p.mean === null ? "no data" : p.mean.toFixed(1)}</td></tr>)}</tbody>
+          <tbody>{points.map((p) => <tr key={p.period}><td>{p.period}</td><td>{p.mean === null ? "no data" : num(p.mean)}</td></tr>)}</tbody>
         </table>
       </details>
     </figure>

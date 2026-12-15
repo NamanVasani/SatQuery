@@ -9,7 +9,8 @@ import { estimateSeconds, formatEstimate, type ProgressMode } from "@/lib/run-pr
 export type Step = { label: string; done: boolean };
 
 /** `steps` / `box`: pages that do not use the shared workspace (Floods) pass their own milestones and box. */
-export default function RunProgress({ mode, steps: ownSteps, box }: { mode: ProgressMode; steps?: Step[]; box?: [number, number, number, number] | null }) {
+/** `sizeWord`: what the usual time depends on (default "for a box this size"). */
+export default function RunProgress({ mode, steps: ownSteps, box, sizeWord = "for a box this size" }: { mode: ProgressMode; steps?: Step[]; box?: [number, number, number, number] | null; sizeWord?: string }) {
   const { bbox: sharedBox, previews, landcoverReference } = useSatQuery();
   const bbox = box ?? sharedBox;
   const [started] = useState(() => Date.now());
@@ -44,8 +45,8 @@ export default function RunProgress({ mode, steps: ownSteps, box }: { mode: Prog
     <div className="run-progress" aria-live="polite">
       <p className="run-progress-title">Working on it… {seconds} s</p>
       <span className="run-progress-estimate">
-        Usually {formatEstimate(estimateSeconds(mode, bbox as [number, number, number, number]))} for a box this size
-        (repeat runs of the same box are faster).
+        Usually {formatEstimate(estimateSeconds(mode, bbox as [number, number, number, number]))} {sizeWord}
+        (repeat runs are faster).
       </span>
       <ol className="run-progress-steps">
         {steps.map((step, index) => (

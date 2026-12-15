@@ -9,6 +9,7 @@ Script: [`backend/eval/accuracy/run.py`](../backend/eval/accuracy/run.py). Only 
 | Model (where you see it) | Checked against | Where | Main score | Verdict |
 |---|---|---|---|---|
 | Ask SatQuery question router (Ask SatQuery page, since 15 Dec 2026) | 55 new questions written before the check (2 sets), never used for tuning | 6 continents; English, misspelt and Hinglish; impossible questions included | right check **53 / 55 (96 %)**, right check **and** place **51 / 55 (93 %)**; old helper 11 / 38 (29 %) | Good |
+| Night lights (Night lights page, since 16 Dec 2026) | 11 real events reported by news, the World Bank and research (wars, blackouts, electrification, steady countries) | Ukraine, Sudan, Gaza, Syria, Venezuela, Puerto Rico, Bangladesh, India, Ethiopia, Netherlands, Japan | right direction in **11 / 11**; the old way of averaging got Sudan, Russia and others badly wrong | Good for trends; not exact values |
 | Land cover, live model (Land Cover page) | ESA WorldCover 2021, 10 m (official EU map) | 9 **new** places, 8 countries: India (Bhopal, Coimbatore), Vietnam, Ghana, Canada, Turkey, Australia, Poland, Chile | **74.4 %** of pixels agree (per place 60–88 %) | Okay |
 | Land cover, older U-Net (not used live any more) | same | same 9 places | 65.7 % (Accra only 16 %) | Weak |
 | Flood risk, worldwide v3 (Flood risk page, any country, since 15 Dec 2026) | JRC Global Surface Water, Landsat 1984–2020 (a different record from the one it learnt from) | 7 **held-out** regions: Pakistan, Sudan, Bolivia, USA, Germany, Kerala, Odisha | ranking score **0.78–0.91** in 6 regions, **0.52** in Bolivia (pooled 0.78; 1.0 = perfect, 0.5 = guessing); "very high" seen wet 92 % Kerala, 85 % Sudan, 54 % Odisha, 45 % Pakistan | Okay (weak in flooded forest/grass plains) |
@@ -210,6 +211,43 @@ module in a “You asked” box on the result page, and honest refusals explain 
 Speed (real browser, signed in, ports 8153/3153): understanding the question takes about 0.5–2 s (most of it is the
 OpenStreetMap place search, cached after the first time). The answer time is the chosen module's own time; see the
 PR for the measured list.
+
+### 3c. Night lights: does it see what really happened? (16 Dec 2026)
+
+Night lights is not a trained model: it measures NASA Black Marble brightness (NASA's free daily, moonlight-corrected
+night pictures, 6 days a year: 15 Jan, Mar, May, Jul, Sep, Nov, median per pixel). The question is whether its
+trends are right. Script: [`backend/eval/nightlights/factcheck.py`](../backend/eval/nightlights/factcheck.py), raw
+numbers in `backend/eval/nightlights/results.json` (re-run: `python -m eval.nightlights.factcheck` from `backend/`).
+
+**The fix found by this check.** Before 16 Dec 2026 the "average brightness" counted the faint glow of empty land
+(sensor noise, airglow). NASA's daily pictures raised that background level in 2023, so whole-country numbers jumped
+for no real reason: Sudan +227 % in 2023 (during its war!), Russia +96 %, the USA +26 %. Now glow below 3 nW/cm²/sr
+counts as dark (the same idea NASA's and the World Bank's night-light studies use), and "lit ground" uses the same
+level.
+
+| Event (what the world knows) | Expected | SatQuery now | Agrees? |
+|---|---|---|---|
+| Ukraine, war, strikes on power plants (2021 → 2023) | dimmer | **−75 %** (2022: −74 % in one year) | yes |
+| Sudan, civil war since April 2023 (2022 → 2024) | dimmer | **−36 %** | yes |
+| Gaza Strip, war since Oct 2023 (2022 → 2024) | dimmer | **−65 %** | yes |
+| Syria, war (2012 → 2014) | dimmer | **−61 %** | yes |
+| Venezuela, economic collapse, 2019 blackouts (2014 → 2020) | dimmer | **−35 %** | yes |
+| Puerto Rico (San Juan), Hurricane Maria, Sep 2017, month by month | blackout | **Oct −61 %, Nov −58 %** flagged | yes |
+| Bangladesh, electricity for almost everyone (2013 → 2023) | brighter | **+125 %** | yes |
+| India, all villages electrified by 2018 (2013 → 2023) | brighter | **+108 %** | yes |
+| Addis Ababa, fast-growing capital (2014 → 2024) | brighter | **+103 %** | yes |
+| Netherlands, steady (2016 → 2024) | about the same (±15 %) | **−0.1 %** | yes |
+| Japan, steady (2016 → 2024) | about the same (±15 %) | **+2 %** | yes |
+
+**How reliable is it?** Good for the direction and rough size of change over years, and for big blackouts that last
+weeks (war, hurricanes). Year-to-year wiggles of about ±10 % are normal noise, so do not read a single small change
+as an event. Weak spots: blackouts of only a few days (for example the Texas cold snap, Feb 2021) fall between the
+sample days and are missed; the very brightest city centres are capped at 38.2 in free mode; summer nights near the
+poles are light, so high-latitude places rely on their darker months; LED street lights look dimmer to the sensor.
+Values are for comparing years, not for comparing with other tools.
+
+Speed (first run, 11 years, NASA's free pictures, home link): Netherlands about 4 s, Ukraine / Sudan 8–12 s,
+Japan / Venezuela / Bangladesh 19–35 s, India about 46 s, Russia / USA about 30–45 s; any repeat is 1–2 s (cached).
 
 ### 4. Picture question and caption models (existing frozen public tests, not re-run)
 

@@ -169,7 +169,7 @@ class _FakeGibs:
         self.calls += 1
         h, w = int(params["HEIGHT"]), int(params["WIDTH"])
         year = int(params["TIME"][:4])
-        grey = np.full((h, w), 60 + 10 * (year - 2015))
+        grey = np.full((h, w), 120 + 10 * (year - 2015))  # above the faint-glow level (3)
         grey[: h // 2] = 7
         return httpx.Response(200, content=_dnb_png(grey), headers={"content-type": "image/png"},
                               request=httpx.Request("GET", url))
