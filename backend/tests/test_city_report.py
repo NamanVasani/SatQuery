@@ -293,3 +293,19 @@ def test_bright_desert_sand_is_ground_not_cloud():
 def test_pictures_take_turns_between_tracks():
     items = [{"id": str(n), "properties": {"landsat:wrs_path": p, "landsat:wrs_row": 39}} for n, p in enumerate((177, 177, 177, 176))]
     assert [i["id"] for i in cr.spread_over_tracks(items, 3)] == ["0", "3", "1"]
+
+
+def test_a_slow_part_is_left_out_with_a_note(monkeypatch):
+    """Houston: the first flood-risk run took 161 s and held the whole report back."""
+    import time
+
+    monkeypatch.setattr(cr, "PART_WAIT", 0)
+
+    def slow_flood(bbox):
+        time.sleep(3)
+        return flood_ok(bbox)
+
+    t = time.time()
+    report = build(flood_fn=slow_flood)
+    assert time.time() - t < 2.9
+    assert "took too long" in report["flood"]["note"] and report["land"] is not None

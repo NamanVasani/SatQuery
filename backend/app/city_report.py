@@ -26,6 +26,7 @@ import time
 import uuid
 from collections import OrderedDict, deque
 from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import TimeoutError as FutureTimeout
 from datetime import date
 from pathlib import Path
 from typing import Callable, ClassVar, Optional
@@ -57,6 +58,7 @@ CACHE_VERSION = "v5"  # merged pictures around the same month every year (v1 cac
 MAX_PIXELS = 560
 MAX_SPAN_DEGREES = 0.6  # a city, not a region (about 65 km)
 FIRST_YEAR = 1985
+PART_WAIT = 60  # seconds the land map, night lights and flood risk may take in all (they run alongside)
 MAX_SCENES = 3  # summer pictures merged per year (6 when the summer is very cloudy)
 GREEN_NDVI = 0.4  # a pixel with clearly green plants (dry scrub is often 0.3)
 FULL_HD = 1920
@@ -842,7 +844,9 @@ def build_report(
         tick("flood")
         return out
 
-    with ThreadPoolExecutor(max_workers=5) as pool:
+    started = time.time()
+    pool = ThreadPoolExecutor(max_workers=5)
+    try:
         fa, fb = pool.submit(year, year_a, "year_a"), pool.submit(year, year_b, "year_b")
         fm, fl, ff = pool.submit(landmap), pool.submit(lights), pool.submit(flood)
         try:
@@ -851,12 +855,29 @@ def build_report(
             for f in (fm, fl, ff):
                 f.cancel()
             raise
-        try:
-            maps = fm.result()
-        except Exception:  # noqa: BLE001 - the land map is one part; the rest still makes a report
-            log.exception("land map failed in the city report")
+        # The extra parts may take at most PART_WAIT seconds beyond the pictures; a slow one is left out with a
+        # plain note and finishes in the background (it is cached, so the next run of this city has it).
+        deadline = max(time.time(), started + PART_WAIT)
+
+        def part(future, fallback):
+            try:
+                return future.result(timeout=max(1.0, deadline - time.time()))
+            except FutureTimeout:
+                return fallback
+            except Exception:  # noqa: BLE001 - one part must not sink the report
+                log.exception("a city report part failed")
+                return fallback
+
+        slow = object()
+        maps = part(fm, slow)
+        lights_out = part(fl, {"change_pct": None, "note": "Night lights took too long this time; run the report again in a minute."})
+        flood_out = part(ff, {"note": "Flood risk took too long this time (the free elevation maps were slow); run the report again in a minute or open the Floods page."})
+        if maps is slow:
             maps = None
-        lights_out, flood_out = fl.result(), ff.result()
+            for step in ("landmap",):
+                tick(step)
+    finally:
+        pool.shutdown(wait=False)
 
     common = data_a["clear"] & data_b["clear"]
     if common.mean() < 0.3:
