@@ -1061,7 +1061,6 @@ button {
   font-size: 17px;
   font-weight: 750;
   letter-spacing: 0.02em;
-  text-transform: uppercase;
 }
 .leaflet-tooltip.state-label {
   color: var(--sq-muted);
@@ -3252,7 +3251,7 @@ small.module-note,
 .chart-section-header h3 { font-size: 18px; }
 .chart-section-header span, .chart-card-title, .metric-chip, .kpi-card-label { font-size: 16px; }
 .kpi-card-value { font-size: 22px; }
-.recharts-legend-item-text, .recharts-tooltip-wrapper { font-size: 15px; }
+.recharts-legend-item-text, .recharts-tooltip-wrapper { font-size: 16px; }
 /* Result at a glance (Optical, Change). */
 .result-glance { display: grid; gap: 12px; padding: 18px 20px; margin: 14px 0; border: 1px solid var(--sq-soft); border-radius: 14px; background: linear-gradient(135deg, var(--sq-soft), var(--sq-soft)); }
 .glance-figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
