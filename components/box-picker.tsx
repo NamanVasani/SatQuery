@@ -6,7 +6,7 @@ import { Crosshair, PencilLine, Search } from "lucide-react";
 import MapRow, { CoordinateInputs, SelectedAreaSummary } from "@/components/map-row";
 import { useSatQuery } from "@/components/satquery-provider";
 import type { FieldBox } from "@/components/field-map";
-import { geometryBBox } from "@/lib/geography";
+import { geometryBBox, mainlandBBox } from "@/lib/geography";
 import { WORLD_VIEW, boxOutsideCountry } from "@/lib/country-shape";
 import { savedRegion } from "@/lib/module-location";
 import { API_URL, apiFetch } from "@/lib/api";
@@ -24,6 +24,13 @@ export function boxAround(lon: number, lat: number, metres: number): FieldBox {
   const dLon = metres / 2 / (111_320 * Math.max(0.1, Math.cos((lat * Math.PI) / 180)));
   const r = (v: number) => Number(v.toFixed(5));
   return [r(lon - dLon), r(lat - dLat), r(lon + dLon), r(lat + dLat)];
+}
+
+/** The box with room around it (three times its size), so the map shows where it sits. */
+function widen(box: FieldBox): FieldBox {
+  const dx = box[2] - box[0];
+  const dy = box[3] - box[1];
+  return [box[0] - dx, box[1] - dy, box[2] + dx, box[3] + dy];
 }
 
 export function boxSizeText(box: FieldBox) {
@@ -47,6 +54,7 @@ export default function BoxPicker({
   overlay,
   disabled,
   mapExtra,
+  smallBoxNote = true,
 }: {
   box: FieldBox | null;
   setBox: (box: FieldBox | null) => void;
@@ -59,6 +67,8 @@ export default function BoxPicker({
   disabled?: boolean;
   /** Shown under the map (e.g. the result legend). */
   mapExtra?: ReactNode;
+  /** The "small box looks soft" hint; off where a single field is the normal choice. */
+  smallBoxNote?: boolean;
 }) {
   const { bbox, hasSelectedLocation, place, setPlace, placeOptions, resolvePlace, selectedOption, countryShapes } = useSatQuery();
   const listId = useId();
@@ -90,6 +100,7 @@ export default function BoxPicker({
     () => (shape ? (geometryBBox(shape.coordinates) as FieldBox | null) : null) ?? (countryOption?.viewBounds as FieldBox | undefined) ?? null,
     [shape, countryOption],
   );
+  const mainBounds = useMemo(() => (shape ? (mainlandBBox(shape) as FieldBox | null) : null), [shape]);
   // Countries without a built-in state list: states / provinces come from the server's offline outlines.
   const [apiRegions, setApiRegions] = useState<{ code: string; regions: { name: string; bbox: FieldBox }[] } | null>(null);
   const [regionPick, setRegionPick] = useState<{ code: string; name: string; bbox: FieldBox } | null>(null);
@@ -123,20 +134,23 @@ export default function BoxPicker({
     selectedOption && selectedOption.kind !== "country" ? (selectedOption.viewBounds as FieldBox) : (pickedRegion?.bbox ?? null);
 
   const centre: [number, number] = [(bbox[0] + bbox[2]) / 2, (bbox[1] + bbox[3]) / 2];
-  const accept = (next: FieldBox) => {
+  const [typedView, setTypedView] = useState<FieldBox | null>(null);
+  const accept = (next: FieldBox): boolean => {
     if (boxTooBig(next, maxDegrees)) {
       setProblem(`That box is too big for ${/^[aeiou]/i.test(noun) ? "an" : "a"} ${noun} check. Draw a smaller one.`);
-      return;
+      return false;
     }
     const outside = boxOutsideCountry(next, shape, countryName);
     if (outside) {
       setProblem(outside);
-      return;
+      return false;
     }
     setProblem("");
     setBox(next);
+    return true;
   };
   const chooseCountry = (text: string) => {
+    setTypedView(null);
     const typed = text.trim().toLocaleLowerCase();
     // "India" and "India (भारत)" both pick India.
     const match = countries.find((option) => [clean(option.label), englishOnly(clean(option.label))].some((name) => name.toLocaleLowerCase() === typed));
@@ -210,6 +224,7 @@ export default function BoxPicker({
             onChange={(event) => {
               const region = extraRegions.find((item) => item.name === event.target.value);
               setRegionPick(region ? { code: countryCode, ...region } : null);
+              setTypedView(null);
               setPlace(region ? `${region.name}, ${countryName}` : countryName);
             }}
             disabled={disabled}
@@ -228,7 +243,10 @@ export default function BoxPicker({
           <span>State / region (optional)</span>
           <select
             value={selectedOption?.kind === "state" ? selectedOption.label : ""}
-            onChange={(event) => resolvePlace(event.target.value || countryOption?.label || "")}
+            onChange={(event) => {
+              setTypedView(null);
+              resolvePlace(event.target.value || countryOption?.label || "");
+            }}
             disabled={disabled}
           >
             <option value="">Whole {countryName}</option>
@@ -245,8 +263,14 @@ export default function BoxPicker({
         box={box}
         disabled={disabled}
         onProblem={setProblem}
-        onBox={accept}
-        onCentre={(lon, lat) => accept(boxAround(lon, lat, size))}
+        onBox={(next) => {
+          // Typed numbers: the box may be off screen, so zoom to it (a map click keeps the user's zoom).
+          if (accept(next)) setTypedView(widen(next));
+        }}
+        onCentre={(lon, lat) => {
+          const next = boxAround(lon, lat, size);
+          if (accept(next)) setTypedView(widen(next));
+        }}
       />
       <button
         type="button"
@@ -267,7 +291,7 @@ export default function BoxPicker({
           <Crosshair size={18} /> Centre of {place || "selected area"}
         </button>
       )}
-      <SelectedAreaSummary box={box} noun={noun} />
+      <SelectedAreaSummary box={box} noun={noun} smallBoxNote={smallBoxNote} />
       {problem && (
         <p className="api-error" role="alert">
           {problem}
@@ -301,7 +325,7 @@ export default function BoxPicker({
         overlay={overlay}
         country={shape}
         countryBounds={countryBounds}
-        view={regionView}
+        view={typedView ?? regionView ?? mainBounds}
         onPoint={
           disabled
             ? undefined

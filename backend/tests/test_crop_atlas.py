@@ -19,15 +19,18 @@ def test_data_files_load_and_list_all_major_crops():
                 "mango"]:
         assert key in keys
     countries = crop_atlas.country_list()
-    assert countries[0]["iso3"] == "IND" and countries[0]["districts"] is True
+    assert [c["name"] for c in countries] == sorted(c["name"] for c in countries)  # A-Z: no country first
+    assert next(c for c in countries if c["iso3"] == "IND")["districts"] is True
     assert len(countries) > 150
 
 
 @pytest.mark.parametrize("crop", [c["key"] for c in json.loads((crop_atlas.DATA_DIR / "crops.json").read_text())])
-def test_every_crop_returns_regions_in_india(crop):
-    result = crop_atlas.analyse(crop, "IND")
-    assert result["counts"]["states_grown"] >= 1, crop
-    assert result["districts"], crop
+def test_every_crop_returns_regions_somewhere(crop):
+    # Worldwide crops (olives, rye, sugar beet ...) are not grown in India: check a main grower instead.
+    results = [crop_atlas.analyse(crop, iso) for iso in ("IND", "USA", "FRA", "ESP", "NGA", "BRA", "CHN")]
+    result = next((r for r in results if r["counts"]["states_grown"] >= 1), None)
+    assert result is not None, crop
+    assert results[0]["districts"], crop
     assert result["summary"].startswith(result["crop"]["label"])
     statuses = {s["status"] for s in result["states"]}
     assert statuses <= {"grown", "suitable", "little"}

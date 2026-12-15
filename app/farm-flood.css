@@ -24,6 +24,7 @@
 .score-good { border-left: 5px solid var(--sq-success); }
 .score-fair { border-left: 5px solid #d97706; }
 .score-low { border-left: 5px solid var(--sq-danger); }
+.score-bare { border-left: 5px solid #8a7f72; }
 .season-chart { margin: 0; background: var(--sq-surface); border: 1px solid var(--sq-border); border-radius: 10px; padding: 12px; }
 .season-chart svg { width: 100%; height: auto; display: block; }
 .chart-legend { display: flex; flex-wrap: wrap; gap: 16px; font-size: 16px; color: var(--sq-text); }

@@ -245,7 +245,6 @@ export default function CropAtlas() {
             {countries.map((c) => (
               <option key={c.iso3} value={c.iso3}>
                 {c.name}
-                {c.districts ? " (states + districts)" : " (states / provinces)"}
               </option>
             ))}
           </select>
@@ -254,8 +253,8 @@ export default function CropAtlas() {
           {busy ? "Analysing…" : "Analyse"}
         </button>
         {selectedCrop?.note && <p className="atlas-note">{selectedCrop.note}</p>}
-        {country && country !== "IND" && (
-          <p className="atlas-note">Outside India we show states / provinces only (no districts in the free global data).</p>
+        {country && countries.find((c) => c.iso3 === country)?.districts && (
+          <p className="atlas-note">This country also has district lists (free district shapes and statistics exist for it).</p>
         )}
         {error && <p className="crop-error" role="alert">{error}</p>}
       </form>
@@ -322,7 +321,7 @@ export default function CropAtlas() {
             <section className="module-card atlas-fine">
               <h2>Detailed map: {result.crop.label} on {result.fine.cell_km} km squares</h2>
               <p className="atlas-note">
-                Each small square is about {result.fine.cell_km} × {result.fine.cell_km} km, much finer than a district.
+                Each small square is about {result.fine.cell_km} × {result.fine.cell_km} km, much finer than a state or province.
                 Darker green = more of the ground is this crop. Blank = little or none.
               </p>
               {/* eslint-disable-next-line @next/next/no-img-element -- data-URI picture made by the API */}
@@ -330,7 +329,7 @@ export default function CropAtlas() {
                 src={`data:image/png;base64,${result.fine.png}`}
                 width={result.fine.width}
                 height={result.fine.height}
-                alt={`Detailed map of where ${result.crop.label} is grown in India`}
+                alt={`Detailed map of where ${result.crop.label} is grown in ${result.country.name}`}
               />
               <ul className="atlas-fine-legend" aria-label={`Legend: ${result.fine.unit}`}>
                 <li className="atlas-fine-legend-title">Hectares of {result.crop.label.toLowerCase()} per km² of ground:</li>

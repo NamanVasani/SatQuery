@@ -1,7 +1,7 @@
 # Crop atlas: where is a crop grown, and where could it grow?
 
-The **Crop type** page now opens on the tab **"Where is it grown?"**. Pick a crop and a country and press
-**Analyse**. The map colours every state (and, for India, every district):
+Open **Farms & crops → Where a crop grows**. Pick a crop and any country and press **Analyse**. The map colours
+every state / province (and, for India, every district, the only country with free district statistics here):
 
 - **Green - grown now**: the region has at least 1,000 ha of the crop and either at least 1% of the country's
   total (0.2% for districts) or at least 1% of its own land under the crop.
@@ -13,7 +13,18 @@ Green circles mark the biggest growing regions (size = area). Tables list states
 share, production (where available), and the suitable-but-not-grown places. Everything is pre-computed: no
 satellite quota and no paid API is used.
 
-The old "Predict crop at a field" model is unchanged and sits in the second tab, **"Identify a field (own model)"**.
+**Detailed 5.5 km map, every country (since the Farms quality round, Dec 2026).** Below the region map, a Full HD
+picture shows where the crop grows on CROPGRIDS' own 0.05° squares (about 5.5 km), cut to the country's farmland.
+The grids are stored once for the whole world in `backend/app/crop_atlas_data/fine/<crop>.npz` (one byte per square,
+log scale 0.1–100 ha/km², about 16 MB for all crops) and built by `backend/scripts/build_crop_atlas_world.py`.
+
+**Worldwide crop list.** Names are plain worldwide English (the old list used Indian names such as *makka*, *aloo*,
+*sarson*). Eight crops that matter outside India were added: grapes, olives, apples, oats, rye, sugar beet, sweet
+potato and yam (CROPGRIDS area only: no free suitability layer for them). The country list is A–Z (no country is put
+first) and leaves out places with no crops at all (Antarctica, uninhabited islands, military bases).
+
+Which crop grows in one field is a separate page: **Farms & crops → Which crop** (worldwide crop map, see
+`docs/MODEL_ACCURACY.md`).
 
 ## Data sources, years and licences
 
@@ -52,11 +63,12 @@ not use it.
 
 - District numbers are modelled estimates (the global maps spread official state / national totals over the
   grid), not field counts. Use them to see the pattern, not as official statistics.
-- No village-level data in free global sources; the smallest unit is the district (India) or state / province.
+- No village-level data in free global sources. Lists are by state / province (districts for India); the 5.5 km
+  map shows finer detail for every country.
 - "Suitable" is rain-fed. Irrigated crops (rice, sugarcane, wheat in Punjab) also grow where it says not suitable.
 - Area is about 2020 but production is 2010, so the two columns are from different years.
 - Boundaries are simplified (about 1 km for India, about 3 km elsewhere) and are not a legal depiction of borders.
-- Outside India only states / provinces are shown.
+- Outside India the lists stop at states / provinces (no free district statistics); the 5.5 km map covers every country.
 
 ## Rebuild the data
 

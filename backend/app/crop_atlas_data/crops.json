@@ -1,7 +1,7 @@
 [
  {
   "key": "rice",
-  "label": "Rice (paddy)",
+  "label": "Rice",
   "has_suitability": true,
   "has_production": true,
   "note": ""
@@ -15,28 +15,28 @@
  },
  {
   "key": "maize",
-  "label": "Maize (makka)",
+  "label": "Maize (corn)",
   "has_suitability": true,
   "has_production": true,
   "note": ""
  },
  {
   "key": "bajra_millets",
-  "label": "Millets: bajra, ragi & small millets",
+  "label": "Millets (pearl, finger and small millets)",
   "has_suitability": true,
   "has_production": true,
-  "note": "Area data groups bajra, ragi and other small millets together. Suitability uses pearl millet (bajra)."
+  "note": "Area data groups pearl, finger and other small millets together. Suitability uses pearl millet."
  },
  {
   "key": "jowar",
-  "label": "Jowar (sorghum)",
+  "label": "Sorghum",
   "has_suitability": true,
   "has_production": true,
   "note": ""
  },
  {
   "key": "barley",
-  "label": "Barley (jau)",
+  "label": "Barley",
   "has_suitability": true,
   "has_production": true,
   "note": ""
@@ -64,7 +64,7 @@
  },
  {
   "key": "mustard",
-  "label": "Mustard / rapeseed (sarson)",
+  "label": "Rapeseed, canola and mustard",
   "has_suitability": true,
   "has_production": true,
   "note": ""
@@ -78,7 +78,7 @@
  },
  {
   "key": "groundnut",
-  "label": "Groundnut (moongphali)",
+  "label": "Groundnut (peanut)",
   "has_suitability": true,
   "has_production": true,
   "note": ""
@@ -92,49 +92,49 @@
  },
  {
   "key": "sesame",
-  "label": "Sesame (til)",
+  "label": "Sesame",
   "has_suitability": false,
   "has_production": false,
   "note": "No free suitability layer for sesame, so only 'grown now' is shown."
  },
  {
   "key": "chana",
-  "label": "Chana (chickpea / gram)",
+  "label": "Chickpea",
   "has_suitability": true,
   "has_production": false,
   "note": ""
  },
  {
   "key": "tur",
-  "label": "Tur / arhar (pigeon pea)",
+  "label": "Pigeon pea",
   "has_suitability": true,
   "has_production": false,
   "note": ""
  },
  {
   "key": "moong_urad",
-  "label": "Moong, urad & other dry beans",
+  "label": "Dry beans (incl. mung bean and black gram)",
   "has_suitability": true,
   "has_production": false,
-  "note": "FAO groups moong and urad under 'beans, dry'. Suitability uses cowpea, the closest crop GAEZ models."
+  "note": "FAO groups mung bean and black gram under 'beans, dry'. Suitability uses cowpea, the closest crop GAEZ models."
  },
  {
   "key": "lentil",
-  "label": "Masoor (lentil)",
+  "label": "Lentil",
   "has_suitability": false,
   "has_production": false,
   "note": "No free suitability layer for lentil, so only 'grown now' is shown."
  },
  {
   "key": "potato",
-  "label": "Potato (aloo)",
+  "label": "Potato",
   "has_suitability": true,
   "has_production": false,
   "note": ""
  },
  {
   "key": "onion",
-  "label": "Onion (pyaz)",
+  "label": "Onion",
   "has_suitability": true,
   "has_production": false,
   "note": ""
@@ -190,7 +190,7 @@
  },
  {
   "key": "citrus",
-  "label": "Citrus (orange, lemon, mosambi)",
+  "label": "Citrus (orange, lemon, lime, tangerine)",
   "has_suitability": true,
   "has_production": false,
   "note": ""
@@ -204,7 +204,7 @@
  },
  {
   "key": "cassava",
-  "label": "Cassava (tapioca)",
+  "label": "Cassava",
   "has_suitability": true,
   "has_production": false,
   "note": ""
@@ -222,5 +222,61 @@
   "has_suitability": true,
   "has_production": true,
   "note": ""
+ },
+ {
+  "key": "grape",
+  "label": "Grapes",
+  "has_suitability": false,
+  "has_production": false,
+  "note": "No free suitability layer for grapes, so only 'grown now' is shown."
+ },
+ {
+  "key": "olive",
+  "label": "Olives",
+  "has_suitability": false,
+  "has_production": false,
+  "note": "No free suitability layer for olives, so only 'grown now' is shown."
+ },
+ {
+  "key": "apple",
+  "label": "Apples",
+  "has_suitability": false,
+  "has_production": false,
+  "note": "No free suitability layer for apples, so only 'grown now' is shown."
+ },
+ {
+  "key": "oats",
+  "label": "Oats",
+  "has_suitability": false,
+  "has_production": false,
+  "note": "No free suitability layer for oats, so only 'grown now' is shown."
+ },
+ {
+  "key": "rye",
+  "label": "Rye",
+  "has_suitability": false,
+  "has_production": false,
+  "note": "No free suitability layer for rye, so only 'grown now' is shown."
+ },
+ {
+  "key": "sugar_beet",
+  "label": "Sugar beet",
+  "has_suitability": false,
+  "has_production": false,
+  "note": "No free suitability layer for sugar beet, so only 'grown now' is shown."
+ },
+ {
+  "key": "sweet_potato",
+  "label": "Sweet potato",
+  "has_suitability": false,
+  "has_production": false,
+  "note": "No free suitability layer for sweet potato, so only 'grown now' is shown."
+ },
+ {
+  "key": "yam",
+  "label": "Yam",
+  "has_suitability": false,
+  "has_production": false,
+  "note": "No free suitability layer for yam, so only 'grown now' is shown."
  }
 ]

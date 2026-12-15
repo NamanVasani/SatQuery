@@ -3,11 +3,11 @@ export default function CropAtlasPage() {
   return (
     <div className="module-page crop-page">
       <header className="page-heading">
-        <p>Free crop maps · state &amp; district level</p>
+        <p>Free world crop maps · any country</p>
         <h1>Where is this crop grown?</h1>
         <span>
           Pick a crop and a country. The map shows where it is grown now (green) and where the climate and soil
-          could also suit it (orange), with lists of states and districts.
+          could also suit it (orange), with a detailed 5.5 km map and lists of states / provinces.
         </span>
       </header>
       <CropAtlas />

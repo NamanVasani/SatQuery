@@ -3,7 +3,7 @@
 import { boxAreaKm2 } from "./result-summary.ts";
 
 type BBox = [number, number, number, number];
-export type ProgressMode = "current" | "change" | "landcover" | "sar" | "flood" | "floodrisk";
+export type ProgressMode = "current" | "change" | "landcover" | "sar" | "flood" | "floodrisk" | "farm" | "crop";
 
 // Seconds = base + per km² (first run for a place; a repeat of the same box is much faster).
 // Measured (first runs): land types 10 km 22-30 s, 20 km 34-75 s, 50 km 65 s; before/after 20 km
@@ -17,6 +17,10 @@ const COST: Record<ProgressMode, { base: number; perKm2: number }> = {
   // to ~3.5 min (two radar pictures + terrain + optical check); flood risk 25-50 km 8-12 s (free global maps).
   flood: { base: 45, perKm2: 0.15 },
   floodrisk: { base: 6, perKm2: 0.0012 },
+  // Farms (measured 15 Dec 2026, direct free-archive reads, first runs): field health 1 km 7-13 s,
+  // 20 km 31-39 s for 6 months; crop map: see docs/MODEL_ACCURACY.md.
+  farm: { base: 12, perKm2: 0.05 },
+  crop: { base: 20, perKm2: 0.05 },
 };
 
 function round5(seconds: number) {

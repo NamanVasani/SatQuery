@@ -130,7 +130,18 @@ export function CoordinateInputs({
 }
 
 /** "Selected area": box size in km, area in km², and the centre. */
-export function SelectedAreaSummary({ box, noun = "area", extra }: { box: FieldBox | null; noun?: string; extra?: ReactNode }) {
+export function SelectedAreaSummary({
+  box,
+  noun = "area",
+  extra,
+  smallBoxNote = true,
+}: {
+  box: FieldBox | null;
+  noun?: string;
+  extra?: ReactNode;
+  /** Off for measurements of one field (farm health, crop map): a small box is the point there. */
+  smallBoxNote?: boolean;
+}) {
   if (!box) return <div className="selected-area-summary is-empty"><b>Selected {noun}</b><span>None yet: click the map or type coordinates.</span></div>;
   const lat = (box[1] + box[3]) / 2;
   const lon = (box[0] + box[2]) / 2;
@@ -149,7 +160,7 @@ export function SelectedAreaSummary({ box, noun = "area", extra }: { box: FieldB
         <dt>Centre</dt>
         <dd>{lat.toFixed(4)}, {lon.toFixed(4)}</dd>
       </dl>
-      {(w < 2000 || h < 2000) && (
+      {smallBoxNote && (w < 2000 || h < 2000) && (
         <p className="small-box-note">
           Small box: the satellite sees 10 m per pixel, so pictures of an area this small look soft.
           Choose 2 km or bigger for sharper pictures.

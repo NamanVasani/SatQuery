@@ -4,6 +4,7 @@ import { PreviewPicture, recentWindow, useQuickPreview } from "@/components/prev
 import { notifyOutput } from "@/components/module-jobs";
 
 import { useState } from "react";
+import RunProgress from "@/components/run-progress";
 import { ScanSearch, Sprout } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import BoxPicker from "@/components/box-picker";
@@ -34,6 +35,10 @@ type FarmResult = {
   patch_shares: { healthy: number; weak: number; dry: number; bare?: number };
   notes: string[];
   limitations: string[];
+  pixel_size_m?: number;
+  area_mode?: boolean;
+  noun?: string;
+  farmland_note?: string | null;
 };
 
 const SIZES = [
@@ -43,6 +48,10 @@ const SIZES = [
   { label: "Farm block (~1 km)", metres: 1000 },
   { label: "Several fields (~1.5 km)", metres: 1500 },
   { label: "Village farmland (~2 km)", metres: 2000 },
+  { label: "Farming area (~5 km)", metres: 5000 },
+  { label: "Farming area (~10 km)", metres: 10000 },
+  { label: "Farming district (~20 km)", metres: 20000 },
+  { label: "Farming district (~30 km)", metres: 30000 },
 ];
 
 const STATUS_TEXT: Record<Point["status"], string> = {
@@ -54,7 +63,7 @@ const STATUS_TEXT: Record<Point["status"], string> = {
 
 function monthName(month: string) {
   const [y, m] = month.split("-").map(Number);
-  return new Date(Date.UTC(y, m - 1, 15)).toLocaleString("en-IN", { month: "short", timeZone: "UTC" });
+  return new Date(Date.UTC(y, m - 1, 15)).toLocaleString("en-GB", { month: "short", timeZone: "UTC" });
 }
 
 /** NDVI (solid green) and NDMI (dashed blue) per month on one 0-1 style index scale; gaps for missing months. */
@@ -193,7 +202,8 @@ function ScoreMeter({ score, label, date, timeline }: { score: number; label: st
 export default function FarmHealth() {
   const { saveExtraReport, selectedOption } = useSatQuery();
   const [box, setBox] = useState<FieldBox | null>(null);
-  const [months, setMonths] = useState(6);
+  // 12 months by default: it always holds the main growing season, wherever the field is.
+  const [months, setMonths] = useState(12);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const quick = useQuickPreview();
@@ -256,10 +266,11 @@ export default function FarmHealth() {
           }}
           sizes={SIZES}
           defaultSize={1000}
-          maxDegrees={0.05}
+          maxDegrees={0.3}
           noun="field"
           overlay={result ? { png: result.patch_map_png, bbox: result.bbox } : null}
           disabled={busy}
+          smallBoxNote={false}
           mapExtra={result && (
           <div className="map-legend">
             <span><i style={{ background: "rgba(34,160,80,.6)" }} /> Healthy</span>
@@ -295,7 +306,10 @@ export default function FarmHealth() {
               </>
             )}
           </Button>
-          <p className="module-note">Uses the clearest satellite picture of each month.</p>
+          <p className="module-note">
+            Uses the clearest satellite picture of each month. For boxes over about 2.5 km only farmland is measured
+            (towns, forest and water are left out).
+          </p>
           {error && (
             <p className="api-error" role="alert">
               {error}
@@ -304,8 +318,19 @@ export default function FarmHealth() {
         </section>
         <section className="module-card" aria-label="Farm health result">
           <h2>3. Crop health</h2>
-          {!result && busy && quick.src ? (
-            <PreviewPicture src={quick.src} alt="Your field" />
+          {!result && busy ? (
+            <>
+              <RunProgress
+                mode="farm"
+                box={box}
+                steps={[
+                  { label: "Find the clearest satellite picture of each month", done: false },
+                  { label: "Measure greenness and leaf moisture in every clear pixel", done: false },
+                  { label: "Find weak and dry patches and make the Full HD map", done: false },
+                ]}
+              />
+              {quick.src && <PreviewPicture src={quick.src} alt="Your field" />}
+            </>
           ) : !result ? (
             <p className="module-note">Mark your field and press “Check crop health”. The result appears here.</p>
           ) : (
@@ -316,27 +341,28 @@ export default function FarmHealth() {
                   <div className="stat-tile">
                     <span>Bare / no crop</span>
                     <strong>{pct(result.patch_shares.bare ?? 0)}</strong>
-                    <small>of the field</small>
+                    <small>of the {result.area_mode ? "farmland" : "field"}</small>
                   </div>
                 )}
                 <div className="stat-tile">
                   <span>Healthy</span>
                   <strong>{pct(result.patch_shares.healthy)}</strong>
-                  <small>of the field</small>
+                  <small>of the {result.area_mode ? "farmland" : "field"}</small>
                 </div>
                 <div className="stat-tile">
                   <span>Weak patches</span>
                   <strong>{pct(result.patch_shares.weak)}</strong>
-                  <small>of the field</small>
+                  <small>of the {result.area_mode ? "farmland" : "field"}</small>
                 </div>
                 <div className="stat-tile">
                   <span>Dry patches</span>
                   <strong>{pct(result.patch_shares.dry)}</strong>
-                  <small>of the field</small>
+                  <small>of the {result.area_mode ? "farmland" : "field"}</small>
                 </div>
               </div>
+              {result.farmland_note && <p className="module-note">{result.farmland_note}</p>}
               <SeasonChart timeline={result.timeline} />
-              <h3>What it means</h3>
+              <h3>What this means</h3>
               <ul className="advice-list">
                 {result.notes.map((note) => (
                   <li key={note}>{note}</li>
@@ -367,6 +393,13 @@ export default function FarmHealth() {
                   </tbody>
                 </table>
               </details>
+              <h3>How reliable is it?</h3>
+              <p className="module-note">
+                Greenness and leaf moisture are measured directly from Sentinel-2 pictures (
+                {result.pixel_size_m ?? 10} m pixels), so the curve is reliable where the sky was clear. The cloud filter
+                misses some thin cloud and haze, which shows as a sudden one-month dip. The 0-100 score is a rule of
+                thumb, not a yield forecast: it has not been checked against harvests.
+              </p>
               <h3>Please keep in mind</h3>
               <ul className="caveat-list">
                 {result.limitations.map((item) => (

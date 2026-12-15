@@ -24,10 +24,10 @@ export const MODEL_ACCURACY: Record<"landcover" | "flood-risk" | "crop-type" | "
   ],
   "crop-type": [
     {
-      title: "Crop type",
-      headline: "Right for about 6 in 10 fields (57%) it had never seen",
+      title: "Crop map (worldwide model)",
+      headline: "Right for about 6 in 10 fields in a new area of a known country, about 2 in 10 in a country never seen",
       detail:
-        "Tested on 1,015 surveyed fields in Uttar Pradesh and Bihar (winter season). Wheat is the most reliable (71%), mustard is fair, sugarcane, other crops and empty fields are often wrong. Rice and maize could not be tested. No other free field survey for India exists, so it is not checked in other states.",
+        "Trained and tested on 6,013 surveyed fields in 8 countries (USA, France, Germany, India, Mali, Tanzania, Kenya, Brazil). Tested on whole areas left out of training: Germany 74%, USA 38%, France 31%, Mali 54%, India only 8% (the winter crops of Uttar Pradesh / Bihar are mostly confused). Leaving out a whole country drops it to 0-49%. Use the map as a rough first guess, never as a survey.",
       verdict: "Weak",
     },
   ],

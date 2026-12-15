@@ -1061,7 +1061,6 @@ button {
   font-size: 17px;
   font-weight: 750;
   letter-spacing: 0.02em;
-  text-transform: uppercase;
 }
 .leaflet-tooltip.state-label {
   color: var(--sq-muted);
@@ -3088,7 +3087,9 @@ html, body { font-size: 16px; line-height: 1.5; }
 .crop-result h2 { font-size: 28px; margin: 4px 0 12px; }
 .crop-confidence { font-size: 18px; color: var(--muted-foreground); font-weight: 500; }
 .crop-season { color: var(--muted-foreground); margin: 0; }
-.crop-probs { list-style: none; padding: 0; margin: 0 0 12px; }
+.crop-probs, .crop-shares { list-style: none; padding: 0; margin: 0 0 12px; }
+.crop-shares li { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) 56px; gap: 10px; align-items: center; padding: 5px 0; font-size: 16px; }
+@media (max-width: 640px) { .crop-shares li { grid-template-columns: 1fr 56px; } .crop-shares li .crop-bar { grid-column: 1 / -1; grid-row: 2; } }
 .crop-probs li { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) 70px; gap: 10px; align-items: center; padding: 5px 0; }
 .crop-probs li span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .crop-bar { height: 14px; background: var(--sq-soft); border-radius: 7px; overflow: hidden; }
@@ -3250,7 +3251,7 @@ small.module-note,
 .chart-section-header h3 { font-size: 18px; }
 .chart-section-header span, .chart-card-title, .metric-chip, .kpi-card-label { font-size: 16px; }
 .kpi-card-value { font-size: 22px; }
-.recharts-legend-item-text, .recharts-tooltip-wrapper { font-size: 15px; }
+.recharts-legend-item-text, .recharts-tooltip-wrapper { font-size: 16px; }
 /* Result at a glance (Optical, Change). */
 .result-glance { display: grid; gap: 12px; padding: 18px 20px; margin: 14px 0; border: 1px solid var(--sq-soft); border-radius: 14px; background: linear-gradient(135deg, var(--sq-soft), var(--sq-soft)); }
 .glance-figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
