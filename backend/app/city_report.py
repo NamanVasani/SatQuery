@@ -1,14 +1,16 @@
-"""City growth report card: greenery, built-up, water, summer heat and night lights for two years.
+"""City report card: built-up land, trees, water, farmland, green plants, summer heat, night lights and flood risk.
 
-Data (none of it uses the Copernicus quota):
-  * Landsat Collection 2 Level-2 (USGS, public domain) read from Microsoft Planetary
-    Computer's free public archive (no account; an anonymous read token is fetched
-    automatically). Surface reflectance gives greenery / built-up / water, and the
-    Level-2 surface-temperature band gives summer land-surface heat.
-  * Night lights from NASA Black Marble (see nightlights.py).
+Everything is free and works for any city on Earth (none of it uses the Copernicus quota):
+  * Land types per year (built-up, trees, water, farmland ...): the Esri / Impact Observatory 10 m yearly
+    land-cover map (Sentinel-2, 2017-2023, CC BY 4.0) read from Microsoft Planetary Computer. One map per
+    year from the same model, so changes between years are far steadier than any one-picture guess.
+  * Pictures, green plants and summer ground heat for ANY year since 1985: Landsat Collection 2 Level-2
+    (USGS, public domain), also from Planetary Computer. Up to 4 (sometimes 8) summer pictures per year are
+    merged pixel by pixel (the middle value of the cloud-free ones), so one cloudy day no longer spoils a year.
+  * Night lights: the Night lights page's own NASA Black Marble measurement (nightlights.change_between).
+  * Flood risk: the Floods page's worldwide flood-risk model (flood_risk.analyze_area), same numbers.
 
-Only a small, downsampled window of each scene is read (cloud-optimised GeoTIFFs), and
-each (area, year) result is cached on disk, so repeat reports make no network calls.
+The parts run at the same time; each year's merged picture and each land map is cached on disk.
 """
 
 from __future__ import annotations
@@ -21,11 +23,12 @@ import logging
 import math
 import threading
 import time
+import uuid
+from collections import OrderedDict, deque
 from concurrent.futures import ThreadPoolExecutor
-from collections import deque
-from datetime import date, timedelta
+from datetime import date
 from pathlib import Path
-from typing import ClassVar, Optional
+from typing import Callable, ClassVar, Optional
 
 import httpx
 import numpy as np
@@ -40,24 +43,55 @@ from .country_check import CountryChecked
 
 log = logging.getLogger(__name__)
 
-STAC = "https://planetarycomputer.microsoft.com/api/stac/v1/search"
-SAS = "https://planetarycomputer.microsoft.com/api/sas/v1/token/landsat-c2-l2"
+PC = "https://planetarycomputer.microsoft.com/api"
+STAC = f"{PC}/stac/v1/search"
+SAS = f"{PC}/sas/v1/token/landsat-c2-l2"
+LANDMAP_COLLECTION = "io-lulc-annual-v02"
+LANDMAP_SAS = f"{PC}/sas/v1/token/{LANDMAP_COLLECTION}"
+LANDMAP_FIRST, LANDMAP_LAST = 2017, 2023
 CACHE = Path(__file__).resolve().parents[1] / "data" / "cache" / "city_report"
-MAX_PIXELS = 400  # longest side of the analysed grid (30 m pixels are averaged to fit)
+CACHE_VERSION = "v2"  # merged pictures (v1 cached single scenes)
+MAX_PIXELS = 1024  # longest side of the analysed grid (about 30 m pixels; bigger boxes are averaged)
 MAX_SPAN_DEGREES = 0.6  # a city, not a region (about 65 km)
 FIRST_YEAR = 1985
-# Spectral thresholds (documented in docs/CITY_REPORT.md).
-GREEN_NDVI = 0.4  # Landsat surface-reflectance NDVI of dry scrub is often 0.3
-WATER_MNDWI = 0.0
-BUILT_NDBI = 0.0
-BUILT_MAX_NDVI = 0.2
+MAX_SCENES = 3  # summer pictures merged per year (6 when the summer is very cloudy)
+GREEN_NDVI = 0.4  # a pixel with clearly green plants (dry scrub is often 0.3)
+FULL_HD = 1920
+
+# Esri / Impact Observatory class codes.
+LAND_CLASSES = {
+    1: "water",
+    2: "trees",
+    4: "flooded_plants",
+    5: "farmland",
+    7: "built",
+    8: "bare",
+    9: "snow",
+    11: "grass_scrub",
+}
+CLASS_WORDS = {
+    "water": "water",
+    "trees": "trees",
+    "flooded_plants": "wetland plants",
+    "farmland": "farmland",
+    "built": "built-up land",
+    "bare": "bare ground",
+    "snow": "snow and ice",
+    "grass_scrub": "grass and scrub",
+}
+NO_DATA_CODES = (0, 10)  # no data, clouds
 
 SCORE_FORMULA = (
-    "score = 50 + 2 x (greenery change, % points) + 1.5 x (water change, % points) "
-    "- 0.5 x (built-up change, % points) - 4 x (summer heat change, °C, limited to ±5) "
-    "+ 0.1 x (night-light change, %, limited to ±100), then kept between 0 and 100. "
-    "50 means 'about the same'; above 50 the city got greener, cooler or wetter; below 50 it lost "
-    "greenery or water, or got hotter. A missing metric counts as no change."
+    "score = 50 + 1.5 x (tree cover change, % points) + 1 x (green plants change, % points) "
+    "+ 1 x (water change, % points, limited to ±5) - 0.5 x (built-up change, % points) "
+    "- 2 x (summer ground heat change, °C, limited to ±5) + 0.05 x (night-light change, %, limited to ±100), "
+    "then kept between 0 and 100. 50 means 'about the same'. A missing measurement counts as no change."
+)
+SCORE_EXPLAINED = (
+    "How the score works: 50 means the city stayed about the same. More trees, more green plants or a cooler "
+    "summer push the score up; losing trees, plants or water, a hotter summer or a lot of new building push it "
+    "down. Night lights count a little. The score always stays between 0 and 100. It is a quick summary, not a "
+    "ranking of how good a city is to live in."
 )
 
 
@@ -67,7 +101,22 @@ class CityReportError(RuntimeError):
         self.status = status
 
 
-# ---------------------------------------------------------------- Landsat access
+# ---------------------------------------------------------------- grids and seasons
+
+
+def grid_shape(bbox, longest: int = MAX_PIXELS) -> tuple[int, int]:
+    """(rows, cols) of about 30 m pixels for the box, at most `longest` on the long side, true proportions."""
+    west, south, east, north = bbox
+    width_m = (east - west) * 111_320 * math.cos(math.radians((south + north) / 2))
+    height_m = (north - south) * 110_570
+    side = max(width_m, height_m)
+    long_px = int(min(longest, max(64, round(side / 30))))
+    scale = long_px / side
+    return max(8, round(height_m * scale)), max(8, round(width_m * scale))
+
+
+def box_area_km2(bbox) -> float:
+    return nightlights.box_area_km2(bbox)
 
 
 def summer_window(lat: float, year: int) -> tuple[str, str, str]:
@@ -80,13 +129,6 @@ def summer_window(lat: float, year: int) -> tuple[str, str, str]:
         return f"{year}-09-01", f"{year}-11-30", "September-November"
     return f"{year - 1}-12-01", f"{year}-02-28", "December-February"
 
-# The short, plain version shown on the page and in the PDF (the exact formula stays in score_formula).
-SCORE_EXPLAINED = (
-    "How the score works: 50 means the city stayed about the same. More greenery, more water or a cooler "
-    "summer push the score up; losing greenery or water, a hotter summer or a lot of new building push it "
-    "down. Night lights count a little. The score always stays between 0 and 100."
-)
-
 
 def satellite_label(platform: str) -> str:
     """'landsat-8' -> 'satellite picture (Landsat 8)'; plain words for the page and the PDF."""
@@ -98,14 +140,23 @@ def platforms(year: int) -> list[str]:
     if year >= 2013:
         return ["landsat-8", "landsat-9"]
     if year >= 2003:
-        return ["landsat-5", "landsat-7"]  # Landsat 7 has striping gaps after 2003; masked as no-data
+        return ["landsat-5", "landsat-7"]  # Landsat 7 has striping gaps after 2003; merging fills them
     return ["landsat-5"]
+
+
+def _polygon(bbox) -> dict:
+    w, s, e, n = bbox
+    return {"type": "Polygon", "coordinates": [[[w, s], [e, s], [e, n], [w, n], [w, s]]]}
+
+
+# ---------------------------------------------------------------- Landsat access
 
 
 class LandsatSource:
     """Reads Landsat Collection 2 Level-2 windows from Microsoft Planetary Computer."""
 
     kind = "landsat"
+    BANDS = {"red": "red", "green": "green", "blue": "blue", "nir": "nir08", "swir": "swir16", "qa": "qa_pixel"}
 
     def __init__(self, client: httpx.Client | None = None):
         self.client = client or httpx.Client(timeout=60, follow_redirects=True)
@@ -113,61 +164,43 @@ class LandsatSource:
         self._lock = threading.Lock()
 
     def _sas(self) -> str:
-        if self._token and self._token[1] > time.time() + 300:
-            return self._token[0]
-        response = self.client.get(SAS)
-        response.raise_for_status()
-        token = response.json()["token"]
-        self._token = (token, time.time() + 45 * 60)
-        return token
+        with self._lock:
+            if self._token and self._token[1] > time.time() + 300:
+                return self._token[0]
+            response = self.client.get(SAS)
+            response.raise_for_status()
+            token = response.json()["token"]
+            self._token = (token, time.time() + 45 * 60)
+            return token
 
-    def search(self, bbox, year: int, around: int | None = None) -> list[dict]:
-        """Least-cloudy scenes in that year's summer, or within about a month of `around` (a month number)."""
-        lat = (bbox[1] + bbox[3]) / 2
-        start, end, _ = summer_window(lat, year)
-        if around:
-            start = (date(year, around, 15) - timedelta(days=40)).isoformat()
-            end = (date(year, around, 15) + timedelta(days=40)).isoformat()
+    def search(self, bbox, year: int, whole_year: bool = False) -> list[dict]:
+        """Least-cloudy scenes of that year's summer (or of the whole year), least cloudy first."""
+        start, end, _ = summer_window((bbox[1] + bbox[3]) / 2, year)
+        if whole_year:
+            start, end = f"{year}-01-01", f"{year}-12-31"
         body = {
             "collections": ["landsat-c2-l2"],
-            "intersects": {
-                "type": "Polygon",
-                "coordinates": [
-                    [
-                        [bbox[0], bbox[1]],
-                        [bbox[2], bbox[1]],
-                        [bbox[2], bbox[3]],
-                        [bbox[0], bbox[3]],
-                        [bbox[0], bbox[1]],
-                    ]
-                ],
-            },
+            "intersects": _polygon(bbox),
             "datetime": f"{start}T00:00:00Z/{end}T23:59:59Z",
-            "query": {"eo:cloud_cover": {"lt": 30}, "platform": {"in": platforms(year)}},
+            "query": {"eo:cloud_cover": {"lt": 60}, "platform": {"in": platforms(year)}},
             "sortby": [{"field": "eo:cloud_cover", "direction": "asc"}],
-            "limit": 10,
+            "limit": 12,
         }
         response = self.client.post(STAC, json=body)
         response.raise_for_status()
         return response.json().get("features", [])
 
-    def read(self, item: dict, bbox) -> dict[str, np.ndarray]:
+    def read(self, item: dict, bbox, shape: tuple[int, int]) -> dict[str, np.ndarray]:
+        """All bands on the box's own grid (every scene lands on the same pixels, so they can be merged)."""
         import rasterio
         from rasterio.enums import Resampling
         from rasterio.warp import transform_bounds
-        from rasterio.windows import Window, from_bounds
+        from rasterio.windows import from_bounds
 
         token = self._sas()
         assets = item["assets"]
+        bands = dict(self.BANDS)
         thermal = "lwir11" if "lwir11" in assets else "lwir"
-        bands = {
-            "red": "red",
-            "green": "green",
-            "blue": "blue",
-            "nir": "nir08",
-            "swir": "swir16",
-            "qa": "qa_pixel",
-        }
         if thermal in assets:
             bands["thermal"] = thermal
         env = {
@@ -177,166 +210,231 @@ class LandsatSource:
             "GDAL_HTTP_TIMEOUT": "60",
         }
 
-        def one(key: str, shape=None):
+        def one(key: str):
             href = assets[bands[key]]["href"]
             href = f"{href}{'&' if '?' in href else '?'}{token}"
             with rasterio.Env(**env), rasterio.open(href) as src:
                 bounds = transform_bounds("EPSG:4326", src.crs, *bbox, densify_pts=21)
-                full = Window(0, 0, src.width, src.height)
-                window = from_bounds(*bounds, transform=src.transform).round_offsets().round_lengths()
-                window = window.intersection(full)
-                if shape is None:
-                    scale = max(max(window.width, window.height) / MAX_PIXELS, 1)
-                    shape = (max(1, round(window.height / scale)), max(1, round(window.width / scale)))
+                window = from_bounds(*bounds, transform=src.transform)
                 resampling = Resampling.nearest if key == "qa" else Resampling.average
-                return src.read(1, window=window, out_shape=shape, resampling=resampling)
+                return src.read(1, window=window, out_shape=shape, boundless=True, fill_value=0, resampling=resampling)
 
-        # All Landsat bands share one 30 m grid: read QA first for the shape, then the rest in parallel.
-        out: dict[str, np.ndarray] = {"qa": one("qa")}
-        with ThreadPoolExecutor(max_workers=6) as pool:
-            futures = {key: pool.submit(one, key, out["qa"].shape) for key in bands if key != "qa"}
-            out.update({key: future.result() for key, future in futures.items()})
-        return out
+        with ThreadPoolExecutor(max_workers=len(bands)) as pool:
+            futures = {key: pool.submit(one, key) for key in bands}
+            return {key: future.result() for key, future in futures.items()}
 
 
-def _cache_key(bbox, year: int, prefer_month: int | None = None) -> str:
-    return hashlib.sha256(json.dumps([[round(v, 4) for v in bbox], year, prefer_month]).encode()).hexdigest()[
-        :24
-    ]
+class LandMapSource:
+    """Esri / Impact Observatory 10 m yearly land-cover map (2017-2023) from Planetary Computer."""
 
+    kind = "esri-io-annual"
 
-def season_gap(date_a: str, date_b: str) -> int | None:
-    """Days between two dates' positions in the year (ignoring the year)."""
-    try:
-        a, b = date.fromisoformat(date_a).timetuple().tm_yday, date.fromisoformat(date_b).timetuple().tm_yday
-    except (TypeError, ValueError):
-        return None
-    return min(abs(a - b), 365 - abs(a - b))
+    def read(self, bbox, year: int, shape: tuple[int, int]) -> np.ndarray | None:
+        from . import providers
 
-
-def _month(item: dict) -> int:
-    try:
-        return int(str(item.get("properties", {}).get("datetime", ""))[5:7])
-    except ValueError:
-        return 0
-
-
-def fetch_year(bbox, year: int, source=None, prefer_month: int | None = None) -> dict:
-    """Clear-sky Landsat layers for one summer, from cache when possible.
-
-    prefer_month: pick the scene closest to this month (so both years compare the same season).
-    """
-    key = _cache_key(bbox, year, prefer_month)
-    npz, meta_path = CACHE / f"{key}.npz", CACHE / f"{key}.json"
-    if npz.exists() and meta_path.exists():
-        with np.load(npz) as data:
-            cached = {"meta": json.loads(meta_path.read_text()), **{k: data[k] for k in data.files}}
-        if usable_share(cached) >= MIN_USABLE_SHARE:
-            return cached
-        log.warning("Ignoring cached Landsat scene %s: mostly black or no-data", cached["meta"].get("scene"))
-    source = source or LandsatSource()
-    try:
-        items = source.search(bbox, year, around=prefer_month) if prefer_month else []
-        if prefer_month:
-            items = sorted(items, key=lambda item: abs(_month(item) - prefer_month))
-        # The whole summer is the fallback when the same-month scenes are cloudy, black or missing.
-        seen = {item.get("id") for item in items}
-        items += [item for item in source.search(bbox, year) if item.get("id") not in seen or item.get("id") is None]
-    except httpx.HTTPError as exc:
-        raise CityReportError(
-            "The free Landsat archive (Microsoft Planetary Computer) could not be reached. Retry later."
-        ) from exc
-    if not items:
-        raise CityReportError(
-            f"No clear Landsat picture of this area was found for summer {year}. Try a year or two earlier or later.",
-            status=404,
+        items = providers._stac_search(
+            providers.PC_STAC,
+            {
+                "collections": [LANDMAP_COLLECTION],
+                "bbox": list(bbox),
+                "datetime": f"{year}-01-01T00:00:00Z/{year}-12-31T23:59:59Z",
+                "limit": 20,
+            },
         )
-    last_error = None
-    best = None  # (clear share, item, layers)
-    for item in items[:5]:
-        try:
-            layers = source.read(item, bbox)
-        except Exception as exc:  # noqa: BLE001 - try the next scene, then report plainly
-            last_error = exc
-            log.warning("Landsat read failed for %s: %s", item.get("id"), type(exc).__name__)
-            continue
-        share = usable_share(layers)  # black/no-data pixels count as unusable, not as "clear"
-        if best is None or share > best[0]:
-            best = (share, item, layers)
-        if share >= 0.9:
-            break  # clear enough; no need to read more scenes
-    if best is not None and best[0] >= MIN_USABLE_SHARE:
-        share, item, layers = best
-        props = item.get("properties", {})
-        meta = {
-            "scene": item.get("id", ""),
-            "date": str(props.get("datetime", ""))[:10],
-            "platform": props.get("platform", ""),
-            "cloud_cover": props.get("eo:cloud_cover"),
-            "clear_share": round(share, 3),
-            "season": summer_window((bbox[1] + bbox[3]) / 2, year)[2],
-        }
-        CACHE.mkdir(parents=True, exist_ok=True)
-        np.savez_compressed(npz, **layers)
-        meta_path.write_text(json.dumps(meta))
-        return {"meta": meta, **layers}
-    if best is not None:
-        last_error = None  # scenes were read but all were too cloudy
-    if last_error is not None:
-        raise CityReportError(
-            "The Landsat images could not be read just now. Retry in a few minutes."
-        ) from last_error
-    raise CityReportError(
-        f"Every Landsat picture of summer {year} over this city is too cloudy, black or missing data "
-        f"(the best one shows real ground on only {round(best[0] * 100) if best else 0}% of the area), "
-        "so it was not scored. Try a year or two earlier or later.",
-        404,
-    )
+        rows, cols = shape
+        out = np.full(shape, np.nan, dtype="float32")
+        for item in items:
+            asset = item.get("assets", {}).get("data")
+            if not asset:
+                continue
+            values = providers.read_window(
+                f"{asset['href']}?{providers.SAS.get(LANDMAP_COLLECTION)}", tuple(bbox), cols, rows, "nearest"
+            )
+            if values is not None:
+                out = np.where(np.isnan(out), values, out)
+        if not np.isfinite(out).any():
+            return None
+        return np.nan_to_num(out, nan=0).astype("uint8")
 
 
-# ---------------------------------------------------------------- measurements
-
-
-def clear_mask(qa: np.ndarray) -> np.ndarray:
-    """Landsat QA_PIXEL: drop fill (bit 0), dilated cloud (1), cloud (3) and cloud shadow (4)."""
-    qa = qa.astype("uint16")
-    bad = (qa & (1 << 0)) | (qa & (1 << 1)) | (qa & (1 << 3)) | (qa & (1 << 4))
-    return (bad == 0) & (qa != 0)
-
-
-def clear_share(qa: np.ndarray) -> float:
-    """Share of the city's pixels (inside the scene) that are cloud-free."""
-    inside = (qa != 0) & ((qa.astype("uint16") & 1) == 0)
-    return float(clear_mask(qa)[inside].mean()) if inside.any() else 0.0
-
-
-MIN_USABLE_SHARE = 0.5  # at least half of the city box must be real, cloud-free ground
-
-
-def usable_share(layers: dict) -> float:
-    """Share of the WHOLE city box that is real, cloud-free ground.
-
-    Unlike clear_share, fill/no-data pixels (outside the scene edge, missing stripes) and
-    near-black pixels (zero or broken red/green/blue values) count against the picture, so a
-    scene that is 99% black can never pass as "clear".
-    """
-    qa = layers["qa"]
-    if not qa.size:
-        return 0.0
-    good = clear_mask(qa)
-    for key in ("red", "green", "blue"):
-        band = layers.get(key)
-        if band is None:
-            return 0.0
-        band = resize(band, qa.shape)
-        good &= band > 0
-    brightest = np.maximum.reduce([reflectance(resize(layers[k], qa.shape)) for k in ("red", "green", "blue")])
-    good &= brightest > 0.01  # pure black: no light at all in any visible band
-    return float(good.mean())
+# ---------------------------------------------------------------- clear pixels and merging
 
 
 def reflectance(dn: np.ndarray) -> np.ndarray:
     return dn.astype("float64") * 2.75e-05 - 0.2
+
+
+def clear_mask(qa: np.ndarray, blue: np.ndarray | None = None) -> np.ndarray:
+    """Cloud-free ground from Landsat QA_PIXEL, stricter than USGS's own 'clear' bit.
+
+    Drops fill (bit 0), dilated cloud (1), cirrus (2), cloud (3), cloud shadow (4) and snow (5), plus high
+    cloud or cirrus confidence. Thick monsoon cloud was sometimes flagged only as 'snow' (Dhaka, July 2025:
+    the whole city read as 100 % water at -123 °C). Very bright blue light (reflectance over 0.2) is cloud or
+    haze almost everywhere on Earth, so it is dropped too.
+    """
+    qa = qa.astype("uint16")
+    bad = (qa & 0b111111) != 0
+    bad |= ((qa >> 8) & 3) == 3
+    bad |= ((qa >> 14) & 3) == 3
+    bad |= qa == 0
+    if blue is not None:
+        bad |= (blue == 0) | (reflectance(blue) > 0.2)
+    return ~bad
+
+
+def _merge(scenes: list[dict], shape) -> dict:
+    """Pixel-by-pixel middle value of the clear parts of several scenes."""
+    keys = ("red", "green", "blue", "nir", "swir")
+    good = np.stack([clear_mask(s["qa"], s["blue"]) for s in scenes])
+    out: dict[str, np.ndarray] = {}
+    with np.errstate(all="ignore"):
+        import warnings
+
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", RuntimeWarning)  # all-NaN pixels (never clear) stay NaN
+            for key in keys:
+                stack = np.stack([reflectance(s[key]).astype("float32") for s in scenes])
+                stack[~good] = np.nan
+                out[key] = np.nanmedian(stack, 0)
+            temps = []
+            for s, g in zip(scenes, good):
+                t = s.get("thermal")
+                if t is None:
+                    temps.append(np.full(shape, np.nan, "float32"))
+                    continue
+                c = (t.astype("float32") * 0.00341802 + 149.0 - 273.15)
+                temps.append(np.where(g & (t > 0) & (c > -40) & (c < 75), c, np.nan))
+            out["heat"] = np.nanmedian(np.stack(temps), 0)
+    out["clear"] = good.any(0)
+    # Picture: merged colours, and the least-cloudy raw scene where no picture was ever clear.
+    for key in ("red", "green", "blue"):
+        out[f"show_{key}"] = np.where(np.isfinite(out[key]), out[key], reflectance(scenes[0][key])).astype("float32")
+    return out
+
+
+def _cache_key(bbox, year: int) -> str:
+    raw = json.dumps([CACHE_VERSION, [round(v, 4) for v in bbox], year])
+    return hashlib.sha256(raw.encode()).hexdigest()[:24]
+
+
+def _scene_meta(item: dict) -> dict:
+    props = item.get("properties", {})
+    return {
+        "scene": item.get("id", ""),
+        "date": str(props.get("datetime", ""))[:10],
+        "platform": props.get("platform", ""),
+    }
+
+
+MIN_USABLE_SHARE = 0.5  # at least half of the city box must be seen clear on at least one day
+
+
+def fetch_year(bbox, year: int, source=None) -> dict:
+    """One merged, cloud-free summer picture of the box for `year` (from cache when possible)."""
+    key = _cache_key(bbox, year)
+    npz, meta_path = CACHE / f"{key}.npz", CACHE / f"{key}.json"
+    if npz.exists() and meta_path.exists():
+        try:
+            with np.load(npz) as data:
+                return {"meta": json.loads(meta_path.read_text()), **{k: data[k] for k in data.files}}
+        except (OSError, ValueError):
+            log.warning("Broken city report cache %s; reading again", key)
+    source = source or LandsatSource()
+    shape = grid_shape(bbox)
+    lat = (bbox[1] + bbox[3]) / 2
+    season = summer_window(lat, year)[2]
+    try:
+        items = source.search(bbox, year)[:MAX_SCENES]
+    except httpx.HTTPError as exc:
+        raise CityReportError(
+            "The free Landsat archive (Microsoft Planetary Computer) could not be reached. Retry later."
+        ) from exc
+    scenes, used, last_error = [], [], None
+
+    def read_all(batch):
+        nonlocal last_error
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            futures = [(item, pool.submit(source.read, item, bbox, shape)) for item in batch]
+            for item, future in futures:
+                try:
+                    layers = future.result()
+                except Exception as exc:  # noqa: BLE001 - skip this picture, report plainly if all fail
+                    last_error = exc
+                    log.warning("Landsat read failed for %s: %s", item.get("id"), type(exc).__name__)
+                    continue
+                if layers["qa"].shape != shape:
+                    continue
+                scenes.append(layers)
+                used.append(item)
+
+    read_all(items)
+    clear = np.stack([clear_mask(s["qa"], s["blue"]) for s in scenes]).any(0).mean() if scenes else 0.0
+    whole_year = False
+    if clear < 0.8:  # a cloudy summer: add the clearest pictures from the rest of the year
+        try:
+            seen = {item.get("id") for item in items}
+            more = [i for i in source.search(bbox, year, whole_year=True) if i.get("id") not in seen][:MAX_SCENES]
+        except httpx.HTTPError:
+            more = []
+        if more:
+            whole_year = True
+            read_all(more)
+    if not scenes:
+        if last_error is not None:
+            raise CityReportError("The Landsat images could not be read just now. Retry in a few minutes.") from last_error
+        raise CityReportError(
+            f"No Landsat picture of this area was found for {year}. Try a year or two earlier or later.", status=404
+        )
+    # Least-cloudy scene first (it fills the picture where nothing was ever clear).
+    order = sorted(range(len(scenes)), key=lambda i: -clear_mask(scenes[i]["qa"], scenes[i]["blue"]).mean())
+    scenes, used = [scenes[i] for i in order], [used[i] for i in order]
+    merged = _merge(scenes, shape)
+    share = float(merged["clear"].mean())
+    if share < MIN_USABLE_SHARE:
+        raise CityReportError(
+            f"Every Landsat picture of {year} over this city is too cloudy, black or missing data "
+            f"(together they show real ground on only {round(share * 100)}% of the area), so it was not scored. "
+            "Try a year or two earlier or later.",
+            404,
+        )
+    dates = sorted(_scene_meta(i)["date"] for i in used)
+    meta = {
+        **_scene_meta(used[0]),
+        "dates": dates,
+        "pictures": len(used),
+        "clear_share": round(share, 3),
+        "season": "the whole year (the summer was too cloudy)" if whole_year else season,
+        "whole_year": whole_year,
+    }
+    CACHE.mkdir(parents=True, exist_ok=True)
+    np.savez_compressed(npz, **merged)
+    meta_path.write_text(json.dumps(meta))
+    return {"meta": meta, **merged}
+
+
+def fetch_landmap(bbox, year: int, shape, source=None) -> np.ndarray | None:
+    key = hashlib.sha256(json.dumps(["landmap", [round(v, 4) for v in bbox], year, list(shape)]).encode()).hexdigest()[:24]
+    path = CACHE / f"{key}.npy"
+    if path.exists():
+        try:
+            return np.load(path)
+        except (OSError, ValueError):
+            pass
+    codes = (source or LandMapSource()).read(bbox, year, shape)
+    if codes is not None:
+        CACHE.mkdir(parents=True, exist_ok=True)
+        np.save(path, codes)
+    return codes
+
+
+def landmap_years(year_a: int, year_b: int) -> tuple[int, int] | None:
+    """The yearly land map's years closest to the asked ones (None when both fall on the same map year)."""
+    a = min(max(year_a, LANDMAP_FIRST), LANDMAP_LAST)
+    b = min(max(year_b, LANDMAP_FIRST), LANDMAP_LAST)
+    return (a, b) if a != b else None
+
+
+# ---------------------------------------------------------------- measurements
 
 
 def _ratio(a, b):
@@ -344,20 +442,19 @@ def _ratio(a, b):
         return np.where((a + b) != 0, (a - b) / (a + b), 0.0)
 
 
-def classify(layers: dict) -> dict[str, np.ndarray]:
-    """Boolean masks (green, built, water, clear) and surface temperature (°C)."""
-    red, green, nir, swir = (reflectance(layers[k]) for k in ("red", "green", "nir", "swir"))
-    clear = clear_mask(layers["qa"])
-    ndvi, mndwi, ndbi = _ratio(nir, red), _ratio(green, swir), _ratio(swir, nir)
-    water = clear & (mndwi > WATER_MNDWI) & (ndvi < GREEN_NDVI)
-    green_mask = clear & (ndvi > GREEN_NDVI) & ~water
-    built = clear & (ndbi > BUILT_NDBI) & (ndvi < BUILT_MAX_NDVI) & ~water
-    if "thermal" in layers:
-        lst = layers["thermal"].astype("float64") * 0.00341802 + 149.0 - 273.15
-        lst = np.where(clear & (layers["thermal"] > 0), lst, np.nan)
-    else:
-        lst = np.full(red.shape, np.nan)
-    return {"green": green_mask, "built": built, "water": water, "clear": clear, "lst": lst}
+def green_mask(merged: dict) -> np.ndarray:
+    return _ratio(np.nan_to_num(merged["nir"]), np.nan_to_num(merged["red"])) > GREEN_NDVI
+
+
+def land_shares(codes: np.ndarray, valid: np.ndarray, area_km2: float) -> dict:
+    """Share (%) and area (km²) of each land type on the valid pixels."""
+    n = max(int(valid.sum()), 1)
+    out = {}
+    for code, name in LAND_CLASSES.items():
+        share = float(((codes == code) & valid).sum()) / n
+        out[f"{name}_pct"] = round(share * 100, 1)
+        out[f"{name}_km2"] = round(share * area_km2, 1)
+    return out
 
 
 def resize(arr: np.ndarray, shape: tuple[int, int]) -> np.ndarray:
@@ -368,34 +465,28 @@ def resize(arr: np.ndarray, shape: tuple[int, int]) -> np.ndarray:
     return arr[rows][:, cols]
 
 
-def percentages(masks: dict) -> dict:
-    clear = masks["clear"]
-    n = max(int(clear.sum()), 1)
-    lst = masks["lst"]
-    return {
-        "greenery_pct": round(float(masks["green"].sum() / n * 100), 1),
-        "built_pct": round(float(masks["built"].sum() / n * 100), 1),
-        "water_pct": round(float(masks["water"].sum() / n * 100), 1),
-        "summer_heat_c": round(float(np.nanmean(lst)), 1) if np.isfinite(lst).any() else None,
-        "clear_pct": round(float(clear.mean() * 100), 1),
-    }
-
-
-FULL_HD = 1920
-
-
-def true_colour_png(layers: dict, size: int = FULL_HD) -> str:
-    rgb = np.dstack([reflectance(layers[k]) for k in ("red", "green", "blue")])
+def picture_png(merged: dict, size: int = FULL_HD) -> str:
+    """Natural-colour picture, longest side Full HD (1920 px), true proportions."""
+    rgb = np.dstack([np.nan_to_num(merged[f"show_{k}"]) for k in ("red", "green", "blue")])
     rgb = np.clip(rgb / 0.3, 0, 1) ** (1 / 1.4)  # fixed stretch so both years look comparable
     img = Image.fromarray((rgb * 255).astype("uint8"))
-    img = img.resize((size, size), Image.BILINEAR)  # every output picture is a Full HD square
+    h, w = rgb.shape[:2]
+    scale = size / max(h, w)
+    img = img.resize((max(1, round(w * scale)), max(1, round(h * scale))), Image.LANCZOS)
     buf = io.BytesIO()
     img.save(buf, "PNG", optimize=True)
     return base64.b64encode(buf.getvalue()).decode()
 
 
 def label_regions(mask: np.ndarray) -> tuple[np.ndarray, int]:
-    """4-connected regions of a boolean grid (small grids; no SciPy needed)."""
+    """4-connected regions of a boolean grid."""
+    try:
+        from scipy.ndimage import label
+
+        labels, count = label(mask)
+        return labels.astype(np.int32), int(count)
+    except ImportError:  # pragma: no cover - SciPy is a backend dependency
+        pass
     labels = np.zeros(mask.shape, dtype=np.int32)
     count = 0
     h, w = mask.shape
@@ -429,22 +520,23 @@ def direction_of(mask: np.ndarray) -> str | None:
     return names[int((angle + 22.5) // 45) % 8]
 
 
-def water_bodies(water_a, water_b, clear_both, min_pixels: int = 12) -> dict:
-    """Count lakes/ponds from year A that shrank by over 30%, and new ones in year B."""
-    labels_a, count_a = label_regions(water_a)
+def water_bodies(water_a, water_b, valid, min_pixels: int = 12) -> dict:
+    """Count lakes/ponds (at least min_pixels) from year A that shrank by over half, and new ones in year B."""
+    labels_a, count_a = label_regions(water_a & valid)
     shrank = vanished = 0
     for i in range(1, count_a + 1):
-        region = (labels_a == i) & clear_both
+        region = labels_a == i
         size = int(region.sum())
         if size < min_pixels:
             continue
         kept = float((water_b & region).sum()) / size
         if kept < 0.2:
             vanished += 1
-        elif kept < 0.7:
+        elif kept < 0.5:
             shrank += 1
-    labels_b, count_b = label_regions(water_b & ~water_a & clear_both)
-    new = sum(1 for i in range(1, count_b + 1) if int((labels_b == i).sum()) >= min_pixels)
+    labels_b, count_b = label_regions(water_b & ~water_a & valid)
+    sizes = np.bincount(labels_b.ravel())[1:] if count_b else np.array([])
+    new = int((sizes >= min_pixels).sum())
     return {"shrank": shrank, "dried_up": vanished, "new": new}
 
 
@@ -453,174 +545,368 @@ def score(diff: dict) -> int:
     lights = diff.get("night_lights_pct")
     value = (
         50
-        + 2 * (diff.get("greenery_pp") or 0)
-        + 1.5 * (diff.get("water_pp") or 0)
+        + 1.5 * (diff.get("trees_pp") or 0)
+        + 1.0 * (diff.get("greenery_pp") or 0)
+        + 1.0 * max(-5.0, min(5.0, diff.get("water_pp") or 0))
         - 0.5 * (diff.get("built_pp") or 0)
-        - 4 * max(-5.0, min(5.0, diff.get("heat_c") or 0))
-        + 0.1 * max(-100.0, min(100.0, lights or 0))
+        - 2 * max(-5.0, min(5.0, diff.get("heat_c") or 0))
+        + 0.05 * max(-100.0, min(100.0, lights or 0))
     )
     return int(round(max(0.0, min(100.0, value))))
 
 
 def grade(points: int) -> str:
-    return (
-        "A"
-        if points >= 70
-        else "B"
-        if points >= 55
-        else "C"
-        if points >= 45
-        else "D"
-        if points >= 30
-        else "E"
-    )
+    return "A" if points >= 70 else "B" if points >= 55 else "C" if points >= 45 else "D" if points >= 30 else "E"
 
 
 def _plural(n: int, word: str, many: str | None = None) -> str:
     return f"{n} {word if n == 1 else many or word + 's'}"
 
 
-def build_notes(
-    city: str, year_a: int, year_b: int, a: dict, b: dict, masks_a, masks_b, lights: dict, dates=("", "")
-) -> list[str]:
+def _km2(value: float) -> str:
+    return f"{value:,.0f} km²" if value >= 10 else f"{value:.1f} km²"
+
+
+def growth_notes(city: str, land: dict, codes_a, codes_b, valid, area_km2: float) -> list[str]:
+    """Where the city grew and what the new built-up land used to be (from the yearly land map)."""
     notes = []
-    clear_both = masks_a["clear"] & masks_b["clear"]
-    built_gain = masks_b["built"] & ~masks_a["built"] & clear_both
-    green_loss = masks_a["green"] & ~masks_b["green"] & clear_both
+    ya, yb = land["year_a"], land["year_b"]
+    a, b = land["a"], land["b"]
     d_built = b["built_pct"] - a["built_pct"]
-    if d_built >= 1 and built_gain.sum() > 20:
-        where = direction_of(built_gain)
+    gain = (codes_b == 7) & (codes_a != 7) & valid
+    if d_built >= 0.5 and gain.sum() > 20:
+        where = direction_of(gain)
+        before = {name: int(((codes_a == code) & gain).sum()) for code, name in LAND_CLASSES.items() if code != 7}
+        top = sorted(before.items(), key=lambda kv: -kv[1])[:2]
+        total = max(int(gain.sum()), 1)
+        was = " and ".join(f"{CLASS_WORDS[name]} ({round(n / total * 100)}%)" for name, n in top if n / total >= 0.1)
         notes.append(
-            f"{city} grew {'' if where == 'all around' else 'towards the '}{where}: built-up land rose {d_built:.1f} points."
+            f"{city} grew {'all around' if where == 'all around' else 'mostly towards the ' + where}: built-up land went "
+            f"from {_km2(a['built_km2'])} to {_km2(b['built_km2'])} ({d_built:+.1f} points) between {ya} and {yb}"
+            + (f". The new building went up mostly on former {was}." if was else ".")
         )
-    elif d_built <= -1:
+    elif d_built <= -0.5:
         notes.append(
-            f"Built-up land fell {abs(d_built):.1f} points (often construction sites turning green, or a different season)."
+            f"Built-up land fell {abs(d_built):.1f} points between {ya} and {yb}; this is usually the map relabelling "
+            "parks or building sites, not real demolition."
         )
-    d_green = b["greenery_pct"] - a["greenery_pct"]
-    if d_green <= -1 and green_loss.sum() > 20:
-        where_lost = direction_of(green_loss)
-        # Bug: "mostly in the all around" when the loss is spread evenly.
-        spread = "spread all around the area" if where_lost == "all around" else f"mostly in the {where_lost}"
-        notes.append(f"Greenery fell {abs(d_green):.1f} points, {spread}.")
-    elif d_green >= 1:
-        notes.append(f"Greenery rose {d_green:.1f} points.")
-    lakes = water_bodies(masks_a["water"], masks_b["water"], clear_both)
+    else:
+        notes.append(f"Built-up land hardly changed between {ya} and {yb} ({a['built_pct']}% → {b['built_pct']}%).")
+    d_trees = b["trees_pct"] - a["trees_pct"]
+    if abs(d_trees) >= 0.5:
+        loss = (codes_a == 2) & (codes_b != 2) & valid
+        where = direction_of(loss) if d_trees < 0 else None
+        spot = "" if not where else (", spread all around" if where == "all around" else f", mostly in the {where}")
+        notes.append(f"Tree cover {'fell' if d_trees < 0 else 'rose'} {abs(d_trees):.1f} points{spot}.")
+    # Only lakes of at least 0.2 km² count: the map's edges flicker by a pixel or two from year to year.
+    lakes = water_bodies(codes_a == 1, codes_b == 1, valid, max(12, round(0.2 / (area_km2 / codes_a.size))))
     if lakes["shrank"] or lakes["dried_up"]:
         bits = []
         if lakes["shrank"]:
             bits.append(f"{_plural(lakes['shrank'], 'lake or pond', 'lakes or ponds')} shrank")
         if lakes["dried_up"]:
             bits.append(f"{_plural(lakes['dried_up'], 'lake or pond', 'lakes or ponds')} almost disappeared")
-        notes.append(" and ".join(bits) + f" between {year_a} and {year_b}.")
+        notes.append(" and ".join(bits) + f" between {ya} and {yb}.")
     if lakes["new"]:
-        notes.append(
-            f"{_plural(lakes['new'], 'new water body', 'new water bodies')} appeared (new lakes, reservoirs or flooded land)."
-        )
-    if a["summer_heat_c"] is not None and b["summer_heat_c"] is not None:
-        d_heat = b["summer_heat_c"] - a["summer_heat_c"]
-        notes.append(
-            f"Summer ground temperature went from {a['summer_heat_c']} °C to {b['summer_heat_c']} °C ({d_heat:+.1f} °C); "
-            "one clear day per year, so weather on that day matters."
-        )
-    gap = season_gap(*dates)
-    if gap is not None and gap > 21:
-        names = [date.fromisoformat(d).strftime("%d %b") for d in dates]
-        notes.append(
-            f"Careful: the pictures are {gap} days apart in the season ({names[0]} and {names[1]}), "
-            "so heat and greenery changes are partly seasonal."
-        )
-    if lights.get("change_pct") is not None:
-        sample = " (sample data, not real)" if lights.get("source") == "sample" else ""
-        notes.append(f"Night lights changed {lights['change_pct']:+.1f}%{sample}.")
-    elif lights.get("note"):
-        notes.append(lights["note"])
-    if not notes:
-        notes.append("Little changed between the two years at this resolution.")
+        notes.append(f"{_plural(lakes['new'], 'new water body', 'new water bodies')} appeared (new lakes, reservoirs or reclaimed land works).")
     return notes
 
 
-def build_report(bbox, city: str, year_a: int, year_b: int, source=None, lights_source=None) -> dict:
-    data_a = fetch_year(bbox, year_a, source)
-    month_a = int(data_a["meta"].get("date", "0000-00")[5:7] or 0) or None
-    data_b = fetch_year(bbox, year_b, source, prefer_month=month_a)
-    layers = ("red", "green", "blue", "nir", "swir", "qa", "thermal")
-    shape = data_b["qa"].shape
-    la = {k: resize(data_a[k], shape) for k in layers if k in data_a}
-    lb = {k: data_b[k] for k in layers if k in data_b}
-    for year, layers_y, data_y in ((year_a, la, data_a), (year_b, lb, data_b)):
-        usable = usable_share(layers_y)
-        if usable < MIN_USABLE_SHARE:  # last guard: a black or empty picture is never scored
-            raise CityReportError(
-                f"The {year} satellite picture ({data_y['meta'].get('date', 'unknown date')}) shows real ground on "
-                f"only {round(usable * 100)}% of this city (the rest is black, cloud or missing data), so no "
-                "score was given. Try a year or two earlier or later.",
-                status=422,
+def meaning(report: dict) -> str:
+    """'What this means' in two or three plain sentences."""
+    land, change = report["land"], report["metrics"]["change"]
+    parts = []
+    built = change.get("built_pp")
+    if land and built is not None:
+        per_year = built / max(1, land["year_b"] - land["year_a"])
+        if built >= 3 or per_year >= 0.8:
+            parts.append(f"{report['city']} is growing fast: about {per_year:.1f} points of the area turned into buildings and roads each year.")
+        elif built >= 0.5:
+            parts.append(f"{report['city']} is growing slowly ({built:+.1f} points of built-up land).")
+        else:
+            parts.append(f"{report['city']} is a settled city: its built-up area barely changed.")
+    trees, heat = change.get("trees_pp"), change.get("heat_c")
+    if trees is not None and trees <= -1:
+        parts.append("It lost tree cover, which usually means hotter streets and more runoff after heavy rain.")
+    elif trees is not None and trees >= 1:
+        parts.append("Tree cover went up, which helps keep streets cooler.")
+    if heat is not None and abs(heat) >= 2:
+        parts.append(
+            f"Summer ground heat was {abs(heat):.1f} °C {'higher' if heat > 0 else 'lower'}; part of this can be the weather in those summers."
+        )
+    flood = report.get("flood") or {}
+    if flood.get("high_share") is not None and flood["high_share"] >= 0.2:
+        parts.append(f"About {round(flood['high_share'] * 100)}% of the land is at high or very high river-flood risk.")
+    return " ".join(parts) or "Little changed between the two years."
+
+
+def build_notes(city, year_a, year_b, land, codes, merged_a, merged_b, common, lights, heat) -> list[str]:
+    notes = []
+    if land:
+        notes += growth_notes(city, land, codes[0], codes[1], codes[2], codes[3])
+    d_green = None
+    if common.any():
+        ga = float(green_mask(merged_a)[common].mean() * 100)
+        gb = float(green_mask(merged_b)[common].mean() * 100)
+        d_green = gb - ga
+        if abs(d_green) >= 2:
+            notes.append(
+                f"Green plants (trees, gardens, fields and grass) covered {ga:.0f}% of the area in {year_a} and {gb:.0f}% in {year_b}; "
+                "a wet or dry year moves this a lot."
             )
-    masks_a, masks_b = classify(la), classify(lb)
-    a, b = percentages(masks_a), percentages(masks_b)
+    if heat[0] is not None and heat[1] is not None:
+        notes.append(
+            f"Summer ground temperature (the middle value of the clear summer days) went from {heat[0]} °C to {heat[1]} °C "
+            f"({heat[1] - heat[0]:+.1f} °C). This is the ground and roofs, not the air, and it depends on the weather in those summers."
+        )
+    if lights.get("change_pct") is not None:
+        sample = " (sample data, not real)" if lights.get("source") == "sample" else ""
+        notes.append(
+            f"Night lights changed {lights['change_pct']:+.1f}% between {lights.get('year_a', year_a)} and {lights.get('year_b', year_b)}{sample}."
+        )
+    elif lights.get("note"):
+        notes.append(lights["note"])
+    if not notes:
+        notes.append("Little changed between the two years at this level of detail.")
+    return notes
+
+
+def _night_lights(bbox, year_a, year_b, lights_source) -> dict:
+    """The Night lights page's own measurement; years before 2012 or after the newest NASA year are moved in."""
+    first, last = nightlights.FIRST_YEAR, nightlights.latest_year()
+    a, b = min(max(year_a, first), last), min(max(year_b, first), last)
+    if a == b:
+        return {
+            "change_pct": None,
+            "note": f"Night-light records (NASA VIIRS) cover {first}–{last}, so they cannot compare {year_a} with {year_b}.",
+        }
     try:
-        lights = nightlights.change_between(bbox, year_a, year_b, lights_source)
-    except nightlights.NightLightsError as exc:
-        lights = {"change_pct": None, "note": "Night lights could not be read for this city right now."}
+        out = nightlights.change_between(bbox, a, b, lights_source)
+    except nightlights.NightLightsError:
+        return {"change_pct": None, "note": "Night lights could not be read for this city right now."}
+    except Exception:  # noqa: BLE001 - a missing part must not sink the whole report
+        log.exception("night lights failed in the city report")
+        return {"change_pct": None, "note": "Night lights could not be read for this city right now."}
+    if (a, b) != (year_a, year_b) and out.get("change_pct") is not None:
+        out["note"] = f"Night lights compare {a} with {b} (NASA's records cover {first}–{last})."
+    return out
+
+
+def _flood(bbox, flood_fn) -> dict:
+    """The Floods page's own worldwide flood-risk numbers for the same box."""
+    try:
+        result = flood_fn(list(bbox))
+    except HTTPException as exc:
+        return {"note": f"Flood risk could not be worked out: {exc.detail}"}
+    except Exception:  # noqa: BLE001
+        log.exception("flood risk failed in the city report")
+        return {"note": "Flood risk could not be worked out right now."}
+    shares = {lv["id"]: lv["share"] for lv in result.get("levels", [])}
+    return {
+        "level": result.get("level"),
+        "level_label": result.get("level_label"),
+        "high_share": round(shares.get("high", 0) + shares.get("very_high", 0), 4),
+        "headline": result.get("headline"),
+        "meaning": result.get("meaning"),
+    }
+
+
+def _default_flood(bbox):
+    from .flood_risk import analyze_area
+
+    return analyze_area(bbox)
+
+
+Progress = Optional[Callable[[str], None]]
+
+
+def build_report(
+    bbox,
+    city: str,
+    year_a: int,
+    year_b: int,
+    source=None,
+    lights_source=None,
+    landmap_source=None,
+    flood_fn=None,
+    progress: Progress = None,
+) -> dict:
+    """The whole report. The parts run at the same time; `progress(step)` is called as each one finishes."""
+    tick = progress or (lambda step: None)
+    city = city or "This city"
+    bbox = tuple(bbox)
+    shape = grid_shape(bbox)
+    area = box_area_km2(bbox)
+    map_years = landmap_years(year_a, year_b)
+    flood_fn = flood_fn or _default_flood
+
+    def year(y, step):
+        out = fetch_year(bbox, y, source)
+        tick(step)
+        return out
+
+    def landmap():
+        if not map_years:
+            tick("landmap")
+            return None
+        maps = [fetch_landmap(bbox, y, shape, landmap_source) for y in map_years]
+        tick("landmap")
+        return maps
+
+    def lights():
+        out = _night_lights(bbox, year_a, year_b, lights_source)
+        tick("lights")
+        return out
+
+    def flood():
+        out = _flood(bbox, flood_fn)
+        tick("flood")
+        return out
+
+    with ThreadPoolExecutor(max_workers=5) as pool:
+        fa, fb = pool.submit(year, year_a, "year_a"), pool.submit(year, year_b, "year_b")
+        fm, fl, ff = pool.submit(landmap), pool.submit(lights), pool.submit(flood)
+        try:
+            data_a, data_b = fa.result(), fb.result()
+        except Exception:
+            for f in (fm, fl, ff):
+                f.cancel()
+            raise
+        try:
+            maps = fm.result()
+        except Exception:  # noqa: BLE001 - the land map is one part; the rest still makes a report
+            log.exception("land map failed in the city report")
+            maps = None
+        lights_out, flood_out = fl.result(), ff.result()
+
+    common = data_a["clear"] & data_b["clear"]
+    if common.mean() < 0.3:
+        raise CityReportError(
+            f"The {year_a} and {year_b} pictures share too little cloud-free ground ({round(common.mean() * 100)}% of the city) "
+            "to compare. Try a year or two earlier or later.",
+            status=422,
+        )
+
+    def median(arr):
+        vals = arr[common & np.isfinite(arr)]
+        return round(float(np.median(vals)), 1) if vals.size > 50 else None
+
+    heat = (median(data_a["heat"]), median(data_b["heat"]))
+    green = (
+        round(float(green_mask(data_a)[common].mean() * 100), 1),
+        round(float(green_mask(data_b)[common].mean() * 100), 1),
+    )
+    land = None
+    codes = None
+    if maps and maps[0] is not None and maps[1] is not None:
+        ca, cb = maps
+        valid = ~np.isin(ca, NO_DATA_CODES) & ~np.isin(cb, NO_DATA_CODES)
+        if valid.mean() > 0.3:
+            land = {
+                "year_a": map_years[0],
+                "year_b": map_years[1],
+                "a": land_shares(ca, valid, area),
+                "b": land_shares(cb, valid, area),
+                "source": "Esri / Impact Observatory 10 m land map",
+            }
+            codes = (ca, cb, valid, area)
+    a = {
+        "greenery_pct": green[0],
+        "summer_heat_c": heat[0],
+        "clear_pct": round(float(data_a["clear"].mean() * 100), 1),
+    }
+    b = {
+        "greenery_pct": green[1],
+        "summer_heat_c": heat[1],
+        "clear_pct": round(float(data_b["clear"].mean() * 100), 1),
+    }
+    for side, out in (("a", a), ("b", b)):
+        for key in ("built", "trees", "water", "farmland"):
+            out[f"{key}_pct"] = land[side][f"{key}_pct"] if land else None
+            out[f"{key}_km2"] = land[side][f"{key}_km2"] if land else None
 
     def delta(key):
-        return None if a[key] is None or b[key] is None else round(b[key] - a[key], 1)
+        return None if a.get(key) is None or b.get(key) is None else round(b[key] - a[key], 1)
 
     diff = {
-        "greenery_pp": delta("greenery_pct"),
         "built_pp": delta("built_pct"),
+        "trees_pp": delta("trees_pct"),
         "water_pp": delta("water_pct"),
+        "farmland_pp": delta("farmland_pct"),
+        "greenery_pp": delta("greenery_pct"),
         "heat_c": delta("summer_heat_c"),
-        "night_lights_pct": lights.get("change_pct"),
+        "night_lights_pct": lights_out.get("change_pct"),
     }
     # Made-up sample night lights (no NASA token) must never move the score: count them as "no change".
-    points = score({**diff, "night_lights_pct": None} if lights.get("source") == "sample" else diff)
-    city = city or "This city"
-    return {
+    points = score({**diff, "night_lights_pct": None} if lights_out.get("source") == "sample" else diff)
+    map_note = None
+    if not map_years:
+        map_note = (
+            f"The yearly 10 m land map covers {LANDMAP_FIRST}–{LANDMAP_LAST}, so built-up land, trees, water and farmland "
+            f"cannot be compared for {year_a} and {year_b}. Pick at least one year from {LANDMAP_FIRST} to {LANDMAP_LAST}."
+        )
+    elif map_years != (year_a, year_b):
+        map_note = (
+            f"Built-up land, trees, water and farmland compare {map_years[0]} with {map_years[1]}: the yearly 10 m land map "
+            f"covers {LANDMAP_FIRST}–{LANDMAP_LAST}. The pictures, green plants and heat use {year_a} and {year_b}."
+        )
+    elif maps is None or land is None:
+        map_note = "The yearly land map could not be read for this city right now, so built-up land and trees are missing."
+    report = {
         "city": city,
         "bbox": list(bbox),
+        "area_km2": round(area, 1),
         "year_a": year_a,
         "year_b": year_b,
         "metrics": {"a": a, "b": b, "change": diff},
-        "night_lights": lights,
+        "land": land,
+        "land_note": map_note,
+        "night_lights": lights_out,
+        "flood": flood_out,
         "score": points,
         "grade": grade(points),
         "score_formula": SCORE_FORMULA,
         "score_explained": SCORE_EXPLAINED,
-        "notes": build_notes(
-            city,
-            year_a,
-            year_b,
-            a,
-            b,
-            masks_a,
-            masks_b,
-            lights,
-            (data_a["meta"].get("date", ""), data_b["meta"].get("date", "")),
-        ),
+        "notes": build_notes(city, year_a, year_b, land, codes, data_a, data_b, common, lights_out, heat),
         "scenes": {"a": data_a["meta"], "b": data_b["meta"]},
-        "images": {"a": true_colour_png(la), "b": true_colour_png(lb)},
+        "images": {"a": picture_png(data_a), "b": picture_png(data_b)},
         "method": (
-            "One clear summer Landsat picture per year (30 m detail). Greenery, water and built-up land are "
-            "measured from the picture's colours on its cloud-free part. Summer heat is the ground temperature, not the air."
+            "Built-up land, trees, water and farmland come from a yearly 10 m land map made from Sentinel-2 by Esri and "
+            "Impact Observatory (2017–2023). Pictures, green plants and summer ground heat come from Landsat: up to "
+            "six clear summer pictures per year are merged, keeping only cloud-free ground seen in both years. "
+            "Night lights and flood risk are the same measurements as the Night lights and Floods pages."
         ),
         "caveats": [
-            "One satellite picture per year: a wet or dry year, or a different month, changes greenery and water.",
-            "Bare soil and dry fields can look like built-up land from space; treat built-up as an estimate.",
-            "Land-surface temperature is how hot the ground and roofs are, not the air temperature.",
-            "Night lights are not GDP (see the Night lights page for details).",
+            "The land map counts gardens and small parks between houses as built-up, so its built-up share is higher "
+            "than ESA WorldCover's (for example Paris 92% vs 75%). Changes between years are more reliable than the level.",
+            "Green plants and heat change with the weather: a wet or hot summer moves them even if the city did not change.",
+            "Ground temperature is how hot the ground and roofs are on clear summer mornings (about 10–11 am), not the air.",
+            "Flood risk is about river floods; storm surge on the coast and street flooding after heavy rain are not included.",
+            "Night lights are not income (see the Night lights page).",
         ],
         "credits": [
-            "Landsat Collection 2 Level-2: courtesy of the U.S. Geological Survey (public domain), "
-            "via Microsoft Planetary Computer.",
+            "Land map: Esri / Impact Observatory 10 m Annual Land Use Land Cover (CC BY 4.0), via Microsoft Planetary Computer.",
+            "Landsat Collection 2 Level-2: courtesy of the U.S. Geological Survey (public domain), via Microsoft Planetary Computer.",
             "Night lights: NASA Black Marble (free and open NASA data).",
+            "Flood risk: SatQuery's worldwide flood-risk model (Copernicus DEM, ASF HAND, ESA WorldCover, WorldClim).",
         ],
         "generated": date.today().isoformat(),
     }
+    report["meaning"] = meaning(report)
+    tick("done")
+    return report
 
 
 # ---------------------------------------------------------------- PDF
+
+METRIC_ROWS = (
+    ("Built-up land", "built_pct", "built_pp", "%"),
+    ("Trees", "trees_pct", "trees_pp", "%"),
+    ("Water", "water_pct", "water_pp", "%"),
+    ("Farmland", "farmland_pct", "farmland_pp", "%"),
+    ("Green plants", "greenery_pct", "greenery_pp", "%"),
+    ("Summer ground heat", "summer_heat_c", "heat_c", " °C"),
+)
 
 
 def render_pdf(report: dict) -> bytes:
@@ -632,13 +918,16 @@ def render_pdf(report: dict) -> bytes:
     pdf.add_page()
     pdf.set_font(FONT, "B", 18)
     pdf.set_text_color(*INK)
-    pdf.multi_cell(0, 9, _text(f"City growth report card: {report['city']}"), new_x="LMARGIN", new_y="NEXT")
+    pdf.multi_cell(0, 9, _text(f"City report card: {report['city']}"), new_x="LMARGIN", new_y="NEXT")
     pdf.set_font(FONT, size=10)
     pdf.set_text_color(*MUTED)
     pdf.multi_cell(
         0,
         6,
-        _text(f"{report['year_a']} compared with {report['year_b']} · generated {report['generated']}"),
+        _text(
+            f"{report['year_a']} compared with {report['year_b']} · area {report.get('area_km2', '')} km² · "
+            f"generated {report['generated']}"
+        ),
         new_x="LMARGIN",
         new_y="NEXT",
     )
@@ -646,18 +935,17 @@ def render_pdf(report: dict) -> bytes:
     pdf.set_font(FONT, "B", 28)
     pdf.set_text_color(*BLUE)
     pdf.cell(0, 14, _text(f"{report['score']}/100  (grade {report['grade']})"), new_x="LMARGIN", new_y="NEXT")
+    pdf.set_text_color(*INK)
+    if report.get("meaning"):
+        _heading(pdf, "What this means")
+        pdf.set_font(FONT, size=10)
+        pdf.multi_cell(0, 6, _text(report["meaning"]), new_x="LMARGIN", new_y="NEXT")
     _heading(pdf, "Measurements")
     m = report["metrics"]
-    rows = [
-        ("Greenery", "greenery_pct", "greenery_pp", "%"),
-        ("Built-up", "built_pct", "built_pp", "%"),
-        ("Water", "water_pct", "water_pp", "%"),
-        ("Summer ground heat", "summer_heat_c", "heat_c", " °C"),
-    ]
+    land = report.get("land") or {}
     pdf.set_font(FONT, "B", 10)
-    pdf.set_text_color(*INK)
     widths = (60, 38, 38, 44)
-    for text, w in zip(("Metric", str(report["year_a"]), str(report["year_b"]), "Change"), widths):
+    for text, w in zip(("Measurement", str(report["year_a"]), str(report["year_b"]), "Change"), widths):
         pdf.cell(w, 7, _text(text), border="B")
     pdf.ln()
     pdf.set_font(FONT, size=10)
@@ -665,12 +953,14 @@ def render_pdf(report: dict) -> bytes:
     def fmt(v, unit):
         return "n/a" if v is None else f"{v}{unit}"
 
-    for label, key, dkey, unit in rows:
-        change = m["change"][dkey]
+    for label, key, dkey, unit in METRIC_ROWS:
+        change = m["change"].get(dkey)
+        if key in ("built_pct", "trees_pct", "water_pct", "farmland_pct") and land:
+            label = f"{label} ({land['year_a']}→{land['year_b']})"
         cells = (
             label,
-            fmt(m["a"][key], unit),
-            fmt(m["b"][key], unit),
+            fmt(m["a"].get(key), unit),
+            fmt(m["b"].get(key), unit),
             "n/a" if change is None else f"{change:+}{unit.replace('%', ' pts')}",
         )
         for text, w in zip(cells, widths):
@@ -683,27 +973,50 @@ def render_pdf(report: dict) -> bytes:
     for text, w in zip(("Night lights", "", "", lights_text), widths):
         pdf.cell(w, 7, _text(text))
     pdf.ln()
+    flood = report.get("flood") or {}
+    if flood.get("level_label"):
+        for text, w in zip(("River-flood risk", "", "", flood["level_label"]), widths):
+            pdf.cell(w, 7, _text(text))
+        pdf.ln()
+    if report.get("land_note"):
+        pdf.set_font(FONT, size=9)
+        pdf.set_text_color(*MUTED)
+        pdf.multi_cell(0, 5, _text(report["land_note"]), new_x="LMARGIN", new_y="NEXT")
+        pdf.set_text_color(*INK)
     _heading(pdf, "What changed")
     pdf.set_font(FONT, size=10)
     for note in report["notes"]:
         pdf.multi_cell(0, 6, _text(f"• {note}"), new_x="LMARGIN", new_y="NEXT")
+    if flood.get("headline"):
+        pdf.multi_cell(0, 6, _text(f"• Flood risk: {flood['headline']} {flood.get('meaning') or ''}"), new_x="LMARGIN", new_y="NEXT")
     _heading(pdf, "Before and after", keep=100)
     y = pdf.get_y()
     for i, side in enumerate(("a", "b")):
-        image = io.BytesIO(base64.b64decode(report["images"][side]))
+        raw = base64.b64decode(report["images"][side])
+        with Image.open(io.BytesIO(raw)) as im:
+            ratio = im.height / im.width
+        w = 88
+        h = min(88 * ratio, 120)
+        w = h / ratio
         x = pdf.l_margin + i * 92
-        pdf.image(image, x=x, y=y, w=88)
+        pdf.image(io.BytesIO(raw), x=x, y=y, w=w)
         scene = report["scenes"][side]
-        pdf.set_xy(x, y + 90)
+        pdf.set_xy(x, y + h + 1)
         pdf.set_font(FONT, size=8)
-        pdf.cell(
-            88, 5, _text(f"{report['year_' + side]}: {satellite_label(scene.get('platform', ''))} {scene.get('date', '')}")
+        pictures = scene.get("pictures", 1)
+        pdf.multi_cell(
+            88,
+            4,
+            _text(
+                f"{report['year_' + side]}: {satellite_label(scene.get('platform', ''))}, "
+                f"{pictures} clear picture{'s' if pictures != 1 else ''} merged ({scene.get('season', '')})"
+            ),
         )
-    pdf.set_xy(pdf.l_margin, y + 98)
+    pdf.set_xy(pdf.l_margin, y + min(88 * ratio, 120) + 12)
     _heading(pdf, "How the score works")
     pdf.set_font(FONT, size=9)
     pdf.multi_cell(0, 5, _text(report.get("score_explained") or SCORE_EXPLAINED), new_x="LMARGIN", new_y="NEXT")
-    _heading(pdf, "Method and caveats")
+    _heading(pdf, "How reliable is it?")
     pdf.multi_cell(0, 5, _text(report["method"]), new_x="LMARGIN", new_y="NEXT")
     for caveat in report["caveats"]:
         pdf.multi_cell(0, 5, _text(f"• {caveat}"), new_x="LMARGIN", new_y="NEXT")
@@ -717,8 +1030,7 @@ def render_pdf(report: dict) -> bytes:
 
 
 def default_years() -> tuple[int, int]:
-    end = date.today().year - 1
-    return end - 5, end
+    return LANDMAP_LAST - 5, date.today().year - 1
 
 
 class CityReportRequest(CountryChecked):
@@ -743,6 +1055,12 @@ class CityReportRequest(CountryChecked):
 
 router = APIRouter()
 _source: Optional[LandsatSource] = None
+_landmap: Optional[LandMapSource] = None
+
+# Finished reports, so "Download PDF" right after a report is instant (no second build).
+_REPORTS: "OrderedDict[str, dict]" = OrderedDict()
+_REPORTS_LOCK = threading.Lock()
+MAX_REPORTS = 16
 
 
 def _checked(request: CityReportRequest) -> tuple[int, int]:
@@ -754,10 +1072,28 @@ def _checked(request: CityReportRequest) -> tuple[int, int]:
     return a, b
 
 
-def _run(request: CityReportRequest, a: int, b: int) -> dict:
-    global _source
+def _key(request: CityReportRequest, a: int, b: int) -> str:
+    return json.dumps([[round(v, 4) for v in request.bbox], request.city.strip(), a, b])
+
+
+def _run(request: CityReportRequest, a: int, b: int, progress: Progress = None) -> dict:
+    global _source, _landmap
+    key = _key(request, a, b)
+    with _REPORTS_LOCK:
+        if key in _REPORTS:
+            _REPORTS.move_to_end(key)
+            if progress:
+                for step in STEPS:
+                    progress(step)
+            return _REPORTS[key]
     _source = _source or LandsatSource()
-    return build_report(tuple(request.bbox), request.city.strip(), a, b, _source)
+    _landmap = _landmap or LandMapSource()
+    report = build_report(tuple(request.bbox), request.city.strip(), a, b, _source, None, _landmap, None, progress)
+    with _REPORTS_LOCK:
+        _REPORTS[key] = report
+        while len(_REPORTS) > MAX_REPORTS:
+            _REPORTS.popitem(last=False)
+    return report
 
 
 @router.post("/api/cityreport/build")
@@ -767,6 +1103,60 @@ async def city_report_build(request: CityReportRequest):
         return await run_in_threadpool(_run, request, a, b)
     except CityReportError as exc:
         raise HTTPException(exc.status, str(exc)) from exc
+
+
+# Background runs with real progress: start returns a job id, the page asks for its state every second.
+STEPS = ("year_a", "year_b", "landmap", "lights", "flood", "done")
+_JOBS: dict[str, dict] = {}
+_JOBS_LOCK = threading.Lock()
+_POOL = ThreadPoolExecutor(max_workers=2, thread_name_prefix="cityreport")
+
+
+def _job_worker(job_id: str, request: CityReportRequest, a: int, b: int) -> None:
+    def progress(step: str) -> None:
+        with _JOBS_LOCK:
+            job = _JOBS.get(job_id)
+            if job and step not in job["done"]:
+                job["done"].append(step)
+
+    try:
+        report = _run(request, a, b, progress)
+        state = {"status": "done", "report": report}
+    except CityReportError as exc:
+        state = {"status": "error", "error": str(exc), "code": exc.status}
+    except Exception:  # noqa: BLE001 - never leave the page waiting forever
+        log.exception("city report job failed")
+        state = {"status": "error", "error": "The city report could not be made. Please try again.", "code": 500}
+    with _JOBS_LOCK:
+        if job_id in _JOBS:
+            _JOBS[job_id].update(state, finished=time.time())
+
+
+@router.post("/api/cityreport/start")
+async def city_report_start(request: CityReportRequest):
+    a, b = _checked(request)
+    job_id = uuid.uuid4().hex
+    now = time.time()
+    with _JOBS_LOCK:
+        for old in [k for k, j in _JOBS.items() if now - j.get("finished", now) > 900 or now - j["started"] > 3600]:
+            _JOBS.pop(old, None)
+        _JOBS[job_id] = {"status": "running", "done": [], "started": now}
+    _POOL.submit(_job_worker, job_id, request, a, b)
+    return {"job": job_id, "steps": list(STEPS)}
+
+
+@router.get("/api/cityreport/job/{job_id}")
+async def city_report_job(job_id: str):
+    with _JOBS_LOCK:
+        job = _JOBS.get(job_id)
+        if job is None:
+            raise HTTPException(404, "This city report run was not found (the server may have restarted). Press the button again.")
+        out = {"status": job["status"], "done": list(job["done"]), "seconds": round(time.time() - job["started"], 1)}
+        if job["status"] == "done":
+            out["report"] = job["report"]
+        elif job["status"] == "error":
+            out["error"], out["code"] = job["error"], job["code"]
+    return out
 
 
 @router.post("/api/cityreport/pdf", responses={200: {"content": {"application/pdf": {}}}})

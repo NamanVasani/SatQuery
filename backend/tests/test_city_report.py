@@ -1,44 +1,37 @@
-"""City report card: metrics, notes, score, PDF and API from recorded-style synthetic Landsat layers."""
+"""City report card: merged Landsat pictures, the yearly land map, notes, score, PDF, jobs and API (synthetic data)."""
+
+import base64
+import io
 
 import httpx
 import numpy as np
 import pytest
 from fastapi.testclient import TestClient
+from PIL import Image
 from pypdf import PdfReader
-import io
 
 from app import city_report as cr
 from app import nightlights as nl
 from app.main import app
 
-N = 60
+BOX = (72.5, 22.95, 72.7, 23.1)  # any box; the fakes ignore where it is
+SHAPE = cr.grid_shape(BOX)
 
 
 def _dn(reflectance):
     return ((np.asarray(reflectance) + 0.2) / 2.75e-05).astype("uint16")
 
 
-def synthetic_city(year_b: bool) -> dict:
-    """Green fields, a city in the middle, two lakes. In year B the city grows east and the lakes shrink."""
-    red, green, blue, nir, swir = (np.full((N, N), v) for v in (0.04, 0.08, 0.04, 0.45, 0.20))
-    built = np.zeros((N, N), bool)
-    built[20:40, 20:35] = True
-    if year_b:
-        built[20:40, 35:55] = True  # growth to the east
-    for mask, values in ((built, (0.20, 0.18, 0.16, 0.22, 0.30)),):
-        for band, v in zip((red, green, blue, nir, swir), values):
-            band[mask] = v
-    lakes = np.zeros((N, N), bool)
-    lakes[2:12, 2:12] = True
-    lakes[45:57, 3:15] = True
-    if year_b:
-        lakes[2:12, 7:12] = False  # first lake halves
-        lakes[45:57, 9:15] = False  # second lake halves
-    for band, v in zip((red, green, blue, nir, swir), (0.03, 0.06, 0.05, 0.02, 0.01)):
-        band[lakes] = v
-    qa = np.full((N, N), 21824, dtype="uint16")  # clear land per Landsat C2 QA
-    thermal_k = np.full((N, N), 310.0 + (2.0 if year_b else 0.0))
-    thermal = ((thermal_k - 149.0) / 0.00341802).astype("uint16")
+def synthetic_city(later: bool, shape=SHAPE) -> dict:
+    """Green fields with a grey city in the middle; in the later year the city is hotter."""
+    h, w = shape
+    red, green, blue, nir, swir = (np.full(shape, v) for v in (0.04, 0.08, 0.04, 0.45, 0.20))
+    city = np.zeros(shape, bool)
+    city[h // 3 : 2 * h // 3, w // 3 : (3 * w // 4 if later else w // 2)] = True
+    for band, v in zip((red, green, blue, nir, swir), (0.15, 0.14, 0.13, 0.20, 0.28)):
+        band[city] = v
+    qa = np.full(shape, 21824, dtype="uint16")  # clear land per Landsat C2 QA
+    thermal = np.full(shape, ((310.0 + (2.0 if later else 0.0) - 149.0) / 0.00341802), dtype="float64").astype("uint16")
     return {"red": _dn(red), "green": _dn(green), "blue": _dn(blue), "nir": _dn(nir), "swir": _dn(swir), "qa": qa, "thermal": thermal}
 
 
@@ -48,42 +41,93 @@ class RecordedLandsat:
     def __init__(self):
         self.reads = 0
 
-    def search(self, bbox, year, around=None):
-        return [{"id": f"LC08_TEST_{year}", "properties": {"datetime": f"{year}-04-10T05:00:00Z", "platform": "landsat-8", "eo:cloud_cover": 1.0}}]
+    def search(self, bbox, year, whole_year=False):
+        if whole_year:
+            return []
+        return [
+            {"id": f"LC08_TEST_{year}_{i}", "properties": {"datetime": f"{year}-04-{10 + i}T05:00:00Z", "platform": "landsat-8", "eo:cloud_cover": 1.0}}
+            for i in range(3)
+        ]
 
-    def read(self, item, bbox):
+    def read(self, item, bbox, shape):
         self.reads += 1
-        return synthetic_city("2024" in item["id"])
+        return synthetic_city("2023" in item["id"], shape)
+
+
+class RecordedLandMap:
+    """Esri-style codes: farmland (5) around a built (7) centre that grows east; a lake (1) that halves."""
+
+    kind = "test"
+
+    def read(self, bbox, year, shape):
+        h, w = shape
+        codes = np.full(shape, 5, dtype="uint8")
+        codes[h // 3 : 2 * h // 3, w // 3 : (3 * w // 4 if year >= 2023 else w // 2)] = 7
+        codes[: h // 5, : w // 5] = 1
+        if year >= 2023:
+            codes[: h // 5, w // 20 : w // 5] = 2  # three quarters of the lake became trees
+        codes[-h // 6 :, -w // 6 :] = 2
+        return codes
+
+
+def flood_ok(bbox):
+    return {"level": "low", "level_label": "Low", "headline": "3% of the land is high or very high risk.", "meaning": "m",
+            "levels": [{"id": "high", "share": 0.02}, {"id": "very_high", "share": 0.01}]}
+
+
+def build(source=None, years=(2018, 2023), **kw):
+    kw.setdefault("flood_fn", flood_ok)
+    return cr.build_report(BOX, "Ahmedabad", *years, source or RecordedLandsat(), nl.SampleSource(), RecordedLandMap(), **kw)
 
 
 @pytest.fixture(autouse=True)
 def isolated_cache(monkeypatch, tmp_path):
     monkeypatch.setattr(cr, "CACHE", tmp_path / "city")
+    cr._REPORTS.clear()
 
 
-def test_metrics_notes_and_score_from_recorded_layers():
-    source = RecordedLandsat()
-    report = cr.build_report((72.5, 22.95, 72.7, 23.1), "Ahmedabad", 2019, 2024, source, nl.SampleSource())
+def test_land_map_growth_notes_and_score():
+    steps = []
+    report = build(progress=steps.append)
     a, b, change = report["metrics"]["a"], report["metrics"]["b"], report["metrics"]["change"]
-    assert b["built_pct"] > a["built_pct"] and b["greenery_pct"] < a["greenery_pct"] and b["water_pct"] < a["water_pct"]
+    assert b["built_pct"] > a["built_pct"] and change["built_pp"] > 5
+    assert b["water_pct"] < a["water_pct"] and b["trees_pct"] > a["trees_pct"]
     assert change["heat_c"] == pytest.approx(2.0, abs=0.1)
     notes = " ".join(report["notes"])
-    assert "grew towards the east" in notes
-    assert "2 lakes or ponds shrank" in notes
+    assert "grew mostly towards the east" in notes and "former farmland (100%)" in notes
+    assert "1 lake or pond shrank" in notes
     assert "sample data" in notes
-    assert 0 <= report["score"] < 50 and report["grade"] in "CDE"
-    assert report["images"]["a"] and report["images"]["b"]
-    # Second build uses the disk cache: no new Landsat reads.
-    cr.build_report((72.5, 22.95, 72.7, 23.1), "Ahmedabad", 2019, 2024, source, nl.SampleSource())
-    assert source.reads == 2
+    assert report["flood"]["level_label"] == "Low" and report["flood"]["high_share"] == pytest.approx(0.03)
+    assert "growing" in report["meaning"]
+    assert set(steps) == set(cr.STEPS)
+    assert report["land_note"] is None
+
+
+def test_merged_pictures_are_cached():
+    source = RecordedLandsat()
+    build(source)
+    reads = source.reads
+    assert reads == 6  # three pictures per year
+    cr.build_report(BOX, "Ahmedabad", 2018, 2023, source, nl.SampleSource(), RecordedLandMap(), flood_ok)
+    assert source.reads == reads
+
+
+def test_years_outside_the_land_map_are_moved_in_and_said_plainly():
+    report = build(years=(2005, 2025))
+    assert report["land"]["year_a"] == 2017 and report["land"]["year_b"] == 2023
+    assert "compare 2017 with 2023" in report["land_note"]
+    both_late = build(years=(2024, 2025))
+    assert both_late["land"] is None and both_late["metrics"]["change"]["built_pp"] is None
+    assert "2017–2023" in both_late["land_note"]
 
 
 def test_score_formula_is_documented_and_bounded():
     assert cr.score({}) == 50
-    assert cr.score({"greenery_pp": 5, "water_pp": 2, "heat_c": -1}) == 50 + 10 + 3 + 4
-    assert cr.score({"heat_c": 40}) == 30  # heat counts at most ±5 °C
-    assert cr.score({"heat_c": 40, "greenery_pp": -20}) == 0 and cr.score({"greenery_pp": 100}) == 100
-    assert cr.score({"night_lights_pct": 900}) == 60  # capped at +100% -> +10
+    assert cr.score({"trees_pp": 2, "greenery_pp": 5, "water_pp": 2, "heat_c": -1}) == 50 + 3 + 5 + 2 + 2
+    assert cr.score({"heat_c": 40}) == 40  # heat counts at most ±5 °C
+    assert cr.score({"water_pp": 40}) == 55  # water counts at most ±5 points (sea and lagoons flicker)
+    assert cr.score({"heat_c": 40, "greenery_pp": -40}) == 0 and cr.score({"greenery_pp": 100}) == 100
+    assert cr.score({"night_lights_pct": 900}) == 55
     assert "50 +" in cr.SCORE_FORMULA
 
 
@@ -94,65 +138,118 @@ def test_summer_window_by_hemisphere():
     assert cr.platforms(2024) == ["landsat-8", "landsat-9"] and cr.platforms(1995) == ["landsat-5"]
 
 
+def test_grid_keeps_true_proportions():
+    rows, cols = cr.grid_shape((2.22, 48.80, 2.47, 48.91))  # Paris: wider than tall
+    assert cols > rows and abs(cols / rows - 1.5) < 0.1
+    assert max(cr.grid_shape((55.1, 25.0, 55.7, 25.6))) == cr.MAX_PIXELS
+
+
 def test_satellite_label_is_plain():
     assert cr.satellite_label("landsat-8") == "satellite picture (Landsat 8)"
     assert cr.satellite_label("") == "satellite picture"
 
 
-def test_pdf_has_unicode_score_and_notes():
-    report = cr.build_report((72.5, 22.95, 72.7, 23.1), "São Paulo", 2019, 2024, RecordedLandsat(), nl.SampleSource())
+def test_snow_flagged_cloud_and_bright_haze_are_not_ground():
+    """Dhaka July 2025: thick cloud flagged only as 'snow' read as 100% water at -123 °C."""
+    qa = np.array([[21824, 62820, 21824]], dtype="uint16")
+    blue = _dn(np.array([[0.05, 0.05, 0.6]]))
+    assert cr.clear_mask(qa, blue).tolist() == [[True, False, False]]
+
+
+def test_cloudy_days_are_filled_from_other_pictures():
+    class OneCloudy(RecordedLandsat):
+        def read(self, item, bbox, shape):
+            layers = super().read(item, bbox, shape)
+            if item["id"].endswith("_0"):
+                layers["qa"][:] = 1 << 3  # cloud everywhere on the first day
+            return layers
+
+    report = build(OneCloudy())
+    assert report["metrics"]["a"]["clear_pct"] == 100.0
+    assert report["scenes"]["a"]["pictures"] == 3
+
+
+def test_pdf_has_unicode_score_meaning_and_flood():
+    report = cr.build_report(BOX, "São Paulo", 2018, 2023, RecordedLandsat(), nl.SampleSource(), RecordedLandMap(), flood_ok)
     pdf = cr.render_pdf(report)
-    assert pdf.startswith(b"%PDF")
     text = "".join(page.extract_text() for page in PdfReader(io.BytesIO(pdf)).pages)
     assert "São Paulo" in text and f"{report['score']}/100" in text and "°C" in text
+    assert "What this means" in text and "River-flood risk" in text and "How reliable is it?" in text
 
 
-def test_api_build_pdf_and_errors(monkeypatch):
+def test_api_jobs_build_pdf_and_errors(monkeypatch):
     monkeypatch.setattr(cr, "_source", RecordedLandsat())
+    monkeypatch.setattr(cr, "_landmap", RecordedLandMap())
+    monkeypatch.setattr(cr, "_default_flood", flood_ok)
     monkeypatch.setattr(nl, "get_source", lambda settings=None: nl.SampleSource())
     client = TestClient(app)
-    body = {"bbox": [72.5, 22.95, 72.7, 23.1], "city": "Ahmedabad", "year_a": 2019, "year_b": 2024}
+    body = {"bbox": list(BOX), "city": "Ahmedabad", "year_a": 2018, "year_b": 2023}
+    job = client.post("/api/cityreport/start", json=body).json()
+    state = {"status": "running"}
+    for _ in range(100):
+        state = client.get(f"/api/cityreport/job/{job['job']}").json()
+        if state["status"] != "running":
+            break
+        import time
+
+        time.sleep(0.1)
+    assert state["status"] == "done" and state["report"]["score_formula"] and "done" in state["done"]
+    assert client.get("/api/cityreport/job/nope").status_code == 404
     built = client.post("/api/cityreport/build", json=body)
-    assert built.status_code == 200 and built.json()["score_formula"]
+    assert built.status_code == 200
     pdf = client.post("/api/cityreport/pdf", json=body)
     assert pdf.status_code == 200 and pdf.content.startswith(b"%PDF")
-    assert "city-report-Ahmedabad-2019-2024.pdf" in pdf.headers["content-disposition"]
+    assert "city-report-Ahmedabad-2018-2023.pdf" in pdf.headers["content-disposition"]
     local = client.post("/api/cityreport/pdf", json={**body, "city": "Surat (સુરત), Gujarat, India"})
     assert local.status_code == 200, "a local-script city name must not crash the PDF download"
-    assert "city-report-Surat-Gujarat-India-2019-2024.pdf" in local.headers["content-disposition"]
+    assert "city-report-Surat-Gujarat-India-2018-2023.pdf" in local.headers["content-disposition"]
     text = "".join(page.extract_text() for page in PdfReader(io.BytesIO(local.content)).pages)
-    assert "landsat-" not in text and "x (greenery" not in text and "How the score works: 50 means" in text
-    assert client.post("/api/cityreport/build", json={**body, "year_b": 2019}).status_code == 422
+    assert "landsat-" not in text and "x (tree" not in text and "How the score works: 50 means" in text
+    assert client.post("/api/cityreport/build", json={**body, "year_b": 2018}).status_code == 422
+    assert client.post("/api/cityreport/start", json={**body, "year_b": 2018}).status_code == 422
     assert client.post("/api/cityreport/build", json={**body, "bbox": [70, 20, 73, 23]}).status_code == 422
 
 
-def test_no_scene_and_network_errors_are_plain(monkeypatch):
+def test_no_scene_and_network_errors_are_plain():
     class Empty(RecordedLandsat):
-        def search(self, bbox, year, around=None):
+        def search(self, bbox, year, whole_year=False):
             return []
 
     class Offline(RecordedLandsat):
-        def search(self, bbox, year, around=None):
+        def search(self, bbox, year, whole_year=False):
             raise httpx.ConnectError("down")
 
     with pytest.raises(cr.CityReportError) as err:
-        cr.fetch_year((72.5, 22.95, 72.7, 23.1), 2024, Empty())
-    assert err.value.status == 404 and "No clear Landsat picture" in str(err.value)
+        cr.fetch_year(BOX, 2023, Empty())
+    assert err.value.status == 404 and "No Landsat picture" in str(err.value)
     with pytest.raises(cr.CityReportError) as err:
-        cr.fetch_year((72.5, 22.95, 72.7, 23.1), 2024, Offline())
+        cr.fetch_year(BOX, 2023, Offline())
     assert "Planetary Computer" in str(err.value)
 
 
-def test_cloudy_scene_is_skipped():
+def test_all_cloudy_or_black_year_is_refused_plainly():
     class Cloudy(RecordedLandsat):
-        def read(self, item, bbox):
-            layers = synthetic_city(False)
-            layers["qa"][:] = 1 << 3  # cloud everywhere
+        def read(self, item, bbox, shape):
+            layers = super().read(item, bbox, shape)
+            layers["qa"][:] = 1  # fill / black
             return layers
 
     with pytest.raises(cr.CityReportError) as err:
-        cr.fetch_year((72.5, 22.95, 72.7, 23.1), 2024, Cloudy())
-    assert "too cloudy" in str(err.value)
+        cr.fetch_year(BOX, 2023, Cloudy())
+    assert err.value.status == 404 and "too cloudy, black" in str(err.value) and "not scored" in str(err.value)
+
+
+def test_missing_parts_do_not_sink_the_report():
+    class NoMap(RecordedLandMap):
+        def read(self, bbox, year, shape):
+            raise RuntimeError("down")
+
+    def flood_down(bbox):
+        raise RuntimeError("down")
+
+    report = cr.build_report(BOX, "Ahmedabad", 2018, 2023, RecordedLandsat(), nl.SampleSource(), NoMap(), flood_down)
+    assert report["land"] is None and "could not be read" in report["land_note"]
+    assert "could not be worked out" in report["flood"]["note"]
 
 
 def test_city_report_never_touches_copernicus(monkeypatch):
@@ -162,94 +259,17 @@ def test_city_report_never_touches_copernicus(monkeypatch):
         raise AssertionError("Copernicus must not be called")
 
     monkeypatch.setattr(cdse.CDSEClient, "__init__", boom)
-    report = cr.build_report((72.5, 22.95, 72.7, 23.1), "Ahmedabad", 2019, 2024, RecordedLandsat(), nl.SampleSource())
-    assert report["score"] >= 0
-
-
-def test_second_year_prefers_the_same_month():
-    class TwoMonths(RecordedLandsat):
-        def search(self, bbox, year, around=None):
-            if year == 2024 and around == 4:
-                return [{"id": "LC08_TEST_2024_APR", "properties": {"datetime": "2024-04-20T05:00:00Z", "platform": "landsat-8"}}]
-            month = "04" if year == 2019 else "05"
-            return [{"id": f"LC08_TEST_{year}", "properties": {"datetime": f"{year}-{month}-10T05:00:00Z", "platform": "landsat-8"}}]
-
-    report = cr.build_report((72.5, 22.95, 72.7, 23.1), "Ahmedabad", 2019, 2024, TwoMonths(), nl.SampleSource())
-    assert report["scenes"]["b"]["date"] == "2024-04-20"
-    assert not any("days apart" in n for n in report["notes"])
-
-
-def test_warns_when_months_differ():
-    class Mismatch(RecordedLandsat):
-        def search(self, bbox, year, around=None):
-            if around:
-                return []
-            month = "03" if year == 2019 else "06"
-            return [{"id": f"LC08_TEST_{year}", "properties": {"datetime": f"{year}-{month}-10T05:00:00Z", "platform": "landsat-8"}}]
-
-    report = cr.build_report((72.5, 22.95, 72.7, 23.1), "Ahmedabad", 2019, 2024, Mismatch(), nl.SampleSource())
-    assert any("days apart" in n and "10 Mar" in n and "10 Jun" in n for n in report["notes"])
+    assert build()["score"] >= 0
 
 
 def test_sample_night_lights_do_not_change_the_score():
-    """Deep QA P30: made-up sample night lights moved the score (0.1 x their % change)."""
-    report = cr.build_report((72.5, 22.95, 72.7, 23.1), "Ahmedabad", 2019, 2024, RecordedLandsat(), nl.SampleSource())
-    change = report["metrics"]["change"]
-    assert report["score"] == cr.score({**change, "night_lights_pct": None})
+    report = build()
+    assert report["score"] == cr.score({**report["metrics"]["change"], "night_lights_pct": None})
 
 
-def _black(layers: dict, share: float = 0.99) -> dict:
-    """Final test bug 1: a scene whose QA looks clear but whose picture is almost all black (DN 0 / fill)."""
-    rows = int(N * share)
-    for key in ("red", "green", "blue", "nir", "swir"):
-        layers[key][:rows] = 0
-    layers["qa"][:rows] = 1  # fill
-    return layers
-
-
-def test_black_scene_is_never_scored_and_another_date_is_used():
-    class OneBlack(RecordedLandsat):
-        def search(self, bbox, year, around=None):
-            return [
-                {"id": f"LC08_BLACK_{year}", "properties": {"datetime": f"{year}-04-10T05:00:00Z"}},
-                {"id": f"LC08_GOOD_{year}", "properties": {"datetime": f"{year}-04-26T05:00:00Z"}},
-            ]
-
-        def read(self, item, bbox):
-            layers = synthetic_city("2024" in item["id"])
-            return _black(layers) if "BLACK" in item["id"] else layers
-
-    report = cr.build_report((72.75, 21.1, 72.95, 21.3), "Surat", 2016, 2024, OneBlack(), nl.SampleSource())
-    assert report["scenes"]["b"]["scene"] == "LC08_GOOD_2024"
-    assert report["scenes"]["a"]["scene"] == "LC08_GOOD_2016"
-
-
-def test_all_black_scenes_are_refused_plainly():
-    class AllBlack(RecordedLandsat):
-        def read(self, item, bbox):
-            layers = synthetic_city("2024" in item["id"])
-            return _black(layers) if "2024" in item["id"] else layers
-
-    with pytest.raises(cr.CityReportError) as err:
-        cr.build_report((72.75, 21.1, 72.95, 21.3), "Surat", 2016, 2024, AllBlack(), nl.SampleSource())
-    assert err.value.status == 404 and "black" in str(err.value) and "not scored" in str(err.value)
-
-
-def test_black_cached_scene_is_ignored(tmp_path):
-    bbox = (72.75, 21.1, 72.95, 21.3)
-    key = cr._cache_key(bbox, 2024, None)
-    cr.CACHE.mkdir(parents=True, exist_ok=True)
-    np.savez_compressed(cr.CACHE / f"{key}.npz", **_black(synthetic_city(True)))
-    (cr.CACHE / f"{key}.json").write_text('{"scene": "old-black", "date": "2024-04-10"}')
-    data = cr.fetch_year(bbox, 2024, RecordedLandsat())
-    assert data["meta"]["scene"] == "LC08_TEST_2024"
-
-
-def test_report_pictures_are_full_hd_squares():
-    import base64
-    from PIL import Image
-
-    report = cr.build_report((72.5, 22.95, 72.7, 23.1), "Ahmedabad", 2019, 2024, RecordedLandsat(), nl.SampleSource())
+def test_report_pictures_are_full_hd_with_true_proportions():
+    report = build()
     for key in ("a", "b"):
         img = Image.open(io.BytesIO(base64.b64decode(report["images"][key])))
-        assert img.size == (1920, 1920)
+        assert max(img.size) == 1920
+        assert abs(img.size[0] / img.size[1] - SHAPE[1] / SHAPE[0]) < 0.02

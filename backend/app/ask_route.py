@@ -528,7 +528,7 @@ def describe(route: str, plan: AskOut) -> str:
             if plan.before_year and plan.after_year
             else f"How bright {where} is at night over the years (NASA Black Marble)."
         ),
-        "city_report": f"City report for {where}: greenery, built-up, water, heat and night lights, {plan.before_year}–{plan.after_year}.",
+        "city_report": f"City report for {where}: built-up land, trees, water, green plants, heat, night lights and flood risk, {plan.before_year}–{plan.after_year}.",
         "places": "Comparing many places at once.",
     }
     return words[route]
