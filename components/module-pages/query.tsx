@@ -7,7 +7,6 @@ import { useSatQuery } from '@/components/satquery-provider';
 export default function QueryPage() {
   const {
     status,
-    hasSelectedLocation,
     question,
     setQuestion,
     runSmartQuery,
@@ -19,8 +18,9 @@ export default function QueryPage() {
         <p>Ask in your own words</p>
         <h1>Ask about one area</h1>
         <span>
-          Ask a question about the selected area. SatQuery opens the right page
-          and shows the answer with images and graphs.
+          Ask about any place on Earth in plain words. SatQuery finds the place,
+          picks the right check (floods, flood risk, crops, land, night lights or
+          city growth), opens it and shows the answer with pictures.
         </span>
       </header>
       <div className="analysis-workspace">
@@ -34,19 +34,21 @@ export default function QueryPage() {
               <p>
                 <b>Ask SatQuery</b>
                 <span>
-                  Choose an area and ask about vegetation, water, built-up
-                  changes, radar or land cover.
+                  Name the place in your question, or choose an area on the map
+                  and ask about “this area”.
                 </span>
               </p>
             </div>
             <div className="suggestions">
               <p>Try a question</p>
               {[
+                'Is Lagos at risk of flooding?',
+                'Is Dhaka flooded right now?',
+                'How healthy are the farms near Fresno, California?',
+                'Where is coffee grown in Ethiopia?',
+                'Did Lake Mead shrink between 2018 and 2024?',
+                'How bright is Kyiv at night?',
                 'How green is this area right now?',
-                'Compare water between 2020 and 2024',
-                'Is this area heavily urbanized?',
-                'Is there flood water? Check with SAR radar',
-                'What is the land cover of this area?',
               ].map((item) => (
                 <button
                   key={item}
@@ -59,11 +61,11 @@ export default function QueryPage() {
               ))}
             </div>
             <label className="module-field">
-              Satellite image question
+              Your question
               <textarea
                 value={question}
                 onChange={(event) => setQuestion(event.target.value)}
-                aria-label="Satellite image question"
+                aria-label="Your question"
                 maxLength={500}
                 disabled={status === 'searching'}
               />
@@ -79,18 +81,17 @@ export default function QueryPage() {
             aria-label="Send query"
             onClick={() => void runSmartQuery()}
             disabled={
-              !hasSelectedLocation ||
               status === 'searching' ||
               question.trim().length < 3
             }
           >
             <Send size={17} />
             {status === 'searching'
-              ? 'Working on it…'
+              ? 'Understanding your question…'
               : 'Ask'}
           </button>
           <p className="module-note">
-            Comparing many places, like “Which of India’s 10 biggest cities lost the most greenery?”{' '}
+            Comparing many places, like “Which of Africa’s 10 biggest cities lost the most greenery?”{' '}
             <Link href="/ask/places">Ask about many places →</Link>
           </p>
           {error && (

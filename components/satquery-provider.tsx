@@ -10,11 +10,11 @@ import { API_URL, apiError, apiFetch } from "@/lib/api";
 import { fetchPreview } from "@/lib/preview";
 import { describeArea, type AreaCity, type AreaState } from "@/lib/area-description";
 import { ANALYSIS_ROUTES } from "@/lib/modules";
+import type { AskPlan } from "@/components/ask-handoff";
 import { pageKey, urlForKey } from "@/lib/routes";
 import { isAreaReady } from "@/lib/area-guard";
-import { namedPlaces } from "@/lib/question-place";
 import { plainLimitations } from "@/lib/plain-text";
-import { withLocal } from "@/lib/local-names";
+import { englishOnly, withLocal } from "@/lib/local-names";
 import { OPEN_SEA_MESSAGE, sceneSearchError } from "@/lib/result-summary";
 import { isHighlightIndex, type OpticalQuestionId, type SarQuestionId } from "@/lib/questions";
 import { buildModuleReport, reportArea } from "@/lib/module-report";
@@ -58,6 +58,8 @@ type Scene = {
   bbox: number[];
   collection: string;
 };
+/** Milliseconds for timing a step (called only from event handlers). */
+const clock = () => performance.now();
 type QueryPlan = {
   mode: "current" | "change" | "sar" | "landcover";
   index: "ndvi" | "ndwi" | "ndbi";
@@ -291,6 +293,10 @@ function useWorkspaceState(pagePath: string) {
   const patchLocation = useCallback((patch: Partial<ModuleLocation>, key = moduleKeyRef.current) => {
     setLocations((all) => ({ ...all, [key]: { ...(all[key] ?? DEFAULT_LOCATION), ...patch } }));
   }, []);
+  const applyLocation = useCallback(
+    (location: Record<string, unknown>) => patchLocation({ ...(location as Partial<ModuleLocation>), locationError: "" }),
+    [patchLocation],
+  );
   const { place, countryPrompt, locationError, hasSelectedLocation, center, mapZoom, viewBounds, bbox, selectedKind, selectedOption, savedMapView } = loc;
   // This page's country (ISO3): the server refuses typed boxes outside it, like a map click.
   const moduleCountry = selectedOption?.country || undefined;
@@ -743,23 +749,7 @@ function useWorkspaceState(pagePath: string) {
     setLandcoverReference(null);
   }
   async function runSmartQuery() {
-    if (status === "searching" || !hasSelectedLocation || question.trim().length < 3) return;
-    const mentioned = namedPlaces(question, placeOptions.filter(option => option.kind === "city").map(option => option.label));
-    const namedCities = placeOptions.filter(option => mentioned.includes(option.label));
-    const distinctNames = new Set(namedCities.map(option => option.label.split(",")[0].toLocaleLowerCase()));
-    if (distinctNames.size > 1) {
-      setError("This question names multiple places. Choose one location and ask separately for each area.");
-      return;
-    }
-    // The named city counts as selected when its centre is inside the chosen box (bug: "Pune (पुणे), Maharashtra"
-    // from the world search did not equal the built-in label "Pune (पुणे), India", so Pune was refused).
-    const [qWest, qSouth, qEast, qNorth] = bbox;
-    const cityInBox = (option: { center: [number, number] }) =>
-      option.center[0] >= qSouth && option.center[0] <= qNorth && option.center[1] >= qWest && option.center[1] <= qEast;
-    if (namedCities.length && !namedCities.some(option => option.label.replace(/ — city$/, "") === place || cityInBox(option))) {
-      setError(`This question names ${namedCities[0].label.split(",")[0]}. Select that location before running the analysis.`);
-      return;
-    }
+    if (status === "searching" || question.trim().length < 3) return;
     setStatus("searching");
     setError("");
     setQueryPlan(null);
@@ -770,33 +760,93 @@ function useWorkspaceState(pagePath: string) {
     setSarAnalysis(null);
     setInfrastructureHistory(null);
     clearResultImages();
-    const started = performance.now();
+    const started = clock();
     try {
-      const response = await request(`${API_URL}/api/analysis/plan`, {
+      const response = await request(`${API_URL}/api/ask/route`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question, context_index: queryPlan?.mode === "current" || queryPlan?.mode === "change" ? queryPlan.index : undefined }),
-      });
-      const payload = (await response.json()) as QueryPlan | { detail?: string };
+        body: JSON.stringify({
+          question,
+          area: hasSelectedLocation ? { bbox, label: place, country: selectedOption?.country ?? "" } : undefined,
+        }),
+      }, 60_000);
+      const payload = (await response.json()) as AskPlan | { detail?: string };
       if (!response.ok) throw new Error(apiError(payload, "Could not understand the question. Try rewording it."));
-      const plan = payload as QueryPlan;
-      const destination = ANALYSIS_ROUTES[plan.mode];
-      if (typeof destination !== "string") throw new Error("Unsupported analysis plan");
-      setQueryPlan(plan);
-      // The AI Query answer opens on the matching analysis page, which runs it in its OWN workspace
-      // (so AI Query is free again at once and other modules keep running).
-      handOff(locationKey(destination), {
-        plan,
-        location: { ...loc, locationError: "" },
-        question,
-        planMs: Math.round(performance.now() - started),
-      });
+      const asked = payload as AskPlan;
+      const planMs = Math.round(clock() - started);
+      const location = askLocation(asked);
       setStatus("ready");
-      router.push(urlForKey(destination));
+      const oldMode = asked.route as QueryPlan["mode"];
+      if (oldMode in ANALYSIS_ROUTES) {
+        const plan: QueryPlan = {
+          mode: oldMode,
+          index: asked.index ?? "ndvi",
+          before_year: asked.before_year,
+          after_year: asked.after_year,
+          model: "question rules",
+          privacy: { processed_locally: true, redacted_categories: [] },
+        };
+        setQueryPlan(plan);
+        const destination = ANALYSIS_ROUTES[oldMode];
+        // The answer opens on the matching analysis page, which runs it in its OWN workspace.
+        handOff(locationKey(destination), { plan, location, question, planMs });
+        handOff(`ask:${destination}`, { plan: asked, location: null, question, planMs });
+        router.push(urlForKey(destination));
+        return;
+      }
+      handOff(`ask:${asked.page}`, { plan: asked, location, question, planMs });
+      router.push(urlForKey(asked.page));
     } catch (cause) {
       setError(failureMessage(cause, "Could not understand the question. Try rewording it."));
       setStatus("error");
     }
+  }
+  /** The place a question named, as a page location (country, state or city from the built-in lists when known). */
+  function askLocation(asked: AskPlan): Partial<ModuleLocation> {
+    const p = asked.place;
+    if (!p || !p.from_question) return { ...loc, locationError: "" };
+    const plain = (label: string) => englishOnly(label.replace(/ — (country|state\/province|city)$/, "").split(",")[0]).trim().toLocaleLowerCase();
+    const countryOption = placeOptions.find((o) => o.kind === "country" && o.country === p.country) ?? null;
+    const name = p.name.toLocaleLowerCase();
+    const known =
+      p.kind === "country"
+        ? countryOption
+        : (placeOptions.find((o) => o.kind !== "country" && o.country === p.country && plain(o.label) === englishOnly(name).trim()) ?? null);
+    const [lat, lon] = p.center;
+    const smallBox = (metres: number) => {
+      const dLat = metres / 2 / 110_574;
+      const dLon = metres / 2 / (111_320 * Math.max(0.1, Math.cos((lat * Math.PI) / 180)));
+      const r = (v: number) => Number(v.toFixed(5));
+      return [r(lon - dLon), r(lat - dLat), r(lon + dLon), r(lat + dLat)] as BBox;
+    };
+    const wholePlace = asked.route === "night_lights" || asked.route === "city_report";
+    const option: PlaceOption | null = wholePlace
+      ? (known ?? {
+          label: p.label.split(",").slice(0, 2).join(",").trim(),
+          center: p.center,
+          bbox: p.bbox,
+          viewBounds: p.bbox,
+          zoom: 10,
+          kind: p.kind === "state" ? "state" : "city",
+          country: p.country,
+          countryName: countryOption?.countryName ?? p.country_name,
+          coversWhole: false,
+        })
+      : countryOption;
+    const box = wholePlace ? (option?.bbox ?? p.bbox) : smallBox(20_000);
+    return {
+      locationError: "",
+      place: wholePlace && option ? option.label.replace(/ — (country|state\/province|city)$/, "") : p.label.split(",").slice(0, 2).join(",").trim(),
+      countryPrompt: countryOption ? countryOption.label.replace(/ — country$/, "") : "",
+      savedMapView: null,
+      center: p.center,
+      mapZoom: wholePlace ? (option?.zoom ?? 10) : 11,
+      viewBounds: wholePlace ? (option?.viewBounds ?? p.bbox) : box,
+      bbox: box,
+      selectedKind: option?.kind ?? null,
+      selectedOption: option,
+      hasSelectedLocation: true,
+    };
   }
   // AI Query sent a plan to this page: take the place and question first, run on the next render.
   const [planToRun, setPlanToRun] = useState<{ plan: QueryPlan; planMs: number } | null>(null);
@@ -1441,6 +1491,7 @@ function useWorkspaceState(pagePath: string) {
     toggleInfrastructure,
     resolvePlace,
     selectBox,
+    applyLocation,
     runSmartQuery: () => execute(runSmartQuery),
     runAnalysis: (index?: QueryPlan["index"], asked?: string, questionId?: OpticalQuestionId) => execute(() => runAnalysis(index, null, asked, questionId)),
     runChangeAnalysis: () => execute(() => runChangeAnalysis()),

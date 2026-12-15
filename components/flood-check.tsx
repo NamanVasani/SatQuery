@@ -3,7 +3,8 @@ import { PreviewPicture, recentWindow, useQuickPreview } from "@/components/prev
 import { askForArea } from "@/lib/area-guard";
 import { notifyOutput } from "@/components/module-jobs";
 
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
+import { AskedNote, askBox, useAskHandoff } from "@/components/ask-handoff";
 import { ScanSearch, Waves } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import BoxPicker from "@/components/box-picker";
@@ -69,6 +70,21 @@ export default function FloodCheck() {
       quick.clear();
     }
   };
+  const [autoRun, setAutoRun] = useState(0);
+  const asked = useAskHandoff("/flood", (a) => {
+    setBox(askBox(a.plan.place, 10_000, 0.5));
+    setResult(null);
+    setAutoRun((n) => n + 1);
+  });
+  // Ask SatQuery handed over a place: run once the new box is on screen.
+  const autoRunFn = useRef(run);
+  useEffect(() => {
+    autoRunFn.current = run;
+  });
+  useEffect(() => {
+    if (autoRun) void autoRunFn.current();
+  }, [autoRun]);
+
   return (
     <section className="module-page farm-flood-page">
       <header className="page-heading">
@@ -76,6 +92,7 @@ export default function FloodCheck() {
         <h1>Is it flooded now?</h1>
         <span>Is my area flooded? Compares the latest Sentinel-1 radar pass with a dry-season picture of the same place.</span>
       </header>
+      <AskedNote asked={asked} />
       <div className="farm-flood-grid">
         <BoxPicker
           box={box}

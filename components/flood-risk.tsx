@@ -1,6 +1,7 @@
 "use client";
 import { notifyOutput } from "@/components/module-jobs";
 import { useEffect, useRef, useState } from "react";
+import { AskedNote, askBox, useAskHandoff } from "@/components/ask-handoff";
 import { AlertTriangle, ScanSearch, Waves } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import BoxPicker from "@/components/box-picker";
@@ -97,6 +98,21 @@ export default function FloodRisk() {
     }
   };
 
+  const [autoRun, setAutoRun] = useState(0);
+  const asked = useAskHandoff("/flood-risk", (a) => {
+    setBox(askBox(a.plan.place, 25_000, 1.05));
+    setResult(null);
+    setAutoRun((n) => n + 1);
+  });
+  // Ask SatQuery handed over a place: run once the new box is on screen.
+  const autoRunFn = useRef(run);
+  useEffect(() => {
+    autoRunFn.current = run;
+  });
+  useEffect(() => {
+    if (autoRun) void autoRunFn.current();
+  }, [autoRun]);
+
   return (
     <section className="module-page farm-flood-page">
       <header className="page-heading">
@@ -107,6 +123,7 @@ export default function FloodRisk() {
           on six continents, and the main reasons why.
         </span>
       </header>
+      <AskedNote asked={asked} />
 
       <div className="flood-warning" role="note">
         <AlertTriangle size={22} aria-hidden />

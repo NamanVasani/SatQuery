@@ -10,6 +10,7 @@ import ObservationSettings from '@/components/observation-settings';
 import EvidencePanel from '@/components/evidence-panel';
 import QuestionPicker from '@/components/question-picker';
 import { useSatQuery } from '@/components/satquery-provider';
+import { AskedNote, useAskHandoff } from '@/components/ask-handoff';
 import type { AnalysisMode } from '@/lib/modules';
 import {
   OPTICAL_QUESTIONS,
@@ -53,6 +54,7 @@ export default function AnalysisWorkspace({ mode }: { mode: AnalysisMode }) {
     runSarAnalysis,
     runLandcover,
   } = workspace;
+  const asked = useAskHandoff(`${mode === 'current' ? '/analysis' : mode === 'change' ? '/change' : mode === 'sar' ? '/radar' : '/landcover'}`, () => undefined);
   const [opticalQuestion, setOpticalQuestion] = useState<OpticalQuestionId>('vegetation');
   const [sarQuestion, setSarQuestion] = useState<SarQuestionId>('surface_water');
   // A question routed from AI Query shows up as the picked card.
@@ -94,6 +96,7 @@ export default function AnalysisWorkspace({ mode }: { mode: AnalysisMode }) {
         <h1>{moduleInfo.title}</h1>
         <span>{moduleInfo.description}</span>
       </header>
+      <AskedNote asked={asked} />
       {mode === 'landcover' && (
         <p className="module-info-note" role="note">
           This sorts the area into four broad classes (water, trees, built-up,

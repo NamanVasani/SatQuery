@@ -3,7 +3,8 @@ import { askForArea } from "@/lib/area-guard";
 import { PreviewPicture, recentWindow, useQuickPreview } from "@/components/preview-picture";
 import { notifyOutput } from "@/components/module-jobs";
 
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
+import { AskedNote, askBox, useAskHandoff } from "@/components/ask-handoff";
 import RunProgress from "@/components/run-progress";
 import { ScanSearch, Sprout } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -250,6 +251,21 @@ export default function FarmHealth() {
     }
   };
   const pct = (v: number) => `${(v * 100).toFixed(0)}%`;
+  const [autoRun, setAutoRun] = useState(0);
+  const asked = useAskHandoff("/farm", (a) => {
+    setBox(askBox(a.plan.place, 1_000, 0.3));
+    setResult(null);
+    setAutoRun((n) => n + 1);
+  });
+  // Ask SatQuery handed over a place: run once the new box is on screen.
+  const autoRunFn = useRef(run);
+  useEffect(() => {
+    autoRunFn.current = run;
+  });
+  useEffect(() => {
+    if (autoRun) void autoRunFn.current();
+  }, [autoRun]);
+
   return (
     <section className="module-page farm-flood-page">
       <header className="page-heading">
@@ -257,6 +273,7 @@ export default function FarmHealth() {
         <h1>Farm health</h1>
         <span>Choose your country, click your field on the map, and see how green and well-watered the crop has been this season, month by month.</span>
       </header>
+      <AskedNote asked={asked} />
       <div className="farm-flood-grid">
         <BoxPicker
           box={box}

@@ -1,7 +1,8 @@
 "use client";
 // Rainy season (any country): the place's own wet season from usual monthly rain, then a radar check
 // of how much land was under water at the end of its last rainy season compared with its dry season.
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
+import { AskedNote, askBox, useAskHandoff } from "@/components/ask-handoff";
 import { CloudRain, ScanSearch } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import BoxPicker from "@/components/box-picker";
@@ -98,6 +99,21 @@ export default function RainySeasonPage() {
   };
 
   const max = season ? Math.max(...season.monthly_rain_mm, 1) : 1;
+  const [autoRun, setAutoRun] = useState(0);
+  const asked = useAskHandoff("/monsoon", (a) => {
+    setBox(askBox(a.plan.place, 10_000, 0.5));
+    setResult(null);
+    setAutoRun((n) => n + 1);
+  });
+  // Ask SatQuery handed over a place: run once the new box is on screen.
+  const autoRunFn = useRef(run);
+  useEffect(() => {
+    autoRunFn.current = run;
+  });
+  useEffect(() => {
+    if (autoRun) void autoRunFn.current();
+  }, [autoRun]);
+
   return (
     <section className="module-page farm-flood-page">
       <header className="page-heading">
@@ -108,6 +124,7 @@ export default function RainySeasonPage() {
           the last rainy season, compared with its dry season.
         </span>
       </header>
+      <AskedNote asked={asked} />
       <div className="farm-flood-grid">
         <BoxPicker
           box={box}

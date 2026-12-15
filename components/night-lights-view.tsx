@@ -2,7 +2,8 @@
 import { askForArea } from "@/lib/area-guard";
 import { notifyOutput } from "@/components/module-jobs";
 import dynamic from "next/dynamic";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { AskedNote, useAskHandoff } from "@/components/ask-handoff";
 import PlacePicker from "@/components/place-picker";
 import TrendChart, { type Point } from "@/components/trend-chart";
 import { useSatQuery } from "@/components/satquery-provider";
@@ -95,6 +96,9 @@ export default function NightLightsView() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [report, setReport] = useState<NightLightsReport | null>(null);
+  const [autoRun, setAutoRun] = useState(0);
+  const autoDone = useRef(0);
+  const asked = useAskHandoff("/night-lights", () => setAutoRun((n) => n + 1));
 
   useEffect(() => {
     apiFetch(`${API_URL}/api/nightlights/status`)
@@ -162,6 +166,17 @@ export default function NightLightsView() {
 
   const range = status ? years(status.first_year, status.latest_year) : [];
   const box = bbox as Box;
+  // Ask SatQuery handed over a place: run once the place and the year range are ready.
+  const autoRunFn = useRef(run);
+  useEffect(() => {
+    autoRunFn.current = run;
+  });
+  useEffect(() => {
+    if (!autoRun || !status || autoDone.current === autoRun) return;
+    autoDone.current = autoRun;
+    void autoRunFn.current();
+  }, [autoRun, status]);
+
   return (
     <section className={`module-page ${styles.page}`}>
       <header className="page-heading">
@@ -172,6 +187,7 @@ export default function NightLightsView() {
           means more electricity, people and activity; a sudden drop can mean a blackout.
         </span>
       </header>
+      <AskedNote asked={asked} />
       {status?.mode === "nasa_free" && (
         <div className={styles.banner} role="note">
           <b>Real NASA data.</b> Each year is built from NASA&apos;s daily night-light pictures. Numbers are real but

@@ -1,6 +1,7 @@
 "use client";
 import { notifyOutput } from "@/components/module-jobs";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useRef } from "react";
+import { AskedNote, useAskHandoff } from "@/components/ask-handoff";
 import dynamic from "next/dynamic";
 import type { Geometry } from "geojson";
 import { API_URL, apiError, apiFetch } from "@/lib/api";
@@ -133,6 +134,13 @@ export default function CropAtlas() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [result, setResult] = useState<Result | null>(null);
+  const [autoRun, setAutoRun] = useState(0);
+  const asked = useAskHandoff("/crop-atlas", (a) => {
+    if (a.plan.crop) setCrop(a.plan.crop);
+    if (a.plan.place?.country) setCountry(a.plan.place.country);
+    setResult(null);
+    setAutoRun((n) => n + 1);
+  });
   const [level, setLevel] = useState<"adm1" | "adm2">("adm2");
   const [shapes, setShapes] = useState<Record<string, Shape[]>>({});
   const [showAll, setShowAll] = useState(false);
@@ -227,7 +235,18 @@ export default function CropAtlas() {
   const compared = compare.map((id) => comparePool.find((r) => r.id === id)).filter(Boolean) as Region[];
   const compareMax = Math.max(1, ...compared.map((r) => r.area_ha));
 
+  // Ask SatQuery handed over a crop and a country: analyse once they are picked.
+  const autoRunFn = useRef(analyse);
+  useEffect(() => {
+    autoRunFn.current = analyse;
+  });
+  useEffect(() => {
+    if (autoRun) void autoRunFn.current();
+  }, [autoRun]);
+
   return (
+    <>
+    <AskedNote asked={asked} />
     <div className="atlas layout-a-grid">
       <form className="module-card atlas-form" onSubmit={analyse}>
         <label className="atlas-field">
@@ -537,5 +556,6 @@ export default function CropAtlas() {
       )}
       </div>
     </div>
+    </>
   );
 }
