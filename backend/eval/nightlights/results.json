@@ -1,0 +1,500 @@
+[
+ {
+  "name": "Ukraine, war (2021 \u2192 2023)",
+  "expect": "down",
+  "fact": "Russian strikes on power plants from Oct 2022; large parts of Ukraine dark in winter 2022-23.",
+  "change_pct": -75.4,
+  "series": [
+   [
+    "2021",
+    0.203
+   ],
+   [
+    "2022",
+    0.053
+   ],
+   [
+    "2023",
+    0.05
+   ]
+  ],
+  "monthly": [],
+  "blackouts": [
+   [
+    "2023",
+    -60.9
+   ]
+  ],
+  "seconds": 0.8,
+  "agrees": true
+ },
+ {
+  "name": "Sudan, civil war (2022 \u2192 2024)",
+  "expect": "down",
+  "fact": "War since April 2023; Khartoum's grid and fuel supply collapsed.",
+  "change_pct": -36.4,
+  "series": [
+   [
+    "2022",
+    0.022
+   ],
+   [
+    "2023",
+    0.02
+   ],
+   [
+    "2024",
+    0.014
+   ]
+  ],
+  "monthly": [],
+  "blackouts": [
+   [
+    "2024",
+    -33.3
+   ]
+  ],
+  "seconds": 8.8,
+  "agrees": true
+ },
+ {
+  "name": "Gaza Strip, war (2022 \u2192 2024)",
+  "expect": "down",
+  "fact": "Since Oct 2023 the only power plant stopped and Israeli supply lines were cut.",
+  "change_pct": -64.9,
+  "series": [
+   [
+    "2022",
+    6.147
+   ],
+   [
+    "2023",
+    6.694
+   ],
+   [
+    "2024",
+    2.158
+   ]
+  ],
+  "monthly": [],
+  "blackouts": [
+   [
+    "2024",
+    -66.4
+   ]
+  ],
+  "seconds": 1.8,
+  "agrees": true
+ },
+ {
+  "name": "Syria, war (2012 \u2192 2014)",
+  "expect": "down",
+  "fact": "Studies (Li & Li 2014) found Syria lost most of its night lights in 2011-2014.",
+  "change_pct": -61.0,
+  "series": [
+   [
+    "2012",
+    0.344
+   ],
+   [
+    "2013",
+    0.183
+   ],
+   [
+    "2014",
+    0.134
+   ]
+  ],
+  "monthly": [],
+  "blackouts": [
+   [
+    "2014",
+    -49.1
+   ]
+  ],
+  "seconds": 0.9,
+  "agrees": true
+ },
+ {
+  "name": "Venezuela, power crisis (2014 \u2192 2020)",
+  "expect": "down",
+  "fact": "Economic collapse and nationwide blackouts in 2019.",
+  "change_pct": -34.8,
+  "series": [
+   [
+    "2014",
+    0.408
+   ],
+   [
+    "2015",
+    0.359
+   ],
+   [
+    "2016",
+    0.32
+   ],
+   [
+    "2017",
+    0.303
+   ],
+   [
+    "2018",
+    0.278
+   ],
+   [
+    "2019",
+    0.251
+   ],
+   [
+    "2020",
+    0.266
+   ]
+  ],
+  "monthly": [],
+  "blackouts": [],
+  "seconds": 19.3,
+  "agrees": true
+ },
+ {
+  "name": "Puerto Rico, Hurricane Maria (2017)",
+  "expect": "blackout",
+  "fact": "Maria (20 Sep 2017) cut power to the whole island for months.",
+  "change_pct": 3.5,
+  "series": [
+   [
+    "2016",
+    11.015
+   ],
+   [
+    "2017",
+    11.406
+   ]
+  ],
+  "monthly": [
+   [
+    "Jan 2017",
+    12.394
+   ],
+   [
+    "Feb 2017",
+    11.316
+   ],
+   [
+    "Mar 2017",
+    12.659
+   ],
+   [
+    "Apr 2017",
+    11.312
+   ],
+   [
+    "May 2017",
+    11.278
+   ],
+   [
+    "Jun 2017",
+    12.08
+   ],
+   [
+    "Jul 2017",
+    12.368
+   ],
+   [
+    "Aug 2017",
+    11.794
+   ],
+   [
+    "Sep 2017",
+    11.769
+   ],
+   [
+    "Oct 2017",
+    4.582
+   ],
+   [
+    "Nov 2017",
+    4.909
+   ],
+   [
+    "Dec 2017",
+    6.082
+   ]
+  ],
+  "blackouts": [
+   [
+    "Oct 2017",
+    -61.1
+   ],
+   [
+    "Nov 2017",
+    -58.3
+   ]
+  ],
+  "seconds": 4.8,
+  "agrees": true
+ },
+ {
+  "name": "Bangladesh, fast growth (2013 \u2192 2023)",
+  "expect": "up",
+  "fact": "Electricity access rose from about 60 % to almost 100 % (World Bank).",
+  "change_pct": 125.3,
+  "series": [
+   [
+    "2013",
+    0.146
+   ],
+   [
+    "2014",
+    0.165
+   ],
+   [
+    "2015",
+    0.197
+   ],
+   [
+    "2016",
+    0.165
+   ],
+   [
+    "2017",
+    0.203
+   ],
+   [
+    "2018",
+    0.189
+   ],
+   [
+    "2019",
+    0.241
+   ],
+   [
+    "2020",
+    0.199
+   ],
+   [
+    "2021",
+    0.262
+   ],
+   [
+    "2022",
+    0.273
+   ],
+   [
+    "2023",
+    0.329
+   ]
+  ],
+  "monthly": [],
+  "blackouts": [],
+  "seconds": 18.9,
+  "agrees": true
+ },
+ {
+  "name": "India, rural electrification (2013 \u2192 2023)",
+  "expect": "up",
+  "fact": "All villages electrified by 2018 (Saubhagya / DDUGJY).",
+  "change_pct": 107.7,
+  "series": [
+   [
+    "2013",
+    0.323
+   ],
+   [
+    "2014",
+    0.368
+   ],
+   [
+    "2015",
+    0.361
+   ],
+   [
+    "2016",
+    0.379
+   ],
+   [
+    "2017",
+    0.363
+   ],
+   [
+    "2018",
+    0.424
+   ],
+   [
+    "2019",
+    0.435
+   ],
+   [
+    "2020",
+    0.417
+   ],
+   [
+    "2021",
+    0.452
+   ],
+   [
+    "2022",
+    0.554
+   ],
+   [
+    "2023",
+    0.671
+   ]
+  ],
+  "monthly": [],
+  "blackouts": [],
+  "seconds": 46.0,
+  "agrees": true
+ },
+ {
+  "name": "Ethiopia, Addis Ababa growth (2014 \u2192 2024)",
+  "expect": "up",
+  "fact": "One of Africa's fastest-growing capitals.",
+  "change_pct": 102.7,
+  "series": [
+   [
+    "2014",
+    4.357
+   ],
+   [
+    "2015",
+    3.747
+   ],
+   [
+    "2016",
+    3.306
+   ],
+   [
+    "2017",
+    4.538
+   ],
+   [
+    "2018",
+    4.277
+   ],
+   [
+    "2019",
+    3.848
+   ],
+   [
+    "2020",
+    4.978
+   ],
+   [
+    "2021",
+    6.248
+   ],
+   [
+    "2022",
+    6.57
+   ],
+   [
+    "2023",
+    7.496
+   ],
+   [
+    "2024",
+    8.832
+   ]
+  ],
+  "monthly": [],
+  "blackouts": [],
+  "seconds": 5.9,
+  "agrees": true
+ },
+ {
+  "name": "Netherlands, steady rich country (2016 \u2192 2024)",
+  "expect": "flat",
+  "fact": "Fully electrified for decades; slow change only (LED street lights, greenhouses).",
+  "change_pct": -0.1,
+  "series": [
+   [
+    "2016",
+    2.989
+   ],
+   [
+    "2017",
+    3.085
+   ],
+   [
+    "2018",
+    3.171
+   ],
+   [
+    "2019",
+    3.077
+   ],
+   [
+    "2020",
+    3.117
+   ],
+   [
+    "2021",
+    3.121
+   ],
+   [
+    "2022",
+    3.167
+   ],
+   [
+    "2023",
+    3.034
+   ],
+   [
+    "2024",
+    2.985
+   ]
+  ],
+  "monthly": [],
+  "blackouts": [],
+  "seconds": 3.4,
+  "agrees": true
+ },
+ {
+  "name": "Japan, steady rich country (2016 \u2192 2024)",
+  "expect": "flat",
+  "fact": "Fully electrified; population slowly shrinking.",
+  "change_pct": 2.1,
+  "series": [
+   [
+    "2016",
+    1.207
+   ],
+   [
+    "2017",
+    1.247
+   ],
+   [
+    "2018",
+    1.203
+   ],
+   [
+    "2019",
+    1.222
+   ],
+   [
+    "2020",
+    1.2
+   ],
+   [
+    "2021",
+    1.199
+   ],
+   [
+    "2022",
+    1.238
+   ],
+   [
+    "2023",
+    1.261
+   ],
+   [
+    "2024",
+    1.232
+   ]
+  ],
+  "monthly": [],
+  "blackouts": [],
+  "seconds": 35.2,
+  "agrees": true
+ }
+]

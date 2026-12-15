@@ -59,6 +59,8 @@ CAVEATS = [
     "population and activity, but it is not GDP and should not be read as income.",
     "NASA's Black Marble product already removes moonlight, clouds, stray light and the atmosphere, "
     "and these values use the snow-free composite. Some cloudy months still have gaps.",
+    "Brightness counts only real lights: faint glow below 3 (sensor noise, airglow, leftover moonlight) is "
+    "treated as dark, so empty desert, forest and farmland count as 0 and the trend follows towns and cities.",
     "Detail is about 460 m, so single streets or small villages blur together.",
     "Bright sources that are not economic (gas flares, fires, fishing boats, festivals) can raise the numbers.",
     "LED street lights look dimmer to this sensor than old orange lamps, so a switch to LEDs can look like a small drop.",
@@ -442,13 +444,26 @@ def get_source(settings=None):
 # ---------------------------------------------------------------- analysis
 
 
+# Faint glow below this (nW/cm²/sr) is treated as dark: it is mostly sensor noise, airglow and leftover
+# moonlight, and NASA's daily pictures changed that background level in 2023. Counting it made huge
+# dark countries (Sudan, Russia) look +100-200 % brighter from one year to the next; ignoring it gives
+# trends that match known events (checked: docs/MODEL_ACCURACY.md, night lights).
+BACKGROUND = 3.0
+
+
+def lights_only(grid: np.ndarray) -> np.ndarray:
+    """The grid with faint background glow set to 0 (missing values stay missing)."""
+    return np.where(np.isfinite(grid) & (grid < BACKGROUND), 0.0, grid)
+
+
 def stats(grid: np.ndarray) -> dict:
     valid = np.isfinite(grid)
     if not valid.any():
         return {"mean": None, "sum": None, "valid_fraction": 0.0}
+    lit = lights_only(grid)
     return {
-        "mean": round(float(np.nanmean(grid)), 3),
-        "sum": round(float(np.nansum(grid)), 1),
+        "mean": round(float(np.nanmean(lit)), 3),
+        "sum": round(float(np.nansum(lit)), 1),
         "valid_fraction": round(float(valid.mean()), 3),
     }
 
@@ -488,7 +503,7 @@ def sub_areas(grid: np.ndarray, bbox, n: int = 4) -> list[dict]:
                     "row": r,
                     "col": c,
                     "centre": [round(lat, 4), round(lon, 4)],
-                    "mean": round(float(np.nanmean(part)), 3),
+                    "mean": round(float(np.nanmean(lights_only(part))), 3),
                 }
             )
     return out
@@ -520,7 +535,7 @@ def find_blackouts(series: list[dict], window: int = 3, drop: float = BLACKOUT_D
 
 FULL_HD = 1920
 RAMP = np.array([[5, 8, 25], [40, 30, 110], [200, 70, 60], [250, 180, 40], [255, 250, 220]], float)
-LIT_THRESHOLD = 1.0  # nW/cm²/sr: brighter than this counts as "lit" ground
+LIT_THRESHOLD = 3.0  # nW/cm²/sr: brighter than this counts as "lit" ground (same as BACKGROUND)
 
 
 def _ramp(t: np.ndarray, stops: np.ndarray) -> np.ndarray:
@@ -620,6 +635,11 @@ def lit_area_km2(grid: np.ndarray, bbox) -> float | None:
     return round(share * box_area_km2(bbox), 1)
 
 
+def _num(value: float) -> str:
+    """Brightness with enough digits to see a change (0.053, 0.21, 3.4)."""
+    return f"{value:.3f}" if value < 0.1 else f"{value:.2f}" if value < 1 else f"{value:.1f}"
+
+
 def summary_text(
     place: str, series: list[dict], change: float | None, brightest, darkest, blackouts, sample: bool
 ) -> str:
@@ -634,12 +654,12 @@ def summary_text(
             "Sample data (not real measurements): add a free NASA Earthdata token to see real lights."
         )
     if change is None:
-        parts.append(f"{who} had an average night-time brightness of {last['mean']:.1f} in {last['period']}.")
+        parts.append(f"{who} had an average night-time brightness of {_num(last['mean'])} in {last['period']}.")
     else:
         trend = "brighter" if change > 5 else "dimmer" if change < -5 else "about as bright"
         parts.append(
             f"{who} was {trend} at night in {last['period']} {'as' if trend == 'about as bright' else 'than'} in {first['period']} "
-            f"({change:+.1f}%, brightness {first['mean']:.1f} → {last['mean']:.1f})."
+            f"({change:+.1f}%, brightness {_num(first['mean'])} → {_num(last['mean'])})."
         )
     if brightest and darkest:
         parts.append(

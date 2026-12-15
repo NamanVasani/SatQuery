@@ -1,9 +1,10 @@
 /** Brightest value NASA's free daily night pictures can show: anything brighter shows as this. */
 export const FREE_CAP = 38.2;
 
-/** One decimal everywhere, so 38.2 never sits next to 26.994. */
+/** Enough digits to see a change: 3 for very dark areas (0.053), 2 below 1 (0.21), else 1 (38.2). */
 export function fmtBrightness(value: number | null | undefined): string {
-  return value === null || value === undefined || !Number.isFinite(value) ? "n/a" : value.toFixed(1);
+  if (value === null || value === undefined || !Number.isFinite(value)) return "n/a";
+  return value.toFixed(value < 0.1 ? 3 : value < 1 ? 2 : 1);
 }
 
 type Part = { name: string; mean: number; change_pct: number | null };

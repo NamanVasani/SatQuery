@@ -123,3 +123,10 @@ def test_ask_passes_night_light_years(monkeypatch):
     assert "2019 to 2024" in plan.summary
     plan = asyncio.run(plan_question(AskIn(question="Did Ukraine go dark at night after 2010?")))
     assert plan.before_year == nl.FIRST_YEAR and any("start in 2012" in n for n in plan.notes)
+
+
+def test_faint_background_glow_does_not_count():
+    dark = np.full((40, 40), 0.1)
+    dark[:4, :4] = 20.0  # one small town
+    brighter_background = np.where(dark < 1, 0.4, dark)  # NASA's background level moved up (as in 2023)
+    assert nl.stats(dark)["mean"] == nl.stats(brighter_background)["mean"] == round(20 * 16 / 1600, 3)
