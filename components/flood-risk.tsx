@@ -1,6 +1,7 @@
 "use client";
 import { notifyOutput } from "@/components/module-jobs";
 import { useEffect, useRef, useState } from "react";
+import { AskedNote, askBox, useAskHandoff } from "@/components/ask-handoff";
 import { AlertTriangle, ScanSearch, Waves } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import BoxPicker from "@/components/box-picker";
@@ -25,6 +26,7 @@ type AreaResult = {
   cell_km: number;
   level: string;
   level_label: string;
+  title?: string;
   levels: Level[];
   headline: string;
   meaning: string;
@@ -79,7 +81,7 @@ export default function FloodRisk() {
           module: "Flood risk",
           box,
           question: "How likely is this area to flood in a big flood year?",
-          answer: `${risk.level_label} flood risk. ${risk.headline} ${risk.meaning}`,
+          answer: `${risk.title ?? `${risk.level_label} flood risk`}. ${risk.headline} ${risk.meaning}`,
           details: risk.reasons.map((r) => `${r.label}: ${r.area_value} here (${r.direction} the risk).`),
           limitations: risk.caveats,
           credits: [NATURAL_EARTH],
@@ -96,6 +98,21 @@ export default function FloodRisk() {
     }
   };
 
+  const [autoRun, setAutoRun] = useState(0);
+  const asked = useAskHandoff("/flood-risk", (a) => {
+    setBox(askBox(a.plan.place, 25_000, 1.05));
+    setResult(null);
+    setAutoRun((n) => n + 1);
+  });
+  // Ask SatQuery handed over a place: run once the new box is on screen.
+  const autoRunFn = useRef(run);
+  useEffect(() => {
+    autoRunFn.current = run;
+  });
+  useEffect(() => {
+    if (autoRun) void autoRunFn.current();
+  }, [autoRun]);
+
   return (
     <section className="module-page farm-flood-page">
       <header className="page-heading">
@@ -106,6 +123,7 @@ export default function FloodRisk() {
           on six continents, and the main reasons why.
         </span>
       </header>
+      <AskedNote asked={asked} />
 
       <div className="flood-warning" role="note">
         <AlertTriangle size={22} aria-hidden />
@@ -118,6 +136,7 @@ export default function FloodRisk() {
       <div className="farm-flood-grid">
         <BoxPicker
           box={box}
+          focusBox={asked ? box : null}
           setBox={(next) => {
             setBox(next);
             setResult(null);
@@ -179,7 +198,7 @@ export default function FloodRisk() {
           ) : (
             <div className="flood-risk-result">
               <p className={`flood-answer risk-${result.level}`}>
-                <b>{result.level_label} flood risk.</b> {result.headline}
+                <b>{result.title ?? `${result.level_label} flood risk`}.</b> {result.headline}
               </p>
               <h3>What this means</h3>
               <p>{result.meaning}</p>

@@ -2,7 +2,8 @@
 import { askForArea } from "@/lib/area-guard";
 import { PreviewPicture, useQuickPreview } from "@/components/preview-picture";
 import { notifyOutput } from "@/components/module-jobs";
-import { useState } from "react";
+import { useEffect, useState, useRef } from "react";
+import { AskedNote, useAskHandoff } from "@/components/ask-handoff";
 import PlacePicker from "@/components/place-picker";
 import { useSatQuery } from "@/components/satquery-provider";
 import { API_URL, apiError, apiFetch } from "@/lib/api";
@@ -43,6 +44,12 @@ export default function CityReportView() {
   const [error, setError] = useState("");
   const [report, setReport] = useState<CityReport | null>(null);
   const quick = useQuickPreview();
+  const [autoRun, setAutoRun] = useState(0);
+  const asked = useAskHandoff("/city-report", (a) => {
+    if (a.plan.before_year) setYearA(a.plan.before_year);
+    if (a.plan.after_year) setYearB(Math.min(a.plan.after_year, LAST));
+    setAutoRun((n) => n + 1);
+  });
   const city = place.replace(/ — (city|state\/province)$/, "");
   const body = () => JSON.stringify({ bbox, city, country: selectedOption?.country || undefined, year_a: yearA, year_b: yearB });
 
@@ -98,6 +105,18 @@ export default function CityReportView() {
     }
   };
 
+  // Ask SatQuery handed over a city and years: build the report once they are on screen.
+  const autoRunFn = useRef(build);
+  useEffect(() => {
+    autoRunFn.current = build;
+  });
+  const autoDone = useRef(0);
+  useEffect(() => {
+    if (!autoRun || !areaReady || autoDone.current === autoRun) return;
+    autoDone.current = autoRun;
+    void autoRunFn.current();
+  }, [autoRun, areaReady]);
+
   return (
     <section className={`module-page ${styles.page}`}>
       <header className="page-heading">
@@ -108,6 +127,7 @@ export default function CityReportView() {
           both years, a score out of 100 and a PDF. It uses free satellite data from NASA and the US Geological Survey.
         </span>
       </header>
+      <AskedNote asked={asked} />
       <div className="layout-a-grid">
       <PlacePicker map />
       <div className={`${styles.card} layout-a-controls layout-a-run`}>

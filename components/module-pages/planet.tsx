@@ -2,6 +2,7 @@
 import { plainAnswer } from "@/lib/plain-text";
 import "@/app/planet.css";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { AskedNote, useAskHandoff } from "@/components/ask-handoff";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { Earth, Send } from "lucide-react";
@@ -73,6 +74,18 @@ export default function PlanetPage() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [budget, setBudget] = useState<Budget | null>(null);
+  const [autoRun, setAutoRun] = useState(0);
+  const asked = useAskHandoff("/planet", (a) => {
+    setQuestion(a.question);
+    setAutoRun((n) => n + 1);
+  });
+  const autoRunFn = useRef(ask);
+  useEffect(() => {
+    autoRunFn.current = ask;
+  });
+  useEffect(() => {
+    if (autoRun) void autoRunFn.current();
+  }, [autoRun]);
   const timer = useRef<number | undefined>(undefined);
 
   const loadBudget = () =>
@@ -193,6 +206,7 @@ export default function PlanetPage() {
           satellite change analysis, then ranked. For one area, use <Link href="/ask">One area</Link>.
         </span>
       </header>
+      <AskedNote asked={asked} />
       <div className="planet-grid">
         <section className="module-card planet-ask">
           <h2>

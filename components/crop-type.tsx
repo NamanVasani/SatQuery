@@ -1,6 +1,7 @@
 "use client";
 // Which crop grows here? Worldwide crop map for a field or a farming area (country -> state -> area -> run).
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useRef } from "react";
+import { AskedNote, askBox, useAskHandoff } from "@/components/ask-handoff";
 import { ScanSearch, Wheat } from "lucide-react";
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Button } from "@/components/ui/button";
@@ -128,6 +129,21 @@ export default function CropType() {
     [result],
   );
 
+  const [autoRun, setAutoRun] = useState(0);
+  const asked = useAskHandoff("/crop-type", (a) => {
+    setBox(askBox(a.plan.place, 5_000, 0.3));
+    setResult(null);
+    setAutoRun((n) => n + 1);
+  });
+  // Ask SatQuery handed over a place: run once the new box is on screen.
+  const autoRunFn = useRef(run);
+  useEffect(() => {
+    autoRunFn.current = run;
+  });
+  useEffect(() => {
+    if (autoRun) void autoRunFn.current();
+  }, [autoRun]);
+
   return (
     <section className="module-page farm-flood-page crop-page">
       <header className="page-heading">
@@ -138,9 +154,11 @@ export default function CropType() {
           follow how green each spot gets month by month, and map which crop each part of the farmland most likely grows.
         </span>
       </header>
+      <AskedNote asked={asked} />
       <div className="farm-flood-grid">
         <BoxPicker
           box={box}
+          focusBox={asked ? box : null}
           setBox={(next) => {
             setBox(next);
             setResult(null);

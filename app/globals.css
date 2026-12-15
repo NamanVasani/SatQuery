@@ -3622,3 +3622,34 @@ html[data-theme="graphite"] .leaflet-container {
   :root .glance-figures.landcover-figures { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .glance-figure.landcover-figure strong { font-size: 24px; }
 }
+
+/* Ask SatQuery: "You asked …" card on the page that answers the question. */
+.asked-note {
+  display: flex;
+  gap: 0.75rem;
+  align-items: flex-start;
+  margin: 0 0 1rem;
+  padding: 0.9rem 1.1rem;
+  border: 1px solid var(--sq-border);
+  border-left: 4px solid var(--sq-primary);
+  border-radius: 0.6rem;
+  background: var(--sq-surface);
+  color: var(--sq-text);
+  font-size: 1.0625rem;
+  line-height: 1.5;
+}
+.asked-note > svg {
+  flex: none;
+  margin-top: 0.15rem;
+  color: var(--sq-primary);
+}
+.asked-note p {
+  margin: 0;
+}
+.asked-note p + p {
+  margin-top: 0.3rem;
+}
+.asked-note .asked-note-extra {
+  color: var(--sq-muted);
+  font-size: 1rem;
+}

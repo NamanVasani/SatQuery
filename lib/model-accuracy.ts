@@ -3,7 +3,16 @@
 
 export type AccuracyNote = { title: string; headline: string; detail: string; verdict: "Good" | "Okay" | "Weak" };
 
-export const MODEL_ACCURACY: Record<"landcover" | "flood-risk" | "crop-type" | "picture-questions", AccuracyNote[]> = {
+export const MODEL_ACCURACY: Record<"ask" | "landcover" | "flood-risk" | "crop-type" | "picture-questions", AccuracyNote[]> = {
+  ask: [
+    {
+      title: "Understanding your question",
+      headline: "Picks the right check for 53 of 55 new questions (96%) and the right place for 51 (93%)",
+      detail:
+        "Tested on 55 questions written before the check and never used for tuning: plain English, spelling mistakes and Hinglish, about places on 6 continents, including impossible ones (the future, counting cars, safe drinking water) that must be refused honestly. The old question helper got only 11 of 38 practice questions right (29%). Mistakes left: when a question names two places (for example a river and a city), it may pick the first one. Always check the place and dates in the “You asked” box.",
+      verdict: "Good",
+    },
+  ],
   landcover: [
     {
       title: "Land cover map",

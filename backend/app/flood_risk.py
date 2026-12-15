@@ -163,6 +163,21 @@ def area_level(shares: dict) -> str:
     return "very_low"
 
 
+def area_title(level: str, shares: dict) -> str:
+    """Headline for the whole area. Names a significant high-risk share even when most land is safe
+    (e.g. "Mostly very low risk, but 14% is very high"), so the headline never hides a dangerous part."""
+    label = next(lv["label"] for lv in LEVELS if lv["id"] == level)
+    if level in ("high", "very_high"):
+        return f"{label} flood risk"
+    very_high = shares.get("very_high", 0.0)
+    high_or_more = very_high + shares.get("high", 0.0)
+    if very_high >= 0.05:
+        return f"Mostly {label.lower()} risk, but {very_high * 100:.0f}% is very high"
+    if high_or_more >= 0.10:
+        return f"Mostly {label.lower()} risk, but {high_or_more * 100:.0f}% is high or very high"
+    return f"{label} flood risk"
+
+
 def _analyze(bbox: tuple) -> dict:
     booster, cx, cy = load_model()
     feats = F.build(bbox)
@@ -186,6 +201,7 @@ def _analyze(bbox: tuple) -> dict:
         "cell_km": round(float(t[0]) * 111.32, 2),
         "level": level,
         "level_label": next(lv["label"] for lv in LEVELS if lv["id"] == level),
+        "title": area_title(level, shares),
         "levels": [{"id": lv["id"], "label": lv["label"], "from": lv["from"], "share": shares[lv["id"]],
                     "colour": "#%02x%02x%02x" % lv["colour"][:3]} for lv in LEVELS],
         "headline": f"{(shares['high'] + shares['very_high']) * 100:.0f}% of the land is high or very high risk.",
