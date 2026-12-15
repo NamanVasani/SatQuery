@@ -576,7 +576,7 @@ def _to_png(rgb: np.ndarray, size: int, label: str) -> str:
 
 def radiance_png(grid: np.ndarray, vmax: float | None = None, size: int = FULL_HD, label: str = "") -> str:
     """Night-lights map as a base64 PNG (Full HD): black (dark) to yellow-white (bright), log scale."""
-    values = np.nan_to_num(grid, nan=0.0)
+    values = np.nan_to_num(lights_only(grid), nan=0.0)  # faint background glow drawn dark, as it is counted
     vmax = vmax or max(float(np.nanpercentile(values, 99.5)), 1.0)
     rgb = _ramp(np.log1p(values) / math.log1p(vmax), RAMP)
     rgb[~np.isfinite(grid)] = [70, 70, 70]
@@ -989,7 +989,7 @@ def grid_lit_km2(grid: np.ndarray, bbox) -> float | None:
 
 def country_png(grid: np.ndarray, inside: np.ndarray, vmax: float) -> str:
     """Night-lights picture of the country as a base64 PNG: transparent outside the border."""
-    values = np.nan_to_num(grid, nan=0.0)
+    values = np.nan_to_num(lights_only(grid), nan=0.0)  # faint background glow drawn dark, as it is counted
     rgb = _ramp(np.log1p(values) / math.log1p(vmax), RAMP)
     rgb[~np.isfinite(grid)] = [70, 70, 70]
     alpha = np.where(inside, 255, 0)[..., None]
@@ -1058,7 +1058,9 @@ def analyse_country(
     brightest = ranked[:3]
     darkest = [p for p in ranked[::-1] if p not in brightest][:3]
     blackouts = find_blackouts(monthly) + find_blackouts(series, window=2)
-    vmax = max(max(float(np.nanpercentile(np.nan_to_num(g[inside]), 99.5)) for g in (first_grid, last_grid)), 1.0)
+    # Colour scale from the lit places only (a dark country's 99.5th percentile is background glow).
+    lit_values = np.concatenate([np.nan_to_num(g[inside])[np.nan_to_num(g[inside]) >= BACKGROUND] for g in (first_grid, last_grid)])
+    vmax = max(float(np.percentile(lit_values, 99)) if lit_values.size else 0.0, 2 * BACKGROUND)
     sample = getattr(source, "kind", "") == "sample"
     free = getattr(source, "kind", "") == "nasa_free"
     first_label, last_label = str(years[0]), str(years[-1])

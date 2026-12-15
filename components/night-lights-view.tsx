@@ -369,7 +369,7 @@ function CountryMaps({ report, geometry }: { report: NightLightsReport; geometry
         drawn; zoom with the mouse wheel or + / −.
         {report.pixel_km ? ` Each square is about ${report.pixel_km} km wide.` : ""}
       </p>
-      <div className={styles.maps}>
+      <div className={`${styles.maps} ${styles.countryMaps}`}>
         {panels.map((p) => (
           <figure key={p.period}>
             <CountryLightsMap geometry={geometry} box={box} png={p.png} label={`Night lights of ${name} in ${p.period}`} />

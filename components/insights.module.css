@@ -68,3 +68,12 @@
 .metricCard.tone_bad .metricDelta { color: var(--sq-danger); }
 .metricCard.tone_neutral { border-left-color: var(--sq-primary); }
 @media (max-width: 640px) { .scoreRing { width: 132px; height: 132px; } .scoreRing b { font-size: 40px; } .heroText h2 { font-size: 24px; } }
+.countryMaps { grid-template-columns: 1fr !important; }
+.maps.countryMaps :global(.country-lights-map) { height: 560px; background: #0b1020; }
+@media (max-width: 640px) { .maps.countryMaps :global(.country-lights-map) { height: 380px; } }
+/* Phones: keep chart words at least 16 px by letting the chart scroll sideways instead of shrinking. */
+@media (max-width: 640px) {
+  figure:has(> .chart) { overflow-x: auto; }
+  .chart { min-width: 640px; }
+  .chart text { font-size: 18px; }
+}

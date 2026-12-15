@@ -200,7 +200,7 @@ export default function AreaMap({
         </p>
       ) : wholeCountry ? (
         <p className="box-step-hint">
-          Showing {countryName || "the country"}. Pick a city on the left to
+          Showing {countryName || "the country"}. Pick a city in the list to
           focus on it, or zoom the map yourself.
         </p>
       ) : (

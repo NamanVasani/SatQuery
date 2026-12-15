@@ -3,13 +3,22 @@
 
 export type AccuracyNote = { title: string; headline: string; detail: string; verdict: "Good" | "Okay" | "Weak" };
 
-export const MODEL_ACCURACY: Record<"ask" | "landcover" | "flood-risk" | "crop-type" | "picture-questions", AccuracyNote[]> = {
+export const MODEL_ACCURACY: Record<"ask" | "night-lights" | "landcover" | "flood-risk" | "crop-type" | "picture-questions", AccuracyNote[]> = {
   ask: [
     {
       title: "Understanding your question",
       headline: "Picks the right check for 53 of 55 new questions (96%) and the right place for 51 (93%)",
       detail:
         "Tested on 55 questions written before the check and never used for tuning: plain English, spelling mistakes and Hinglish, about places on 6 continents, including impossible ones (the future, counting cars, safe drinking water) that must be refused honestly. The old question helper got only 11 of 38 practice questions right (29%). Mistakes left: when a question names two places (for example a river and a city), it may pick the first one. Always check the place and dates in the “You asked” box.",
+      verdict: "Good",
+    },
+  ],
+  "night-lights": [
+    {
+      title: "Night-light trends",
+      headline: "Showed the right direction for 11 of 11 real events checked (wars, blackouts, growth, steady countries)",
+      detail:
+        "Checked against what the world knows: lights fell in Ukraine after 2022 (−75%), Sudan after 2023 (−36%), Gaza (−65%), Syria (−61%) and Venezuela (−35%); Hurricane Maria's blackout in Puerto Rico shows as −61% in October 2017; Bangladesh (+125%), India (+108%) and Addis Ababa (+103%) grew; the Netherlands and Japan stayed within ±2%. Year-to-year wiggles of about ±10% are normal, blackouts of only a few days can be missed, and the brightest city centres are capped in free mode. Good for trends, not exact values.",
       verdict: "Good",
     },
   ],
