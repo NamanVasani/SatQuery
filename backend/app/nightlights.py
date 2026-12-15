@@ -1060,7 +1060,7 @@ def analyse_country(
     blackouts = find_blackouts(monthly) + find_blackouts(series, window=2)
     # Colour scale from the lit places only (a dark country's 99.5th percentile is background glow).
     lit_values = np.concatenate([np.nan_to_num(g[inside])[np.nan_to_num(g[inside]) >= BACKGROUND] for g in (first_grid, last_grid)])
-    vmax = max(float(np.percentile(lit_values, 99)) if lit_values.size else 0.0, 2 * BACKGROUND)
+    vmax = max(float(np.percentile(lit_values, 95)) if lit_values.size else 0.0, 2 * BACKGROUND)
     sample = getattr(source, "kind", "") == "sample"
     free = getattr(source, "kind", "") == "nasa_free"
     first_label, last_label = str(years[0]), str(years[-1])
