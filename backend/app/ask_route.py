@@ -523,7 +523,11 @@ def describe(route: str, plan: AskOut) -> str:
         "current": f"How much {({'ndvi': 'greenery', 'ndwi': 'surface water', 'ndbi': 'built-up land'})[plan.index or 'ndvi']} {where} has today.",
         "change": f"How {({'ndvi': 'greenery', 'ndwi': 'surface water', 'ndbi': 'built-up land'})[plan.index or 'ndvi']} in {where} changed from {plan.before_year} to {plan.after_year}.",
         "sar": f"Radar measurements for {where} (works through clouds and at night).",
-        "night_lights": f"How bright {where} is at night over the years (NASA Black Marble).",
+        "night_lights": (
+            f"How bright {where} is at night from {plan.before_year} to {plan.after_year} (NASA Black Marble)."
+            if plan.before_year and plan.after_year
+            else f"How bright {where} is at night over the years (NASA Black Marble)."
+        ),
         "city_report": f"City report for {where}: greenery, built-up, water, heat and night lights, {plan.before_year}–{plan.after_year}.",
         "places": "Comparing many places at once.",
     }
@@ -550,6 +554,7 @@ async def plan_question(body: AskIn) -> AskOut:
         )
     page, page_title = PAGES[route]
     plan = AskOut(route=route, page=page, page_title=page_title, summary="", notes=notes)
+    notes = plan.notes  # the model keeps its own copy: later notes must go into that list
     if route == "places":
         plan.summary = describe(route, plan)
         return plan
@@ -569,6 +574,23 @@ async def plan_question(body: AskIn) -> AskOut:
             plan.before_year = 2017
         if plan.before_year >= plan.after_year:
             raise HTTPException(422, "Please name two different years from 2017 on, for example “between 2018 and 2024”.")
+    elif route == "night_lights":
+        from .nightlights import FIRST_YEAR, latest_year
+
+        newest = latest_year()
+        if years:
+            if len(years) >= 2:
+                first, last = years[0], years[-1]
+            elif years[0] >= newest:
+                first, last = max(FIRST_YEAR, years[0] - 5), years[0]
+            else:
+                first, last = years[0], newest
+            if first < FIRST_YEAR:
+                notes.append(f"Night-light records start in {FIRST_YEAR}, so {first} was moved to {FIRST_YEAR}.")
+            if last > newest:
+                notes.append(f"The newest night-light year is {newest}, so {last} was moved to {newest}.")
+            first, last = max(FIRST_YEAR, min(first, newest)), max(FIRST_YEAR, min(last, newest))
+            plan.before_year, plan.after_year = min(first, last), max(first, last)
     elif route == "current":
         plan.index = next((k for k, p in INDEX_CUES.items() if _has(text, p)), "ndvi")
         if years:
