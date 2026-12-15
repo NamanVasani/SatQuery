@@ -119,7 +119,8 @@ export function farmTrend(timeline: FarmPoint[]) {
 
 /** For a city metric change: is a rise good, bad or neutral for residents? */
 export function cityChangeTone(metric: "greenery_pp" | "trees_pp" | "built_pp" | "water_pp" | "farmland_pp" | "heat_c" | "lights", delta: number | null | undefined) {
-  if (delta === null || delta === undefined || Math.abs(delta) < 0.05) return "neutral";
+  // Under half a point (or half a degree) is map or weather noise: no colour.
+  if (delta === null || delta === undefined || Math.abs(delta) < 0.5) return "neutral";
   const goodWhenUp = metric === "greenery_pp" || metric === "trees_pp" || metric === "water_pp";
   const badWhenUp = metric === "heat_c";
   if (goodWhenUp) return delta > 0 ? "good" : "bad";

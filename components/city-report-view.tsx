@@ -89,6 +89,7 @@ export default function CityReportView() {
     setBusy("build");
     setError("");
     setDone([]);
+    setReport(null); // never show the last city's numbers under the new inputs
     // Sentinel-2 pictures exist from 2017: a quick look at the later year while the report is made.
     const later = Math.max(yearA, yearB);
     if (later >= 2017 && bbox) {
@@ -387,7 +388,6 @@ function CityResult({ report }: { report: CityReport }) {
         <h2>How reliable is it?</h2>
         <p>{report.method}</p>
         <ul className={styles.list}>{report.caveats.map((c) => <li key={c}>{c}</li>)}</ul>
-        <h3>How the score works</h3>
         <p>{report.score_explained ?? SCORE_EXPLAINED}</p>
         <p className={styles.note}>{report.credits.join(" ")}</p>
       </div>

@@ -742,8 +742,9 @@ def build_notes(city, year_a, year_b, land, codes, merged_a, merged_b, common, l
         )
     if lights.get("change_pct") is not None:
         sample = " (sample data, not real)" if lights.get("source") == "sample" else ""
+        verb = "stayed about the same" if abs(lights["change_pct"]) < 1 else "changed"
         notes.append(
-            f"Night lights changed {lights['change_pct']:+.1f}% between {lights.get('year_a', year_a)} and {lights.get('year_b', year_b)}{sample}."
+            f"Night lights {verb} ({lights['change_pct']:+.1f}%) between {lights.get('year_a', year_a)} and {lights.get('year_b', year_b)}{sample}."
         )
     elif lights.get("note"):
         notes.append(lights["note"])
@@ -978,7 +979,7 @@ def build_report(
         ),
         "caveats": [
             "The land map counts gardens and small parks between houses as built-up, so its built-up share is higher "
-            "than ESA WorldCover's (for example Paris 92% vs 75%). Changes between years are more reliable than the level.",
+            "than ESA WorldCover's (for example Paris 92% vs 76%). Changes between years are more reliable than the level.",
             "Green plants and heat change with the weather: a wet or hot summer moves them even if the city did not change.",
             "Ground temperature is how hot the ground and roofs are on clear summer mornings (about 10–11 am), not the air.",
             "Flood risk is about river floods; storm surge on the coast and street flooding after heavy rain are not included.",
