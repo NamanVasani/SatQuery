@@ -430,6 +430,43 @@ async def find_place(phrase: str) -> PlaceOut | None:
                     country_name=top["label"].split(",")[-1].strip() if "," in top["label"] else name)
 
 
+def nearest_farmland(lat: float, lon: float, half_km: float = 12.0) -> tuple[float, float, float] | None:
+    """Centre of the ~1 km square with the most cropland (ESA WorldCover) near a town centre, as
+    (lat, lon, km away). "Farms near Fresno" must look at fields, not at downtown Fresno. None if unreadable."""
+    import math
+
+    import numpy as np
+    from scipy.ndimage import uniform_filter
+
+    from . import worldcover
+
+    dlat = half_km / 110.574
+    dlon = half_km / (111.320 * max(0.1, math.cos(math.radians(lat))))
+    bbox = (lon - dlon, lat - dlat, lon + dlon, lat + dlat)
+    size = 240  # 100 m pixels over 24 km
+    try:
+        codes = worldcover.read_codes(bbox, size=size)
+    except Exception:  # noqa: BLE001 - the box then stays on the place itself
+        return None
+    if codes is None:
+        return None
+    crop = uniform_filter((codes == 40).astype("float32"), size=10)
+    if crop.max() < 0.5:
+        return None
+    rows, cols = np.mgrid[0:size, 0:size]
+    centre = (size - 1) / 2
+    km = np.hypot(rows - centre, cols - centre) * (2 * half_km / size)
+    if crop[int(centre), int(centre)] >= 0.6:
+        return lat, lon, 0.0
+    score = np.where(crop >= 0.6, km, np.inf)
+    if not np.isfinite(score).any():
+        score = np.where(crop >= 0.5, km, np.inf)
+    r, c = np.unravel_index(int(np.argmin(score)), score.shape)
+    new_lat = bbox[3] - (r + 0.5) * (2 * dlat / size)
+    new_lon = bbox[0] + (c + 0.5) * (2 * dlon / size)
+    return round(float(new_lat), 5), round(float(new_lon), 5), round(float(km[r, c]), 1)
+
+
 AREA_ROUTES = {"flood_now", "flood_risk", "monsoon", "farm", "crop_type", "landcover", "current", "change", "sar"}
 COUNTRY_OK = {"night_lights", "crop_atlas", "places"}
 
@@ -539,6 +576,14 @@ async def plan_question(body: AskIn) -> AskOut:
                      "centre is used. Name a city or region for a more useful answer.")
     if route == "crop_atlas" and not place.country:
         raise HTTPException(422, f"Could not tell which country {place.name} is in. Name the country, e.g. “… in Vietnam”.")
+    if route in ("farm", "crop_type") and place.from_question and place.kind != "country":
+        import asyncio
+
+        found = await asyncio.to_thread(nearest_farmland, place.center[0], place.center[1])
+        if found and found[2] > 0:
+            place.center = [found[0], found[1]]
+            notes.append(f"The centre of {place.name} is not farmland, so the nearest fields (about {found[2]:.0f} km "
+                         "away) are checked. Click the map to move the box.")
     plan.place = place
     plan.summary = describe(route, plan)
     return plan

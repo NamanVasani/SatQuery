@@ -982,7 +982,13 @@ async def analyze_change(request: ChangeRequest, client: CDSEClient = Depends(se
     label = {"ndbi": "built-up indication", "ndvi": "vegetation", "ndwi": "surface-water indication"}[
         request.index
     ]
-    answer = f"The {label} shows {direction}: mean {request.index.upper()} changed from {mean_before:.3f} to {mean_after:.3f}. {gain*100:.1f}% of valid pixels increased and {loss*100:.1f}% decreased beyond the {request.threshold:.2f} threshold."
+    noun = {"ndvi": "greenery", "ndwi": "water", "ndbi": "built-up"}[request.index]
+    went = {"increase": "went up", "decrease": "went down", "no net change": "did not change overall"}[direction]
+    answer = (
+        f"{noun.capitalize() if noun != 'water' else 'Surface water'} {went} here: {loss*100:.1f}% of the area lost "
+        f"{noun} and {gain*100:.1f}% gained it (mean {request.index.upper()} changed from {mean_before:.3f} to "
+        f"{mean_after:.3f}, {label}, beyond the {request.threshold:.2f} threshold)."
+    )
     return change_response(
         request, answer, before_scene, after_scene, before_provenance, after_provenance,
         mean_before, mean_after, mean_delta, gain, loss, stable, valid_fraction, gain_km2, loss_km2,
