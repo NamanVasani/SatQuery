@@ -15,11 +15,11 @@ export const MODEL_ACCURACY: Record<"landcover" | "flood-risk" | "crop-type" | "
   ],
   "flood-risk": [
     {
-      title: "Flood risk",
-      headline: "Agrees well with a separate 37-year satellite water record",
+      title: "Flood risk (worldwide model)",
+      headline: "Ranks flood-prone land well in 6 of 7 test regions it never saw (score 0.78–0.91)",
       detail:
-        "We compared the risk map with where Landsat saw seasonal water from 1984 to 2020 (a source the model never learnt from). 79% of those wet places are marked high risk. But only about half of the high-risk area (46%) was seen wet in that record, so high risk means 'can flood', not 'floods every year'. Only checked in the seven Indian regions the app covers.",
-      verdict: "Good",
+        "Trained on 10 river regions on 6 continents, then tested on 7 other regions (Pakistan, Sudan, Bolivia, USA, Germany and two in India) against a separate 37-year Landsat water record. In India it is about as good as the old India-only model that had learnt those very places. 'Very high' land really was seen wet 92% of the time in Kerala and 85% in Sudan, but only about half in Pakistan and Odisha. Weak in the Bolivian Amazon plains (no better than guessing), where floods sit under grass and forest. Coastal surges and flash floods are not covered.",
+      verdict: "Okay",
     },
   ],
   "crop-type": [

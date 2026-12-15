@@ -81,3 +81,32 @@
 /* Same look as the country search on the other tabs: one box, no inner grey field. */
 :root .box-country-input { background: var(--sq-soft); border-radius: 10px; padding: 0 12px; }
 :root .box-country-input input { flex: 1; min-width: 0; min-height: 44px; border: 0 !important; background: transparent !important; box-shadow: none !important; outline: none; padding: 0; }
+
+/* Flood risk: five graded levels (Floods quality round, 15 Dec 2026). */
+.flood-answer[class*="risk-"] { border-left: 6px solid var(--risk, #2ea043); }
+.flood-answer.risk-very_high { --risk: #c81e1e; }
+.flood-answer.risk-high { --risk: #f06e14; }
+.flood-answer.risk-medium { --risk: #f5be00; }
+.flood-answer.risk-low { --risk: #a3be3c; }
+.flood-risk-result, .flood-check-result { display: block; }
+.flood-risk-result h3, .flood-check-result h3 { margin: 16px 0 6px; }
+.risk-levels { list-style: none; margin: 8px 0 12px; padding: 0; display: grid; gap: 6px; font-size: 16px; }
+.risk-levels li { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; gap: 10px; align-items: center; }
+.risk-levels i { width: 18px; height: 18px; border-radius: 4px; border: 1px solid #0002; }
+.risk-levels strong { font-variant-numeric: tabular-nums; }
+.flood-reasons-list { margin: 6px 0 12px; padding-left: 22px; display: grid; gap: 6px; font-size: 16px; line-height: 1.5; }
+/* Rainy season: usual rain per month. */
+:root .farm-flood-run > .season-block { grid-column: 1 / -1; margin: 0; }
+.rain-bars { list-style: none; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 4px; margin: 12px 0 6px; padding: 0; }
+.rain-bars li { display: flex; flex-direction: column; align-items: center; min-width: 0; font-size: 16px; }
+.rain-bars .rain-col { display: flex; align-items: flex-end; justify-content: center; width: 100%; height: 110px; }
+.rain-bars .rain-bar { display: block; width: 70%; border-radius: 4px 4px 0 0; background: color-mix(in srgb, var(--sq-text) 25%, transparent); }
+.rain-bars li[data-wet] .rain-bar { background: #2563eb; }
+.rain-bars b { font-weight: 600; }
+.rain-bars small { font-size: 16px; color: var(--sq-muted, inherit); white-space: nowrap; }
+@media (max-width: 640px) {
+  .rain-bars { gap: 2px; }
+  .rain-bars .rain-col { height: 90px; }
+  .rain-bars b { writing-mode: vertical-rl; transform: rotate(180deg); }
+  .rain-bars small { display: none; }
+}

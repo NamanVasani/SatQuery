@@ -83,7 +83,7 @@ async def check_flood(
     now_scene = max(recent, key=lambda s: s.datetime)
     if now_scene.id == last_pass_id:
         return _result("no_new_scene", "Flooding: no new radar pass since the last check.")
-    ref_first, ref_last = dry_season_window(now_scene.datetime.date(), (south + north) / 2)
+    ref_first, ref_last = dry_season_window(now_scene.datetime.date(), (south + north) / 2, (west + east) / 2)
     reference = await client.search_sar(params.model_copy(update={"date_from": ref_first, "date_to": ref_last}))
     if not reference:
         return _result("no_new_scene", "Flooding: no dry-season radar picture to compare with.")

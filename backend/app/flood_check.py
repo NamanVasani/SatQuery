@@ -94,17 +94,38 @@ class FloodCheckRequest(CountryChecked):
         return [self.west, self.south, self.east, self.north]
 
 
-def dry_season_window(latest: date, latitude: float) -> tuple[date, date]:
-    """Default dry-season reference before `latest`.
+def dry_season_window(latest: date, latitude: float, longitude: float | None = None) -> tuple[date, date]:
+    """Default dry-season reference before `latest`: the place's own three driest months.
 
-    North of the equator (India and the South Asian monsoon) the driest months are February-April;
-    south of it August-October. The most recent such window that ends before `latest` is used.
+    The driest months come from WorldClim monthly rain (1970-2000) at the box centre, so this works the
+    same in India, Nigeria, Brazil or Germany. Without a longitude (or over open sea) it falls back to
+    February-April north of the equator and August-October south of it. The most recent such window
+    that ends at least 30 days before `latest` is used.
     """
-    start_month, end_month, end_day = (2, 4, 30) if latitude >= 0 else (8, 10, 31)
+    months = None
+    if longitude is not None:
+        from .flood_features import driest_months, monthly_rain
+
+        rain = monthly_rain(longitude, latitude)
+        if rain is not None:
+            months = driest_months(rain)
+    if months is None:
+        months = [2, 3, 4] if latitude >= 0 else [8, 9, 10]
+    first_month, last_month = months[0], months[-1]
     year = latest.year
-    while date(year, end_month, end_day) >= latest - timedelta(days=30):
+    while True:
+        start_year = year - 1 if last_month < first_month else year
+        end = date(year + (1 if last_month == 12 else 0), last_month % 12 + 1, 1) - timedelta(days=1)
+        if end < latest - timedelta(days=30):
+            return date(start_year, first_month, 1), end
         year -= 1
-    return date(year, start_month, 1), date(year, end_month, end_day)
+
+
+def _years_back(day: date, years: int) -> date:
+    try:
+        return day.replace(year=day.year - years)
+    except ValueError:  # 29 February
+        return day.replace(year=day.year - years, day=28)
 
 
 def box_smooth(values: np.ndarray, mask: np.ndarray) -> np.ndarray:
@@ -223,6 +244,43 @@ LIMITATIONS = [
 ]
 
 
+def town_and_forest(bbox: list[float]) -> dict | None:
+    """Built-up and tree-cover shares of the box (ESA WorldCover 2021) - where radar misses floods.
+
+    None when the free map cannot be read (the check still runs without this note)."""
+    from .flood_features import grid, worldcover
+
+    try:
+        transform, shape = grid(bbox, 0.005)
+        cover = worldcover(bbox, transform, shape)
+    except Exception:  # noqa: BLE001 - optional extra; never break the flood check
+        log.warning("Flood check: land cover for the town/forest note could not be read")
+        return None
+    built, trees = cover["built_share"], cover["tree_share"]
+    if not np.isfinite(built).any():
+        return None
+    return {"built": float(np.nanmean(built)), "trees": float(np.nanmean(trees))}
+
+
+def hidden_flood_note(cover: dict | None) -> str:
+    """Plain warning when much of the box is town or forest (radar usually cannot see floods there)."""
+    if not cover:
+        return ""
+    built, trees = cover["built"], cover["trees"]
+    if built + trees < 0.25:
+        return ""
+    parts = []
+    if built >= 0.1:
+        parts.append(f"{built * 100:.0f}% is built-up")
+    if trees >= 0.1:
+        parts.append(f"{trees * 100:.0f}% is under trees")
+    what = " and ".join(parts) or f"{(built + trees) * 100:.0f}% is town or forest"
+    return (
+        f"Of this box, {what}. Radar usually cannot see flood water between buildings or under trees, so real "
+        "flooding there may be missed: check local news or the 'Radar measurements' tab."
+    )
+
+
 def image_request(bbox: list[float], first: date, last: date) -> ImageRequest:
     west, south, east, north = bbox
     return ImageRequest.model_construct(
@@ -292,8 +350,17 @@ async def _copernicus_dem(client, bbox: list[float]) -> np.ndarray | None:
         return None
 
 
-async def optical_dry_ground(client, bbox: list[float], first: date, last: date) -> np.ndarray | None:
-    """Dry bare-soil pixels from a cloud-free optical picture in the latest window (None when there is none)."""
+OPTICAL_MAX_DAYS_APART = 3
+
+
+async def optical_dry_ground(
+    client, bbox: list[float], first: date, last: date, radar_day: date | None = None
+) -> np.ndarray | None:
+    """Dry bare-soil pixels from a cloud-free optical picture taken close to the radar pass (None when there is none).
+
+    Only a picture within 3 days of the radar pass may veto radar water: floods recede within days, so an
+    optical picture taken up to 24 days away (the old rule) can show drying mud where the radar really saw
+    water on its own date."""
     try:
         params = SearchParams(
             west=bbox[0],
@@ -305,6 +372,11 @@ async def optical_dry_ground(client, bbox: list[float], first: date, last: date)
             max_cloud_cover=20,
         )
         scenes = await client.search(params)
+        if radar_day is not None:
+            scenes = sorted(
+                (sc for sc in scenes if abs((sc.datetime.date() - radar_day).days) <= OPTICAL_MAX_DAYS_APART),
+                key=lambda sc: abs((sc.datetime.date() - radar_day).days),
+            )
         if not scenes:
             return None
         request = image_request(bbox, first, last).model_copy(update={"max_cloud_cover": 20})
@@ -350,18 +422,27 @@ async def run_flood_check(client, request: FloodCheckRequest, today: date | None
         raise HTTPException(
             404,
             f"No Sentinel-1 radar pass covered this area between {recent_first} and {latest_day}. Radar passes "
-            "every 6-12 days over most of India, so try again in a few days, or pick an earlier end date.",
+            "every 6-12 days over most land, so try again in a few days, or pick an earlier end date.",
         )
     now_scene = recent[0]
     if request.reference_from:
         ref_first, ref_last = request.reference_from, request.reference_to
     else:
         ref_first, ref_last = dry_season_window(
-            now_scene.datetime.date(), (request.south + request.north) / 2
+            now_scene.datetime.date(), (request.south + request.north) / 2, (request.west + request.east) / 2
         )
     reference = await client.search_sar(
         recent_params.model_copy(update={"date_from": ref_first, "date_to": ref_last})
     )
+    if not reference and not request.reference_from:
+        # Sentinel-1 does not image every place every season (one satellite since 2022): try the same dry
+        # months one and two years earlier before giving up.
+        for years in (1, 2):
+            first, last = _years_back(ref_first, years), _years_back(ref_last, years)
+            reference = await client.search_sar(recent_params.model_copy(update={"date_from": first, "date_to": last}))
+            if reference:
+                ref_first, ref_last = first, last
+                break
     if not reference:
         raise HTTPException(
             404,
@@ -394,8 +475,12 @@ async def run_flood_check(client, request: FloodCheckRequest, today: date | None
     if dem is not None:
         slope = slope_degrees(np.nan_to_num(dem, nan=float(np.nanmean(dem))), request.bbox)
         steep = slope > MAX_SLOPE_DEG
-    dry = await _optional(
-        optical_dry_ground(client, request.bbox, recent_first, latest_day), "dry-ground check"
+    dry, cover = await asyncio.gather(
+        _optional(
+            optical_dry_ground(client, request.bbox, recent_first, latest_day, now_scene.datetime.date()),
+            "dry-ground check",
+        ),
+        _optional(asyncio.to_thread(town_and_forest, request.bbox), "land cover (towns and forests)"),
     )
     maps = classify_flood(smooth_now, smooth_ref, valid, steep, dry)
     analysed = int(maps["analysed"].sum())
@@ -419,7 +504,7 @@ async def run_flood_check(client, request: FloodCheckRequest, today: date | None
         )
     if dry is None:
         notes.append(
-            "No cloud-free optical picture was available in the latest window for the dry-ground check."
+            "No cloud-free optical picture within 3 days of the radar pass, so the dry-ground check was skipped."
         )
     elif maps["dry_ground"].any():
         notes.append(
@@ -432,7 +517,16 @@ async def run_flood_check(client, request: FloodCheckRequest, today: date | None
             f"{always_dark * 100:.0f}% of the area was already dark in the dry season (rivers and lakes, but also sand, "
             "desert, smooth bare ground or tarmac); it is not counted as flood."
         )
-    days_old = (today - now_scene.datetime.date()).days
+    steep_share = float(maps["steep"].sum()) / max(1, int(valid.sum()))
+    if steep_share >= 0.2:
+        notes.append(
+            f"{steep_share * 100:.0f}% of this box is steep ground. Flash floods in steep valleys and narrow wadis "
+            "(like Derna, Libya, 2023) are fast and narrow, so radar usually misses them."
+        )
+    blind = hidden_flood_note(cover)
+    if blind:
+        notes.append(blind)
+    days_old = (latest_day - now_scene.datetime.date()).days
     if days_old > 7:
         notes.append(f"The latest radar pass is {days_old} days old; conditions may have changed since.")
     return {
@@ -450,5 +544,6 @@ async def run_flood_check(client, request: FloodCheckRequest, today: date | None
         "answer": verdict(share, flooded_km2, latest_label, ref_label),
         "flood_map_png": flood_png(maps),
         "notes": notes,
+        "radar_blind_share": None if cover is None else round(cover["built"] + cover["trees"], 3),
         "limitations": LIMITATIONS,
     }

@@ -1449,7 +1449,7 @@ class ProviderClient(CDSEClient):
         items = prefer_selected(sar_items(request.bbox, start, end), scene)
         vv, vh, mask, sources = mosaic_sar(items, request.bbox, width, height, resampling)
         if not sources:
-            raise HTTPException(422, "No usable radar pixels were found for this area and these dates.")
+            raise HTTPException(422, "The radar archive has no usable pixels for this area on these dates (Sentinel-1 does not image every place on every pass, e.g. much of South America and Africa since 2022). Try another end date or a nearby area.")
         return vv, vh, mask, sources, start, end
 
     @staticmethod

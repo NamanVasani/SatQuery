@@ -125,7 +125,7 @@ export default function BoxPicker({
   const centre: [number, number] = [(bbox[0] + bbox[2]) / 2, (bbox[1] + bbox[3]) / 2];
   const accept = (next: FieldBox) => {
     if (boxTooBig(next, maxDegrees)) {
-      setProblem(`That box is too big for a ${noun} check. Draw a smaller one.`);
+      setProblem(`That box is too big for ${/^[aeiou]/i.test(noun) ? "an" : "a"} ${noun} check. Draw a smaller one.`);
       return;
     }
     const outside = boxOutsideCountry(next, shape, countryName);

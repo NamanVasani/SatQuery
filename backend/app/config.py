@@ -49,7 +49,9 @@ class Settings(BaseSettings):
     # Monsoon tracker: months it runs in (1-12, comma separated), whether the weekly job is on,
     # and the most flood checks the whole app may spend per ISO week.
     monsoon_months: str = "6,7,8,9"
-    monsoon_scheduler: bool = True
+    # Off since 15 Dec 2026: the old India-only weekly district tracker is no longer shown (the Floods
+    # "Rainy season" tab now works for any country on demand). Set MONSOON_SCHEDULER=true to bring it back.
+    monsoon_scheduler: bool = False
     monsoon_max_checks_per_week: int = 16
     # Night lights (NASA Black Marble). A free NASA Earthdata download token; see docs/NIGHT_LIGHTS.md.
     nasa_earthdata_token: Optional[SecretStr] = None
