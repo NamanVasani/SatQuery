@@ -150,6 +150,23 @@ def roc_auc(score, label):
     return float((ranks[y].sum() - pos * (pos + 1) / 2) / (pos * (len(y) - pos)))
 
 
+# The app's five graded levels (backend/app/flood_risk_levels.py), fixed before any evaluation.
+LEVELS = [("very_low", 0.0), ("low", 0.1), ("medium", 0.2), ("high", 0.5), ("very_high", 0.8)]
+
+
+def graded(p, y):
+    out = {}
+    for i, (name, lo) in enumerate(LEVELS):
+        hi = LEVELS[i + 1][1] if i + 1 < len(LEVELS) else 1.01
+        m = (p >= lo) & (p < hi)
+        out[f"{name}_share"] = round(float(m.mean()), 3)
+        out[f"{name}_seen_wet"] = round(float(y[m].mean()), 3) if m.any() else None
+    vh = p >= 0.8
+    out["very_high_precision"] = round(float(y[vh].mean()), 3) if vh.any() else None
+    out["very_high_recall"] = round(float(vh[y].mean()), 3) if y.any() else None
+    return out
+
+
 def flood():
     import rasterio
     from rasterio.enums import Resampling
@@ -196,7 +213,8 @@ def flood():
                "high_risk_precision": round(float(y[high].mean()), 3) if high.any() else None,
                "high_risk_recall": round(float(high[y].mean()), 3) if y.any() else None,
                "medium_or_high_recall": round(float((p >= 0.2)[y].mean()), 3) if y.any() else None,
-               "share_flagged_high": round(float(high.mean()), 3)}
+               "share_flagged_high": round(float(high.mean()), 3),
+               **graded(p, y)}
         out["per_region"][region] = row
         all_p.append(p)
         all_y.append(y)
@@ -206,9 +224,84 @@ def flood():
     out["pooled"] = {"cells": int(len(p)), "jrc_flooded_share": round(float(y.mean()), 3),
                      "roc_auc": round(roc_auc(p, y), 3), "high_risk_precision": round(float(y[high].mean()), 3),
                      "high_risk_recall": round(float(high[y].mean()), 3),
-                     "medium_or_high_recall": round(float((p >= 0.2)[y].mean()), 3)}
+                     "medium_or_high_recall": round(float((p >= 0.2)[y].mean()), 3),
+                     **graded(p, y)}
     out["run_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
     done["flood"] = out
+    OUT.write_text(json.dumps(done, indent=1))
+    print(json.dumps(out["pooled"]))
+
+
+def jrc_shares(bbox, h, w, k=10):
+    """Seasonal and permanent water share of each cell from JRC Global Surface Water (Landsat 1984-2020)."""
+    import rasterio
+    from rasterio.enums import Resampling
+    from rasterio.transform import from_bounds
+    from rasterio.warp import reproject
+
+    from app import providers as P
+
+    items = P._stac_search(P.PC_STAC, {"collections": ["jrc-gsw"], "bbox": list(bbox), "limit": 10})
+    season = np.zeros((h * k, w * k), dtype="uint8")
+    for item in items:
+        href = item["assets"]["seasonality"]["href"] + "?" + P.SAS.get("jrc-gsw")
+        with rasterio.Env(**P.GDAL_ENV), rasterio.open(href) as src:
+            win = rasterio.windows.from_bounds(*bbox, src.transform).round_offsets().round_lengths()
+            data = src.read(1, window=win, boundless=True, fill_value=0, out_shape=(h * k * 3, w * k * 3),
+                            resampling=Resampling.nearest)
+            dst = np.zeros_like(season)
+            transform = src.window_transform(win) * rasterio.Affine.scale(win.width / data.shape[1],
+                                                                          win.height / data.shape[0])
+            reproject(data, dst, src_transform=transform, src_crs=src.crs, dst_transform=from_bounds(
+                *bbox, w * k, h * k), dst_crs="EPSG:4326", resampling=Resampling.nearest)
+            season = np.maximum(season, np.where(dst <= 12, dst, 0))
+    blocks = season.reshape(h, k, w, k)
+    return ((blocks >= 1) & (blocks <= 11)).mean(axis=(1, 3)), (blocks == 12).mean(axis=(1, 3))
+
+
+def flood_global():
+    """Worldwide model (v3) on its held-out TEST regions vs JRC seasonal water (never used in training).
+
+    Inputs come from the cached build (FLOOD_DATA_DIR) - the same arrays the app computes."""
+    import os
+
+    import lightgbm as lgb
+
+    from ml.flood_global.regions import TEST
+
+    data = Path(os.environ.get("FLOOD_DATA_DIR", "flood-data")).resolve()
+    mdir = BACKEND / "models/flood_global"
+    booster = lgb.Booster(model_file=str(mdir / "model.txt"))
+    cal = json.loads((mdir / "calibration.json").read_text())
+    done = json.loads(OUT.read_text()) if OUT.exists() else {}
+    out = {"truth": "JRC Global Surface Water seasonality (Landsat 1984-2020), >= 10% seasonal water in a ~1 km cell",
+           "regions": "held-out TEST regions of backend/ml/flood_global/regions.py (never trained on)",
+           "per_region": {}}
+    all_p, all_y = [], []
+    for region, (name, bbox) in TEST.items():
+        z = np.load(data / f"{region}.npz")
+        h, w = z["valid"].shape
+        seasonal, permanent = jrc_shares(bbox, h, w)
+        valid = z["valid"] & (permanent < 0.5)
+        p = np.interp(booster.predict(z["X"][:, valid].T.astype("float64")), cal["x"], cal["y"])
+        y = seasonal[valid] >= 0.10
+        high = p >= 0.5
+        row = {"name": name, "cells": int(valid.sum()), "jrc_flooded_share": round(float(y.mean()), 3),
+               "roc_auc": round(roc_auc(p, y), 3) if 0 < y.sum() < len(y) else None,
+               "high_risk_precision": round(float(y[high].mean()), 3) if high.any() else None,
+               "high_risk_recall": round(float(high[y].mean()), 3) if y.any() else None,
+               **graded(p, y)}
+        out["per_region"][region] = row
+        all_p.append(p)
+        all_y.append(y)
+        print(region, row, flush=True)
+    p, y = np.concatenate(all_p), np.concatenate(all_y)
+    high = p >= 0.5
+    out["pooled"] = {"cells": int(len(p)), "jrc_flooded_share": round(float(y.mean()), 3),
+                     "roc_auc": round(roc_auc(p, y), 3), "high_risk_precision": round(float(y[high].mean()), 3),
+                     "high_risk_recall": round(float(high[y].mean()), 3), **graded(p, y)}
+    out["run_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    done["flood_global"] = out
     OUT.write_text(json.dumps(done, indent=1))
     print(json.dumps(out["pooled"]))
 
@@ -237,4 +330,4 @@ def summary():
 
 if __name__ == "__main__":
     sys.path.insert(0, str(BACKEND))
-    {"landcover": landcover, "flood": flood, "summary": summary}[sys.argv[1] if len(sys.argv) > 1 else "summary"]()
+    {"landcover": landcover, "flood": flood, "flood_global": flood_global, "summary": summary}[sys.argv[1] if len(sys.argv) > 1 else "summary"]()
