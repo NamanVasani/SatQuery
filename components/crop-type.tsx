@@ -38,11 +38,13 @@ type CountryScore = {
   regions: string[];
   model: { fields: number; accuracy: number; macro_f1: number; sure_share?: number; accuracy_when_sure?: number | null };
   local_mix_baseline: { accuracy: number };
+  new_place_same_country?: { accuracy: number };
 };
 type Card = {
   training_fields: number;
   per_country: Record<string, CountryScore>;
   country_mean_accuracy: number;
+  new_place_mean_accuracy?: number;
 };
 
 const SIZES = [
@@ -280,10 +282,11 @@ export default function CropType() {
               <h3>How reliable is it?</h3>
               {card ? (
                 <>
-                  <p className="module-note">
-                    Tested on {card.training_fields.toLocaleString("en-GB")} surveyed fields in {Object.keys(card.per_country).length}{" "}
-                    countries. Each country was tested with a model that had never seen a field from it. On average it named the right
-                    crop for <b>{pct(card.country_mean_accuracy)}</b> of fields in a new country.
+                  <p className="crop-warning">
+                    Weak: treat the map as a rough first guess. Tested on {card.training_fields.toLocaleString("en-GB")} surveyed fields in{" "}
+                    {Object.keys(card.per_country).length} countries. In a new area of a country it has fields from, it named the right crop
+                    for about <b>{pct(card.new_place_mean_accuracy ?? 0)}</b> of fields (average of the countries); in a country it has never
+                    seen, only about <b>{pct(card.country_mean_accuracy)}</b>.
                   </p>
                   <div className="data-table">
                     <table>
@@ -291,7 +294,8 @@ export default function CropType() {
                         <tr>
                           <th>Country (left out of training)</th>
                           <th>Fields</th>
-                          <th>Right crop</th>
+                          <th>Right crop, new area</th>
+                          <th>Right crop, country never seen</th>
                           <th>Just guessing the local main crop</th>
                         </tr>
                       </thead>
@@ -300,6 +304,7 @@ export default function CropType() {
                           <tr key={code}>
                             <td>{c.name}</td>
                             <td>{c.model.fields.toLocaleString("en-GB")}</td>
+                            <td>{c.new_place_same_country ? pct(c.new_place_same_country.accuracy) : "—"}</td>
                             <td>{pct(c.model.accuracy)}</td>
                             <td>{pct(c.local_mix_baseline.accuracy)}</td>
                           </tr>

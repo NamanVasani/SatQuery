@@ -124,6 +124,22 @@ def main() -> None:
     # A country-weighted average, so the biggest label set does not decide the headline.
     mean_acc = round(float(np.mean([v["model"]["accuracy"] for v in per_country.values()])), 3)
     print("pooled", pooled["accuracy"], pooled["macro_f1"], "country mean", mean_acc, "baseline", pooled_base["accuracy"])
+    # Second test: new places inside countries it has fields from (leave-one-box-out, 5 groups of boxes).
+    boxes = np.array(sorted(set(box)))
+    rng = np.random.default_rng(7)
+    fold_of = dict(zip(boxes, rng.permutation(len(boxes)) % 5))
+    folds = np.array([fold_of[b] for b in box])
+    pred_b = np.zeros(len(y), dtype=int)
+    for f in range(5):
+        test = folds == f
+        model = train(X[~test], y[~test], weights(y[~test], country[~test]))
+        pred_b[test] = model.predict(X[test]).argmax(axis=1)
+    for c in per_country:
+        m = country == c
+        per_country[c]["new_place_same_country"] = scores(y[m], pred_b[m])
+        print(c, "new place in known country:", per_country[c]["new_place_same_country"]["accuracy"])
+    new_place_mean = round(float(np.mean([v["new_place_same_country"]["accuracy"] for v in per_country.values()])), 3)
+    print("new-place mean", new_place_mean)
     tested = [name for name, v in pooled["per_class"].items() if v["support"] >= 30]
 
     final = train(X, y, weights(y, country))
@@ -148,6 +164,7 @@ def main() -> None:
         "pooled": pooled,
         "pooled_local_mix_baseline": pooled_base,
         "country_mean_accuracy": mean_acc,
+        "new_place_mean_accuracy": new_place_mean,
         "sources": [
             "USDA NASS Cropland Data Layer 2023 (public domain)",
             "France RPG 2023 parcel declarations (IGN, Licence Ouverte 2.0)",

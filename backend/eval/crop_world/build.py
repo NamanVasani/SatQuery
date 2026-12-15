@@ -215,7 +215,7 @@ def point_boxes(data: Path) -> list[dict]:
     out.sort(key=lambda b: -len(b["points"]))
     capped, seen = [], {}
     for b in out:
-        if seen.get(b["country"], 0) < 6:
+        if seen.get(b["country"], 0) < 3:
             capped.append(b)
             seen[b["country"]] = seen.get(b["country"], 0) + 1
     return capped
@@ -273,7 +273,7 @@ def main() -> None:
     out_dir = data / "boxes"
     out_dir.mkdir(parents=True, exist_ok=True)
     only = set(sys.argv[2:])
-    todo = boxes() + point_boxes(data)
+    todo = point_boxes(data) + boxes()  # point countries first: more countries for the held-out test
     (data / "boxes.json").write_text(json.dumps([{k: v for k, v in b.items() if k != "points"} | {"n": len(b.get("points", []))} for b in todo], indent=1))
     from concurrent.futures import ThreadPoolExecutor
 
@@ -283,7 +283,7 @@ def main() -> None:
         except Exception as exc:  # keep going; rerun picks up the rest
             print("FAILED", box["name"], type(exc).__name__, str(exc)[:200], flush=True)
 
-    with ThreadPoolExecutor(max_workers=3) as pool:
+    with ThreadPoolExecutor(max_workers=5) as pool:
         list(pool.map(run, [b for b in todo if not only or b["name"] in only]))
 
 
