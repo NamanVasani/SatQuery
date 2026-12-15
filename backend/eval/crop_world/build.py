@@ -215,7 +215,7 @@ def point_boxes(data: Path) -> list[dict]:
     out.sort(key=lambda b: -len(b["points"]))
     capped, seen = [], {}
     for b in out:
-        if seen.get(b["country"], 0) < 14:
+        if seen.get(b["country"], 0) < 6:
             capped.append(b)
             seen[b["country"]] = seen.get(b["country"], 0) + 1
     return capped
@@ -228,7 +228,8 @@ def extract(box: dict, out_dir: Path) -> None:
     started = time.time()
     year, month = map(int, box["end"].split("-"))
     end = date(year, month, 28)
-    pictures, w, h, pixel, provider = farm_series.monthly_pictures(box["bbox"], end, 12, 80, 0.5)
+    # Same grid limit as the live crop map (app/crop_world.MAX_SIDE_PX).
+    pictures, w, h, pixel, provider = farm_series.monthly_pictures(box["bbox"], end, 12, 80, 0.5, max_side=300)
     rng = random.Random(7)
     if box["kind"] == "points":
         west, south, east, north = box["bbox"]

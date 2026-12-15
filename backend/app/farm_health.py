@@ -320,6 +320,13 @@ def trend_notes(points: list[dict]) -> list[str]:
             notes.append(
                 f"The greenest picture this season was {peak['date'][:10]} (greenness {peak['ndvi_mean']:.2f})."
             )
+            if CROP_PRESENT_NDVI < latest["ndvi_mean"] < 0.6 * peak["ndvi_mean"]:
+                # Bug (France, November): a winter-wheat field just after sowing scored "Low" with no context.
+                notes.append(
+                    f"The latest picture is much less green than that peak. Outside the growing season (after harvest, "
+                    "a young crop, winter or a dry season) this is normal, so judge the crop by the curve, not only "
+                    "by today's score."
+                )
     season_peak = max(p["ndvi_mean"] for p in points)
     if len(points) >= 3 and season_peak < NEVER_CROP_NDVI:
         # A city block or a road is "bare" every month: never call it fallow between crops (bug: Ludhiana city).

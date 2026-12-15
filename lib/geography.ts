@@ -69,3 +69,18 @@ export function matchPlaces<T extends { label: string }>(options: T[], typed: st
     return full === key || bare(full) === key || english === key || bare(english) === key;
   });
 }
+
+/** Box of the main land of a country: its largest polygon plus nearby islands (within ~10 degrees).
+ * Far-away overseas parts (French Guiana and Réunion for France, Alaska and Hawaii for the USA) are left
+ * out, so the first view shows the country itself instead of half the world. */
+export function mainlandBBox(geometry: { type?: string; coordinates: unknown }): BBox | null {
+  const polygons = (geometry.type === "MultiPolygon" ? geometry.coordinates : [geometry.coordinates]) as unknown[];
+  const boxes = polygons.map((polygon) => geometryBBox(polygon)).filter((box): box is BBox => box !== null && box[0] <= box[2]);
+  if (boxes.length === 0) return geometryBBox(geometry.coordinates);
+  const area = (b: BBox) => (b[2] - b[0]) * (b[3] - b[1]) * Math.cos((((b[1] + b[3]) / 2) * Math.PI) / 180);
+  const main = boxes.reduce((best, box) => (area(box) > area(best) ? box : best));
+  const cx = (main[0] + main[2]) / 2;
+  const cy = (main[1] + main[3]) / 2;
+  const near = boxes.filter((b) => Math.hypot((b[0] + b[2]) / 2 - cx, (b[1] + b[3]) / 2 - cy) <= 10 + Math.max(main[2] - main[0], main[3] - main[1]) / 2);
+  return [Math.min(...near.map((b) => b[0])), Math.min(...near.map((b) => b[1])), Math.max(...near.map((b) => b[2])), Math.max(...near.map((b) => b[3]))];
+}

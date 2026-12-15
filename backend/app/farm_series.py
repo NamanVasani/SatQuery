@@ -30,7 +30,7 @@ from . import providers
 log = logging.getLogger("satquery.farm_series")
 
 CLEAR_SCL = (4, 5, 6, 7)  # vegetation, bare soil, water, unclassified
-MAX_SIDE_PX = 600  # largest analysis grid side (a 30 km area reads at ~50 m pixels)
+MAX_SIDE_PX = 300  # largest grid side: a 3 km field stays at 10 m, a 30 km area reads at 100 m (speed)
 MIN_SIDE_PX = 12
 NATIVE_M = 10.0
 CANDIDATES_PER_MONTH = 2
@@ -49,15 +49,15 @@ class MonthPicture:
     provider: str | None = None
 
 
-def grid_for(bbox) -> tuple[int, int, float]:
-    """(width, height, pixel metres): native 10 m for fields, coarser so no side exceeds MAX_SIDE_PX."""
+def grid_for(bbox, max_side: int = MAX_SIDE_PX) -> tuple[int, int, float]:
+    """(width, height, pixel metres): native 10 m for fields, coarser so no side exceeds max_side."""
     west, south, east, north = bbox
     lat = math.radians((south + north) / 2)
     width_m = (east - west) * 111_320 * math.cos(lat)
     height_m = (north - south) * 110_574
-    pixel = max(NATIVE_M, max(width_m, height_m) / MAX_SIDE_PX)
-    w = int(min(MAX_SIDE_PX, max(MIN_SIDE_PX, round(width_m / pixel))))
-    h = int(min(MAX_SIDE_PX, max(MIN_SIDE_PX, round(height_m / pixel))))
+    pixel = max(NATIVE_M, max(width_m, height_m) / max_side)
+    w = int(min(max_side, max(MIN_SIDE_PX, round(width_m / pixel))))
+    h = int(min(max_side, max(MIN_SIDE_PX, round(height_m / pixel))))
     return w, h, pixel
 
 
@@ -130,11 +130,11 @@ def read_scene(item: dict, provider: str, bbox, w: int, h: int, pool: ThreadPool
 
 
 def monthly_pictures(
-    bbox, end: date, months: int, max_cloud: float, min_clear: float, on_step=None
+    bbox, end: date, months: int, max_cloud: float, min_clear: float, on_step=None, max_side: int = MAX_SIDE_PX
 ) -> tuple[list[MonthPicture], int, int, float, str | None]:
     """One picture per month (oldest first). Returns (pictures, width, height, pixel metres, provider)."""
     windows = month_windows(end, months)
-    w, h, pixel = grid_for(bbox)
+    w, h, pixel = grid_for(bbox, max_side)
     last_error: Exception | None = None
     for provider in (providers.PLANETARY, providers.EARTH_SEARCH):
         try:

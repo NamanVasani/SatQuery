@@ -245,7 +245,10 @@ def distance_km(a: tuple[float, float], b: tuple[float, float]) -> float:
 
 # ------------------------------------------------------------------ the live answer for one box
 
-FIELD_ONLY_BELOW_M = 2500  # smaller boxes are one field / farm: classified as drawn, no farmland map needed
+FIELD_ONLY_BELOW_M = 2500
+# Twelve months of pictures: a grid of at most 300 x 300 keeps a 30 km area at ~25 s on a ~1 MB/s link
+# (10 km -> 33 m squares, 30 km -> 100 m squares; a field stays at 10 m).
+MAX_SIDE_PX = 300  # smaller boxes are one field / farm: classified as drawn, no farmland map needed
 
 
 def box_side_m(bbox) -> float:
@@ -264,7 +267,7 @@ def classify_box(bbox, end, cropland_mask=None, pictures=None) -> dict:
 
     booster, card = load_model()
     if pictures is None:
-        pictures, w, h, pixel, provider = farm_series.monthly_pictures(bbox, end, 12, 80, 0.5)
+        pictures, w, h, pixel, provider = farm_series.monthly_pictures(bbox, end, 12, 80, 0.5, max_side=MAX_SIDE_PX)
     else:
         pictures, w, h, pixel, provider = pictures
     months = [p.month for p in pictures]

@@ -100,8 +100,8 @@ def run_farm(client, **extra):
 
 def test_field_grid_is_native_10m():
     assert fh.field_grid([72.5, 23.0, 72.506, 23.005]) == (61, 55)
-    assert fh.field_grid([72.5, 23.0, 72.55, 23.05]) == (512, 553)  # 5 km: still 10 m
-    assert max(fh.field_grid([72.5, 23.0, 72.8, 23.3])) == 600  # 30 km: coarser pixels, capped side
+    assert fh.field_grid([72.5, 23.0, 72.52, 23.02]) == (205, 221)  # 2 km field: still 10 m
+    assert max(fh.field_grid([72.5, 23.0, 72.8, 23.3])) == 300  # 30 km: coarser (~110 m) pixels, capped side
 
 
 def test_month_windows_cross_year():
