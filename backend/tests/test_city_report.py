@@ -365,3 +365,19 @@ def test_report_uses_reference_and_rain_when_given():
     assert report["metrics"]["a"]["built_pct"] <= plain["metrics"]["a"]["built_pct"]
     assert report["metrics"]["change"]["built_pp"] == plain["metrics"]["change"]["built_pp"]
     assert report["flood"]["rain"]["level"] == "high"
+
+
+def test_real_land_map_gets_the_worldcover_check(monkeypatch):
+    seen = {}
+
+    class RealLike(cr.LandMapSource):
+        def read(self, bbox, year, shape):
+            return RecordedLandMap().read(bbox, year, shape)
+
+    def fake_reference(bbox, shape, source=None):
+        seen["source"] = source
+        return None
+
+    monkeypatch.setattr(cr, "fetch_reference", fake_reference)
+    cr.build_report(BOX, "Houston", 2018, 2023, RecordedLandsat(), nl.SampleSource(), RealLike(), flood_ok)
+    assert isinstance(seen.get("source"), cr.BuiltReferenceSource)

@@ -66,7 +66,7 @@ const signed = (v: number | null | undefined, unit: string) => (v === null || v 
 const STEP_LABELS: [string, string][] = [
   ["landmap", "Read the yearly 10 m land map (built-up land, trees, water, farmland)"],
   ["lights", "Measure night lights (same as the Night lights page)"],
-  ["flood", "Work out river-flood risk (same as the Floods page)"],
+  ["flood", "Work out flood risk (rivers and heavy rain)"],
   ["year_a", "Merge the clear summer pictures of the earlier year"],
   ["year_b", "Merge the clear summer pictures of the later year"],
   ["done", "Compare the two years and draw the Full HD pictures"],
@@ -185,7 +185,7 @@ export default function CityReportView() {
         <h1>City report card</h1>
         <span>
           Pick any city in the world and two years. You get how much land was built on, trees, water, farmland, green
-          plants, summer ground heat, night lights and river-flood risk, a score out of 100 and a PDF. All from free
+          plants, summer ground heat, night lights and flood risk (rivers and heavy rain), a score out of 100 and a PDF. All from free
           satellite data (NASA, the US Geological Survey and a yearly 10 m land map).
         </span>
       </header>

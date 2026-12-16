@@ -1019,14 +1019,14 @@ def build_report(
     """The whole report. The parts run at the same time; `progress(step)` is called as each one finishes.
 
     The WorldCover built-up check and the heavy-rain flood measure use the real free sources only when the
-    land map / flood risk are the real ones too (tests that inject recorded sources stay offline)."""
+    land map / flood risk are the real ones too (tests that inject recorded fakes stay offline)."""
     tick = progress or (lambda step: None)
     city = city or "This city"
     bbox = tuple(bbox)
     shape = grid_shape(bbox)
     area = box_area_km2(bbox)
     map_years = landmap_years(year_a, year_b)
-    if reference_source is None and landmap_source is None:
+    if reference_source is None and (landmap_source is None or isinstance(landmap_source, LandMapSource)):
         reference_source = BuiltReferenceSource()
     if rain_fn is None and flood_fn is None:
         rain_fn = _default_rain
