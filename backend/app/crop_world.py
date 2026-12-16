@@ -203,7 +203,7 @@ def predict(rows: np.ndarray) -> np.ndarray:
 # ------------------------------------------------------------------ honesty: local crop mix, calibration, "not sure"
 
 # Defaults; the trained values are stored in the model card (chosen on countries left out of training).
-FUSION = {"power": 1.5, "other": 0.1, "eps": 0.05}
+FUSION = {"power": 1.5, "other": 0.25, "eps": 0.05}
 NEAR_KM = 300  # closer than this to a surveyed training field = "known area"; farther = "new area"
 MIN_CLEAR_FOR_ANSWER = 6  # fewer clear months than this: never name one crop
 

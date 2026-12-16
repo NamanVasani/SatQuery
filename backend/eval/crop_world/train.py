@@ -116,7 +116,7 @@ def top3(y, prob) -> float:
 
 def fit_temperature(y, prob) -> float:
     best, best_nll = 1.0, np.inf
-    for t in np.arange(0.4, 3.01, 0.05):
+    for t in np.arange(0.4, 8.01, 0.1):
         q = cw.temper(prob, t)
         nll = -np.log(np.clip(q[np.arange(len(y)), y], 1e-9, 1)).mean()
         if nll < best_nll:

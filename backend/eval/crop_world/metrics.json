@@ -1,9 +1,9 @@
 {
  "name": "SatQuery worldwide crop-type model",
- "version": "1.0.0",
- "model_type": "LightGBM, 300 rounds, 47 features",
+ "version": "2.0.0",
+ "model_type": "LightGBM, 200 rounds, 47 features, times the local crop mix, calibrated",
  "model_file": "model.txt",
- "model_sha256": "5449b29508b56c1f93295a77381251e87f23da7728b678b68ebf89372b26368c",
+ "model_sha256": "e8cab7fa50e791b53ee5cdb57a46fceb616ea2fd6159240d80bf0c3f8207d5fa",
  "classes": [
   "maize",
   "wheat_barley",
@@ -28,7 +28,200 @@
   "other_crop",
   "grass_fallow"
  ],
- "min_confidence": 0.45,
+ "min_confidence": 0.5,
+ "fusion": {
+  "power": 1.5,
+  "other": 0.25,
+  "eps": 0.05
+ },
+ "target_answered_accuracy": 0.7,
+ "near_km": 300,
+ "calibration": {
+  "near": {
+   "temperature": 2.6,
+   "threshold": 0.5,
+   "curve": [
+    {
+     "threshold": 0.2,
+     "coverage": 0.999,
+     "answered_accuracy": 0.595
+    },
+    {
+     "threshold": 0.25,
+     "coverage": 0.959,
+     "answered_accuracy": 0.605
+    },
+    {
+     "threshold": 0.3,
+     "coverage": 0.834,
+     "answered_accuracy": 0.62
+    },
+    {
+     "threshold": 0.35,
+     "coverage": 0.668,
+     "answered_accuracy": 0.644
+    },
+    {
+     "threshold": 0.4,
+     "coverage": 0.535,
+     "answered_accuracy": 0.664
+    },
+    {
+     "threshold": 0.45,
+     "coverage": 0.43,
+     "answered_accuracy": 0.69
+    },
+    {
+     "threshold": 0.5,
+     "coverage": 0.351,
+     "answered_accuracy": 0.804
+    },
+    {
+     "threshold": 0.55,
+     "coverage": 0.308,
+     "answered_accuracy": 0.819
+    },
+    {
+     "threshold": 0.6,
+     "coverage": 0.276,
+     "answered_accuracy": 0.8
+    },
+    {
+     "threshold": 0.65,
+     "coverage": 0.259,
+     "answered_accuracy": 0.787
+    },
+    {
+     "threshold": 0.7,
+     "coverage": 0.24,
+     "answered_accuracy": 0.918
+    },
+    {
+     "threshold": 0.75,
+     "coverage": 0.223,
+     "answered_accuracy": 0.964
+    },
+    {
+     "threshold": 0.8,
+     "coverage": 0.19,
+     "answered_accuracy": 0.8
+    },
+    {
+     "threshold": 0.85,
+     "coverage": 0.122,
+     "answered_accuracy": 1.0
+    },
+    {
+     "threshold": 0.9,
+     "coverage": 0.022,
+     "answered_accuracy": 1.0
+    },
+    {
+     "threshold": 0.95,
+     "coverage": 0.0,
+     "answered_accuracy": null
+    }
+   ],
+   "summary": {
+    "accuracy": 0.595,
+    "top3_accuracy": 0.811,
+    "answered_share": 0.351,
+    "answered_accuracy": 0.804
+   }
+  },
+  "far": {
+   "temperature": 3.3,
+   "threshold": 0.5,
+   "curve": [
+    {
+     "threshold": 0.2,
+     "coverage": 0.96,
+     "answered_accuracy": 0.353
+    },
+    {
+     "threshold": 0.25,
+     "coverage": 0.781,
+     "answered_accuracy": 0.362
+    },
+    {
+     "threshold": 0.3,
+     "coverage": 0.465,
+     "answered_accuracy": 0.394
+    },
+    {
+     "threshold": 0.35,
+     "coverage": 0.253,
+     "answered_accuracy": 0.427
+    },
+    {
+     "threshold": 0.4,
+     "coverage": 0.138,
+     "answered_accuracy": 0.383
+    },
+    {
+     "threshold": 0.45,
+     "coverage": 0.06,
+     "answered_accuracy": 0.541
+    },
+    {
+     "threshold": 0.5,
+     "coverage": 0.023,
+     "answered_accuracy": 0.603
+    },
+    {
+     "threshold": 0.55,
+     "coverage": 0.013,
+     "answered_accuracy": 0.513
+    },
+    {
+     "threshold": 0.6,
+     "coverage": 0.006,
+     "answered_accuracy": 0.632
+    },
+    {
+     "threshold": 0.65,
+     "coverage": 0.0,
+     "answered_accuracy": 0.667
+    },
+    {
+     "threshold": 0.7,
+     "coverage": 0.0,
+     "answered_accuracy": null
+    },
+    {
+     "threshold": 0.75,
+     "coverage": 0.0,
+     "answered_accuracy": null
+    },
+    {
+     "threshold": 0.8,
+     "coverage": 0.0,
+     "answered_accuracy": null
+    },
+    {
+     "threshold": 0.85,
+     "coverage": 0.0,
+     "answered_accuracy": null
+    },
+    {
+     "threshold": 0.9,
+     "coverage": 0.0,
+     "answered_accuracy": null
+    },
+    {
+     "threshold": 0.95,
+     "coverage": 0.0,
+     "answered_accuracy": null
+    }
+   ],
+   "summary": {
+    "accuracy": 0.351,
+    "top3_accuracy": 0.657,
+    "answered_share": 0.023,
+    "answered_accuracy": 0.603
+   }
+  }
+ },
  "training_fields": 6013,
  "training_countries": {
   "BRA": 92,
@@ -40,7 +233,7 @@
   "TZA": 342,
   "USA": 2691
  },
- "test": "leave-one-country-out: every number below is for a country left out of training",
+ "test": "model: leave-one-country-out; new_place_same_country: leave-box-out (5 groups of map boxes)",
  "per_country": {
   "BRA": {
    "name": "Brazil",
@@ -65,8 +258,35 @@
      }
     },
     "macro_f1": 0.0,
-    "sure_share": 0.75,
-    "accuracy_when_sure": 0.0
+    "top3_accuracy": 0.435,
+    "answered_share": 0.0,
+    "answered_accuracy": null
+   },
+   "model_without_local_mix": {
+    "accuracy": 0.0,
+    "top3_accuracy": 0.109
+   },
+   "new_place_same_country": {
+    "fields": 92,
+    "accuracy": 0.793,
+    "per_class": {
+     "other_crop": {
+      "f1": 0.719,
+      "recall": 0.852,
+      "precision": 0.622,
+      "support": 27
+     },
+     "grass_fallow": {
+      "f1": 0.84,
+      "recall": 0.769,
+      "precision": 0.926,
+      "support": 65
+     }
+    },
+    "macro_f1": 0.779,
+    "top3_accuracy": 1.0,
+    "answered_share": 0.141,
+    "answered_accuracy": 1.0
    },
    "local_mix_baseline": {
     "fields": 92,
@@ -86,25 +306,6 @@
      }
     },
     "macro_f1": 0.0
-   },
-   "new_place_same_country": {
-    "fields": 92,
-    "accuracy": 0.783,
-    "per_class": {
-     "other_crop": {
-      "f1": 0.767,
-      "recall": 0.852,
-      "precision": 0.697,
-      "support": 27
-     },
-     "grass_fallow": {
-      "f1": 0.831,
-      "recall": 0.754,
-      "precision": 0.925,
-      "support": 65
-     }
-    },
-    "macro_f1": 0.799
    }
   },
   "DEU": {
@@ -114,7 +315,7 @@
    ],
    "model": {
     "fields": 949,
-    "accuracy": 0.486,
+    "accuracy": 0.508,
     "per_class": {
      "maize": {
       "f1": 0.0,
@@ -123,33 +324,78 @@
       "support": 46
      },
      "wheat_barley": {
-      "f1": 0.377,
-      "recall": 0.256,
-      "precision": 0.716,
+      "f1": 0.594,
+      "recall": 0.744,
+      "precision": 0.494,
       "support": 266
      },
      "rapeseed": {
-      "f1": 0.299,
-      "recall": 0.359,
-      "precision": 0.256,
+      "f1": 0.155,
+      "recall": 0.109,
+      "precision": 0.27,
       "support": 92
      },
      "other_crop": {
-      "f1": 0.077,
-      "recall": 0.059,
-      "precision": 0.11,
+      "f1": 0.1,
+      "recall": 0.086,
+      "precision": 0.121,
       "support": 152
      },
      "grass_fallow": {
-      "f1": 0.678,
-      "recall": 0.893,
-      "precision": 0.546,
+      "f1": 0.655,
+      "recall": 0.664,
+      "precision": 0.646,
       "support": 393
      }
     },
-    "macro_f1": 0.286,
-    "sure_share": 0.875,
-    "accuracy_when_sure": 0.52
+    "macro_f1": 0.301,
+    "top3_accuracy": 0.887,
+    "answered_share": 0.001,
+    "answered_accuracy": 1.0
+   },
+   "model_without_local_mix": {
+    "accuracy": 0.436,
+    "top3_accuracy": 0.877
+   },
+   "new_place_same_country": {
+    "fields": 949,
+    "accuracy": 0.715,
+    "per_class": {
+     "maize": {
+      "f1": 0.81,
+      "recall": 0.696,
+      "precision": 0.97,
+      "support": 46
+     },
+     "wheat_barley": {
+      "f1": 0.869,
+      "recall": 0.959,
+      "precision": 0.794,
+      "support": 266
+     },
+     "rapeseed": {
+      "f1": 0.857,
+      "recall": 0.783,
+      "precision": 0.947,
+      "support": 92
+     },
+     "other_crop": {
+      "f1": 0.327,
+      "recall": 0.336,
+      "precision": 0.319,
+      "support": 152
+     },
+     "grass_fallow": {
+      "f1": 0.715,
+      "recall": 0.684,
+      "precision": 0.749,
+      "support": 393
+     }
+    },
+    "macro_f1": 0.716,
+    "top3_accuracy": 0.988,
+    "answered_share": 0.44,
+    "answered_accuracy": 0.888
    },
    "local_mix_baseline": {
     "fields": 949,
@@ -187,43 +433,6 @@
      }
     },
     "macro_f1": 0.088
-   },
-   "new_place_same_country": {
-    "fields": 949,
-    "accuracy": 0.738,
-    "per_class": {
-     "maize": {
-      "f1": 0.925,
-      "recall": 0.935,
-      "precision": 0.915,
-      "support": 46
-     },
-     "wheat_barley": {
-      "f1": 0.909,
-      "recall": 0.902,
-      "precision": 0.916,
-      "support": 266
-     },
-     "rapeseed": {
-      "f1": 0.857,
-      "recall": 0.815,
-      "precision": 0.904,
-      "support": 92
-     },
-     "other_crop": {
-      "f1": 0.279,
-      "recall": 0.263,
-      "precision": 0.296,
-      "support": 152
-     },
-     "grass_fallow": {
-      "f1": 0.741,
-      "recall": 0.768,
-      "precision": 0.716,
-      "support": 393
-     }
-    },
-    "macro_f1": 0.742
    }
   },
   "FRA": {
@@ -234,24 +443,24 @@
    ],
    "model": {
     "fields": 784,
-    "accuracy": 0.385,
+    "accuracy": 0.392,
     "per_class": {
      "maize": {
-      "f1": 0.324,
-      "recall": 0.293,
-      "precision": 0.363,
+      "f1": 0.398,
+      "recall": 0.486,
+      "precision": 0.337,
       "support": 140
      },
      "wheat_barley": {
-      "f1": 0.576,
-      "recall": 0.85,
-      "precision": 0.436,
+      "f1": 0.546,
+      "recall": 0.843,
+      "precision": 0.404,
       "support": 140
      },
      "rice": {
-      "f1": 0.672,
-      "recall": 0.657,
-      "precision": 0.687,
+      "f1": 0.599,
+      "recall": 0.886,
+      "precision": 0.453,
       "support": 70
      },
      "soybean": {
@@ -267,21 +476,78 @@
       "support": 84
      },
      "other_crop": {
-      "f1": 0.053,
-      "recall": 0.036,
-      "precision": 0.1,
+      "f1": 0.022,
+      "recall": 0.014,
+      "precision": 0.044,
       "support": 140
      },
      "grass_fallow": {
-      "f1": 0.476,
-      "recall": 0.65,
-      "precision": 0.376,
+      "f1": 0.46,
+      "recall": 0.407,
+      "precision": 0.528,
       "support": 140
      }
     },
-    "macro_f1": 0.3,
-    "sure_share": 0.816,
-    "accuracy_when_sure": 0.423
+    "macro_f1": 0.289,
+    "top3_accuracy": 0.652,
+    "answered_share": 0.142,
+    "answered_accuracy": 0.441
+   },
+   "model_without_local_mix": {
+    "accuracy": 0.388,
+    "top3_accuracy": 0.654
+   },
+   "new_place_same_country": {
+    "fields": 784,
+    "accuracy": 0.379,
+    "per_class": {
+     "maize": {
+      "f1": 0.385,
+      "recall": 0.436,
+      "precision": 0.345,
+      "support": 140
+     },
+     "wheat_barley": {
+      "f1": 0.535,
+      "recall": 0.829,
+      "precision": 0.395,
+      "support": 140
+     },
+     "rice": {
+      "f1": 0.614,
+      "recall": 0.886,
+      "precision": 0.47,
+      "support": 70
+     },
+     "soybean": {
+      "f1": 0.0,
+      "recall": 0.0,
+      "precision": 0.0,
+      "support": 70
+     },
+     "rapeseed": {
+      "f1": 0.0,
+      "recall": 0.0,
+      "precision": 0.0,
+      "support": 84
+     },
+     "other_crop": {
+      "f1": 0.056,
+      "recall": 0.043,
+      "precision": 0.082,
+      "support": 140
+     },
+     "grass_fallow": {
+      "f1": 0.419,
+      "recall": 0.371,
+      "precision": 0.481,
+      "support": 140
+     }
+    },
+    "macro_f1": 0.287,
+    "top3_accuracy": 0.666,
+    "answered_share": 0.24,
+    "answered_accuracy": 0.452
    },
    "local_mix_baseline": {
     "fields": 784,
@@ -331,55 +597,6 @@
      }
     },
     "macro_f1": 0.123
-   },
-   "new_place_same_country": {
-    "fields": 784,
-    "accuracy": 0.314,
-    "per_class": {
-     "maize": {
-      "f1": 0.076,
-      "recall": 0.05,
-      "precision": 0.159,
-      "support": 140
-     },
-     "wheat_barley": {
-      "f1": 0.548,
-      "recall": 0.829,
-      "precision": 0.41,
-      "support": 140
-     },
-     "rice": {
-      "f1": 0.629,
-      "recall": 0.557,
-      "precision": 0.722,
-      "support": 70
-     },
-     "soybean": {
-      "f1": 0.0,
-      "recall": 0.0,
-      "precision": 0.0,
-      "support": 70
-     },
-     "rapeseed": {
-      "f1": 0.0,
-      "recall": 0.0,
-      "precision": 0.0,
-      "support": 84
-     },
-     "other_crop": {
-      "f1": 0.045,
-      "recall": 0.043,
-      "precision": 0.047,
-      "support": 140
-     },
-     "grass_fallow": {
-      "f1": 0.439,
-      "recall": 0.557,
-      "precision": 0.363,
-      "support": 140
-     }
-    },
-    "macro_f1": 0.248
    }
   },
   "IND": {
@@ -389,7 +606,7 @@
    ],
    "model": {
     "fields": 303,
-    "accuracy": 0.079,
+    "accuracy": 0.063,
     "per_class": {
      "maize": {
       "f1": 0.0,
@@ -404,9 +621,9 @@
       "support": 159
      },
      "sugarcane": {
-      "f1": 0.079,
-      "recall": 0.25,
-      "precision": 0.047,
+      "f1": 0.133,
+      "recall": 0.083,
+      "precision": 0.333,
       "support": 12
      },
      "rapeseed": {
@@ -422,15 +639,66 @@
       "support": 14
      },
      "grass_fallow": {
-      "f1": 0.353,
-      "recall": 0.438,
-      "precision": 0.296,
+      "f1": 0.396,
+      "recall": 0.375,
+      "precision": 0.419,
       "support": 48
      }
     },
-    "macro_f1": 0.072,
-    "sure_share": 0.865,
-    "accuracy_when_sure": 0.084
+    "macro_f1": 0.088,
+    "top3_accuracy": 0.218,
+    "answered_share": 0.0,
+    "answered_accuracy": null
+   },
+   "model_without_local_mix": {
+    "accuracy": 0.083,
+    "top3_accuracy": 0.168
+   },
+   "new_place_same_country": {
+    "fields": 303,
+    "accuracy": 0.056,
+    "per_class": {
+     "maize": {
+      "f1": 0.0,
+      "recall": 0.0,
+      "precision": 0.0,
+      "support": 1
+     },
+     "wheat_barley": {
+      "f1": 0.0,
+      "recall": 0.0,
+      "precision": 0.0,
+      "support": 159
+     },
+     "sugarcane": {
+      "f1": 0.0,
+      "recall": 0.0,
+      "precision": 0.0,
+      "support": 12
+     },
+     "rapeseed": {
+      "f1": 0.0,
+      "recall": 0.0,
+      "precision": 0.0,
+      "support": 69
+     },
+     "other_crop": {
+      "f1": 0.0,
+      "recall": 0.0,
+      "precision": 0.0,
+      "support": 14
+     },
+     "grass_fallow": {
+      "f1": 0.362,
+      "recall": 0.354,
+      "precision": 0.37,
+      "support": 48
+     }
+    },
+    "macro_f1": 0.06,
+    "top3_accuracy": 0.218,
+    "answered_share": 0.0,
+    "answered_accuracy": null
    },
    "local_mix_baseline": {
     "fields": 303,
@@ -474,49 +742,6 @@
      }
     },
     "macro_f1": 0.0
-   },
-   "new_place_same_country": {
-    "fields": 303,
-    "accuracy": 0.076,
-    "per_class": {
-     "maize": {
-      "f1": 0.0,
-      "recall": 0.0,
-      "precision": 0.0,
-      "support": 1
-     },
-     "wheat_barley": {
-      "f1": 0.0,
-      "recall": 0.0,
-      "precision": 0.0,
-      "support": 159
-     },
-     "sugarcane": {
-      "f1": 0.028,
-      "recall": 0.083,
-      "precision": 0.017,
-      "support": 12
-     },
-     "rapeseed": {
-      "f1": 0.0,
-      "recall": 0.0,
-      "precision": 0.0,
-      "support": 69
-     },
-     "other_crop": {
-      "f1": 0.0,
-      "recall": 0.0,
-      "precision": 0.0,
-      "support": 14
-     },
-     "grass_fallow": {
-      "f1": 0.367,
-      "recall": 0.458,
-      "precision": 0.306,
-      "support": 48
-     }
-    },
-    "macro_f1": 0.066
    }
   },
   "KEN": {
@@ -526,20 +751,25 @@
    ],
    "model": {
     "fields": 171,
-    "accuracy": 0.006,
+    "accuracy": 0.953,
     "per_class": {
      "maize": {
-      "f1": 0.012,
-      "recall": 0.006,
+      "f1": 0.976,
+      "recall": 0.953,
       "precision": 1.0,
       "support": 171
      }
     },
-    "macro_f1": 0.012,
-    "sure_share": 0.994,
-    "accuracy_when_sure": 0.006
+    "macro_f1": 0.976,
+    "top3_accuracy": 1.0,
+    "answered_share": 0.0,
+    "answered_accuracy": null
    },
-   "local_mix_baseline": {
+   "model_without_local_mix": {
+    "accuracy": 0.105,
+    "top3_accuracy": 0.749
+   },
+   "new_place_same_country": {
     "fields": 171,
     "accuracy": 1.0,
     "per_class": {
@@ -550,9 +780,12 @@
       "support": 171
      }
     },
-    "macro_f1": 1.0
+    "macro_f1": 1.0,
+    "top3_accuracy": 1.0,
+    "answered_share": 1.0,
+    "answered_accuracy": 1.0
    },
-   "new_place_same_country": {
+   "local_mix_baseline": {
     "fields": 171,
     "accuracy": 1.0,
     "per_class": {
@@ -573,18 +806,18 @@
    ],
    "model": {
     "fields": 681,
-    "accuracy": 0.117,
+    "accuracy": 0.112,
     "per_class": {
      "maize": {
-      "f1": 0.0,
-      "recall": 0.0,
-      "precision": 0.0,
+      "f1": 0.017,
+      "recall": 0.009,
+      "precision": 0.375,
       "support": 351
      },
      "rice": {
-      "f1": 0.262,
-      "recall": 0.471,
-      "precision": 0.182,
+      "f1": 0.253,
+      "recall": 0.429,
+      "precision": 0.179,
       "support": 170
      },
      "millet_sorghum": {
@@ -594,9 +827,42 @@
       "support": 160
      }
     },
-    "macro_f1": 0.087,
-    "sure_share": 0.784,
-    "accuracy_when_sure": 0.118
+    "macro_f1": 0.09,
+    "top3_accuracy": 0.413,
+    "answered_share": 0.016,
+    "answered_accuracy": 0.0
+   },
+   "model_without_local_mix": {
+    "accuracy": 0.153,
+    "top3_accuracy": 0.301
+   },
+   "new_place_same_country": {
+    "fields": 681,
+    "accuracy": 0.535,
+    "per_class": {
+     "maize": {
+      "f1": 0.599,
+      "recall": 0.524,
+      "precision": 0.7,
+      "support": 351
+     },
+     "rice": {
+      "f1": 0.529,
+      "recall": 0.4,
+      "precision": 0.782,
+      "support": 170
+     },
+     "millet_sorghum": {
+      "f1": 0.462,
+      "recall": 0.7,
+      "precision": 0.345,
+      "support": 160
+     }
+    },
+    "macro_f1": 0.53,
+    "top3_accuracy": 0.956,
+    "answered_share": 0.104,
+    "answered_accuracy": 0.549
    },
    "local_mix_baseline": {
     "fields": 681,
@@ -622,31 +888,6 @@
      }
     },
     "macro_f1": 0.127
-   },
-   "new_place_same_country": {
-    "fields": 681,
-    "accuracy": 0.536,
-    "per_class": {
-     "maize": {
-      "f1": 0.654,
-      "recall": 0.712,
-      "precision": 0.605,
-      "support": 351
-     },
-     "rice": {
-      "f1": 0.528,
-      "recall": 0.447,
-      "precision": 0.644,
-      "support": 170
-     },
-     "millet_sorghum": {
-      "f1": 0.276,
-      "recall": 0.244,
-      "precision": 0.317,
-      "support": 160
-     }
-    },
-    "macro_f1": 0.486
    }
   },
   "TZA": {
@@ -656,18 +897,39 @@
    ],
    "model": {
     "fields": 342,
-    "accuracy": 0.439,
+    "accuracy": 0.515,
     "per_class": {
      "rice": {
-      "f1": 0.61,
-      "recall": 0.439,
+      "f1": 0.68,
+      "recall": 0.515,
       "precision": 1.0,
       "support": 342
      }
     },
-    "macro_f1": 0.61,
-    "sure_share": 0.988,
-    "accuracy_when_sure": 0.441
+    "macro_f1": 0.68,
+    "top3_accuracy": 0.994,
+    "answered_share": 0.02,
+    "answered_accuracy": 0.571
+   },
+   "model_without_local_mix": {
+    "accuracy": 0.576,
+    "top3_accuracy": 0.991
+   },
+   "new_place_same_country": {
+    "fields": 342,
+    "accuracy": 0.927,
+    "per_class": {
+     "rice": {
+      "f1": 0.962,
+      "recall": 0.927,
+      "precision": 1.0,
+      "support": 342
+     }
+    },
+    "macro_f1": 0.962,
+    "top3_accuracy": 1.0,
+    "answered_share": 0.766,
+    "answered_accuracy": 1.0
    },
    "local_mix_baseline": {
     "fields": 342,
@@ -681,19 +943,6 @@
      }
     },
     "macro_f1": 0.0
-   },
-   "new_place_same_country": {
-    "fields": 342,
-    "accuracy": 0.988,
-    "per_class": {
-     "rice": {
-      "f1": 0.994,
-      "recall": 0.988,
-      "precision": 1.0,
-      "support": 342
-     }
-    },
-    "macro_f1": 0.994
    }
   },
   "USA": {
@@ -711,29 +960,29 @@
    ],
    "model": {
     "fields": 2691,
-    "accuracy": 0.287,
+    "accuracy": 0.267,
     "per_class": {
      "maize": {
-      "f1": 0.362,
-      "recall": 0.669,
-      "precision": 0.248,
+      "f1": 0.37,
+      "recall": 0.374,
+      "precision": 0.365,
       "support": 350
      },
      "wheat_barley": {
-      "f1": 0.486,
-      "recall": 0.402,
-      "precision": 0.616,
+      "f1": 0.249,
+      "recall": 0.165,
+      "precision": 0.503,
       "support": 490
      },
      "rice": {
-      "f1": 0.123,
-      "recall": 0.076,
-      "precision": 0.32,
+      "f1": 0.419,
+      "recall": 0.31,
+      "precision": 0.65,
       "support": 210
      },
      "soybean": {
-      "f1": 0.006,
-      "recall": 0.003,
+      "f1": 0.098,
+      "recall": 0.051,
       "precision": 1.0,
       "support": 350
      },
@@ -756,27 +1005,102 @@
       "support": 70
      },
      "millet_sorghum": {
-      "f1": 0.069,
-      "recall": 0.05,
-      "precision": 0.109,
+      "f1": 0.061,
+      "recall": 0.036,
+      "precision": 0.217,
       "support": 140
      },
      "other_crop": {
-      "f1": 0.048,
-      "recall": 0.058,
-      "precision": 0.041,
+      "f1": 0.077,
+      "recall": 0.141,
+      "precision": 0.053,
       "support": 241
      },
      "grass_fallow": {
-      "f1": 0.394,
-      "recall": 0.539,
-      "precision": 0.311,
+      "f1": 0.395,
+      "recall": 0.686,
+      "precision": 0.277,
       "support": 560
      }
     },
-    "macro_f1": 0.149,
-    "sure_share": 0.863,
-    "accuracy_when_sure": 0.297
+    "macro_f1": 0.167,
+    "top3_accuracy": 0.659,
+    "answered_share": 0.001,
+    "answered_accuracy": 1.0
+   },
+   "model_without_local_mix": {
+    "accuracy": 0.299,
+    "top3_accuracy": 0.598
+   },
+   "new_place_same_country": {
+    "fields": 2691,
+    "accuracy": 0.356,
+    "per_class": {
+     "maize": {
+      "f1": 0.158,
+      "recall": 0.131,
+      "precision": 0.197,
+      "support": 350
+     },
+     "wheat_barley": {
+      "f1": 0.416,
+      "recall": 0.298,
+      "precision": 0.689,
+      "support": 490
+     },
+     "rice": {
+      "f1": 0.423,
+      "recall": 0.348,
+      "precision": 0.541,
+      "support": 210
+     },
+     "soybean": {
+      "f1": 0.468,
+      "recall": 0.526,
+      "precision": 0.422,
+      "support": 350
+     },
+     "cotton": {
+      "f1": 0.0,
+      "recall": 0.0,
+      "precision": 0.0,
+      "support": 140
+     },
+     "sugarcane": {
+      "f1": 0.693,
+      "recall": 0.807,
+      "precision": 0.608,
+      "support": 140
+     },
+     "rapeseed": {
+      "f1": 0.0,
+      "recall": 0.0,
+      "precision": 0.0,
+      "support": 70
+     },
+     "millet_sorghum": {
+      "f1": 0.0,
+      "recall": 0.0,
+      "precision": 0.0,
+      "support": 140
+     },
+     "other_crop": {
+      "f1": 0.03,
+      "recall": 0.025,
+      "precision": 0.037,
+      "support": 241
+     },
+     "grass_fallow": {
+      "f1": 0.421,
+      "recall": 0.695,
+      "precision": 0.302,
+      "support": 560
+     }
+    },
+    "macro_f1": 0.261,
+    "top3_accuracy": 0.657,
+    "answered_share": 0.114,
+    "answered_accuracy": 0.739
    },
    "local_mix_baseline": {
     "fields": 2691,
@@ -844,102 +1168,35 @@
      }
     },
     "macro_f1": 0.191
-   },
-   "new_place_same_country": {
-    "fields": 2691,
-    "accuracy": 0.381,
-    "per_class": {
-     "maize": {
-      "f1": 0.219,
-      "recall": 0.28,
-      "precision": 0.18,
-      "support": 350
-     },
-     "wheat_barley": {
-      "f1": 0.485,
-      "recall": 0.39,
-      "precision": 0.641,
-      "support": 490
-     },
-     "rice": {
-      "f1": 0.386,
-      "recall": 0.286,
-      "precision": 0.594,
-      "support": 210
-     },
-     "soybean": {
-      "f1": 0.502,
-      "recall": 0.454,
-      "precision": 0.562,
-      "support": 350
-     },
-     "cotton": {
-      "f1": 0.0,
-      "recall": 0.0,
-      "precision": 0.0,
-      "support": 140
-     },
-     "sugarcane": {
-      "f1": 0.549,
-      "recall": 0.5,
-      "precision": 0.609,
-      "support": 140
-     },
-     "rapeseed": {
-      "f1": 0.0,
-      "recall": 0.0,
-      "precision": 0.0,
-      "support": 70
-     },
-     "millet_sorghum": {
-      "f1": 0.083,
-      "recall": 0.064,
-      "precision": 0.115,
-      "support": 140
-     },
-     "other_crop": {
-      "f1": 0.046,
-      "recall": 0.029,
-      "precision": 0.113,
-      "support": 241
-     },
-     "grass_fallow": {
-      "f1": 0.487,
-      "recall": 0.77,
-      "precision": 0.356,
-      "support": 560
-     }
-    },
-    "macro_f1": 0.276
    }
   }
  },
  "pooled": {
   "fields": 6013,
-  "accuracy": 0.298,
+  "accuracy": 0.323,
   "per_class": {
    "maize": {
-    "f1": 0.234,
-    "recall": 0.261,
-    "precision": 0.212,
+    "f1": 0.372,
+    "recall": 0.345,
+    "precision": 0.403,
     "support": 1059
    },
    "wheat_barley": {
-    "f1": 0.441,
-    "recall": 0.364,
-    "precision": 0.558,
+    "f1": 0.416,
+    "recall": 0.376,
+    "precision": 0.465,
     "support": 1055
    },
    "rice": {
-    "f1": 0.317,
-    "recall": 0.369,
-    "precision": 0.278,
+    "f1": 0.402,
+    "recall": 0.475,
+    "precision": 0.348,
     "support": 792
    },
    "soybean": {
-    "f1": 0.004,
-    "recall": 0.002,
-    "precision": 0.036,
+    "f1": 0.07,
+    "recall": 0.043,
+    "precision": 0.194,
     "support": 420
    },
    "cotton": {
@@ -949,109 +1206,46 @@
     "support": 140
    },
    "sugarcane": {
-    "f1": 0.028,
-    "recall": 0.02,
-    "precision": 0.047,
+    "f1": 0.013,
+    "recall": 0.007,
+    "precision": 0.333,
     "support": 152
    },
    "rapeseed": {
-    "f1": 0.136,
-    "recall": 0.105,
-    "precision": 0.195,
+    "f1": 0.057,
+    "recall": 0.032,
+    "precision": 0.27,
     "support": 315
    },
    "millet_sorghum": {
-    "f1": 0.038,
-    "recall": 0.023,
-    "precision": 0.103,
+    "f1": 0.029,
+    "recall": 0.017,
+    "precision": 0.125,
     "support": 300
    },
    "other_crop": {
-    "f1": 0.052,
-    "recall": 0.049,
-    "precision": 0.057,
+    "f1": 0.069,
+    "recall": 0.085,
+    "precision": 0.058,
     "support": 574
    },
    "grass_fallow": {
-    "f1": 0.457,
-    "recall": 0.634,
-    "precision": 0.357,
+    "f1": 0.433,
+    "recall": 0.597,
+    "precision": 0.34,
     "support": 1206
    }
   },
-  "macro_f1": 0.171,
-  "sure_share": 0.859,
-  "accuracy_when_sure": 0.315
+  "macro_f1": 0.186
  },
- "pooled_local_mix_baseline": {
-  "fields": 6013,
-  "accuracy": 0.229,
-  "per_class": {
-   "maize": {
-    "f1": 0.28,
-    "recall": 0.275,
-    "precision": 0.285,
-    "support": 1059
-   },
-   "wheat_barley": {
-    "f1": 0.305,
-    "recall": 0.445,
-    "precision": 0.232,
-    "support": 1055
-   },
-   "rice": {
-    "f1": 0.126,
-    "recall": 0.112,
-    "precision": 0.142,
-    "support": 792
-   },
-   "soybean": {
-    "f1": 0.219,
-    "recall": 0.369,
-    "precision": 0.155,
-    "support": 420
-   },
-   "cotton": {
-    "f1": 0.269,
-    "recall": 0.5,
-    "precision": 0.184,
-    "support": 140
-   },
-   "sugarcane": {
-    "f1": 0.648,
-    "recall": 0.921,
-    "precision": 0.5,
-    "support": 152
-   },
-   "rapeseed": {
-    "f1": 0.0,
-    "recall": 0.0,
-    "precision": 0.0,
-    "support": 315
-   },
-   "millet_sorghum": {
-    "f1": 0.326,
-    "recall": 0.533,
-    "precision": 0.235,
-    "support": 300
-   },
-   "other_crop": {
-    "f1": 0.0,
-    "recall": 0.0,
-    "precision": 0.0,
-    "support": 574
-   },
-   "grass_fallow": {
-    "f1": 0.0,
-    "recall": 0.0,
-    "precision": 0.0,
-    "support": 1206
-   }
-  },
-  "macro_f1": 0.217
+ "country_mean_accuracy": 0.351,
+ "new_place_mean_accuracy": 0.595,
+ "country_mean_top3_accuracy": 0.657,
+ "new_place_mean_top3_accuracy": 0.811,
+ "before_v1": {
+  "country_mean_accuracy": 0.225,
+  "new_place_mean_accuracy": 0.602
  },
- "country_mean_accuracy": 0.225,
- "new_place_mean_accuracy": 0.602,
  "sources": [
   "USDA NASS Cropland Data Layer 2023 (public domain)",
   "France RPG 2023 parcel declarations (IGN, Licence Ouverte 2.0)",
