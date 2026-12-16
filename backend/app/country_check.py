@@ -69,8 +69,7 @@ def outside_message(country: str | None, west: float, south: float, east: float,
     if any(_point_inside(x, y, polygons) for x, y in ((lon, lat), (lon - m, lat), (lon + m, lat), (lon, lat - m), (lon, lat + m))):
         return ""
     return (
-        f"That spot ({lat:.4f}, {lon:.4f}) is outside {name}. Type or click a place inside {name}, "
-        "or change the country on this page."
+        f"That spot is outside {name}. Click a place inside {name}, or change the country on this page."
     )
 
 

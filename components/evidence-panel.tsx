@@ -968,7 +968,7 @@ export default function EvidencePanel({
         <summary>Details · area, limitations, sources</summary>
         <div className="result-details-body">
       {Array.isArray(resultQuery.bbox) && resultQuery.bbox.length === 4 && (
-        <p className="area-description"><b>Analysed area:</b> {describeBBox(resultQuery.bbox as [number, number, number, number], (resultQuery.bbox as number[]).every((value, index) => value === currentBox[index]) ? currentPlace : '').summary}.</p>
+        <p className="area-description"><b>Analysed area:</b> {describeBBox(resultQuery.bbox as [number, number, number, number]).size} square{(resultQuery.bbox as number[]).every((value, index) => value === currentBox[index]) && currentPlace ? ` inside ${currentPlace}` : ''}.</p>
       )}
       <div className="result-status">
         <i />
