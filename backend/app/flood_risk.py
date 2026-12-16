@@ -107,7 +107,10 @@ def overlay_png(level: np.ndarray, data: np.ndarray) -> str:
     rgba = np.zeros((*level.shape, 4), "uint8")
     for i, lv in enumerate(LEVELS):
         rgba[data & (level == i)] = lv["colour"]
-    img = Image.fromarray(rgba, "RGBA").resize((level.shape[1] * 8, level.shape[0] * 8), Image.NEAREST)
+    # Full HD on the longest side, each 1 km cell a crisp block (nearest neighbour, no blur).
+    scale = 1920 / max(level.shape)
+    size = (max(1, round(level.shape[1] * scale)), max(1, round(level.shape[0] * scale)))
+    img = Image.fromarray(rgba, "RGBA").resize(size, Image.NEAREST)
     buf = io.BytesIO()
     img.save(buf, "PNG", optimize=True)
     return base64.b64encode(buf.getvalue()).decode()
