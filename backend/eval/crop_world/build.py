@@ -38,6 +38,9 @@ CLASSES = [
 ]
 PER_CLASS = 70  # most samples per class per box (keeps big classes from drowning small ones)
 BOX_KM = 10.0
+# Labelled squares per point-label country. India gets more: it was the weakest country and AgriFieldNet has
+# hundreds of surveyed squares in Uttar Pradesh / Bihar.
+POINT_BOXES = {"IND": 10}
 
 # ------------------------------------------------------------------ USA (CDL 2023)
 CDL = {1: "maize", 12: "maize", 13: "maize", 2: "cotton", 3: "rice", 4: "millet_sorghum", 29: "millet_sorghum",
@@ -215,7 +218,7 @@ def point_boxes(data: Path) -> list[dict]:
     out.sort(key=lambda b: -len(b["points"]))
     capped, seen = [], {}
     for b in out:
-        if seen.get(b["country"], 0) < 3:
+        if seen.get(b["country"], 0) < POINT_BOXES.get(b["country"], 3):
             capped.append(b)
             seen[b["country"]] = seen.get(b["country"], 0) + 1
     return capped
