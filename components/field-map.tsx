@@ -59,20 +59,35 @@ function CountryView({ bounds, view }: { bounds: FieldBox; view: FieldBox | null
     ]);
     map.setMinZoom(Math.max(0, map.getBoundsZoom([[so, w], [n, e]]) - 1));
   }, [key, map]);
+  const fit = useRef(() => {});
   useEffect(() => {
+    fit.current = () => {
+      const [w, so, e, n] = (viewKey || key).split(",").map(Number);
+      map.fitBounds(
+        [
+          [so, w],
+          [n, e],
+        ],
+        { padding: [12, 12], animate: false },
+      );
+    };
     const newView = fittedView.current !== viewKey;
     if (!newView && touched.current) return;
     fittedView.current = viewKey;
     touched.current = false;
-    const [w, so, e, n] = (viewKey || key).split(",").map(Number);
-    map.fitBounds(
-      [
-        [so, w],
-        [n, e],
-      ],
-      { padding: [12, 12], animate: false },
-    );
+    fit.current();
   }, [viewKey, key, map]);
+  // The map box changes height as the page settles: keep the country filling it until the person
+  // touches the map (bug: the country sat small in a corner after the side panel changed size).
+  useEffect(() => {
+    const container = map.getContainer();
+    const observer = new ResizeObserver(() => {
+      map.invalidateSize({ animate: false });
+      if (!touched.current) fit.current();
+    });
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, [map]);
   return null;
 }
 
@@ -222,6 +237,8 @@ export default function FieldMap({
       maxZoom={18}
       // A second quick click must place the square again, not zoom the map in.
       doubleClickZoom={false}
+      // Quarter zoom steps, so a country fills the map box instead of sitting small in a corner.
+      zoomSnap={0.25}
       // Panning stays inside the chosen country (with a small margin); the map is remounted per country.
       maxBounds={
         countryBounds

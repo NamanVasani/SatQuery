@@ -19,10 +19,10 @@ import "@/app/farm-flood.css";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const SIZES = [
-  { label: "Town (~5 km)", metres: 5000 },
-  { label: "Area (~10 km)", metres: 10000 },
-  { label: "Wide area (~20 km)", metres: 20000 },
-  { label: "District part (~40 km)", metres: 40000 },
+  { label: "Town (5 km)", metres: 5000 },
+  { label: "Area (10 km)", metres: 10000 },
+  { label: "Wide area (20 km)", metres: 20000 },
+  { label: "District part (40 km)", metres: 40000 },
 ];
 
 export default function RainySeasonPage() {
@@ -60,7 +60,7 @@ export default function RainySeasonPage() {
   }, [box]);
 
   const run = async () => {
-    if (!box) return askForArea("Select your area on the map first: click the map or draw your own box, then press the button again.");
+    if (!box) return askForArea("Select your area on the map first: click inside your country on the map to put a square there, then press the button again.");
     if (busy || !season) return;
     setBusy(true);
     setError("");

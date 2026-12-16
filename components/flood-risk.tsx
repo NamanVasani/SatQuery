@@ -38,10 +38,10 @@ type AreaResult = {
 };
 
 const SIZES = [
-  { label: "Town and fields (~10 km)", metres: 10_000 },
-  { label: "District part (~25 km)", metres: 25_000 },
-  { label: "District (~50 km)", metres: 50_000 },
-  { label: "Large area (~100 km)", metres: 100_000 },
+  { label: "Town and fields (10 km)", metres: 10_000 },
+  { label: "District part (25 km)", metres: 25_000 },
+  { label: "District (50 km)", metres: 50_000 },
+  { label: "Large area (100 km)", metres: 100_000 },
 ];
 const pct = (value: number) => `${(value * 100).toFixed(value > 0 && value < 0.1 ? 1 : 0)}%`;
 const chance = (lv: Level, next?: Level) => (next ? `${pct(lv.from)}–${pct(next.from)} chance` : `${pct(lv.from)} or more`);
@@ -60,7 +60,7 @@ export default function FloodRisk() {
   const [error, setError] = useState("");
 
   const run = async () => {
-    if (!box) return askForArea("Select your area on the map first: click the map or draw your own box, then press the button again.");
+    if (!box) return askForArea("Select your area on the map first: click inside your country on the map to put a square there, then press the button again.");
     if (busy) return;
     setBusy(true);
     setError("");
