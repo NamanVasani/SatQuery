@@ -104,7 +104,8 @@ def to_class(code: int) -> str | None:
 def get(url: str, tries: int = 4) -> dict:
     for i in range(tries):
         try:
-            return json.loads(urllib.request.urlopen(url, timeout=180).read())
+            req = urllib.request.Request(url, headers={"User-Agent": "curl/8.7.1", "Accept": "application/json"})
+            return json.loads(urllib.request.urlopen(req, timeout=180).read())
         except Exception:
             if i == tries - 1:
                 raise

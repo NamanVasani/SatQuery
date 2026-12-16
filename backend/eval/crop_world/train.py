@@ -36,10 +36,18 @@ PARAMS = dict(
 )
 ROUNDS = 200
 FUSION = dict(cw.FUSION)
-TARGET = 0.70  # crops the page names should be right at least this often (on held-out data)
+TARGET = 0.80  # crops the page names should be right at least this often (on held-out data); v2 reached 0.80 near
+ORIGINAL = ["BRA", "DEU", "FRA", "IND", "KEN", "MLI", "TZA", "USA"]  # v2's 8 countries: like-for-like before/after
 THRESHOLDS = [round(t, 2) for t in np.arange(0.20, 0.96, 0.05)]
 COUNTRY_NAMES = {"USA": "United States", "FRA": "France", "IND": "India", "MLI": "Mali", "TZA": "Tanzania",
                  "KEN": "Kenya", "DEU": "Germany", "BRA": "Brazil"}
+try:
+    sys.path.insert(0, str(HERE))
+    from build_rdm import COUNTRIES as _RDM  # noqa: E402
+
+    COUNTRY_NAMES.update({k: v[0].split(" (")[0] for k, v in _RDM.items() if k not in COUNTRY_NAMES})
+except ImportError:  # pragma: no cover
+    pass
 
 
 def load(data: Path):
@@ -228,6 +236,16 @@ def main() -> None:
               "| new area", b_scores[c]["accuracy"], "answered", b_scores[c]["answered_share"], "->", b_scores[c]["answered_accuracy"])
     mean_acc = round(float(np.mean([v["model"]["accuracy"] for v in per_country.values()])), 3)
     new_place_mean = round(float(np.mean([v["new_place_same_country"]["accuracy"] for v in per_country.values()])), 3)
+    orig = [c for c in ORIGINAL if c in per_country]
+    original_8 = {
+        "countries": orig,
+        "country_never_seen_accuracy": round(float(np.mean([per_country[c]["model"]["accuracy"] for c in orig])), 3),
+        "new_area_accuracy": round(float(np.mean([per_country[c]["new_place_same_country"]["accuracy"] for c in orig])), 3),
+        "new_area_answered_share": round(float(np.mean([per_country[c]["new_place_same_country"]["answered_share"] for c in orig])), 3),
+        "new_area_answered_accuracy": round(float(np.mean([per_country[c]["new_place_same_country"]["answered_accuracy"] or 0 for c in orig])), 3),
+        "country_never_seen_answered_share": round(float(np.mean([per_country[c]["model"]["answered_share"] for c in orig])), 3),
+    }
+    print("original 8 countries", original_8)
     pooled = scores(y, prob_c.argmax(axis=1))
     tested = [name for name, v in pooled["per_class"].items() if v["support"] >= 30]
 
@@ -240,7 +258,7 @@ def main() -> None:
                       for b in boxes})
     card = {
         "name": "SatQuery worldwide crop-type model",
-        "version": "2.0.0",
+        "version": "3.0.0",
         "model_type": f"LightGBM, {ROUNDS} rounds, {len(cw.FEATURE_NAMES)} features, times the local crop mix, calibrated",
         "model_file": "model.txt",
         "model_sha256": hashlib.sha256(text.encode()).hexdigest(),
@@ -260,17 +278,28 @@ def main() -> None:
         "pooled": pooled,
         "country_mean_accuracy": mean_acc,
         "new_place_mean_accuracy": new_place_mean,
+        "original_8_countries": original_8,
         "country_mean_top3_accuracy": far["summary"]["top3_accuracy"],
         "new_place_mean_top3_accuracy": near["summary"]["top3_accuracy"],
         "before_v1": {
             "country_mean_accuracy": previous.get("country_mean_accuracy"),
             "new_place_mean_accuracy": previous.get("new_place_mean_accuracy"),
         } if previous.get("version") == "1.0.0" else previous.get("before_v1"),
+        "before_v2": {
+            "country_mean_accuracy": previous.get("country_mean_accuracy"),
+            "new_place_mean_accuracy": previous.get("new_place_mean_accuracy"),
+            "near": (previous.get("calibration") or {}).get("near", {}).get("summary"),
+            "far": (previous.get("calibration") or {}).get("far", {}).get("summary"),
+            "training_fields": previous.get("training_fields"),
+        } if previous.get("version") == "2.0.0" else previous.get("before_v2"),
         "sources": [
             "USDA NASS Cropland Data Layer 2023 (public domain)",
             "France RPG 2023 parcel declarations (IGN, Licence Ouverte 2.0)",
             "AgriFieldNet India 2021-22 (CC BY 4.0)",
             "CropHarvest labels: Mali, Tanzania, Kenya, Germany, Brazil (CC BY-SA 4.0)",
+            "ESA WorldCereal Reference Data Module, public collections (EuroCrops / parcel registers of Austria, "
+            "Bulgaria, Spain, Poland; AAFC Canada; INTA Argentina; ADB Pakistan; CIMMYT Nepal; FAO WaPOR; JECAM; "
+            "Copernicus4GEOGLAM East Africa; NE China crop maps; each under its own open licence listed on the RDM)",
             "CROPGRIDS v1.08 local crop mix (CC BY 4.0)",
             "Sentinel-2 L2A (Copernicus, free) via Planetary Computer / Earth Search",
         ],
