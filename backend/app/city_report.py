@@ -916,6 +916,22 @@ def weather_swing(change: dict) -> bool:
     return (green is not None and abs(green) >= WEATHER_GREEN_PP) or (heat is not None and abs(heat) >= WEATHER_HEAT_C)
 
 
+def season_gap_days(dates_a: list[str], dates_b: list[str]) -> int | None:
+    """Days between the middle picture dates of two years, ignoring the year (May 9 vs Apr 21 -> 18)."""
+    def middle(dates):
+        days = sorted(date.fromisoformat(d).timetuple().tm_yday for d in dates if d)
+        return days[len(days) // 2] if days else None
+
+    a, b = middle(dates_a or []), middle(dates_b or [])
+    if a is None or b is None:
+        return None
+    gap = abs(a - b)
+    return min(gap, 365 - gap)
+
+
+SEASON_GAP_DAYS = 14  # pictures this far apart in the season are not like-for-like (Hamburg: May 2018 vs April 2023)
+
+
 def meaning(report: dict) -> str:
     """'What this means' in two or three plain sentences."""
     land, change = report["land"], report["metrics"]["change"]
@@ -969,6 +985,13 @@ def build_notes(city, year_a, year_b, land, codes, merged_a, merged_b, common, l
                 "a wet or dry year moves this a lot."
             )
     d_heat = heat[1] - heat[0] if heat[0] is not None and heat[1] is not None else None
+    gap = season_gap_days(merged_a["meta"].get("dates", []), merged_b["meta"].get("dates", []))
+    if gap is not None and gap >= SEASON_GAP_DAYS:
+        month = lambda m: MONTH_NAMES[int(sorted(m["meta"]["dates"])[len(m["meta"]["dates"]) // 2][5:7]) - 1]  # noqa: E731
+        notes.append(
+            f"Season warning: the clear {year_a} pictures are mostly from {month(merged_a)} and the {year_b} ones from "
+            f"{month(merged_b)} (about {gap} days apart in the year), so green plants and ground heat are not like-for-like."
+        )
     if weather_swing({"greenery_pp": d_green, "heat_c": d_heat}):
         notes.append(
             f"Weather warning: green plants or ground heat moved a lot between {year_a} and {year_b}. One summer can be much "
@@ -1269,7 +1292,8 @@ def build_report(
         ],
         "generated": date.today().isoformat(),
     }
-    report["weather_swing"] = weather_swing(report["metrics"]["change"])
+    gap = season_gap_days(report["scenes"]["a"].get("dates", []), report["scenes"]["b"].get("dates", []))
+    report["weather_swing"] = weather_swing(report["metrics"]["change"]) or (gap is not None and gap >= SEASON_GAP_DAYS)
     report["meaning"] = meaning(report)
     tick("done")
     return report

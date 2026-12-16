@@ -392,3 +392,11 @@ def test_weather_swing_is_flagged_in_meaning():
     text = cr.meaning(report)
     assert "mostly the weather of those two summers" in text
     assert "6.4 °C higher" not in text
+
+
+def test_season_gap_between_picture_dates():
+    may = ["2018-05-02", "2018-05-09", "2018-05-09", "2018-05-25"]
+    april = ["2023-04-06", "2023-04-21", "2023-04-21", "2023-04-30"]
+    assert cr.season_gap_days(may, april) == 18 >= cr.SEASON_GAP_DAYS
+    assert cr.season_gap_days(["2018-12-30"], ["2023-01-02"]) == 3  # across the new year
+    assert cr.season_gap_days([], april) is None
