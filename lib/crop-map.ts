@@ -1,7 +1,7 @@
 // Plain-English sentences for the worldwide crop map (Farms & crops → Which crop).
 
 export type CropShare = { class: string; label: string; short: string; share: number; colour: string };
-type Probability = { label: string; probability: number };
+type Probability = { label: string; short?: string; probability: number };
 
 const pct = (v: number) => `${Math.round(v * 100)}%`;
 
@@ -38,10 +38,11 @@ export function centreText(probabilities: Probability[], sure: boolean, areaMode
   const [a] = probabilities;
   if (!a) return "";
   const lead = areaMode ? "The field at the centre of the box: " : "This field: ";
-  if (sure) return `${lead}most likely ${a.label.toLowerCase()} (about ${pct(a.probability)} likely).`;
+  const name = (p: Probability) => (p.short ?? p.label).toLowerCase();
+  if (sure) return `${lead}most likely ${name(a)} (about ${pct(a.probability)} likely).`;
   const top = probabilities
     .slice(0, 3)
-    .map((p) => `${p.label.toLowerCase()} (${pct(p.probability)})`)
+    .map((p) => `${name(p)} (${pct(p.probability)})`)
     .join(", ");
   const why = reasons.map((r) => UNSURE_REASONS[r]).filter(Boolean);
   const because = why.length ? ` Why: ${why.join("; ")}.` : "";

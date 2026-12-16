@@ -371,7 +371,7 @@ def classify_box(bbox, end, cropland_mask=None, pictures=None) -> dict:
     if total > 0:
         for k, name in enumerate(CLASSES):
             share = float((weights * (valid & sure & (classes == k))).sum()) / total
-            if share > 0:
+            if share >= 0.005:  # under half a percent would show as "0%"
                 shares.append({"class": name, "label": LABELS[name], "short": SHORT[name], "share": round(share, 4),
                                "colour": "#%02x%02x%02x" % COLOURS[name]})
         shares.sort(key=lambda s: -s["share"])
@@ -403,13 +403,14 @@ def classify_box(bbox, end, cropland_mask=None, pictures=None) -> dict:
             answer = p[order[0]] >= threshold and centre_clear >= MIN_CLEAR_FOR_ANSWER
             centre = {
                 "confidence": round(float(p[order[0]]), 4),
-                "top3": [{"class": CLASSES[i], "label": LABELS[CLASSES[i]], "probability": round(float(p[i]), 4)} for i in order[:3]],
+                "top3": [{"class": CLASSES[i], "label": LABELS[CLASSES[i]], "short": SHORT[CLASSES[i]], "probability": round(float(p[i]), 4)}
+                         for i in order[:3]],
                 "top3_probability": round(float(p[order[:3]].sum()), 4),
                 "reasons": [] if answer else reasons,
                 "clear_months": centre_clear,
                 "probabilities": [
-                    {"class": CLASSES[i], "label": LABELS[CLASSES[i]], "probability": round(float(p[i]), 4),
-                     "tested": CLASSES[i] in tested}
+                    {"class": CLASSES[i], "label": LABELS[CLASSES[i]], "short": SHORT[CLASSES[i]],
+                     "probability": round(float(p[i]), 4), "tested": CLASSES[i] in tested}
                     for i in order
                 ],
                 "sure": bool(answer),

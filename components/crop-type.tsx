@@ -16,7 +16,7 @@ import { COPERNICUS, NATURAL_EARTH } from "@/lib/reports";
 import { CROP_LIMITS, centreText, cropHeadline, type CropShare } from "@/lib/crop-map";
 import "@/app/farm-flood.css";
 
-type Probability = { class: string; label: string; probability: number; tested: boolean };
+type Probability = { class: string; label: string; short?: string; probability: number; tested: boolean };
 type CropResult = {
   bbox: FieldBox;
   months: string[];
