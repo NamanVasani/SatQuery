@@ -211,6 +211,7 @@ export default function FieldMap({
   onPoint,
   onOutside,
   fitToBox = false,
+  limitBox = null,
 }: {
   box: FieldBox | null;
   start: FieldBox;
@@ -227,6 +228,8 @@ export default function FieldMap({
   onOutside?: () => void;
   /** Zoom to the box whenever it changes. Off by default: a click only draws the box, the user zooms. */
   fitToBox?: boolean;
+  /** The chosen city's area, drawn as a dashed outline: the square stays inside it. */
+  limitBox?: FieldBox | null;
 }) {
   return (
     <MapContainer
@@ -278,6 +281,16 @@ export default function FieldMap({
           ]}
           opacity={0.85}
           className="pixelated-overlay"
+        />
+      )}
+      {limitBox && (
+        <Rectangle
+          bounds={[
+            [limitBox[1], limitBox[0]],
+            [limitBox[3], limitBox[2]],
+          ]}
+          interactive={false}
+          pathOptions={{ color: "#1d4ed8", weight: 2, dashArray: "6 6", fillOpacity: 0 }}
         />
       )}
       {box && (

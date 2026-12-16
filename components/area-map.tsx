@@ -191,7 +191,8 @@ export default function AreaMap({
         </p>
       ) : (
         <p className="box-step-hint">
-          Click inside {region.name || "the country"} to put a {sizeLabel} × {sizeLabel} square there.
+          Click inside {region.name || "the country"}
+          {selectedOption?.kind === "city" ? " (the dashed outline)" : ""} to put a {sizeLabel} × {sizeLabel} square there.
         </p>
       )}
       <FieldMap
@@ -205,6 +206,7 @@ export default function AreaMap({
         country={shape}
         countryBounds={countryBounds}
         view={view}
+        limitBox={!wholeCountry && selectedOption?.kind === "city" ? (selectedOption.viewBounds as FieldBox) : null}
         onPoint={
           busy || wholeCountry
             ? undefined
