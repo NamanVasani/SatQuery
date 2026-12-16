@@ -70,6 +70,18 @@ COUNTRIES = {
 }
 
 
+# Some collections reach over a border (the Burkina Faso JECAM set also holds Senegal sites): the box's country is
+# taken from where it is, so a "country never seen" test really leaves the whole country out.
+COUNTRY_BBOX = {"SEN": (-17.6, 12.3, -11.3, 16.7), "BFA": (-5.6, 9.4, 2.5, 15.1)}
+
+
+def country_at(code: str, lon: float, lat: float) -> str:
+    for other, (w, s, e, n) in COUNTRY_BBOX.items():
+        if w <= lon <= e and s <= lat <= n:
+            return other
+    return code
+
+
 def to_class(code: int) -> str | None:
     """WorldCereal ewoc_code (10 digits, e.g. 1101060000 = maize) -> app class, None = not a usable label."""
     s = f"{int(code):010d}"
@@ -259,8 +271,10 @@ def choose_boxes(code: str, region: str, collections: list[str], cache: Path) ->
         xs_ = [p[0] for p in points]
         ys_ = [p[1] for p in points]
         pad = 0.003
+        where = country_at(code, c[0], c[1])
         out.append({
-            "name": f"RDM {code} {c[0]:.1f} {c[1]:.1f}", "country": code, "region": region,
+            "name": f"RDM {where} {c[0]:.1f} {c[1]:.1f}", "country": where,
+            "region": region if where == code else COUNTRIES[where][0],
             "end": f"{end[0]}-{end[1]:02d}", "points": points, "kind": "points",
             "bbox": [round(v, 5) for v in (min(xs_) - pad, min(ys_) - pad, max(xs_) + pad, max(ys_) + pad)],
         })
