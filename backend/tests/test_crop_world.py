@@ -117,6 +117,17 @@ def test_near_training_uses_the_training_boxes():
     assert not cw.near_training(-93.6, 42.0, card) and cw.near_training(1.0, 1.0, card)
 
 
+def test_known_country_threshold_overrides_the_regime_threshold():
+    card = {"fusion": {"power": 1.0, "other": 0.25, "eps": 0.05},
+            "calibration": {"near": {"temperature": 1.0, "threshold": 0.75, "country_thresholds": {"DEU": 0.45}},
+                            "far": {"temperature": 1.0, "threshold": 0.65}}}
+    raw = np.full((1, len(cw.CLASSES)), 1.0 / len(cw.CLASSES))
+    prior = np.zeros((1, len(cw.PRIOR_GROUPS) + 1), dtype="float32")
+    assert cw.calibrated(raw, prior, card, True, "DEU")[1] == 0.45
+    assert cw.calibrated(raw, prior, card, True, "USA")[1] == 0.75  # no own threshold: the regime's
+    assert cw.calibrated(raw, prior, card, False, "DEU")[1] == 0.65  # far away: never the country's
+
+
 def test_live_answer_reports_top3_reasons_and_reliability():
     result = cw.classify_box(IOWA, date(2023, 12, 31), None, pictures=fake_pictures(cloudy=(0, 1, 2, 3, 4, 5, 6)))
     centre = result["centre"]

@@ -53,9 +53,9 @@ export const MODEL_ACCURACY: Record<"ask" | "city-report" | "night-lights" | "la
     {
       title: "Crop map (worldwide model)",
       headline:
-        "In a new area of a country it knows, it names one crop for about 1 in 3 fields and is right 8 times in 10; in a country it has never seen it almost always says “not sure” and lists the top 3",
+        "When it names one crop it is right about 8 times in 10, but it does so for only about 1 field in 6; otherwise it says “not sure” and lists the top 3",
       detail:
-        "Tested on 6,013 surveyed fields in 8 countries (USA, France, Germany, India, Mali, Tanzania, Kenya, Brazil), always on areas or whole countries left out of training. New area of a known country: right crop 60%, right crop in the top 3 81%. Country never seen: right crop 35% (was 22% before the local crop mix filter), top 3 66%. When it names a single crop it is right about 80% of the time on average, but only 45% in France. India stays weak (right crop in the top 3 only 22%), so there it says “not sure”. Use the map as a rough first guess, never as a survey.",
+        "Tested on 12,483 surveyed fields in 26 countries on 5 continents, always on areas or whole countries left out of training. Country never seen: right crop 40% (top 3: 75%); on the 8 countries of the old model 45% (was 35%), India 47% (was 6%). New area of a known country: right crop 48%, top 3 82%. It names a single crop only where that proved right at least 80% of the time on held-out areas: about 1 field in 6 (right 85% of those); in France it stays unreliable (44%). Weak in Argentina, Pakistan and West Africa. Use the map as a rough first guess, never as a survey.",
       verdict: "Weak",
     },
   ],

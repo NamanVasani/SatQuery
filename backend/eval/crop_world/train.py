@@ -31,15 +31,23 @@ from app import crop_world as cw  # noqa: E402
 
 # Smaller, more regularised trees carry better to countries the model never saw (tested: 25.5 % vs 22.5 %).
 PARAMS = dict(
-    objective="multiclass", num_class=len(cw.CLASSES), learning_rate=0.05, num_leaves=15, min_data_in_leaf=60,
+    objective="multiclass", num_class=len(cw.CLASSES), learning_rate=0.05, num_leaves=31, min_data_in_leaf=40,
     feature_fraction=0.5, bagging_fraction=0.8, bagging_freq=1, lambda_l2=5.0, verbose=-1, num_threads=8, seed=7,
 )
-ROUNDS = 200
+ROUNDS = 300
 FUSION = dict(cw.FUSION)
-TARGET = 0.70  # crops the page names should be right at least this often (on held-out data)
+TARGET = 0.80  # crops the page names should be right at least this often (on held-out data); v2 reached 0.80 near
+ORIGINAL = ["BRA", "DEU", "FRA", "IND", "KEN", "MLI", "TZA", "USA"]  # v2's 8 countries: like-for-like before/after
 THRESHOLDS = [round(t, 2) for t in np.arange(0.20, 0.96, 0.05)]
 COUNTRY_NAMES = {"USA": "United States", "FRA": "France", "IND": "India", "MLI": "Mali", "TZA": "Tanzania",
                  "KEN": "Kenya", "DEU": "Germany", "BRA": "Brazil"}
+try:
+    sys.path.insert(0, str(HERE))
+    from build_rdm import COUNTRIES as _RDM  # noqa: E402
+
+    COUNTRY_NAMES.update({k: v[0].split(" (")[0] for k, v in _RDM.items() if k not in COUNTRY_NAMES})
+except ImportError:  # pragma: no cover
+    pass
 
 
 def load(data: Path):
@@ -66,13 +74,14 @@ def load(data: Path):
 
 
 def weights(y: np.ndarray, country: np.ndarray) -> np.ndarray:
-    """Each country counts the same in training, and inside it each class counts the same."""
+    """Each country counts by the square root of its fields (big surveys count more, but cannot drown small
+    countries), and inside it each class counts the same."""
     w = np.ones(len(y))
     for c in np.unique(country):
         m = country == c
         counts = Counter(y[m])
         for k, n in counts.items():
-            w[m & (y == k)] = 1.0 / (len(counts) * n)
+            w[m & (y == k)] = np.sqrt(m.sum()) / (len(counts) * n)
     return w / w.mean()
 
 
@@ -168,6 +177,48 @@ def regime(y, raw_fused, group, country) -> tuple[dict, np.ndarray]:
     return {"temperature": temperature, "threshold": chosen["threshold"], "curve": points, "summary": summary}, prob
 
 
+def lowest_ok(y, prob, mask, min_answered=15):
+    """Lowest threshold whose answers on `mask` are right >= TARGET with at least min_answered answers; else None."""
+    pred, conf = prob.argmax(axis=1), prob.max(axis=1)
+    for t in THRESHOLDS:
+        ans = mask & (conf >= t)
+        if ans.sum() >= min_answered and (pred[ans] == y[ans]).mean() >= TARGET:
+            return t
+    return None
+
+
+def country_thresholds(y, prob, country, box, fallback) -> tuple[dict, dict]:
+    """Known-area threshold per training country (shipped), and an honest test of the idea: the threshold is chosen
+    on half of a country's map boxes and scored on the other half (and the other way round)."""
+    pred, conf = prob.argmax(axis=1), prob.max(axis=1)
+    shipped, honest = {}, {}
+    for c in sorted(set(country)):
+        m = country == c
+        t = lowest_ok(y, prob, m)
+        shipped[c] = t if t is not None else 0.99  # never proved reliable here: (almost) never name one crop
+        bx = sorted(set(box[m]))
+        halves = [np.isin(box, bx[0::2]) & m, np.isin(box, bx[1::2]) & m]
+        answered = right = 0
+        for a, b in ((0, 1), (1, 0)):
+            if not halves[b].any():
+                continue
+            ta = lowest_ok(y, prob, halves[a], min_answered=8) if len(bx) > 1 else None
+            ta = ta if ta is not None else 0.99
+            ans = halves[b] & (conf >= ta)
+            answered += int(ans.sum()); right += int((pred[ans] == y[ans]).sum())
+        acc = right / answered if answered else None
+        honest[c] = {"fields": int(m.sum()), "answered_share": round(answered / int(m.sum()), 3),
+                     "answered_accuracy": round(acc, 3) if acc is not None else None, "threshold": float(shipped[c])}
+        if acc is None or acc < TARGET:
+            # The split test did not confirm TARGET here: keep the regime threshold (and score that instead).
+            del shipped[c]
+            ans = m & (conf >= fallback)
+            honest[c].update(threshold=float(fallback), own_threshold_failed=True,
+                             answered_share=round(float(ans.sum() / m.sum()), 3),
+                             answered_accuracy=round(float((pred[ans] == y[ans]).mean()), 3) if ans.any() else None)
+    return {c: float(t) for c, t in shipped.items()}, honest
+
+
 def per_country_scores(y, prob, country, threshold) -> dict:
     out = {}
     for c in sorted(set(country)):
@@ -209,6 +260,20 @@ def main() -> None:
     print("far (country never seen)", far["summary"], "T", far["temperature"], "threshold", far["threshold"])
     print("near (new area, known country)", near["summary"], "T", near["temperature"], "threshold", near["threshold"])
 
+    shipped_t, honest_t = country_thresholds(y, prob_b, country, box, near["threshold"])
+    near["country_thresholds"] = shipped_t
+    answered_all = sum(v["answered_share"] * v["fields"] for v in honest_t.values())
+    right_all = sum((v["answered_accuracy"] or 0) * v["answered_share"] * v["fields"] for v in honest_t.values())
+    near["country_threshold_test"] = {
+        "per_country": honest_t,
+        "answered_share": round(float(np.mean([v["answered_share"] for v in honest_t.values()])), 3),
+        "answered_share_pooled": round(answered_all / len(y), 3),
+        "answered_accuracy_pooled": round(right_all / answered_all, 3) if answered_all else None,
+        "how": "threshold chosen on half of a country's boxes, scored on the other half",
+    }
+    print("near, per-country thresholds (honest split)", {k: v for k, v in near["country_threshold_test"].items() if k != "per_country"})
+    for c, v in honest_t.items():
+        print("  ", c, v)
     c_scores = per_country_scores(y, prob_c, country, far["threshold"])
     b_scores = per_country_scores(y, prob_b, country, near["threshold"])
     raw_only_c = per_country_scores(y, raw_c, country, 1.1)
@@ -228,6 +293,16 @@ def main() -> None:
               "| new area", b_scores[c]["accuracy"], "answered", b_scores[c]["answered_share"], "->", b_scores[c]["answered_accuracy"])
     mean_acc = round(float(np.mean([v["model"]["accuracy"] for v in per_country.values()])), 3)
     new_place_mean = round(float(np.mean([v["new_place_same_country"]["accuracy"] for v in per_country.values()])), 3)
+    orig = [c for c in ORIGINAL if c in per_country]
+    original_8 = {
+        "countries": orig,
+        "country_never_seen_accuracy": round(float(np.mean([per_country[c]["model"]["accuracy"] for c in orig])), 3),
+        "new_area_accuracy": round(float(np.mean([per_country[c]["new_place_same_country"]["accuracy"] for c in orig])), 3),
+        "new_area_answered_share": round(float(np.mean([per_country[c]["new_place_same_country"]["answered_share"] for c in orig])), 3),
+        "new_area_answered_accuracy": round(float(np.mean([per_country[c]["new_place_same_country"]["answered_accuracy"] or 0 for c in orig])), 3),
+        "country_never_seen_answered_share": round(float(np.mean([per_country[c]["model"]["answered_share"] for c in orig])), 3),
+    }
+    print("original 8 countries", original_8)
     pooled = scores(y, prob_c.argmax(axis=1))
     tested = [name for name, v in pooled["per_class"].items() if v["support"] >= 30]
 
@@ -240,7 +315,7 @@ def main() -> None:
                       for b in boxes})
     card = {
         "name": "SatQuery worldwide crop-type model",
-        "version": "2.0.0",
+        "version": "3.0.0",
         "model_type": f"LightGBM, {ROUNDS} rounds, {len(cw.FEATURE_NAMES)} features, times the local crop mix, calibrated",
         "model_file": "model.txt",
         "model_sha256": hashlib.sha256(text.encode()).hexdigest(),
@@ -260,17 +335,28 @@ def main() -> None:
         "pooled": pooled,
         "country_mean_accuracy": mean_acc,
         "new_place_mean_accuracy": new_place_mean,
+        "original_8_countries": original_8,
         "country_mean_top3_accuracy": far["summary"]["top3_accuracy"],
         "new_place_mean_top3_accuracy": near["summary"]["top3_accuracy"],
         "before_v1": {
             "country_mean_accuracy": previous.get("country_mean_accuracy"),
             "new_place_mean_accuracy": previous.get("new_place_mean_accuracy"),
         } if previous.get("version") == "1.0.0" else previous.get("before_v1"),
+        "before_v2": {
+            "country_mean_accuracy": previous.get("country_mean_accuracy"),
+            "new_place_mean_accuracy": previous.get("new_place_mean_accuracy"),
+            "near": (previous.get("calibration") or {}).get("near", {}).get("summary"),
+            "far": (previous.get("calibration") or {}).get("far", {}).get("summary"),
+            "training_fields": previous.get("training_fields"),
+        } if previous.get("version") == "2.0.0" else previous.get("before_v2"),
         "sources": [
             "USDA NASS Cropland Data Layer 2023 (public domain)",
             "France RPG 2023 parcel declarations (IGN, Licence Ouverte 2.0)",
             "AgriFieldNet India 2021-22 (CC BY 4.0)",
             "CropHarvest labels: Mali, Tanzania, Kenya, Germany, Brazil (CC BY-SA 4.0)",
+            "ESA WorldCereal Reference Data Module, public collections (EuroCrops / parcel registers of Austria, "
+            "Bulgaria; AAFC Canada; INTA Argentina; ADB Pakistan; CIMMYT Nepal; FAO WaPOR; JECAM; "
+            "Copernicus4GEOGLAM East Africa; NE China crop maps; each under its own open licence listed on the RDM)",
             "CROPGRIDS v1.08 local crop mix (CC BY 4.0)",
             "Sentinel-2 L2A (Copernicus, free) via Planetary Computer / Earth Search",
         ],
