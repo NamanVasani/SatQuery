@@ -25,7 +25,7 @@ type Metrics = {
   farmland_pct?: number | null;
   built_km2?: number | null;
 };
-type Scene = { scene: string; date: string; platform: string; season: string; pictures?: number; dates?: string[] };
+type Scene = { scene: string; date: string; platform: string; season: string; pictures?: number; dates?: string[]; picture?: string };
 type CityReport = {
   city: string;
   bbox?: number[];
@@ -308,6 +308,7 @@ function CityResult({ report }: { report: CityReport }) {
   const pictures = (k: "a" | "b") => {
     const scene = report.scenes[k];
     const n = scene.pictures ?? 1;
+    if (scene.picture) return `${report[`year_${k}`]} · picture: ${scene.picture} · numbers: ${satelliteLabel(scene.platform)}`;
     return `${report[`year_${k}`]} · ${satelliteLabel(scene.platform)} · ${n > 1 ? `${n} clear pictures merged, ${scene.season}` : scene.date}`;
   };
   return (

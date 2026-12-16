@@ -27,7 +27,7 @@ import uuid
 from collections import OrderedDict, deque
 from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FutureTimeout
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 from typing import Callable, ClassVar, Optional
 
@@ -759,6 +759,118 @@ def resize(arr: np.ndarray, shape: tuple[int, int]) -> np.ndarray:
     return arr[rows][:, cols]
 
 
+SHARP_FIRST_YEAR = 2017  # Sentinel-2 surface pictures cover the whole world from 2017
+SHARP_METRES = 10  # Sentinel-2 red, green and blue are 10 m
+SHARP_SCENES = 4
+SHARP_MIN_CLEAR = 0.85  # below this the 10 m picture is too patchy; the 30 m Landsat picture is shown instead
+SHARP_CLEAR_SCL = (4, 5, 6, 7)  # plants, bare ground, water, unclassified (not cloud, cloud shadow, snow, dark)
+SHARP_NOT_CLOUD_SCL = (2, 4, 5, 6, 7, 11)  # also dark areas and snow, but never cloud (8-10) or shadow (3)
+
+
+def sharp_shape(bbox) -> tuple[int, int]:
+    """Grid at Sentinel-2's own 10 m, longest side at most Full HD (a 10 km box: 1000 px, 30 km: 1920 px)."""
+    return grid_shape_at(bbox, SHARP_METRES, FULL_HD)
+
+
+def grid_shape_at(bbox, metres: float, longest: int) -> tuple[int, int]:
+    west, south, east, north = bbox
+    width_m = (east - west) * 111_320 * math.cos(math.radians((south + north) / 2))
+    height_m = (north - south) * 110_570
+    scale = min(longest / max(width_m / metres, height_m / metres), 1.0)
+    return max(1, round(height_m / metres * scale)), max(1, round(width_m / metres * scale))
+
+
+def compose_sharp(scenes: list[dict]) -> tuple[dict, float]:
+    """Middle colour of each pixel's clear days (SCL: no cloud, cloud shadow or snow). Where no day is clear,
+    the least bright day that is neither cloud nor shadow, else the least bright day. Returns (picture, clear share)."""
+    import warnings
+
+    scl = np.stack([np.nan_to_num(s["SCL"], nan=0).astype("uint8") for s in scenes])
+    blue = np.stack([s["B02"] for s in scenes])
+    finite = np.isfinite(blue) & np.stack([np.isfinite(s["B04"]) & np.isfinite(s["B03"]) for s in scenes])
+    clear = np.isin(scl, SHARP_CLEAR_SCL) & finite
+    calm = np.isin(scl, SHARP_NOT_CLOUD_SCL) & finite
+
+    def least_bright(mask):
+        return np.argmin(np.where(mask, blue, np.inf), 0)
+
+    pick = np.where(calm.any(0), least_bright(calm), least_bright(finite))
+    out = {}
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)
+        for key, band in (("red", "B04"), ("green", "B03"), ("blue", "B02")):
+            raw = np.stack([s[band] for s in scenes]).astype("float32")
+            stack = np.where(clear, raw, np.nan)
+            nice = np.nanmedian(stack, 0)
+            fallback = np.take_along_axis(np.nan_to_num(raw), pick[None], 0)[0]
+            out[f"show_{key}"] = np.where(np.isfinite(nice), nice, fallback).astype("float32")
+    return out, float(clear.any(0).mean())
+
+
+def fetch_sharp_picture(bbox, year: int, month: int) -> dict | None:
+    """A 10 m Sentinel-2 natural-colour picture around the same month as the Landsat numbers (cached).
+
+    Only the picture: green plants and heat stay on Landsat so every year back to 1985 is measured the same
+    way. None when there is no Sentinel-2 year, too little clear ground or the archives fail (the Landsat
+    picture is then shown)."""
+    if year < SHARP_FIRST_YEAR:
+        return None
+    from . import providers
+
+    shape = sharp_shape(bbox)
+    key = hashlib.sha256(json.dumps(["sharp-v1", [round(v, 4) for v in bbox], year, month, list(shape)]).encode()).hexdigest()[:24]
+    path = CACHE / f"{key}-sharp.npz"
+    if path.exists():
+        try:
+            with np.load(path) as data:
+                return {k: data[k] for k in data.files}
+        except (OSError, ValueError):
+            pass
+    start, end = month_window(year, month)
+    h, w = shape
+    for provider in (providers.PLANETARY, providers.EARTH_SEARCH):
+        try:
+            items = providers.optical_items(
+                provider, bbox, datetime.fromisoformat(start + "T00:00:00+00:00"),
+                datetime.fromisoformat(end + "T23:59:59+00:00"), 40, 30,
+            )
+            items = sorted(items, key=lambda i: (not providers.covers_box(i, bbox), float(i["properties"].get("eo:cloud_cover", 100))))
+            items = items[:SHARP_SCENES]
+            if not items:
+                continue
+
+            def read(item):
+                bands = {}
+                for band in ("SCL", "B04", "B03", "B02"):
+                    asset = item["assets"].get(providers.S2_ASSETS[provider][band])
+                    if not asset:
+                        return None
+                    href = providers._sign(asset["href"], provider, "sentinel-2-l2a")
+                    if band == "SCL":
+                        bands[band] = providers.read_window(href, bbox, w, h, "nearest")
+                    else:
+                        bands[band] = providers.read_window(href, bbox, w, h, "bilinear", *providers._band_scaling(asset, item["properties"]))
+                    if bands[band] is None:
+                        return None
+                return bands
+
+            with ThreadPoolExecutor(max_workers=SHARP_SCENES) as pool:
+                scenes = [s for s in pool.map(read, items) if s is not None]
+            if not scenes:
+                continue
+            picture, share = compose_sharp(scenes)
+            if share < SHARP_MIN_CLEAR:
+                log.info("10 m picture of %s only %.0f%% clear; keeping the Landsat picture", year, share * 100)
+                return None
+            picture["dates"] = np.array(sorted(str(i["properties"].get("datetime", ""))[:10] for i in items))
+            CACHE.mkdir(parents=True, exist_ok=True)
+            np.savez_compressed(path, **picture)
+            return picture
+        except Exception as exc:  # noqa: BLE001 - the 30 m Landsat picture is a fine fallback
+            log.warning("10 m picture for %s on %s failed: %s", year, provider, type(exc).__name__)
+    return None
+
+
 def picture_png(merged: dict, size: int = FULL_HD) -> str:
     """Natural-colour picture, longest side Full HD (1920 px), true proportions."""
     rgb = np.dstack([np.nan_to_num(merged[f"show_{k}"]) for k in ("red", "green", "blue")])
@@ -1081,6 +1193,7 @@ def build_report(
     progress: Progress = None,
     reference_source=None,
     rain_fn=None,
+    sharp_fn=None,
 ) -> dict:
     """The whole report. The parts run at the same time; `progress(step)` is called as each one finishes.
 
@@ -1097,6 +1210,8 @@ def build_report(
     if rain_fn is None and flood_fn is None:
         rain_fn = _default_rain
     flood_fn = flood_fn or _default_flood
+    if sharp_fn is None and source is None:
+        sharp_fn = fetch_sharp_picture  # real archives only; tests with recorded Landsat stay offline
 
     def year(y, step):
         out = fetch_year(bbox, y, source)
@@ -1136,10 +1251,12 @@ def build_report(
         return out
 
     started = time.time()
-    pool = ThreadPoolExecutor(max_workers=6)
+    pool = ThreadPoolExecutor(max_workers=8)
     try:
         fa, fb = pool.submit(year, year_a, "year_a"), pool.submit(year, year_b, "year_b")
         fm, fl, ff = pool.submit(landmap), pool.submit(lights), pool.submit(flood)
+        month = target_month(bbox)
+        sharp = [pool.submit(sharp_fn, bbox, y, month) if sharp_fn else None for y in (year_a, year_b)]
         try:
             data_a, data_b = fa.result(), fb.result()
         except Exception:
@@ -1161,6 +1278,7 @@ def build_report(
 
         slow = object()
         maps = part(fm, slow)
+        sharp_out = [part(f, None) if f else None for f in sharp]
         lights_out = part(fl, {"change_pct": None, "note": "Night lights took too long this time; run the report again in a minute."})
         flood_out = part(ff, {"note": "Flood risk took too long this time (the free elevation maps were slow); run the report again in a minute or open the Floods page."})
         if maps is slow:
@@ -1170,6 +1288,13 @@ def build_report(
     finally:
         pool.shutdown(wait=False)
 
+    # Both years 10 m Sentinel-2 when both exist, else both 30 m Landsat (a fair side-by-side).
+    if all(p is not None for p in sharp_out):
+        pictures = sharp_out
+        for data, pic in zip((data_a, data_b), sharp_out):
+            data["meta"] = {**data["meta"], "picture": f"Sentinel-2, 10 m ({', '.join(str(d) for d in pic['dates'])})"}
+    else:
+        pictures = [data_a, data_b]
     common = data_a["clear"] & data_b["clear"]
     if common.mean() < 0.3:
         raise CityReportError(
@@ -1263,7 +1388,7 @@ def build_report(
         "score_explained": SCORE_EXPLAINED,
         "notes": build_notes(city, year_a, year_b, land, codes, data_a, data_b, common, lights_out, heat),
         "scenes": {"a": data_a["meta"], "b": data_b["meta"]},
-        "images": {"a": picture_png(data_a), "b": picture_png(data_b)},
+        "images": {"a": picture_png(pictures[0]), "b": picture_png(pictures[1])},
         "method": (
             "Built-up land, trees, water and farmland come from a yearly 10 m land map made from Sentinel-2 by Esri and "
             "Impact Observatory (2017–2023). Pictures, green plants and summer ground heat come from Landsat: up to "

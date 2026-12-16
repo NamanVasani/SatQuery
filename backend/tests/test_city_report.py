@@ -400,3 +400,24 @@ def test_season_gap_between_picture_dates():
     assert cr.season_gap_days(may, april) == 18 >= cr.SEASON_GAP_DAYS
     assert cr.season_gap_days(["2018-12-30"], ["2023-01-02"]) == 3  # across the new year
     assert cr.season_gap_days([], april) is None
+
+
+def test_sharp_picture_masks_cloud_shadow_and_cloud():
+    import numpy as np
+
+    def scene(scl, value):
+        full = lambda v: np.full((2, 2), v, "float32")  # noqa: E731
+        return {"SCL": full(scl), "B04": full(value), "B03": full(value), "B02": full(value)}
+
+    # Day 1 is cloud shadow (SCL 3), day 2 clear ground, day 3 cloud (SCL 9): only the clear day is shown.
+    picture, share = cr.compose_sharp([scene(3, 0.01), scene(5, 0.12), scene(9, 0.8)])
+    assert share == 1.0 and np.allclose(picture["show_red"], 0.12)
+    # No clear day: a shadow-free, cloud-free day is not available, so the least bright day (the shadow),
+    # never the white cloud.
+    picture, share = cr.compose_sharp([scene(3, 0.02), scene(9, 0.8)])
+    assert share == 0.0 and np.allclose(picture["show_blue"], 0.02)
+
+
+def test_sharp_grid_is_10_m_up_to_full_hd():
+    assert 990 <= max(cr.sharp_shape((0.0, 0.0, 0.09, 0.09))) <= 1010  # 10 km box: about 1000 px at 10 m
+    assert max(cr.sharp_shape((0.0, 0.0, 0.27, 0.27))) == 1920  # 30 km box: capped at Full HD
