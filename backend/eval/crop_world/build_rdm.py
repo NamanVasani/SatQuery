@@ -275,13 +275,13 @@ def main() -> None:
     out_dir = data / "boxes"
     out_dir.mkdir(parents=True, exist_ok=True)
     only = set(sys.argv[2:])
-    todo = []
-    for code, (region, cols) in COUNTRIES.items():
-        if only and code not in only:
-            continue
-        todo += choose_boxes(code, region, cols, cache)
-    (data / "rdm_boxes.json").write_text(json.dumps([{k: v for k, v in b.items() if k != "points"} | {"n": len(b["points"])} for b in todo], indent=1))
     from concurrent.futures import ThreadPoolExecutor
+
+    codes = [c for c in COUNTRIES if not only or c in only]
+    with ThreadPoolExecutor(max_workers=6) as pool:  # label downloads are slow per request, not heavy
+        chosen = list(pool.map(lambda c: choose_boxes(c, *COUNTRIES[c], cache), codes))
+    todo = [b for boxes in chosen for b in boxes]
+    (data / "rdm_boxes.json").write_text(json.dumps([{k: v for k, v in b.items() if k != "points"} | {"n": len(b["points"])} for b in todo], indent=1))
 
     def run(box):
         try:
