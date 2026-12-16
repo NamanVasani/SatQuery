@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { ImageOverlay, MapContainer, Polygon, Rectangle, TileLayer, CircleMarker, useMap, useMapEvents } from "react-leaflet";
+import { useEffect, useRef, useState } from "react";
+import L from "leaflet";
+import { ImageOverlay, MapContainer, Marker, Polygon, Rectangle, TileLayer, useMap, useMapEvents } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
 import { borderRings, maskRings, nearCountry, type CountryGeometry } from "@/lib/country-shape";
 
@@ -24,29 +25,79 @@ function Fit({ box }: { box: FieldBox | null }) {
   return null;
 }
 
-/** Fit the whole country (or the chosen state) and do not zoom out past the country. */
+/**
+ * Fit the whole country (or the chosen state) and do not zoom out past the country. The map is only
+ * moved here when the country or state changes, never after the person has zoomed or clicked
+ * (bug: the outline loading a moment later re-zoomed the map under the person's click).
+ */
 function CountryView({ bounds, view }: { bounds: FieldBox; view: FieldBox | null }) {
   const map = useMap();
   const key = bounds.join(",");
   const viewKey = view?.join(",") ?? "";
+  const touched = useRef(false);
+  const fittedView = useRef<string | null>(null);
+  useEffect(() => {
+    const container = map.getContainer();
+    const touch = () => {
+      touched.current = true;
+    };
+    container.addEventListener("pointerdown", touch);
+    container.addEventListener("wheel", touch, { passive: true });
+    return () => {
+      container.removeEventListener("pointerdown", touch);
+      container.removeEventListener("wheel", touch);
+    };
+  }, [map]);
   useEffect(() => {
     const [w, so, e, n] = key.split(",").map(Number);
+    const padW = (e - w) * 0.15;
+    const padH = (n - so) * 0.15;
+    // Panning stays inside the chosen country (with a small margin), also once its outline loads.
+    map.setMaxBounds([
+      [so - padH, w - padW],
+      [n + padH, e + padW],
+    ]);
     map.setMinZoom(Math.max(0, map.getBoundsZoom([[so, w], [n, e]]) - 1));
   }, [key, map]);
+  const fit = useRef(() => {});
   useEffect(() => {
-    const [w, so, e, n] = (viewKey || key).split(",").map(Number);
-    map.fitBounds(
-      [
-        [so, w],
-        [n, e],
-      ],
-      { padding: [12, 12] },
-    );
+    fit.current = () => {
+      const [w, so, e, n] = (viewKey || key).split(",").map(Number);
+      map.fitBounds(
+        [
+          [so, w],
+          [n, e],
+        ],
+        { padding: [12, 12], animate: false },
+      );
+    };
+    const newView = fittedView.current !== viewKey;
+    if (!newView && touched.current) return;
+    fittedView.current = viewKey;
+    touched.current = false;
+    fit.current();
   }, [viewKey, key, map]);
+  // The map box changes height as the page settles: keep the country filling it until the person
+  // touches the map (bug: the country sat small in a corner after the side panel changed size).
+  useEffect(() => {
+    const container = map.getContainer();
+    const observer = new ResizeObserver(() => {
+      map.invalidateSize({ animate: false });
+      if (!touched.current) fit.current();
+    });
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, [map]);
   return null;
 }
 
-/** One click (inside the country) puts a box of the chosen size around that point. */
+/**
+ * One click (inside the country) puts a square of the chosen size around that point.
+ * Our own press-and-release check instead of Leaflet's "click": Leaflet drops a click when the
+ * press lands during a zoom animation right after a drag, or when the hand moves 3 px (bug: "the
+ * click sometimes does not register, I need to click twice"). A press that moves less than 8 px
+ * and lasts under a second counts; a real drag still pans the map.
+ */
 function ClickToPlace({
   enabled,
   country,
@@ -58,19 +109,70 @@ function ClickToPlace({
   onPoint: (lon: number, lat: number) => void;
   onOutside: () => void;
 }) {
-  useMapEvents({
-    click(event) {
-      if (!enabled) return;
-      const lon = event.latlng.lng;
-      const lat = event.latlng.lat;
-      if (country && !nearCountry(lon, lat, country)) {
-        onOutside();
+  const map = useMap();
+  const latest = useRef({ enabled, country, onPoint, onOutside });
+  useEffect(() => {
+    latest.current = { enabled, country, onPoint, onOutside };
+  });
+  useEffect(() => {
+    const container = map.getContainer();
+    let down: { x: number; y: number; t: number; id: number } | null = null;
+    const onDown = (event: PointerEvent) => {
+      if (event.button !== 0 || !event.isPrimary) {
+        down = null;
         return;
       }
-      onPoint(lon, lat);
-    },
-  });
+      down = { x: event.clientX, y: event.clientY, t: Date.now(), id: event.pointerId };
+    };
+    const onUp = (event: PointerEvent) => {
+      const start = down;
+      down = null;
+      if (!start || start.id !== event.pointerId) return;
+      if (Math.hypot(event.clientX - start.x, event.clientY - start.y) > 8 || Date.now() - start.t > 1000) return;
+      // Zoom buttons, attribution and other controls are not the map.
+      if ((event.target as Element | null)?.closest?.(".leaflet-control-container")) return;
+      const { enabled: on, country: shape, onPoint: point, onOutside: outside } = latest.current;
+      if (!on) return;
+      const { lat, lng } = map.mouseEventToLatLng(event);
+      if (shape && !nearCountry(lng, lat, shape)) {
+        outside();
+        return;
+      }
+      point(lng, lat);
+    };
+    const onCancel = () => {
+      down = null;
+    };
+    container.addEventListener("pointerdown", onDown);
+    container.addEventListener("pointerup", onUp);
+    container.addEventListener("pointercancel", onCancel);
+    return () => {
+      container.removeEventListener("pointerdown", onDown);
+      container.removeEventListener("pointerup", onUp);
+      container.removeEventListener("pointercancel", onCancel);
+    };
+  }, [map]);
   return null;
+}
+
+/** A small square marker (never a round dot): shown on top of the area square when it is too small to see. */
+const squareIcon = (size: number, filled: boolean) =>
+  L.divIcon({
+    className: "sq-square-pin",
+    html: `<span style="display:block;width:${size}px;height:${size}px;border:2px solid #facc15;background:${filled ? "rgba(250,204,21,0.55)" : "transparent"};box-sizing:border-box"></span>`,
+    iconSize: [size, size],
+    iconAnchor: [size / 2, size / 2],
+  });
+
+/** Marks a tiny square at country zoom with a 14 px square marker; hidden once the square itself is big enough to see. */
+function SquarePin({ box }: { box: FieldBox }) {
+  const map = useMap();
+  const [zoom, setZoom] = useState(() => map.getZoom());
+  useMapEvents({ zoomend: () => setZoom(map.getZoom()) });
+  const a = map.project([box[1], box[0]], zoom);
+  const b = map.project([box[3], box[2]], zoom);
+  if (Math.abs(b.x - a.x) >= 14) return null;
+  return <Marker position={[(box[1] + box[3]) / 2, (box[0] + box[2]) / 2]} icon={squareIcon(14, true)} interactive={false} keyboard={false} />;
 }
 
 /** Two taps (one corner, then the opposite corner) mark a box; works with a mouse or a finger. */
@@ -93,7 +195,7 @@ function TwoTap({ enabled, onBox }: { enabled: boolean; onBox: (box: FieldBox) =
       ]);
     },
   });
-  return first ? <CircleMarker center={[first[1], first[0]]} radius={7} pathOptions={{ color: "#246bfe" }} /> : null;
+  return first ? <Marker position={[first[1], first[0]]} icon={squareIcon(12, false)} interactive={false} keyboard={false} /> : null;
 }
 
 export default function FieldMap({
@@ -109,6 +211,7 @@ export default function FieldMap({
   onPoint,
   onOutside,
   fitToBox = false,
+  limitBox = null,
 }: {
   box: FieldBox | null;
   start: FieldBox;
@@ -125,6 +228,8 @@ export default function FieldMap({
   onOutside?: () => void;
   /** Zoom to the box whenever it changes. Off by default: a click only draws the box, the user zooms. */
   fitToBox?: boolean;
+  /** The chosen city's area, drawn as a dashed outline: the square stays inside it. */
+  limitBox?: FieldBox | null;
 }) {
   return (
     <MapContainer
@@ -133,6 +238,10 @@ export default function FieldMap({
         [start[3], start[2]],
       ]}
       maxZoom={18}
+      // A second quick click must place the square again, not zoom the map in.
+      doubleClickZoom={false}
+      // Quarter zoom steps, so a country fills the map box instead of sitting small in a corner.
+      zoomSnap={0.25}
       // Panning stays inside the chosen country (with a small margin); the map is remounted per country.
       maxBounds={
         countryBounds
@@ -174,6 +283,16 @@ export default function FieldMap({
           className="pixelated-overlay"
         />
       )}
+      {limitBox && (
+        <Rectangle
+          bounds={[
+            [limitBox[1], limitBox[0]],
+            [limitBox[3], limitBox[2]],
+          ]}
+          interactive={false}
+          pathOptions={{ color: "#1d4ed8", weight: 2, dashArray: "6 6", fillOpacity: 0 }}
+        />
+      )}
       {box && (
         <Rectangle
           bounds={[
@@ -184,15 +303,7 @@ export default function FieldMap({
           pathOptions={{ color: "#facc15", weight: 2, fillOpacity: 0 }}
         />
       )}
-      {box && !drawing && (
-        // A pin at the box centre, so a small box is easy to find before zooming in.
-        <CircleMarker
-          center={[(box[1] + box[3]) / 2, (box[0] + box[2]) / 2]}
-          radius={6}
-          interactive={false}
-          pathOptions={{ color: "#facc15", weight: 2, fillColor: "#facc15", fillOpacity: 0.6 }}
-        />
-      )}
+      {box && !drawing && <SquarePin box={box} />}
       {country && (
         <>
           <Polygon

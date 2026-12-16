@@ -67,13 +67,13 @@ type Card = {
 };
 
 const SIZES = [
-  { label: "One field (~300 m)", metres: 300 },
-  { label: "A farm (~1 km)", metres: 1000 },
-  { label: "Village farmland (~2 km)", metres: 2000 },
-  { label: "Farming area (~5 km)", metres: 5000 },
-  { label: "Farming area (~10 km)", metres: 10000 },
-  { label: "Farming district (~20 km)", metres: 20000 },
-  { label: "Farming district (~30 km)", metres: 30000 },
+  { label: "One field (300 m)", metres: 300 },
+  { label: "A farm (1 km)", metres: 1000 },
+  { label: "Village farmland (2 km)", metres: 2000 },
+  { label: "Farming area (5 km)", metres: 5000 },
+  { label: "Farming area (10 km)", metres: 10000 },
+  { label: "Farming district (20 km)", metres: 20000 },
+  { label: "Farming district (30 km)", metres: 30000 },
 ];
 const pct = (v: number) => `${Math.round(v * 100)}%`;
 const THIS_YEAR = new Date().getFullYear();
@@ -94,7 +94,7 @@ export default function CropType() {
   }, []);
 
   const run = async () => {
-    if (!box) return askForArea("Select your area on the map first: click the map or draw your own box, then press the button again.");
+    if (!box) return askForArea("Select your area on the map first: click inside your country on the map to put a square there, then press the button again.");
     if (busy) return;
     setBusy(true);
     setError("");

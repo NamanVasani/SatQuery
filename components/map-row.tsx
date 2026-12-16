@@ -129,40 +129,46 @@ export function CoordinateInputs({
   );
 }
 
-/** "Selected area": box size in km, area in km², and the centre. */
+/** "Selected area": the square's size in km, its area in km², and the place it is in (no raw coordinates). */
 export function SelectedAreaSummary({
   box,
   noun = "area",
   extra,
   smallBoxNote = true,
+  where = "",
 }: {
   box: FieldBox | null;
   noun?: string;
   extra?: ReactNode;
   /** Off for measurements of one field (farm health, crop map): a small box is the point there. */
   smallBoxNote?: boolean;
+  /** The chosen place the square is inside ("India", "Gujarat, India"). */
+  where?: string;
 }) {
-  if (!box) return <div className="selected-area-summary is-empty"><b>Selected {noun}</b><span>None yet: click the map or type coordinates.</span></div>;
+  if (!box) return <div className="selected-area-summary is-empty"><b>Selected {noun}</b><span>None yet: click the map to put a square there.</span></div>;
   const lat = (box[1] + box[3]) / 2;
-  const lon = (box[0] + box[2]) / 2;
   const w = (box[2] - box[0]) * 111_320 * Math.cos((lat * Math.PI) / 180);
   const h = (box[3] - box[1]) * 110_574;
-  const km = (m: number) => (m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${Math.round(m)} m`);
+  const km = (m: number) => (m >= 1000 ? `${Number((m / 1000).toFixed(1))} km` : `${Math.round(m)} m`);
   const km2 = (w * h) / 1e6;
   return (
     <div className="selected-area-summary">
       <b>Selected {noun}</b>
       <dl>
-        <dt>Box size</dt>
+        <dt>Square</dt>
         <dd>{km(w)} × {km(h)}</dd>
         <dt>Area</dt>
         <dd>{km2 >= 1 ? `${km2.toFixed(1)} km²` : `${km2.toFixed(3)} km² (${(km2 * 100).toFixed(1)} ha)`}</dd>
-        <dt>Centre</dt>
-        <dd>{lat.toFixed(4)}, {lon.toFixed(4)}</dd>
+        {where && (
+          <>
+            <dt>Inside</dt>
+            <dd>{where}</dd>
+          </>
+        )}
       </dl>
       {smallBoxNote && (w < 2000 || h < 2000) && (
         <p className="small-box-note">
-          Small box: the satellite sees 10 m per pixel, so pictures of an area this small look soft.
+          Small square: the satellite sees 10 m per pixel, so pictures of an area this small look soft.
           Choose 2 km or bigger for sharper pictures.
         </p>
       )}

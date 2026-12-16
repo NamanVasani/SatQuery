@@ -2,28 +2,26 @@
 
 import dynamic from "next/dynamic";
 import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
-import { Crosshair, PencilLine, Search } from "lucide-react";
-import MapRow, { CoordinateInputs, SelectedAreaSummary } from "@/components/map-row";
+import { Crosshair, Search } from "lucide-react";
+import MapRow, { SelectedAreaSummary } from "@/components/map-row";
 import { useSatQuery } from "@/components/satquery-provider";
 import type { FieldBox } from "@/components/field-map";
 import { geometryBBox, mainlandBBox } from "@/lib/geography";
-import { WORLD_VIEW, boxOutsideCountry } from "@/lib/country-shape";
+import { WORLD_VIEW } from "@/lib/country-shape";
 import { savedRegion } from "@/lib/module-location";
 import { API_URL, apiFetch } from "@/lib/api";
 import { englishOnly } from "@/lib/local-names";
-import { boxTooBig } from "@/lib/area-guard";
+import { announceAreaPicked, boxTooBig } from "@/lib/area-guard";
+import { fitSquare, regionFor, sideText, squareAround, squareInside, type SquareRegion } from "@/lib/square-area";
 
 const FieldMap = dynamic(() => import("@/components/field-map"), {
   ssr: false,
   loading: () => <div className="leaflet-root field-map map-loading">Loading map…</div>,
 });
 
-/** Square box of `metres` side centred on lon/lat. */
+/** Square box of `metres` side centred on lon/lat (the same square every picker draws). */
 export function boxAround(lon: number, lat: number, metres: number): FieldBox {
-  const dLat = metres / 2 / 110_574;
-  const dLon = metres / 2 / (111_320 * Math.max(0.1, Math.cos((lat * Math.PI) / 180)));
-  const r = (v: number) => Number(v.toFixed(5));
-  return [r(lon - dLon), r(lat - dLat), r(lon + dLon), r(lat + dLat)];
+  return squareAround(lon, lat, metres);
 }
 
 /** A view at least `span` degrees wide (very small views have no map tiles). */
@@ -81,9 +79,8 @@ export default function BoxPicker({
   /** Zoom the map to this box (a place Ask SatQuery handed over). */
   focusBox?: FieldBox | null;
 }) {
-  const { bbox, hasSelectedLocation, place, setPlace, placeOptions, resolvePlace, selectedOption, countryShapes } = useSatQuery();
+  const { place, setPlace, placeOptions, resolvePlace, selectedOption, countryShapes, areaStates } = useSatQuery();
   const listId = useId();
-  const [drawing, setDrawing] = useState(false);
   const [size, setSize] = useState(defaultSize ?? sizes[0].metres);
   const [problem, setProblem] = useState("");
   // This page's own country (never shared with other modules).
@@ -144,24 +141,33 @@ export default function BoxPicker({
   const regionView =
     selectedOption && selectedOption.kind !== "country" ? (selectedOption.viewBounds as FieldBox) : (pickedRegion?.bbox ?? null);
 
-  const centre: [number, number] = [(bbox[0] + bbox[2]) / 2, (bbox[1] + bbox[3]) / 2];
-  const [typedView, setTypedView] = useState<FieldBox | null>(null);
-  const accept = (next: FieldBox): boolean => {
-    if (boxTooBig(next, maxDegrees)) {
-      setProblem(`That box is too big for ${/^[aeiou]/i.test(noun) ? "an" : "a"} ${noun} check. Draw a smaller one.`);
+  // Where the square must stay: the chosen state (list or server outline) or the whole country.
+  const region: SquareRegion = useMemo(() => {
+    if (selectedOption && selectedOption.kind !== "country") return regionFor(selectedOption, shape, countryName, areaStates as never);
+    if (pickedRegion) return { name: pickedRegion.name, box: pickedRegion.bbox, shape };
+    return { name: countryName, shape };
+  }, [selectedOption, pickedRegion, shape, countryName, areaStates]);
+  /** A square of `metres` side around lon/lat, kept inside the chosen place. */
+  const placeSquare = (lon: number, lat: number, metres: number): boolean => {
+    const fitted = fitSquare(lon, lat, metres, region);
+    if ("problem" in fitted) {
+      setProblem(fitted.problem);
       return false;
     }
-    const outside = boxOutsideCountry(next, shape, countryName);
-    if (outside) {
-      setProblem(outside);
+    if (boxTooBig(fitted.box, maxDegrees)) {
+      setProblem(`That square is too big for ${/^[aeiou]/i.test(noun) ? "an" : "a"} ${noun} check. Choose a smaller size.`);
       return false;
     }
     setProblem("");
-    setBox(next);
+    setBox(fitted.box);
+    announceAreaPicked();
     return true;
   };
+  /** A new state or region: a square outside it no longer counts. */
+  const keepInside = (next: SquareRegion) => {
+    if (box && !squareInside(box, next)) setBox(null);
+  };
   const chooseCountry = (text: string) => {
-    setTypedView(null);
     const typed = text.trim().toLocaleLowerCase();
     // "India" and "India (भारत)" both pick India.
     const match = countries.find((option) => [clean(option.label), englishOnly(clean(option.label))].some((name) => name.toLocaleLowerCase() === typed));
@@ -176,14 +182,14 @@ export default function BoxPicker({
   };
   const sizeSelect = (
     <label className="box-size">
-      <span>Box size (how big an area)</span>
+      <span>Square size (each side)</span>
       <select
         value={size}
         onChange={(event) => {
           const metres = Number(event.target.value);
           setSize(metres);
-          // Resize the box already placed, around the same centre.
-          if (box) accept(boxAround((box[0] + box[2]) / 2, (box[1] + box[3]) / 2, metres));
+          // Resize the square already placed, around the same centre (still inside the place).
+          if (box) placeSquare((box[0] + box[2]) / 2, (box[1] + box[3]) / 2, metres);
         }}
         disabled={disabled}
       >
@@ -235,7 +241,8 @@ export default function BoxPicker({
             onChange={(event) => {
               const region = extraRegions.find((item) => item.name === event.target.value);
               setRegionPick(region ? { code: countryCode, ...region } : null);
-              setTypedView(null);
+              setProblem("");
+              keepInside(region ? { name: region.name, box: region.bbox, shape } : { name: countryName, shape });
               setPlace(region ? `${region.name}, ${countryName}` : countryName);
             }}
             disabled={disabled}
@@ -255,7 +262,9 @@ export default function BoxPicker({
           <select
             value={selectedOption?.kind === "state" ? selectedOption.label : ""}
             onChange={(event) => {
-              setTypedView(null);
+              const picked = states.find((option) => option.label === event.target.value) ?? null;
+              setProblem("");
+              keepInside(regionFor(picked, shape, countryName, areaStates as never));
               resolvePlace(event.target.value || countryOption?.label || "");
             }}
             disabled={disabled}
@@ -270,39 +279,17 @@ export default function BoxPicker({
         </label>
       )}
       {sizeSelect}
-      <CoordinateInputs
-        box={box}
-        disabled={disabled}
-        onProblem={setProblem}
-        onBox={(next) => {
-          // Typed numbers: the box may be off screen, so zoom to it (a map click keeps the user's zoom).
-          if (accept(next)) setTypedView(widen(next));
-        }}
-        onCentre={(lon, lat) => {
-          const next = boxAround(lon, lat, size);
-          if (accept(next)) setTypedView(widen(next));
-        }}
-      />
-      <button
-        type="button"
-        className="secondary-button"
-        aria-pressed={drawing}
-        onClick={() => setDrawing((value) => !value)}
-        disabled={disabled}
-      >
-        <PencilLine size={18} /> {drawing ? "Tap two opposite corners on the map…" : `Draw my own ${noun} corners`}
-      </button>
-      {hasSelectedLocation && selectedOption?.kind !== "country" && (
+      {region.box && (
         <button
           type="button"
           className="secondary-button"
-          onClick={() => accept(boxAround(centre[0], centre[1], size))}
+          onClick={() => placeSquare((region.box![0] + region.box![2]) / 2, (region.box![1] + region.box![3]) / 2, size)}
           disabled={disabled}
         >
-          <Crosshair size={18} /> Centre of {place || "selected area"}
+          <Crosshair size={18} /> Centre of {region.name}
         </button>
       )}
-      <SelectedAreaSummary box={box} noun={noun} smallBoxNote={smallBoxNote} />
+      <SelectedAreaSummary box={box} noun={noun} smallBoxNote={smallBoxNote} where={box ? (region.name === countryName ? countryName : `${region.name}, ${countryName}`) : ""} />
       {problem && (
         <p className="api-error" role="alert">
           {problem}
@@ -317,26 +304,23 @@ export default function BoxPicker({
       )}
       {countryCode && !box && (
         <p className="box-step-hint">
-          Zoom in and click your {noun} inside {countryName}. A box of the chosen size appears around the spot.
+          Click your {noun} inside {region.name || countryName}. A {sideText(size)} × {sideText(size)} square appears around the spot.
         </p>
       )}
       {countryCode && box && (
-        <p className="box-step-hint">Click elsewhere to move the {noun}, change the box size, or draw your own corners.</p>
+        <p className="box-step-hint">Click elsewhere inside {region.name || countryName} to move the square, or change the square size.</p>
       )}
       <FieldMap
         key={countryCode || "world"}
         box={box}
         // Before a country is chosen: the whole Earth, not a zoomed-in sample farm.
-        start={box ?? countryBounds ?? (countryCode ? boxAround(centre[0], centre[1], Math.max(size * 4, 2000)) : WORLD_VIEW)}
-        drawing={drawing}
-        onBox={(next) => {
-          setDrawing(false);
-          accept(next);
-        }}
+        start={box ?? countryBounds ?? WORLD_VIEW}
+        drawing={false}
+        onBox={() => undefined}
         overlay={overlay}
         country={shape}
         countryBounds={countryBounds}
-        view={typedView ?? (focusBox ? atLeast(widen(focusBox), 0.06) : null) ?? regionView ?? mainBounds}
+        view={(focusBox ? atLeast(widen(focusBox), 0.06) : null) ?? regionView ?? mainBounds}
         onPoint={
           disabled
             ? undefined
@@ -345,10 +329,10 @@ export default function BoxPicker({
                   setProblem(`Choose a country first, then click your ${noun} on the map.`);
                   return;
                 }
-                accept(boxAround(lon, lat, size));
+                placeSquare(lon, lat, size);
               }
         }
-        onOutside={() => setProblem(`That spot is outside ${countryName || "the chosen country"}. Click inside the country, or change the country.`)}
+        onOutside={() => setProblem(`That spot is outside ${countryName || "the chosen country"}. Click inside ${countryName || "the country"}, or change the country.`)}
       />
       {mapExtra}
     </div>

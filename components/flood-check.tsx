@@ -17,11 +17,11 @@ import RunProgress from "@/components/run-progress";
 import FloodResultView, { type FloodResult } from "@/components/flood-result";
 
 const SIZES = [
-  { label: "Village (~2 km)", metres: 2000 },
-  { label: "Town (~5 km)", metres: 5000 },
-  { label: "Area (~10 km)", metres: 10000 },
-  { label: "Wide area (~20 km)", metres: 20000 },
-  { label: "District part (~30 km)", metres: 30000 },
+  { label: "Village (2 km)", metres: 2000 },
+  { label: "Town (5 km)", metres: 5000 },
+  { label: "Area (10 km)", metres: 10000 },
+  { label: "Wide area (20 km)", metres: 20000 },
+  { label: "District part (30 km)", metres: 30000 },
 ];
 
 export default function FloodCheck() {
@@ -32,7 +32,7 @@ export default function FloodCheck() {
   const quick = useQuickPreview();
   const [result, setResult] = useState<FloodResult | null>(null);
   const run = async () => {
-    if (!box) return askForArea("Select your area on the map first: click the map or draw your own box, then press the button again.");
+    if (!box) return askForArea("Select your area on the map first: click inside your country on the map to put a square there, then press the button again.");
     if (!box || busy) return;
     setBusy(true);
     setError("");

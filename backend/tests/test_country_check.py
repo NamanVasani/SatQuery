@@ -46,3 +46,36 @@ def test_every_typed_box_request_refuses_a_spot_outside_the_module_country(build
     build(KARACHI, "PAK")
     build(KARACHI, None)
     build(AHMEDABAD, "IND")
+
+
+def _square(lon: float, lat: float, km: float) -> dict:
+    """The same square the map draws (lib/square-area.ts squareAround)."""
+    import math
+
+    d_lat = km * 1000 / 2 / 110_574
+    d_lon = km * 1000 / 2 / (111_320 * max(0.1, math.cos(math.radians(lat))))
+    return dict(west=round(lon - d_lon, 5), south=round(lat - d_lat, 5), east=round(lon + d_lon, 5), north=round(lat + d_lat, 5))
+
+
+def test_outside_message_has_no_raw_coordinates():
+    message = country_check.outside_message("IND", *KARACHI.values())
+    assert "outside India" in message
+    assert not any(ch.isdigit() for ch in message)
+
+
+@pytest.mark.parametrize("km", [10, 50])
+@pytest.mark.parametrize("lon,lat,country", [(78.5, 17.4, "IND"), (36.8, -1.3, "KEN"), (10.7, 59.9, "NOR")])
+def test_the_drawn_square_is_the_analysed_box(km, lon, lat, country):
+    """Naman: the backend must analyse exactly the square on the map: no circle, radius or padding."""
+    from app.box_limits import ground_degrees
+
+    box = _square(lon, lat, km)
+    requests = [FloodCheckRequest(**box, country=country)]
+    if km <= 30:  # Field health takes up to 30 km squares
+        requests.append(FarmHealthRequest(**box, country=country))
+    for request in requests:
+        assert [request.west, request.south, request.east, request.north] == list(box.values())
+    for request in (CityReportRequest(bbox=list(box.values()), country=country),):
+        assert list(request.bbox) == list(box.values())
+    width, height = ground_degrees(*box.values())
+    assert abs(width * 111.32 - km) < 0.05 and abs(height * 110.574 - km) < 0.05

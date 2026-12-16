@@ -1441,6 +1441,7 @@ function useWorkspaceState(pagePath: string) {
     selectedKind,
     selectedOption,
     countryShapes,
+    areaStates,
     moduleKey,
     describeBBox: (box: BBox, placeName = "") => describeArea(box, areaCities, areaStates, placeName),
     cloud,

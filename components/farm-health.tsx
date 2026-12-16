@@ -43,16 +43,16 @@ type FarmResult = {
 };
 
 const SIZES = [
-  { label: "Small field (~150 m)", metres: 150 },
-  { label: "Field (~300 m)", metres: 300 },
-  { label: "Large field (~600 m)", metres: 600 },
-  { label: "Farm block (~1 km)", metres: 1000 },
-  { label: "Several fields (~1.5 km)", metres: 1500 },
-  { label: "Village farmland (~2 km)", metres: 2000 },
-  { label: "Farming area (~5 km)", metres: 5000 },
-  { label: "Farming area (~10 km)", metres: 10000 },
-  { label: "Farming district (~20 km)", metres: 20000 },
-  { label: "Farming district (~30 km)", metres: 30000 },
+  { label: "Small field (150 m)", metres: 150 },
+  { label: "Field (300 m)", metres: 300 },
+  { label: "Large field (600 m)", metres: 600 },
+  { label: "Farm block (1 km)", metres: 1000 },
+  { label: "Several fields (1.5 km)", metres: 1500 },
+  { label: "Village farmland (2 km)", metres: 2000 },
+  { label: "Farming area (5 km)", metres: 5000 },
+  { label: "Farming area (10 km)", metres: 10000 },
+  { label: "Farming district (20 km)", metres: 20000 },
+  { label: "Farming district (30 km)", metres: 30000 },
 ];
 
 const STATUS_TEXT: Record<Point["status"], string> = {
@@ -210,7 +210,7 @@ export default function FarmHealth() {
   const quick = useQuickPreview();
   const [result, setResult] = useState<FarmResult | null>(null);
   const run = async () => {
-    if (!box) return askForArea("Select your area on the map first: click the map or draw your own box, then press the button again.");
+    if (!box) return askForArea("Select your area on the map first: click inside your country on the map to put a square there, then press the button again.");
     if (!box || busy) return;
     setBusy(true);
     setError("");

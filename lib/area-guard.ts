@@ -1,6 +1,14 @@
 /** Shows the top "select an area first" pop-up and scrolls to the map. */
 export const AREA_PROMPT_EVENT = "satquery:need-area";
 
+/** Fired when a square was placed: the "select an area first" pop-up closes at once. */
+export const AREA_PICKED_EVENT = "satquery:area-picked";
+
+export function announceAreaPicked() {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(new CustomEvent(AREA_PICKED_EVENT));
+}
+
 export function askForArea(message?: string) {
   if (typeof window === "undefined") return;
   window.dispatchEvent(new CustomEvent(AREA_PROMPT_EVENT, { detail: message ?? "" }));
