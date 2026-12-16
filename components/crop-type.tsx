@@ -13,7 +13,7 @@ import { useSatQuery } from "@/components/satquery-provider";
 import { askForArea } from "@/lib/area-guard";
 import { API_URL, apiError, apiFetch } from "@/lib/api";
 import { COPERNICUS, NATURAL_EARTH } from "@/lib/reports";
-import { CROP_LIMITS, centreText, cropHeadline, type CropShare } from "@/lib/crop-map";
+import { CROP_LIMITS, centreText, cropHeadline, reliabilityText, type CropShare, type Reliability } from "@/lib/crop-map";
 import "@/app/farm-flood.css";
 
 type Probability = { class: string; label: string; short?: string; probability: number; tested: boolean };
@@ -44,7 +44,7 @@ type CropResult = {
   reliability?: Reliability | null;
   timings?: { total_s?: number; from_cache?: boolean };
 };
-type Reliability = { accuracy: number; top3_accuracy: number; answered_share: number; answered_accuracy: number };
+
 type CountryScore = {
   name: string;
   regions: string[];
@@ -290,15 +290,7 @@ export default function CropType() {
                   {centreText(result.centre.probabilities, result.centre.sure, result.area_mode, result.centre.reasons)}
                 </p>
               )}
-              {result.reliability && (
-                <p className="module-note">
-                  {result.near_training
-                    ? "This place is near fields the model learnt from. In tests on new areas like this, "
-                    : "This place is far from every field the model learnt from. In tests on countries it had never seen, "}
-                  it named one crop for {pct(result.reliability.answered_share)} of fields and was right {pct(result.reliability.answered_accuracy)}{" "}
-                  of those times; the right crop was in its top 3 for {pct(result.reliability.top3_accuracy)} of fields.
-                </p>
-              )}
+              {result.reliability && <p className="module-note">{reliabilityText(result.reliability)}</p>}
               <h3>What this means</h3>
               <ul className="advice-list">
                 {result.season && <li>{result.season}</li>}

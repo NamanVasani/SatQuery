@@ -236,7 +236,8 @@ def main() -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
     text = final.model_to_string()
     (out_dir / "model.txt").write_text(text)
-    centres = sorted({(round(float(lon[box == b].mean()), 3), round(float(lat[box == b].mean()), 3)) for b in boxes})
+    centres = sorted({(round(float(lon[box == b].mean()), 3), round(float(lat[box == b].mean()), 3), str(country[box == b][0]))
+                      for b in boxes})
     card = {
         "name": "SatQuery worldwide crop-type model",
         "version": "2.0.0",

@@ -49,6 +49,26 @@ export function centreText(probabilities: Probability[], sure: boolean, areaMode
   return `${lead}not sure. Top 3 likely crops: ${top}.${because}`;
 }
 
+export type Reliability = {
+  accuracy: number;
+  top3_accuracy: number;
+  answered_share: number;
+  answered_accuracy: number | null;
+  country: string | null;
+};
+
+/** How far to trust the answer here, from held-out tests that fit this place (its own country, or unseen countries). */
+export function reliabilityText(r: Reliability): string {
+  const where = r.country
+    ? `This place is near surveyed fields in ${r.country} that the model learnt from. In tests on new areas of ${r.country}, `
+    : "This place is far from every surveyed field the model learnt from. In tests on countries it had never seen, ";
+  const named =
+    r.answered_accuracy === null || r.answered_share < 0.01
+      ? "it almost never named a single crop"
+      : `it named one crop for ${pct(r.answered_share)} of fields and was right ${pct(r.answered_accuracy)} of those times`;
+  return `${where}${named}; the right crop was in its top 3 for ${pct(r.top3_accuracy)} of fields.`;
+}
+
 export const CROP_LIMITS = [
   "A guide, not a survey: confirm on the ground before using it for payments, insurance or official records.",
   "Crops that look alike from space are grouped (wheat with barley, millet with sorghum). Vegetables, pulses, potatoes, sugar beet, sunflower and orchards are shown together as “other crop”.",

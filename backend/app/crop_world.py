@@ -236,9 +236,30 @@ def temper(probs: np.ndarray, temperature: float) -> np.ndarray:
     return e / e.sum(axis=1, keepdims=True)
 
 
+def nearest_training(lon: float, lat: float, card: dict) -> tuple[float, str | None]:
+    """(km to the nearest surveyed training box, its country code)."""
+    best = (math.inf, None)
+    for b in card.get("training_boxes") or []:
+        d = distance_km((lon, lat), (b[0], b[1]))
+        if d < best[0]:
+            best = (d, b[2] if len(b) > 2 else None)
+    return best
+
+
 def near_training(lon: float, lat: float, card: dict) -> bool:
-    boxes = card.get("training_boxes") or []
-    return any(distance_km((lon, lat), (b[0], b[1])) <= card.get("near_km", NEAR_KM) for b in boxes)
+    return nearest_training(lon, lat, card)[0] <= card.get("near_km", NEAR_KM)
+
+
+def reliability(lon: float, lat: float, card: dict) -> dict | None:
+    """Held-out numbers that fit this place: the nearest training country's own new-area test when near,
+    else the average over countries left out of training."""
+    km, code = nearest_training(lon, lat, card)
+    if km <= card.get("near_km", NEAR_KM) and code in (card.get("per_country") or {}):
+        c = card["per_country"][code]["new_place_same_country"]
+        return {"accuracy": c["accuracy"], "top3_accuracy": c["top3_accuracy"], "answered_share": c["answered_share"],
+                "answered_accuracy": c["answered_accuracy"], "country": card["per_country"][code]["name"]}
+    summary = ((card.get("calibration") or {}).get("far") or {}).get("summary")
+    return {**summary, "country": None} if summary else None
 
 
 def calibrated(raw: np.ndarray, prior_rows: np.ndarray, card: dict, near: bool) -> tuple[np.ndarray, float]:
@@ -448,7 +469,7 @@ def classify_box(bbox, end, cropland_mask=None, pictures=None) -> dict:
         "model_version": card.get("version"),
         "near_training": near,
         "answer_threshold": round(float(threshold), 3),
-        "reliability": ((card.get("calibration") or {}).get("near" if near else "far") or {}).get("summary"),
+        "reliability": reliability((west + east) / 2, (south + north) / 2, card),
         "timings": {"satellite_s": round(fetched - started, 1), "total_s": round(time.monotonic() - started, 1)},
     }
 
