@@ -23,13 +23,29 @@ export function cropHeadline(shares: CropShare[], unsureShare: number, areaMode:
   return `${main}${next}${unsure}.`;
 }
 
-/** The centre field's answer: one crop when sure, the best two guesses otherwise. */
-export function centreText(probabilities: Probability[], sure: boolean, areaMode: boolean): string {
-  const [a, b] = probabilities;
+/** Why the model would not name one crop, in plain words (codes come from the backend). */
+export const UNSURE_REASONS: Record<string, string> = {
+  low_confidence: "no single crop was likely enough",
+  far_from_training: "this place is far from every surveyed field the model learnt from, so it is less reliable here",
+  few_clear_months: "clouds hid this spot for many months of the year",
+};
+
+/**
+ * The centre field's answer. Sure: one crop with how likely it is. Not sure: say so plainly and give the top 3
+ * likely crops, so a wrong single crop is never shown as the answer.
+ */
+export function centreText(probabilities: Probability[], sure: boolean, areaMode: boolean, reasons: string[] = []): string {
+  const [a] = probabilities;
   if (!a) return "";
   const lead = areaMode ? "The field at the centre of the box: " : "This field: ";
-  if (sure) return `${lead}most likely ${a.label.toLowerCase()} (${pct(a.probability)} sure).`;
-  return `${lead}not sure. Best two guesses: ${a.label.toLowerCase()} (${pct(a.probability)}) or ${(b?.label ?? "").toLowerCase()} (${pct(b?.probability ?? 0)}).`;
+  if (sure) return `${lead}most likely ${a.label.toLowerCase()} (about ${pct(a.probability)} likely).`;
+  const top = probabilities
+    .slice(0, 3)
+    .map((p) => `${p.label.toLowerCase()} (${pct(p.probability)})`)
+    .join(", ");
+  const why = reasons.map((r) => UNSURE_REASONS[r]).filter(Boolean);
+  const because = why.length ? ` Why: ${why.join("; ")}.` : "";
+  return `${lead}not sure. Top 3 likely crops: ${top}.${because}`;
 }
 
 export const CROP_LIMITS = [
@@ -37,5 +53,5 @@ export const CROP_LIMITS = [
   "Crops that look alike from space are grouped (wheat with barley, millet with sorghum). Vegetables, pulses, potatoes, sugar beet, sunflower and orchards are shown together as “other crop”.",
   "Two crops in one year on the same field (for example rice, then wheat) are shown as the main one.",
   "Cloudy months are filled from the months before and after; a field hidden by cloud for most of the year gets no answer.",
-  "Countries without any training fields (for example in South-East Asia, China or Argentina) were not tested; treat answers there with extra care.",
+  "Countries without any training fields (for example in South-East Asia, China or Argentina) were not tested; there the page more often says “not sure” and gives the top 3 likely crops instead of one.",
 ];
