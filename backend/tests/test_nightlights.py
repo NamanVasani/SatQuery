@@ -185,3 +185,10 @@ def test_brightest_darkest_labels_are_unique_and_pictures_are_square():
     for key in ("first", "last", "growth"):
         img = Image.open(io.BytesIO(base64.b64decode(report["maps"][key]["png"])))
         assert img.size == (1920, 1920)
+
+
+def test_part_names_read_well_inside_a_sentence():
+    from app.nightlights import _where
+
+    assert _where("Far south, west of centre part") == "far south, west of centre"
+    assert _where("Row 1, column 2 part") == "row 1, column 2"
