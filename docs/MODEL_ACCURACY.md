@@ -10,6 +10,7 @@ Script: [`backend/eval/accuracy/run.py`](../backend/eval/accuracy/run.py). Only 
 |---|---|---|---|---|
 | Ask SatQuery question router (Ask SatQuery page, since 15 Dec 2026) | 55 new questions written before the check (2 sets), never used for tuning | 6 continents; English, misspelt and Hinglish; impossible questions included | right check **53 / 55 (96 %)**, right check **and** place **51 / 55 (93 %)**; old helper 11 / 38 (29 %) | Good |
 | Night lights (Night lights page, since 16 Dec 2026) | 11 real events reported by news, the World Bank and research (wars, blackouts, electrification, steady countries) | Ukraine, Sudan, Gaza, Syria, Venezuela, Puerto Rico, Bangladesh, India, Ethiopia, Netherlands, Japan | right direction in **11 / 11**; the old way of averaging got Sudan, Russia and others badly wrong | Good for trends; not exact values |
+| City report card (City report page, since 16 Dec 2026) | What is known about each city's growth, and ESA WorldCover 2021 for the level | 13 cities, 6 continents: Lagos, Dhaka, Delhi, Dubai, Cairo, Paris, Tokyo, Jakarta, Houston, São Paulo, Sydney, Nairobi, Tromsø | built-up change in the right direction and size for **12 / 13**; level 4–44 points above WorldCover | Okay: trust the change, not the level |
 | Land cover, live model (Land Cover page) | ESA WorldCover 2021, 10 m (official EU map) | 9 **new** places, 8 countries: India (Bhopal, Coimbatore), Vietnam, Ghana, Canada, Turkey, Australia, Poland, Chile | **74.4 %** of pixels agree (per place 60–88 %) | Okay |
 | Land cover, older U-Net (not used live any more) | same | same 9 places | 65.7 % (Accra only 16 %) | Weak |
 | Flood risk, worldwide v3 (Flood risk page, any country, since 15 Dec 2026) | JRC Global Surface Water, Landsat 1984–2020 (a different record from the one it learnt from) | 7 **held-out** regions: Pakistan, Sudan, Bolivia, USA, Germany, Kerala, Odisha | ranking score **0.78–0.91** in 6 regions, **0.52** in Bolivia (pooled 0.78; 1.0 = perfect, 0.5 = guessing); "very high" seen wet 92 % Kerala, 85 % Sudan, 54 % Odisha, 45 % Pakistan | Okay (weak in flooded forest/grass plains) |
@@ -248,6 +249,56 @@ Values are for comparing years, not for comparing with other tools.
 
 Speed (first run, 11 years, NASA's free pictures, home link): Netherlands about 4 s, Ukraine / Sudan 8–12 s,
 Japan / Venezuela / Bangladesh 19–35 s, India about 46 s, Russia / USA about 30–45 s; any repeat is 1–2 s (cached).
+
+### 3d. City report card: does it see what really happened? (16 Dec 2026)
+
+What the page uses (details: [CITY_REPORT.md](CITY_REPORT.md)): built-up land, trees, water and farmland from the
+Esri / Impact Observatory 10 m yearly land map (2017–2023, the same map maker every year); pictures, green plants and
+summer ground heat from merged, cloud-free Landsat pictures taken around the same dry month each year; night lights
+and flood risk from the very same functions as the Night lights and Floods pages (so their numbers agree).
+
+**Why not our own land model?** Tried first (₹0): our Sentinel-2 land model run on Landsat pictures called far too
+little built-up land (Paris 32 % vs WorldCover 75 %, Dubai 8 % vs 34 %, Delhi 33 % vs 55 %): 30 m Landsat pixels mix
+roofs and trees in a way the model never learnt. The old City report's own rule (NDBI) was worse: built-up *fell* in
+Delhi (−8.5) and Paris (−5.8) between 2020 and 2025, Dubai's desert counted as 63–74 % built-up, and cloud read as
+water (Dhaka 2025: 100 % water at −123 °C; Sydney 2025: 86 % water). Those reports scored Sydney 100/100 and Lagos 95.
+
+Fact check (script `backend/eval/cityreport/factcheck.py`, results `backend/eval/cityreport/results.json`):
+built-up share 2017 → 2023 on the same boxes the app uses, against what is known.
+
+| City | Known | 2017 | 2023 | Change | WorldCover 2021 | Map 2021 | Right? |
+|---|---|---|---|---|---|---|---|
+| Dhaka | one of the fastest-growing megacities | 61.7 % | 73.1 % | **+11.4** | 37.8 % | 70.6 % | yes |
+| Lagos | fast growth (Lekki, Ikorodu) | 53.5 % | 62.7 % | **+9.2** | 54.9 % | 61.4 % | yes |
+| Dubai | new districts (Dubai South, MBR City) | 34.4 % | 42.9 % | **+8.5** | 33.8 % | 39.0 % | yes |
+| Cairo | dense, slow edge growth | 71.4 % | 75.1 % | +3.7 | 71.0 % | 74.6 % | yes |
+| Nairobi | growing | 73.4 % | 76.8 % | +3.4 | 43.4 % | 75.9 % | yes |
+| Delhi (core box) | core already built; growth is outside the box | 71.3 % | 73.9 % | +2.6 | 54.8 % | 74.3 % | yes |
+| Houston | suburban growth at the west edge | 89.3 % | 90.5 % | +1.2 | 45.9 % | 90.0 % | yes |
+| Jakarta | dense core | 85.5 % | 86.5 % | +1.0 | 76.2 % | 86.1 % | yes |
+| Paris | fully built, stable | 91.3 % | 91.6 % | +0.3 | 75.9 % | 91.7 % | yes |
+| Tokyo | fully built, stable | 89.4 % | 89.6 % | +0.2 | 81.7 % | 89.7 % | yes |
+| São Paulo | dense, stable | 93.4 % | 93.5 % | +0.1 | 82.8 % | 93.4 % | yes |
+| Sydney | stable inner city | 76.4 % | 75.9 % | −0.5 | 46.5 % | 76.0 % | yes |
+| Tromsø | small Arctic town, stable | 42.5 % | 44.1 % | +1.6 | 17.2 % | 41.8 % | **no** (expected within ±1) |
+
+Rule fixed before looking: "grows" = at least +2 points; "small" = −1 to +4; "flat" = within ±1. **12 / 13 right.**
+Flood risk in the report (same as the Floods page): Jakarta 44 % and Dhaka 78 % of land high or very high, Paris 0 %;
+but Houston only 1 % — the model is about river floods, not hurricane rain flooding streets (Harvey 2017), which it says.
+
+Honest notes:
+- **The level is high.** The map counts gardens and tree-lined suburbs as built-up: 4–16 points above WorldCover in
+  dense cities, 30–44 points in green suburbs (Houston, Dhaka, Sydney, Nairobi). Trees are undercounted the same way.
+  Year-to-year **changes** come from one map maker and are the reliable part.
+- **Green plants and heat follow the weather.** Every year is compared around the same dry month, but one wet May
+  (Delhi 2023) still shows +20 points of green plants and −7 °C. So they count little in the score.
+- **Years:** the land map covers 2017–2023; other years are moved in and the page says so. Pictures go back to 1985.
+- **Small or Arctic towns** (Tromsø) are rough: few pixels, low sun, the night-light record is weak at 69° N.
+
+Speed (first run, home link ~1 MB/s, 2018 → 2023): Paris 33 s, São Paulo 31 s, Nairobi 30 s, Sydney 29 s, Delhi 29 s,
+Jakarta 28 s, Tokyo 27 s, Dubai 36 s, Tromsø 22 s, Lagos 77 s and Cairo 115 s (cloudy or on the edge of two satellite
+tracks, so up to 8 pictures a year); any repeat of the same city and years is under 2 s. A first-ever flood-risk run that
+takes longer than a minute is left out with a note instead of holding the report back.
 
 ### 4. Picture question and caption models (existing frozen public tests, not re-run)
 

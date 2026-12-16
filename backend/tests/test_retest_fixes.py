@@ -165,7 +165,7 @@ def test_flood_share_is_rounded_the_same_in_answer_and_tile():
 def test_city_report_never_says_mostly_in_the_all_around():
     source = (ROOT / "backend" / "app" / "city_report.py").read_text()
     assert 'f"Greenery fell {abs(d_green):.1f} points, mostly in the {direction_of(green_loss)}."' not in source
-    assert "spread all around the area" in source
+    assert "spread all around" in source and "mostly in the all around" not in source
 
 
 def test_no_picture_in_open_sea_gives_the_same_open_sea_message():

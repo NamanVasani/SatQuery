@@ -16,7 +16,7 @@ const DESCRIPTIONS: Record<string, string> = {
   "/farms": "Field health over the season, which crop a field grows, and where a crop grows.",
   "/land": "Greenness today, before / after two years, and how much land is water, trees or built-up.",
   "/night-lights": "How bright a country or state is at night over the years, and blackouts (NASA Black Marble).",
-  "/city-report": "Compare a city across two years: greenery, built-up, water, heat, night lights and a score.",
+  "/city-report": "Compare any city across two years: built-up land, trees, water, heat, night lights, flood risk and a score.",
 };
 
 /** The 6 analysis modules, in sidebar order. */

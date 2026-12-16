@@ -45,7 +45,7 @@ export default function RunProgress({ mode, steps: ownSteps, box, sizeWord = "fo
     <div className="run-progress" aria-live="polite">
       <p className="run-progress-title">Working on it… {seconds} s</p>
       <span className="run-progress-estimate">
-        Usually {formatEstimate(estimateSeconds(mode, bbox as [number, number, number, number]))} {sizeWord}
+        Usually {formatEstimate(estimateSeconds(mode, bbox as [number, number, number, number]))} {sizeWord}{" "}
         (repeat runs are faster).
       </span>
       <ol className="run-progress-steps">

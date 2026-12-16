@@ -3,7 +3,7 @@
 
 export type AccuracyNote = { title: string; headline: string; detail: string; verdict: "Good" | "Okay" | "Weak" };
 
-export const MODEL_ACCURACY: Record<"ask" | "night-lights" | "landcover" | "flood-risk" | "crop-type" | "picture-questions", AccuracyNote[]> = {
+export const MODEL_ACCURACY: Record<"ask" | "city-report" | "night-lights" | "landcover" | "flood-risk" | "crop-type" | "picture-questions", AccuracyNote[]> = {
   ask: [
     {
       title: "Understanding your question",
@@ -11,6 +11,15 @@ export const MODEL_ACCURACY: Record<"ask" | "night-lights" | "landcover" | "floo
       detail:
         "Tested on 55 questions written before the check and never used for tuning: plain English, spelling mistakes and Hinglish, about places on 6 continents, including impossible ones (the future, counting cars, safe drinking water) that must be refused honestly. The old question helper got only 11 of 38 practice questions right (29%). Mistakes left: when a question names two places (for example a river and a city), it may pick the first one. Always check the place and dates in the “You asked” box.",
       verdict: "Good",
+    },
+  ],
+  "city-report": [
+    {
+      title: "City report card",
+      headline: "Built-up change matched what is known for 12 of 13 cities on 6 continents (Dubai, Lagos, Dhaka grew; Paris, Tokyo stayed flat)",
+      detail:
+        "Built-up land 2017→2023 from the yearly 10 m land map: Dhaka +11 points, Lagos +9, Dubai +8.5, Nairobi +3, Paris +0.3, Tokyo +0.2, São Paulo +0.1. The miss: tiny Tromsø (+1.6 where flat was expected). The level is high: the map counts tree-lined suburbs as built-up, so built-up is 4–16 points above the official ESA map in dense cities (Paris 92% vs 76%) and up to 30–44 points in green suburbs (Houston, Dhaka, Sydney); trees are undercounted the same way. Trust the change more than the level. Green plants and summer heat follow the weather of those summers (Delhi's very wet May 2023 looked 7 °C cooler). Night lights and flood risk are the same numbers as their own pages.",
+      verdict: "Okay",
     },
   ],
   "night-lights": [

@@ -3,7 +3,7 @@
 import { boxAreaKm2 } from "./result-summary.ts";
 
 type BBox = [number, number, number, number];
-export type ProgressMode = "current" | "change" | "landcover" | "sar" | "flood" | "floodrisk" | "farm" | "crop" | "night" | "nightcountry";
+export type ProgressMode = "current" | "change" | "landcover" | "sar" | "flood" | "floodrisk" | "farm" | "crop" | "night" | "nightcountry" | "city";
 
 // Seconds = base + per km² (first run for a place; a repeat of the same box is much faster).
 // Measured (first runs): land types 10 km 22-30 s, 20 km 34-75 s, 50 km 65 s; before/after 20 km
@@ -25,6 +25,9 @@ const COST: Record<ProgressMode, { base: number; perKm2: number }> = {
   // docs/MODEL_ACCURACY.md. Size barely matters: the time is the number of NASA pictures fetched.
   night: { base: 12, perKm2: 0 },
   nightcountry: { base: 18, perKm2: 0 },
+  // City report (measured 16 Dec 2026, first runs, 13 cities): 25-75 s, the two years' Landsat pictures
+  // being the slow part; a repeat of the same city and years is instant.
+  city: { base: 30, perKm2: 0.012 },
 };
 
 function round5(seconds: number) {
