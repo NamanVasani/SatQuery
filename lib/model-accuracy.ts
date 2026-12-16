@@ -52,9 +52,10 @@ export const MODEL_ACCURACY: Record<"ask" | "city-report" | "night-lights" | "la
   "crop-type": [
     {
       title: "Crop map (worldwide model)",
-      headline: "Right for about 6 in 10 fields in a new area of a known country, about 2 in 10 in a country never seen",
+      headline:
+        "In a new area of a country it knows, it names one crop for about 1 in 3 fields and is right 8 times in 10; in a country it has never seen it almost always says “not sure” and lists the top 3",
       detail:
-        "Trained and tested on 6,013 surveyed fields in 8 countries (USA, France, Germany, India, Mali, Tanzania, Kenya, Brazil). Tested on whole areas left out of training: Germany 74%, USA 38%, France 31%, Mali 54%, India only 8% (the winter crops of Uttar Pradesh / Bihar are mostly confused). Leaving out a whole country drops it to 0-49%. Use the map as a rough first guess, never as a survey.",
+        "Tested on 6,013 surveyed fields in 8 countries (USA, France, Germany, India, Mali, Tanzania, Kenya, Brazil), always on areas or whole countries left out of training. New area of a known country: right crop 60%, right crop in the top 3 81%. Country never seen: right crop 35% (was 22% before the local crop mix filter), top 3 66%. When it names a single crop it is right about 80% of the time on average, but only 45% in France. India stays weak (right crop in the top 3 only 22%), so there it says “not sure”. Use the map as a rough first guess, never as a survey.",
       verdict: "Weak",
     },
   ],

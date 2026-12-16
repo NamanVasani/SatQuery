@@ -19,7 +19,7 @@ from __future__ import annotations
 import calendar
 import logging
 import math
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, wait
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 
@@ -130,9 +130,13 @@ def read_scene(item: dict, provider: str, bbox, w: int, h: int, pool: ThreadPool
 
 
 def monthly_pictures(
-    bbox, end: date, months: int, max_cloud: float, min_clear: float, on_step=None, max_side: int = MAX_SIDE_PX
+    bbox, end: date, months: int, max_cloud: float, min_clear: float, on_step=None, max_side: int = MAX_SIDE_PX,
+    budget_s: float | None = None,
 ) -> tuple[list[MonthPicture], int, int, float, str | None]:
-    """One picture per month (oldest first). Returns (pictures, width, height, pixel metres, provider)."""
+    """One picture per month (oldest first). Returns (pictures, width, height, pixel metres, provider).
+
+    budget_s: months whose reads are still running after this many seconds are left out (no picture, as if
+    cloudy) instead of holding up the answer; a slow archive tile can otherwise add a minute."""
     windows = month_windows(end, months)
     w, h, pixel = grid_for(bbox, max_side)
     last_error: Exception | None = None
@@ -147,7 +151,9 @@ def monthly_pictures(
             on_step("search")
         plan = plan_months(items, windows, bbox)
         pictures = [MonthPicture(f"{first:%Y-%m}", None, None, None) for first, _ in windows]
-        with ThreadPoolExecutor(max_workers=16) as bands_pool, ThreadPoolExecutor(max_workers=len(windows)) as months_pool:
+        bands_pool = ThreadPoolExecutor(max_workers=16)
+        months_pool = ThreadPoolExecutor(max_workers=len(windows))
+        try:
 
             def one(index: int):
                 for item in plan[index]:
@@ -171,10 +177,19 @@ def monthly_pictures(
                 return pictures[index]
 
             try:
-                pictures = list(months_pool.map(one, range(len(windows))))
+                jobs = [months_pool.submit(one, i) for i in range(len(windows))]
+                wait(jobs, timeout=budget_s)
+                late = [i for i, job in enumerate(jobs) if not job.done()]
+                if late:
+                    log.warning("farm reads: %d month(s) still reading after %s s, left out", len(late), budget_s)
+                pictures = [pictures[i] if i in late else job.result() for i, job in enumerate(jobs)]
             except Exception as exc:  # a broken archive: try the next one
                 log.warning("farm reads on %s failed: %s", provider, providers.gdal_error_text(exc))
                 last_error = exc
                 continue
+        finally:
+            # Do not wait for late reads: they finish (or time out) in the background.
+            months_pool.shutdown(wait=budget_s is None, cancel_futures=budget_s is not None)
+            bands_pool.shutdown(wait=budget_s is None, cancel_futures=budget_s is not None)
         return pictures, w, h, pixel, provider
     raise RuntimeError(f"No satellite archive answered: {last_error}")

@@ -13,10 +13,10 @@ import { useSatQuery } from "@/components/satquery-provider";
 import { askForArea } from "@/lib/area-guard";
 import { API_URL, apiError, apiFetch } from "@/lib/api";
 import { COPERNICUS, NATURAL_EARTH } from "@/lib/reports";
-import { CROP_LIMITS, centreText, cropHeadline, type CropShare } from "@/lib/crop-map";
+import { CROP_LIMITS, centreText, cropHeadline, reliabilityText, type CropShare, type Reliability } from "@/lib/crop-map";
 import "@/app/farm-flood.css";
 
-type Probability = { class: string; label: string; probability: number; tested: boolean };
+type Probability = { class: string; label: string; short?: string; probability: number; tested: boolean };
 type CropResult = {
   bbox: FieldBox;
   months: string[];
@@ -28,18 +28,36 @@ type CropResult = {
   map_png: string;
   shares: CropShare[];
   unsure_share: number;
-  centre: { probabilities: Probability[]; sure: boolean; curve: (number | null)[] } | null;
+  centre: {
+    probabilities: Probability[];
+    sure: boolean;
+    curve: (number | null)[];
+    reasons?: string[];
+    confidence?: number;
+    top3_probability?: number;
+  } | null;
   curve: (number | null)[];
   season: string;
   local_mix: { crop: string; ha_per_km2: number }[];
   provider: string;
+  near_training?: boolean;
+  reliability?: Reliability | null;
+  timings?: { total_s?: number; from_cache?: boolean };
 };
+
 type CountryScore = {
   name: string;
   regions: string[];
-  model: { fields: number; accuracy: number; macro_f1: number; sure_share?: number; accuracy_when_sure?: number | null };
+  model: {
+    fields: number;
+    accuracy: number;
+    macro_f1: number;
+    top3_accuracy?: number;
+    answered_share?: number;
+    answered_accuracy?: number | null;
+  };
   local_mix_baseline: { accuracy: number };
-  new_place_same_country?: { accuracy: number };
+  new_place_same_country?: { accuracy: number; top3_accuracy?: number };
 };
 type Card = {
   training_fields: number;
@@ -178,7 +196,7 @@ export default function CropType() {
                     <i style={{ background: s.colour }} /> {s.short}
                   </span>
                 ))}
-                {result.unsure_share > 0 && (
+                {result.unsure_share >= 0.005 && (
                   <span>
                     <i style={{ background: "rgba(60,60,60,.6)" }} /> Not sure
                   </span>
@@ -256,7 +274,7 @@ export default function CropType() {
                       <b>{pct(s.share)}</b>
                     </li>
                   ))}
-                  {result.unsure_share > 0 && (
+                  {result.unsure_share >= 0.005 && (
                     <li>
                       <span>Not sure (no crop is likely enough)</span>
                       <span className="crop-bar">
@@ -267,7 +285,12 @@ export default function CropType() {
                   )}
                 </ul>
               )}
-              {result.centre && <p>{centreText(result.centre.probabilities, result.centre.sure, result.area_mode)}</p>}
+              {result.centre && (
+                <p className={result.centre.sure ? "crop-centre-answer" : "crop-centre-answer crop-centre-unsure"}>
+                  {centreText(result.centre.probabilities, result.centre.sure, result.area_mode, result.centre.reasons)}
+                </p>
+              )}
+              {result.reliability && <p className="module-note">{reliabilityText(result.reliability)}</p>}
               <h3>What this means</h3>
               <ul className="advice-list">
                 {result.season && <li>{result.season}</li>}
@@ -314,6 +337,8 @@ export default function CropType() {
                           <th>Fields</th>
                           <th>Right crop, new area</th>
                           <th>Right crop, country never seen</th>
+                          <th>Right crop in top 3, country never seen</th>
+                          <th>When it named a crop (country never seen)</th>
                           <th>Just guessing the local main crop</th>
                         </tr>
                       </thead>
@@ -324,6 +349,12 @@ export default function CropType() {
                             <td>{c.model.fields.toLocaleString("en-GB")}</td>
                             <td>{c.new_place_same_country ? pct(c.new_place_same_country.accuracy) : "—"}</td>
                             <td>{pct(c.model.accuracy)}</td>
+                            <td>{c.model.top3_accuracy !== undefined ? pct(c.model.top3_accuracy) : "—"}</td>
+                            <td>
+                              {c.model.answered_accuracy !== undefined && c.model.answered_accuracy !== null
+                                ? `right ${pct(c.model.answered_accuracy)} (named one for ${pct(c.model.answered_share ?? 0)})`
+                                : "never sure enough"}
+                            </td>
                             <td>{pct(c.local_mix_baseline.accuracy)}</td>
                           </tr>
                         ))}

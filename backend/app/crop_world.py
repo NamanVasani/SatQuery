@@ -9,8 +9,10 @@ How it works (same code for training in eval/crop_world/ and for the live page, 
    between clear months, and summarised (peak month, season length, how green, how many seasons).
 4. The local crop mix from the CROPGRIDS 2020 world crop maps (~28 km squares) is added as a hint: a maize
    curve in Iowa and a maize curve in Mali look different, but both places grow a lot of maize.
-5. A LightGBM model trained on field labels from 8 countries on 5 continents gives each pixel a crop and a
-   confidence. Pixels under MIN_CONFIDENCE are shown as "not sure".
+5. A LightGBM model trained on field labels from 8 countries on 5 continents gives each pixel crop probabilities;
+   they are multiplied by the local crop mix (crops nobody grows nearby drop out) and calibrated on held-out tests,
+   separately for places near the training fields and places far from them (model card "calibration").
+6. Below the calibrated threshold, or with too few clear months, the answer is "not sure" plus the top 3 crops.
 
 Accuracy is measured on whole countries the model never saw (docs/MODEL_ACCURACY.md).
 """
@@ -22,6 +24,8 @@ import hashlib
 import io
 import json
 import math
+import time
+from concurrent.futures import ThreadPoolExecutor
 from functools import lru_cache
 from pathlib import Path
 
@@ -198,6 +202,74 @@ def predict(rows: np.ndarray) -> np.ndarray:
     return booster.predict(rows, num_threads=2)
 
 
+# ------------------------------------------------------------------ honesty: local crop mix, calibration, "not sure"
+
+# Defaults; the trained values are stored in the model card (chosen on countries left out of training).
+FUSION = {"power": 1.5, "other": 0.25, "eps": 0.05}
+NEAR_KM = 300  # closer than this to a surveyed training field = "known area"; farther = "new area"
+MIN_CLEAR_FOR_ANSWER = 6  # fewer clear months than this: never name one crop
+
+
+def local_share(prior_rows: np.ndarray, other: float) -> np.ndarray:
+    """(n, classes) share of each crop in the local crop mix (CROPGRIDS); other crop / grass get a fixed share."""
+    ha = np.expm1(prior_rows[:, : len(PRIOR_GROUPS)])
+    share = ha / (ha.sum(axis=1, keepdims=True) + 1e-6)
+    out = np.zeros((len(prior_rows), len(CLASSES)), dtype="float64")
+    for i, group in enumerate(PRIOR_GROUPS):
+        out[:, CLASSES.index(group)] = share[:, i]
+    out[:, CLASSES.index("other_crop")] = other
+    out[:, CLASSES.index("grass_fallow")] = other
+    return out
+
+
+def fuse(probs: np.ndarray, prior_rows: np.ndarray, power: float, other: float, eps: float) -> np.ndarray:
+    """Model probabilities times the local crop mix: crops almost nobody grows here become unlikely."""
+    q = probs * (local_share(prior_rows, other) + eps) ** power
+    return q / q.sum(axis=1, keepdims=True)
+
+
+def temper(probs: np.ndarray, temperature: float) -> np.ndarray:
+    """Temperature scaling: makes "70 % likely" right about 70 % of the time on held-out countries."""
+    logits = np.log(np.clip(probs, 1e-9, 1.0)) / temperature
+    logits -= logits.max(axis=1, keepdims=True)
+    e = np.exp(logits)
+    return e / e.sum(axis=1, keepdims=True)
+
+
+def nearest_training(lon: float, lat: float, card: dict) -> tuple[float, str | None]:
+    """(km to the nearest surveyed training box, its country code)."""
+    best = (math.inf, None)
+    for b in card.get("training_boxes") or []:
+        d = distance_km((lon, lat), (b[0], b[1]))
+        if d < best[0]:
+            best = (d, b[2] if len(b) > 2 else None)
+    return best
+
+
+def near_training(lon: float, lat: float, card: dict) -> bool:
+    return nearest_training(lon, lat, card)[0] <= card.get("near_km", NEAR_KM)
+
+
+def reliability(lon: float, lat: float, card: dict) -> dict | None:
+    """Held-out numbers that fit this place: the nearest training country's own new-area test when near,
+    else the average over countries left out of training."""
+    km, code = nearest_training(lon, lat, card)
+    if km <= card.get("near_km", NEAR_KM) and code in (card.get("per_country") or {}):
+        c = card["per_country"][code]["new_place_same_country"]
+        return {"accuracy": c["accuracy"], "top3_accuracy": c["top3_accuracy"], "answered_share": c["answered_share"],
+                "answered_accuracy": c["answered_accuracy"], "country": card["per_country"][code]["name"]}
+    summary = ((card.get("calibration") or {}).get("far") or {}).get("summary")
+    return {**summary, "country": None} if summary else None
+
+
+def calibrated(raw: np.ndarray, prior_rows: np.ndarray, card: dict, near: bool) -> tuple[np.ndarray, float]:
+    """(calibrated probabilities, answer threshold) for this place's regime (known area / new area)."""
+    fusion = card.get("fusion", FUSION)
+    probs = fuse(raw, prior_rows, fusion["power"], fusion["other"], fusion["eps"])
+    regime = (card.get("calibration") or {}).get("near" if near else "far") or {}
+    return temper(probs, regime.get("temperature", 1.0)), regime.get("threshold", MIN_CONFIDENCE)
+
+
 # ------------------------------------------------------------------ pictures
 
 
@@ -248,6 +320,9 @@ def distance_km(a: tuple[float, float], b: tuple[float, float]) -> float:
 FIELD_ONLY_BELOW_M = 2500
 # Twelve months of pictures: a grid of at most 300 x 300 keeps a 30 km area at ~25 s on a ~1 MB/s link
 # (10 km -> 33 m squares, 30 km -> 100 m squares; a field stays at 10 m).
+# Months still downloading after this are left out (filled from their neighbours), so one slow archive tile
+# cannot hold the answer for a minute (seen: 95 s for a 1 km farm in Argentina).
+READ_BUDGET_S = 22
 MAX_SIDE_PX = 300  # smaller boxes are one field / farm: classified as drawn, no farmland map needed
 
 
@@ -266,13 +341,23 @@ def classify_box(bbox, end, cropland_mask=None, pictures=None) -> dict:
     from . import farm_series
 
     booster, card = load_model()
+    started = time.monotonic()
+    area_mode = box_side_m(bbox) > FIELD_ONLY_BELOW_M
+    farmland = None
     if pictures is None:
-        pictures, w, h, pixel, provider = farm_series.monthly_pictures(bbox, end, 12, 80, 0.5, max_side=MAX_SIDE_PX)
+        # The farmland map is read at the same time as the twelve months (it was read after them: +2-4 s).
+        gw, gh, _ = farm_series.grid_for(bbox, MAX_SIDE_PX)
+        with ThreadPoolExecutor(max_workers=1) as side:
+            mask_job = side.submit(cropland_mask, bbox, gw, gh) if (area_mode and cropland_mask) else None
+            pictures, w, h, pixel, provider = farm_series.monthly_pictures(
+                bbox, end, 12, 80, 0.5, max_side=MAX_SIDE_PX, budget_s=READ_BUDGET_S
+            )
+            farmland = mask_job.result() if mask_job else None
     else:
         pictures, w, h, pixel, provider = pictures
+        farmland = cropland_mask(bbox, w, h) if (area_mode and cropland_mask) else None
+    fetched = time.monotonic()
     months = [p.month for p in pictures]
-    area_mode = box_side_m(bbox) > FIELD_ONLY_BELOW_M
-    farmland = cropland_mask(bbox, w, h) if (area_mode and cropland_mask) else None
     ndvi = np.full((h, w, 12), np.nan, dtype="float32")
     ndmi = np.full((h, w, 12), np.nan, dtype="float32")
     for k, pic in enumerate(pictures):
@@ -291,23 +376,23 @@ def classify_box(bbox, end, cropland_mask=None, pictures=None) -> dict:
     classes = np.full((h, w), -1, dtype="int16")
     conf = np.zeros((h, w), dtype="float32")
     probs_all = None
+    near = near_training((west + east) / 2, (south + north) / 2, card)
+    threshold = MIN_CONFIDENCE
     if valid.any():
         idx = np.nonzero(valid)
-        rows = features(
-            ndvi[idx].reshape(-1, 12), ndmi[idx].reshape(-1, 12), months, lat_grid[idx],
-            priors_at(lon_grid[idx], lat_grid[idx]),
-        )
-        probs_all = predict(rows)
+        prior_rows = priors_at(lon_grid[idx], lat_grid[idx])
+        rows = features(ndvi[idx].reshape(-1, 12), ndmi[idx].reshape(-1, 12), months, lat_grid[idx], prior_rows)
+        probs_all, threshold = calibrated(predict(rows), prior_rows, card, near)
         classes[idx] = probs_all.argmax(axis=1)
         conf[idx] = probs_all.max(axis=1)
-    sure = conf >= MIN_CONFIDENCE
+    sure = conf >= threshold
     weights = np.cos(np.radians(lat_grid))
     total = float((weights * valid).sum())
     shares = []
     if total > 0:
         for k, name in enumerate(CLASSES):
             share = float((weights * (valid & sure & (classes == k))).sum()) / total
-            if share > 0:
+            if share >= 0.005:  # under half a percent would show as "0%"
                 shares.append({"class": name, "label": LABELS[name], "short": SHORT[name], "share": round(share, 4),
                                "colour": "#%02x%02x%02x" % COLOURS[name]})
         shares.sort(key=lambda s: -s["share"])
@@ -328,13 +413,28 @@ def classify_box(bbox, end, cropland_mask=None, pictures=None) -> dict:
             p = probs_all[picks].mean(axis=0)
             order = np.argsort(-p)
             tested = set(card.get("tested_classes", CLASSES))
+            centre_clear = int(np.median(clear[sel & valid]))
+            reasons = []
+            if p[order[0]] < threshold:
+                reasons.append("low_confidence")
+            if not near:
+                reasons.append("far_from_training")
+            if centre_clear < MIN_CLEAR_FOR_ANSWER:
+                reasons.append("few_clear_months")
+            answer = p[order[0]] >= threshold and centre_clear >= MIN_CLEAR_FOR_ANSWER
             centre = {
+                "confidence": round(float(p[order[0]]), 4),
+                "top3": [{"class": CLASSES[i], "label": LABELS[CLASSES[i]], "short": SHORT[CLASSES[i]], "probability": round(float(p[i]), 4)}
+                         for i in order[:3]],
+                "top3_probability": round(float(p[order[:3]].sum()), 4),
+                "reasons": [] if answer else reasons,
+                "clear_months": centre_clear,
                 "probabilities": [
-                    {"class": CLASSES[i], "label": LABELS[CLASSES[i]], "probability": round(float(p[i]), 4),
-                     "tested": CLASSES[i] in tested}
+                    {"class": CLASSES[i], "label": LABELS[CLASSES[i]], "short": SHORT[CLASSES[i]],
+                     "probability": round(float(p[i]), 4), "tested": CLASSES[i] in tested}
                     for i in order
                 ],
-                "sure": bool(p[order[0]] >= MIN_CONFIDENCE),
+                "sure": bool(answer),
                 "curve": [round(float(np.nanmedian(ndvi[..., k][sel & valid])), 3) if np.isfinite(ndvi[..., k][sel & valid]).any() else None for k in range(12)],
             }
     curve = [
@@ -367,4 +467,40 @@ def classify_box(bbox, end, cropland_mask=None, pictures=None) -> dict:
         "local_mix": [{"crop": name, "ha_per_km2": round(v, 1)} for name, v in local if v >= 0.5][:4],
         "provider": provider,
         "model_version": card.get("version"),
+        "near_training": near,
+        "answer_threshold": round(float(threshold), 3),
+        "reliability": reliability((west + east) / 2, (south + north) / 2, card),
+        "timings": {"satellite_s": round(fetched - started, 1), "total_s": round(time.monotonic() - started, 1)},
     }
+
+
+# ------------------------------------------------------------------ result cache (repeats are instant)
+
+CACHE_DIR = Path(__file__).resolve().parents[1] / "data" / "cache" / "crop_map"
+
+
+def cache_key(bbox, end) -> str:
+    _, card = load_model()
+    raw = json.dumps([[round(float(v), 5) for v in bbox], str(end), card.get("model_sha256")])
+    return hashlib.sha256(raw.encode()).hexdigest()[:32]
+
+
+def classify_box_cached(bbox, end, cropland_mask=None) -> dict:
+    """classify_box with an on-disk answer cache: the same box and year answer instantly the second time."""
+    path = CACHE_DIR / f"{cache_key(bbox, end)}.json"
+    if path.is_file():
+        try:
+            result = json.loads(path.read_text())
+            result["timings"] = {**result.get("timings", {}), "from_cache": True}
+            return result
+        except (OSError, ValueError):
+            pass
+    result = classify_box(bbox, end, cropland_mask)
+    try:
+        CACHE_DIR.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(result))
+        tmp.replace(path)
+    except OSError:
+        pass
+    return result

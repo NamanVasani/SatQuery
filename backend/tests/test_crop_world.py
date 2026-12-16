@@ -94,3 +94,34 @@ def test_api_checks_box_and_year():
         assert future.status_code == 422 and "finished year" in future.text
         card = api.get("/api/crop-map/model")
         assert card.status_code == 200 and len(card.json()["per_country"]) >= 5
+
+
+def test_local_mix_removes_crops_nobody_grows_here():
+    # Kenya-like mix: lots of maize, no rice. The model alone leans to rice; the local mix flips it to maize.
+    prior = np.log1p(np.array([[17.0, 0, 0, 0.2, 0.3, 1.4, 0, 6.7, 25.6]], dtype="float32"))
+    raw = np.full((1, len(cw.CLASSES)), 0.02)
+    raw[0, cw.CLASSES.index("rice")] = 0.5
+    raw[0, cw.CLASSES.index("maize")] = 0.34
+    raw /= raw.sum()
+    out = cw.fuse(raw, prior, power=1.5, other=0.25, eps=0.05)
+    assert cw.CLASSES[int(out.argmax())] == "maize" and out.sum() == pytest.approx(1.0)
+
+
+def test_temperature_softens_overconfident_answers():
+    p = np.array([[0.9, 0.05, 0.05]])
+    assert cw.temper(p, 2.0)[0, 0] < 0.9 and cw.temper(p, 1.0)[0, 0] == pytest.approx(0.9)
+
+
+def test_near_training_uses_the_training_boxes():
+    card = {"training_boxes": [[0.0, 0.0]], "near_km": 300}
+    assert not cw.near_training(-93.6, 42.0, card) and cw.near_training(1.0, 1.0, card)
+
+
+def test_live_answer_reports_top3_reasons_and_reliability():
+    result = cw.classify_box(IOWA, date(2023, 12, 31), None, pictures=fake_pictures(cloudy=(0, 1, 2, 3, 4, 5, 6)))
+    centre = result["centre"]
+    assert centre is not None and len(centre["top3"]) == 3
+    assert not centre["sure"] and "few_clear_months" in centre["reasons"]  # only 5 clear months
+    assert result["near_training"] is True  # Iowa has surveyed training fields
+    assert set(result["reliability"]) >= {"answered_accuracy", "answered_share", "top3_accuracy"}
+    assert "total_s" in result["timings"]
