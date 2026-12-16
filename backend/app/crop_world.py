@@ -299,6 +299,9 @@ def distance_km(a: tuple[float, float], b: tuple[float, float]) -> float:
 FIELD_ONLY_BELOW_M = 2500
 # Twelve months of pictures: a grid of at most 300 x 300 keeps a 30 km area at ~25 s on a ~1 MB/s link
 # (10 km -> 33 m squares, 30 km -> 100 m squares; a field stays at 10 m).
+# Months still downloading after this are left out (filled from their neighbours), so one slow archive tile
+# cannot hold the answer for a minute (seen: 95 s for a 1 km farm in Argentina).
+READ_BUDGET_S = 22
 MAX_SIDE_PX = 300  # smaller boxes are one field / farm: classified as drawn, no farmland map needed
 
 
@@ -325,7 +328,9 @@ def classify_box(bbox, end, cropland_mask=None, pictures=None) -> dict:
         gw, gh, _ = farm_series.grid_for(bbox, MAX_SIDE_PX)
         with ThreadPoolExecutor(max_workers=1) as side:
             mask_job = side.submit(cropland_mask, bbox, gw, gh) if (area_mode and cropland_mask) else None
-            pictures, w, h, pixel, provider = farm_series.monthly_pictures(bbox, end, 12, 80, 0.5, max_side=MAX_SIDE_PX)
+            pictures, w, h, pixel, provider = farm_series.monthly_pictures(
+                bbox, end, 12, 80, 0.5, max_side=MAX_SIDE_PX, budget_s=READ_BUDGET_S
+            )
             farmland = mask_job.result() if mask_job else None
     else:
         pictures, w, h, pixel, provider = pictures
