@@ -15,7 +15,7 @@ Script: [`backend/eval/accuracy/run.py`](../backend/eval/accuracy/run.py). Only 
 | Land cover, older U-Net (not used live any more) | same | same 9 places | 65.7 % (Accra only 16 %) | Weak |
 | Flood risk, worldwide v3 (Flood risk page, any country, since 15 Dec 2026) | JRC Global Surface Water, Landsat 1984–2020 (a different record from the one it learnt from) | 7 **held-out** regions: Pakistan, Sudan, Bolivia, USA, Germany, Kerala, Odisha | ranking score **0.78–0.91** in 6 regions, **0.52** in Bolivia (pooled 0.78; 1.0 = perfect, 0.5 = guessing); "very high" seen wet 92 % Kerala, 85 % Sudan, 54 % Odisha, 45 % Pakistan | Okay (weak in flooded forest/grass plains) |
 | Flood risk, old India-only v2 (replaced) | same | its own 7 Indian training regions | 0.91; 46 % of "high" area seen wet | Was good at ranking in India, too broad, India only |
-| Crop map, worldwide v3 (Farms & crops → Which crop) | Surveyed fields: v2 sources + ESA WorldCereal reference data (EuroCrops / parcel registers, AAFC Canada, INTA Argentina, ADB Pakistan, CIMMYT Nepal, JECAM, FAO WaPOR, Copernicus4GEOGLAM) + 7 more India squares | 12,483 fields, 27 countries | country never seen **40 %** (top 3: 75 %); on v2's 8 countries 45 % (v2: 35 %), India 47 % (v2: 6 %); new area of a known country 48 %; names one crop for ~1 field in 6, right 85 % of those (honest split test) | Weak |
+| Crop map, worldwide v3 (Farms & crops → Which crop) | Surveyed fields: v2 sources + ESA WorldCereal reference data (EuroCrops / parcel registers, AAFC Canada, INTA Argentina, ADB Pakistan, CIMMYT Nepal, JECAM, FAO WaPOR, Copernicus4GEOGLAM) + 7 more India squares | 12,483 fields, 26 countries | country never seen **40 %** (top 3: 75 %); on v2's 8 countries 45 % (v2: 35 %), India 47 % (v2: 6 %); new area of a known country 48 %; names one crop for ~1 field in 6, right 85 % of those (honest split test) | Weak |
 | Crop map, worldwide v2 (replaced by v3) | Surveyed fields: USDA CDL 2023, France RPG 2023, AgriFieldNet India, CropHarvest (Mali, Tanzania, Kenya, Germany, Brazil) | 6,013 fields, 8 countries | new area of a known country **60 %** (top 3: 81 %; when it names one crop: right 80 %, for 35 % of fields); country never seen **35 %** (was 22 %; top 3: 66 %), where it almost always says "not sure" and lists the top 3 | Weak |
 | Crop type, old India-only v2 (replaced 15 Dec 2026) | AgriFieldNet ground survey (held-out map blocks) | Uttar Pradesh and Bihar, India, winter 2021-22 | 57 % of 1,015 unseen fields right | Weak |
 | Questions about a picture (RSVQA-LR) | official public test set | Netherlands-wide Sentinel-2 images | **75.5 %** of 10,004 questions | Okay |
@@ -158,10 +158,10 @@ Scripts: `backend/eval/crop_world/build_rdm.py` (new labels), `build.py`, `train
 What changed:
 
 1. **More free labelled fields, worldwide.** ESA WorldCereal Reference Data Module, public collections only:
-   Austria, Bulgaria, Spain, Poland (EuroCrops / parcel registers), Canada (AAFC), Argentina (INTA), Pakistan
+   Austria, Bulgaria (EuroCrops / parcel registers), Canada (AAFC), Argentina (INTA), Pakistan
    (ADB), Nepal (CIMMYT), Sri Lanka, Egypt, Rwanda (FAO WaPOR), Senegal, Burkina Faso, Madagascar (JECAM), Ghana,
    Ethiopia, Uganda, Kenya, Tanzania (Copernicus4GEOGLAM), Brazil (LEM+), Indonesia, Uzbekistan, North-East China;
-   plus 7 more AgriFieldNet squares in India (10 instead of 3). 12,483 fields in 27 countries (v2: 6,013 in 8).
+   plus 7 more AgriFieldNet squares in India (10 instead of 3). 12,483 fields in 26 countries (v2: 6,013 in 8).
 2. **Bigger trees** (31 leaves, 300 rounds) and countries weighted by the square root of their fields.
 3. **Stricter "names one crop" rule.** Target raised to 80 % right. Near a training country the page can use that
    country's own threshold, but only if a split test (threshold picked on half of the country's map boxes, scored
@@ -171,17 +171,17 @@ What changed:
 | Test (always on fields left out of training) | v2 | v3 |
 |---|---|---|
 | Right crop, country never seen (8 countries of v2) | 35.1 % | **44.5 %** |
-| Right crop, country never seen (all 27 countries) | – | 40.1 % (top 3: 75 %) |
+| Right crop, country never seen (all 26 countries) | – | 40.1 % (top 3: 75 %) |
 | India, country never seen | 6 % | **47 %** |
 | Right crop, new area of a known country (8 countries of v2) | 59.5 % | 58.3 % |
-| Right crop, new area (all 27) | – | 48.3 % (top 3: 82 %) |
+| Right crop, new area (all 26) | – | 48.3 % (top 3: 82 %) |
 | Names one crop, new area: share of fields → right | 35 % → 80 % (threshold picked on the test itself) | 14–17 % → 85 % (honest split test); 14 % → 85 % on v2's 8 countries |
 | Names one crop, country never seen | 2 % → 60 % | 2.5 % → 71 % |
 
 Honest reading: the model is clearly better at guessing the crop where it has never been trained (35 → 45 %,
 India 6 → 47 %), and when it names one crop it stays right more than 8 times in 10. But it names one crop **less
 often** than v2 claimed (about 1 field in 6 instead of 1 in 3): v2's 35 % was measured with the threshold chosen on
-the same test, on 8 countries; with 27 countries and an honest split it does not hold. Still weak: Argentina
+the same test, on 8 countries; with 26 countries and an honest split it does not hold. Still weak: Argentina
 (8 %), Pakistan (27 %), Mali, Senegal, Uganda, Madagascar, Nepal, and France when it does answer (44 %).
 **Verdict: still weak — a rough first guess, not a survey.**
 

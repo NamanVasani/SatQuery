@@ -55,7 +55,7 @@ export const MODEL_ACCURACY: Record<"ask" | "city-report" | "night-lights" | "la
       headline:
         "When it names one crop it is right about 8 times in 10, but it does so for only about 1 field in 6; otherwise it says “not sure” and lists the top 3",
       detail:
-        "Tested on 12,483 surveyed fields in 27 countries on 6 continents, always on areas or whole countries left out of training. Country never seen: right crop 40% (top 3: 75%); on the 8 countries of the old model 45% (was 35%), India 47% (was 6%). New area of a known country: right crop 48%, top 3 82%. It names a single crop only where that proved right at least 80% of the time on held-out areas: about 1 field in 6 (right 85% of those); in France it stays unreliable (44%). Weak in Argentina, Pakistan and West Africa. Use the map as a rough first guess, never as a survey.",
+        "Tested on 12,483 surveyed fields in 26 countries on 5 continents, always on areas or whole countries left out of training. Country never seen: right crop 40% (top 3: 75%); on the 8 countries of the old model 45% (was 35%), India 47% (was 6%). New area of a known country: right crop 48%, top 3 82%. It names a single crop only where that proved right at least 80% of the time on held-out areas: about 1 field in 6 (right 85% of those); in France it stays unreliable (44%). Weak in Argentina, Pakistan and West Africa. Use the map as a rough first guess, never as a survey.",
       verdict: "Weak",
     },
   ],

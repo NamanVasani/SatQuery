@@ -355,7 +355,7 @@ def main() -> None:
             "AgriFieldNet India 2021-22 (CC BY 4.0)",
             "CropHarvest labels: Mali, Tanzania, Kenya, Germany, Brazil (CC BY-SA 4.0)",
             "ESA WorldCereal Reference Data Module, public collections (EuroCrops / parcel registers of Austria, "
-            "Bulgaria, Spain, Poland; AAFC Canada; INTA Argentina; ADB Pakistan; CIMMYT Nepal; FAO WaPOR; JECAM; "
+            "Bulgaria; AAFC Canada; INTA Argentina; ADB Pakistan; CIMMYT Nepal; FAO WaPOR; JECAM; "
             "Copernicus4GEOGLAM East Africa; NE China crop maps; each under its own open licence listed on the RDM)",
             "CROPGRIDS v1.08 local crop mix (CC BY 4.0)",
             "Sentinel-2 L2A (Copernicus, free) via Planetary Computer / Earth Search",
