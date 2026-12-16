@@ -15,7 +15,7 @@ Script: [`backend/eval/accuracy/run.py`](../backend/eval/accuracy/run.py). Only 
 | Land cover, older U-Net (not used live any more) | same | same 9 places | 65.7 % (Accra only 16 %) | Weak |
 | Flood risk, worldwide v3 (Flood risk page, any country, since 15 Dec 2026) | JRC Global Surface Water, Landsat 1984–2020 (a different record from the one it learnt from) | 7 **held-out** regions: Pakistan, Sudan, Bolivia, USA, Germany, Kerala, Odisha | ranking score **0.78–0.91** in 6 regions, **0.52** in Bolivia (pooled 0.78; 1.0 = perfect, 0.5 = guessing); "very high" seen wet 92 % Kerala, 85 % Sudan, 54 % Odisha, 45 % Pakistan | Okay (weak in flooded forest/grass plains) |
 | Flood risk, old India-only v2 (replaced) | same | its own 7 Indian training regions | 0.91; 46 % of "high" area seen wet | Was good at ranking in India, too broad, India only |
-| Crop map, worldwide v1 (Farms & crops → Which crop, since 15 Dec 2026) | Surveyed fields: USDA CDL 2023, France RPG 2023, AgriFieldNet India, CropHarvest (Mali, Tanzania, Kenya, Germany, Brazil) | 6,013 fields, 8 countries | new area of a known country **60 %** (country average); country never seen **22 %** | Weak |
+| Crop map, worldwide v2 (Farms & crops → Which crop, since 16 Dec 2026) | Surveyed fields: USDA CDL 2023, France RPG 2023, AgriFieldNet India, CropHarvest (Mali, Tanzania, Kenya, Germany, Brazil) | 6,013 fields, 8 countries | new area of a known country **60 %** (top 3: 81 %; when it names one crop: right 80 %, for 35 % of fields); country never seen **35 %** (was 22 %; top 3: 66 %), where it almost always says "not sure" and lists the top 3 | Weak |
 | Crop type, old India-only v2 (replaced 15 Dec 2026) | AgriFieldNet ground survey (held-out map blocks) | Uttar Pradesh and Bihar, India, winter 2021-22 | 57 % of 1,015 unseen fields right | Weak |
 | Questions about a picture (RSVQA-LR) | official public test set | Netherlands-wide Sentinel-2 images | **75.5 %** of 10,004 questions | Okay |
 | Questions about changes (CDVQA) | official public test sets | China (SECOND images) | **68.9 %** (Test), 64.1 % (Test2) | Okay |
@@ -149,29 +149,63 @@ and in Kerala the model is cautious (it marks only 20 % of wet places high). The
 so no other country could be checked. The model's own blocked cross-validation (against its training source) is in
 [`backend/ml/flood_risk/MODEL_CARD.md`](../backend/ml/flood_risk/MODEL_CARD.md): ROC-AUC 0.962.
 
-### 3a. Crop map, worldwide v1 (15 Dec 2026 — the one the app uses now)
+### 3a. Crop map, worldwide v2 (16 Dec 2026 — the one the app uses now)
 
 Script: `backend/eval/crop_world/build.py` (data) and `train.py` (model + tests); numbers in
 `backend/eval/crop_world/metrics.json`. Each field gets 12 monthly Sentinel-2 values (greenness, leaf moisture) read by
 the same code as the live page, put in calendar order (shifted 6 months south of the equator), plus the local crop mix
-from CROPGRIDS. Classes: maize, wheat/barley, rice, soybean, cotton, sugarcane, rapeseed, millet/sorghum, other crop,
-grass/fallow. Two honest tests:
+from CROPGRIDS (the same world crop maps as the Crop atlas). Classes: maize, wheat/barley, rice, soybean, cotton,
+sugarcane, rapeseed, millet/sorghum, other crop, grass/fallow.
 
-| Country | Fields | Right crop, new area of this country (leave-box-out) | Right crop, whole country left out | Always the local main crop |
-|---|---|---|---|---|
-| United States (9 states) | 2,691 | 38 % | 29 % | 23 % |
-| Germany | 949 | 74 % | 49 % | 28 % |
-| France (4 regions) | 784 | 31 % | 39 % | 20 % |
-| Mali | 681 | 54 % | 12 % | 24 % |
-| Tanzania (rice only) | 342 | 99 % | 44 % | 0 % |
-| India (UP / Bihar, winter) | 303 | **8 %** | 8 % | 0 % |
-| Kenya (maize only) | 171 | 100 % | 1 % | 100 % |
-| Brazil (pasture, cotton, coffee) | 92 | 78 % | 0 % | 0 % |
+What changed from v1 (15 Dec):
 
-Country averages: **60 %** in a new area of a known country, **22 %** in a country never seen. Kenya, Tanzania and Brazil
-have only one or two crop kinds in the labels, so their high "new area" numbers say little. India is the weakest: its
-winter crops (wheat, mustard, lentil, fallow) on small fields are mostly confused. **Verdict: weak — a rough first guess,
-not a survey.** Not tested at all: South-East Asia, China, Argentina, Australia.
+1. **Local crop mix as a filter.** The model's answer is multiplied by each crop's share of the local crop mix
+   (share^1.5; vegetables/other crops and grass get a fixed share). Crops almost nobody grows in that ~28 km square
+   (rice in Kenya's maize belt, soybean in India) drop out.
+2. **Smaller, more regularised trees** (15 leaves, ≥ 60 fields per leaf): they carry better to new countries.
+3. **Calibrated confidence and an honest "not sure".** Probabilities are temperature-scaled on held-out tests,
+   separately for *known areas* (within 300 km of surveyed training fields; leave-box-out test) and *new areas*
+   (leave-country-out test). The page names one crop only above the calibrated threshold (0.50) and with at least 6
+   clear months; otherwise it says "Not sure — top 3 likely crops: …" and why (far from training fields, cloudy,
+   no crop likely enough).
+4. **Speed**: the farmland map is read at the same time as the twelve months, and answers are kept on disk (the same box
+   and year again is instant).
+
+Tried and not kept: shifting the training curves by ±1–2 months (calendar augmentation: 22–34 %), peak-aligned curves
+(23 %), dropping the local-mix inputs (22 %).
+
+Before / after (each country counts the same; "new area" = leave-box-out inside a known country,
+"never seen" = leave-one-country-out):
+
+| | v1 (15 Dec) | v2 (16 Dec) |
+|---|---|---|
+| Right crop, new area of a known country | 60 % | 60 % |
+| Right crop, country never seen | 22 % | **35 %** |
+| Right crop in the top 3, new area / never seen | not measured | 81 % / 66 % |
+| When it names one crop, new area | not calibrated (said "sure" for ~85 %, right ~30–50 %) | right **80 %**, names one for 35 % of fields |
+| When it names one crop, country never seen | not calibrated (said "sure" for ~85 %, right ~23 %) | right 60 %, names one for only 2 %: almost always "not sure" + top 3 |
+| Time, 1 km farm, first run (measured on a home link) | 15–17 s | see the speed table below |
+
+Per country:
+
+| Country | Fields | New area: right / top 3 / named one → right | Never seen: right / top 3 | Never seen, v1 | Always the local main crop |
+|---|---|---|---|---|---|
+| United States (9 states) | 2,691 | 36 % / 66 % / 11 % → 74 % | 27 % / 66 % | 29 % | 23 % |
+| Germany | 949 | 72 % / 99 % / 44 % → 89 % | 51 % / 89 % | 49 % | 28 % |
+| France (4 regions) | 784 | 38 % / 67 % / 24 % → **45 %** | 39 % / 65 % | 39 % | 20 % |
+| Mali | 681 | 54 % / 96 % / 10 % → 55 % | 11 % / 41 % | 12 % | 24 % |
+| Tanzania (rice only) | 342 | 93 % / 100 % / 77 % → 100 % | 52 % / 99 % | 44 % | 0 % |
+| India (UP / Bihar, winter) | 303 | **6 %** / 22 % / never names one | 6 % / 22 % | 8 % | 0 % |
+| Kenya (maize only) | 171 | 100 % / 100 % / 100 % → 100 % | 95 % / 100 % | 1 % | 100 % |
+| Brazil (pasture, cotton, coffee) | 92 | 79 % / 100 % / 14 % → 100 % | 0 % / 44 % | 0 % | 0 % |
+
+Honest reading: most of the never-seen gain is Kenya (maize only, which the local crop mix gives away); Germany, Tanzania
+and the USA are a little better, India and Mali are not. The 80 % "when it names one crop" is a country average: in
+France it is only 45 %, so the threshold is not equally safe everywhere. India stays the weakest: its winter crops
+(wheat, mustard, fallow) on small fields are confused, so the page now says "not sure" there and shows the top 3
+(right crop among them only 22 % of the time). **Verdict: still weak — a rough first guess, not a survey; but it now
+says so instead of naming one wrong crop.** Not tested at all: South-East Asia, China, Argentina, Australia. Not done
+(no free labels downloaded yet): EuroCrops, ESA WorldCereal, more seasons per country.
 
 ### 3. Crop type, old India-only v2 (replaced; kept for the record)
 

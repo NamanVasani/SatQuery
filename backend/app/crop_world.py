@@ -9,8 +9,10 @@ How it works (same code for training in eval/crop_world/ and for the live page, 
    between clear months, and summarised (peak month, season length, how green, how many seasons).
 4. The local crop mix from the CROPGRIDS 2020 world crop maps (~28 km squares) is added as a hint: a maize
    curve in Iowa and a maize curve in Mali look different, but both places grow a lot of maize.
-5. A LightGBM model trained on field labels from 8 countries on 5 continents gives each pixel a crop and a
-   confidence. Pixels under MIN_CONFIDENCE are shown as "not sure".
+5. A LightGBM model trained on field labels from 8 countries on 5 continents gives each pixel crop probabilities;
+   they are multiplied by the local crop mix (crops nobody grows nearby drop out) and calibrated on held-out tests,
+   separately for places near the training fields and places far from them (model card "calibration").
+6. Below the calibrated threshold, or with too few clear months, the answer is "not sure" plus the top 3 crops.
 
 Accuracy is measured on whole countries the model never saw (docs/MODEL_ACCURACY.md).
 """
