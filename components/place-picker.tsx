@@ -4,6 +4,7 @@ import { ChevronDown, Search } from 'lucide-react';
 import { useSatQuery } from '@/components/satquery-provider';
 import UseMyLocation from '@/components/use-my-location';
 import AreaMap from '@/components/area-map';
+import { placeName } from '@/lib/square-area';
 /** `map`: show the country-only area map under the picker (every module except Home, which has its globe). */
 /** wholeCountry: this page treats a country on its own as the whole country (Night lights). */
 export default function PlacePicker({ map = false, wholeCountry = false }: { map?: boolean; wholeCountry?: boolean }) {
@@ -15,7 +16,6 @@ export default function PlacePicker({ map = false, wholeCountry = false }: { map
     resolvePlace,
     status,
     hasSelectedLocation,
-    bboxLabel,
     areaDescription,
     selectedOption,
     locationError,
@@ -99,25 +99,24 @@ export default function PlacePicker({ map = false, wholeCountry = false }: { map
           )}
         </label>
       )}
-      {hasSelectedLocation && !wholeCountry && (
-        <div className="coordinate-box" title="Bounding box (WGS84: west, south, east, north)">
-          <span>Coordinates</span>
-          <code>{bboxLabel}</code>
-        </div>
-      )}
       {hasSelectedLocation && wholeCountry && pickedActive && selectedOption?.kind === 'country' ? (
         <p className="area-description">
           <b>Analysed area:</b> the whole of {selectedOption.countryName || selectedOption.label}, cut out along its border.
         </p>
+      ) : hasSelectedLocation && !wholeCountry ? (
+        <p className="area-description">
+          {pickedActive ? (
+            <>Click the map to put your square inside {placeName(selectedOption!)}.</>
+          ) : (
+            <><b>Analysed area:</b> {areaDescription.size} square inside {place}.</>
+          )}
+        </p>
       ) : hasSelectedLocation && (
         <p className="area-description">
-          <b>Analysed area:</b> {areaDescription.size}, centred {areaDescription.near || `at ${areaDescription.centre}`}.
-          {pickedActive && selectedOption?.coversWhole && ` This covers the whole ${selectedOption.kind === 'country' ? 'country' : 'state'}.`}
-          {pickedActive && selectedOption && !selectedOption.coversWhole && selectedOption.kind !== 'city' &&
-            ` This ${selectedOption.kind} is larger than the 2° (~220 km) satellite processing limit, so a sample box at its centre is used. Pick a ${selectedOption.kind === 'country' ? (selectedOption.country === 'IND' ? 'state' : 'city') : 'city'} below, or search a smaller place above.`}
+          <b>Analysed area:</b> {areaDescription.size}{pickedActive && selectedOption ? `, the whole of ${placeName(selectedOption)}` : ` inside ${place}`}.
         </p>
       )}
-      <small className="module-note">Search a country, then pick a state or city from the list or click the map.</small>
+      <small className="module-note">Search a country, then pick a state or city from the list, or click the map to put a square there.</small>
       {locationError && (
         <p className="api-error" role="alert">
           {locationError}

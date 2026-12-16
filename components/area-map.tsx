@@ -1,20 +1,16 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useMemo, useState, type ReactNode } from "react";
-import MapRow, {
-  CoordinateInputs,
-  SelectedAreaSummary,
-} from "@/components/map-row";
-import { PencilLine } from "lucide-react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from "react";
+import MapRow, { SelectedAreaSummary } from "@/components/map-row";
 import { useSatQuery } from "@/components/satquery-provider";
-import { boxAround } from "@/components/box-picker";
 import type { FieldBox } from "@/components/field-map";
+import { fitSquare, placeName, regionFor } from "@/lib/square-area";
+import { announceAreaPicked } from "@/lib/area-guard";
 import { geometryBBox } from "@/lib/geography";
 import {
   WORLD_VIEW,
   countryMainParts,
-  boxOutsideCountry,
   findCountry,
 } from "@/lib/country-shape";
 import "@/app/farm-flood.css";
@@ -33,14 +29,13 @@ const SIZES = [
   { label: "20 km", metres: 20_000 },
   { label: "50 km", metres: 50_000 },
 ];
-/** The satellite services take at most 2° × 2° (~220 km). */
-const MAX_DEGREES = 2;
 
 /**
  * Country-only area map for the PlacePicker modules (Optical, Change, Radar, Land cover, Night lights,
  * City report, My places, AI Query). Whole Earth until this page has a country; then only that country:
- * grey outside the border, panning kept inside, clicks outside refused. A click puts a box of the
- * chosen size there; "Draw" marks two corners. Each page keeps its own country (provider memory).
+ * grey outside the border, panning kept inside, clicks outside refused. A click puts a SQUARE of the
+ * chosen size there (10 km → 10 × 10 km), kept inside the chosen country, state or city. The chosen
+ * place never changes on a click (no "nearest city" renaming). Each page keeps its own country.
  */
 export default function AreaMap({
   before,
@@ -56,24 +51,19 @@ export default function AreaMap({
     selectedOption,
     placeOptions,
     countryShapes,
+    areaStates,
     status,
-    describeBBox,
     place,
   } = useSatQuery();
   const busy = status === "searching";
   const [size, setSize] = useState(10_000);
-  const [drawing, setDrawing] = useState(false);
   const [problem, setProblem] = useState("");
-  // This page's country: the picked place's country, or (after typing "lat, lon" or a world search)
-  // the country under the chosen box.
+  // This page's country: the picked place's country, or (after a world search) the country under the
+  // chosen box. A click can never switch it: squares are only placed with their centre inside it.
   const countryCode = useMemo(() => {
     if (selectedOption?.country) return selectedOption.country;
     if (!hasSelectedLocation) return "";
-    return findCountry(
-      (bbox[0] + bbox[2]) / 2,
-      (bbox[1] + bbox[3]) / 2,
-      countryShapes,
-    );
+    return findCountry((bbox[0] + bbox[2]) / 2, (bbox[1] + bbox[3]) / 2, countryShapes);
   }, [selectedOption, hasSelectedLocation, bbox, countryShapes]);
   const countryOption =
     placeOptions.find(
@@ -90,45 +80,67 @@ export default function AreaMap({
       null,
     [shape, countryOption],
   );
-  // The country's own sample box is not "your" box: keep the whole-country view for it.
+  // The place's own sample box is not "your" square: it is never drawn or analysed as your area.
   const isSampleBox = Boolean(
     selectedOption &&
     selectedOption.bbox.every((value, index) => value === bbox[index]),
   );
-  const box = hasSelectedLocation ? (bbox as FieldBox) : null;
+  const box = hasSelectedLocation && !isSampleBox ? (bbox as FieldBox) : null;
   const view =
     selectedOption && selectedOption.kind !== "country"
       ? (selectedOption.viewBounds as FieldBox)
       : null;
+  // Where the square must stay: the chosen city, state or country.
+  const region = useMemo(
+    () => regionFor(selectedOption, shape, countryName, areaStates as never),
+    [selectedOption, shape, countryName, areaStates],
+  );
+  const placeLabel = selectedOption
+    ? selectedOption.kind === "country"
+      ? countryName || placeName(selectedOption)
+      : `${placeName(selectedOption)}, ${selectedOption.countryName}`
+    : place;
 
-  const accept = (next: FieldBox) => {
-    if (next[2] - next[0] > MAX_DEGREES || next[3] - next[1] > MAX_DEGREES) {
-      setProblem(
-        "That box is bigger than the 2° (~220 km) satellite limit. Draw a smaller one.",
-      );
-      return;
-    }
-    const outside = boxOutsideCountry(next, shape, countryName);
-    if (outside) {
-      setProblem(outside);
-      return;
+  // A square of `metres` side around lon/lat, inside the chosen place; the place name stays as chosen.
+  const placeSquare = (lon: number, lat: number, metres: number) => {
+    const fitted = fitSquare(lon, lat, metres, region);
+    if ("problem" in fitted) {
+      setProblem(fitted.problem);
+      return false;
     }
     setProblem("");
-    // "Ahmedabad (અમદાવાદ), Gujarat, India", or "Area 12 km from Surat (સુરત), Gujarat, India".
-    pickBox(next, describeBBox(next).label);
+    pickBox(fitted.box, placeLabel);
+    announceAreaPicked();
+    return true;
   };
+
+  // A state or city was picked: its square (of the chosen size) goes at its centre at once.
+  const autoPlaced = useRef("");
+  const placeAtChosenPlace = useEffectEvent(() => {
+    if (selectedOption?.kind === "country") autoPlaced.current = "";
+    if (wholeCountry || !selectedOption || selectedOption.kind === "country" || !isSampleBox) return;
+    const key = `${selectedOption.label}|${areaStates.length > 0}`;
+    if (autoPlaced.current === key) return;
+    autoPlaced.current = key;
+    placeSquare(selectedOption.center[1], selectedOption.center[0], size);
+  });
+  useEffect(() => {
+    placeAtChosenPlace();
+  }, [selectedOption, isSampleBox, wholeCountry, areaStates.length]);
 
   const resize = (metres: number) => {
     setSize(metres);
-    // Keep the box in step with the size choice (your own box only, not a country sample box).
-    if (box && !isSampleBox)
-      accept(boxAround((box[0] + box[2]) / 2, (box[1] + box[3]) / 2, metres));
+    // Keep the square in step with the size choice, around the same centre.
+    if (box) placeSquare((box[0] + box[2]) / 2, (box[1] + box[3]) / 2, metres);
+    else if (selectedOption && selectedOption.kind !== "country")
+      placeSquare(selectedOption.center[1], selectedOption.center[0], metres);
   };
+  const sizeLabel = SIZES.find((s) => s.metres === size)?.label ?? "";
   const side = (
     <div className="box-picker area-map map-row-controls">
       {before}
       {wholeCountry ? (
-        // Whole-country pages (Night lights): no box to place. The country or chosen state is analysed as it is.
+        // Whole-country pages (Night lights): no square to place. The country or chosen state is analysed as it is.
         hasSelectedLocation && (
           <div className="selected-area-summary">
             <b>Selected area</b>
@@ -142,7 +154,7 @@ export default function AreaMap({
       ) : (
         <>
           <label className="box-size">
-            <span>Box size (how big an area)</span>
+            <span>Square size (each side)</span>
             <select
               value={size}
               onChange={(event) => resize(Number(event.target.value))}
@@ -155,33 +167,7 @@ export default function AreaMap({
               ))}
             </select>
           </label>
-          <CoordinateInputs
-            box={box && !isSampleBox ? box : null}
-            disabled={busy}
-            onProblem={setProblem}
-            onBox={accept}
-            onCentre={(lon, lat) => accept(boxAround(lon, lat, size))}
-          />
-          <button
-            type="button"
-            className="secondary-button"
-            aria-pressed={drawing}
-            onClick={() => setDrawing((value) => !value)}
-            disabled={busy || !countryCode}
-          >
-            <PencilLine size={18} />{" "}
-            {drawing
-              ? "Tap two opposite corners on the map…"
-              : "Draw my own corners"}
-          </button>
-          {wholeCountry && isSampleBox && selectedOption?.kind === "country" ? (
-            <div className="selected-area-summary">
-              <b>Selected area</b>
-              <span>Whole of {countryName || selectedOption.countryName}</span>
-            </div>
-          ) : (
-            <SelectedAreaSummary box={box} />
-          )}
+          <SelectedAreaSummary box={box} where={box ? placeLabel : ""} />
         </>
       )}
       {problem && (
@@ -205,22 +191,17 @@ export default function AreaMap({
         </p>
       ) : (
         <p className="box-step-hint">
-          Click inside {countryName || "the country"} to put a{" "}
-          {SIZES.find((s) => s.metres === size)?.label} box there, or draw your
-          own.
+          Click inside {region.name || "the country"} to put a {sizeLabel} × {sizeLabel} square there.
         </p>
       )}
       <FieldMap
         key={countryCode || "world"}
         box={wholeCountry ? null : box}
-        start={countryBounds ?? (isSampleBox ? null : box) ?? WORLD_VIEW}
+        start={countryBounds ?? box ?? WORLD_VIEW}
         fitToBox={false}
-        drawing={drawing}
+        drawing={false}
         satellite={false}
-        onBox={(next) => {
-          setDrawing(false);
-          accept(next);
-        }}
+        onBox={() => undefined}
         country={shape}
         countryBounds={countryBounds}
         view={view}
@@ -234,12 +215,12 @@ export default function AreaMap({
                   );
                   return;
                 }
-                accept(boxAround(lon, lat, size));
+                placeSquare(lon, lat, size);
               }
         }
         onOutside={() =>
           setProblem(
-            `That spot is outside ${countryName || "the chosen country"}. Click inside the country, or change the country.`,
+            `That spot is outside ${countryName || "the chosen country"}. Click inside ${countryName || "the country"}, or change the country.`,
           )
         }
       />
