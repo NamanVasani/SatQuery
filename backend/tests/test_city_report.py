@@ -309,3 +309,75 @@ def test_a_slow_part_is_left_out_with_a_note(monkeypatch):
     report = build(flood_fn=slow_flood)
     assert time.time() - t < 2.9
     assert "took too long" in report["flood"]["note"] and report["land"] is not None
+
+
+# ---------------------------------------------------------------- built-up check and heavy-rain flooding
+
+
+def test_built_check_moves_only_pixels_built_in_both_years():
+    ca = np.array([[7, 7, 5, 7]], dtype="uint8")
+    cb = np.array([[7, 7, 7, 2]], dtype="uint8")
+    ref = np.array([[50, 10, 40, 30]], dtype="uint8")  # built, trees, crop, grass
+    a, b, moved = cr.check_built(ca, cb, ref)
+    assert moved == 1
+    assert a.tolist() == [[7, 2, 5, 7]] and b.tolist() == [[7, 2, 7, 2]]
+    # the change in built-up pixels is exactly Esri's
+    assert int((b == 7).sum() - (a == 7).sum()) == int((cb == 7).sum() - (ca == 7).sum())
+
+
+def test_built_check_without_reference_changes_nothing():
+    ca = np.full((2, 2), 7, dtype="uint8")
+    a, b, moved = cr.check_built(ca, ca, None)
+    assert moved == 0 and a is ca
+
+
+def test_wettest_days_and_levels():
+    daily = {"time": [f"{y}-06-01" for y in range(2000, 2012)], "precipitation_sum": [80.0] * 11 + [300.0]}
+    rain = cr.wettest_days(daily)
+    assert rain["usual_wettest_day_mm"] == 80.0 and rain["record_day_mm"] == 300.0 and rain["record_year"] == 2011
+    assert cr.rain_level(75.2) == "high" and cr.rain_level(50) == "medium"
+    assert cr.rain_level(26) == "very_low" and cr.rain_level(35) == "low"
+
+
+def test_flood_takes_the_higher_of_river_and_rain():
+    river = {"level": "low", "level_label": "Low", "high_share": 0.01, "headline": "1% is high.", "meaning": "m"}
+    rain = cr.rain_flood({"usual_wettest_day_mm": 76.0, "record_day_mm": 300.0, "record_year": 2017, "years": 30})
+    out = cr.combine_flood(river, rain)
+    assert out["level"] == "high" and out["river"]["level"] == "low" and out["rain"]["level"] == "high"
+    assert "Heavy rain" in out["meaning"]
+    dry = cr.rain_flood({"usual_wettest_day_mm": 10.0, "record_day_mm": 30.0, "record_year": 2010, "years": 30})
+    assert cr.combine_flood({**river, "level": "very_high", "level_label": "Very high"}, dry)["level"] == "very_high"
+    assert cr.combine_flood(river, None)["level"] == "low"
+
+
+def test_report_uses_reference_and_rain_when_given():
+    ref = RecordedLandMap()
+
+    class NoBuilt:
+        def read(self, bbox, shape):
+            return np.full(shape, 30, dtype="uint8")  # WorldCover: grass everywhere
+
+    rain = lambda bbox: {"usual_wettest_day_mm": 90.0, "record_day_mm": 250.0, "record_year": 2017, "years": 30}
+    report = cr.build_report(BOX, "Houston", 2018, 2023, RecordedLandsat(), nl.SampleSource(), ref, flood_ok,
+                             reference_source=NoBuilt(), rain_fn=rain)
+    plain = cr.build_report(BOX, "Houston", 2018, 2023, RecordedLandsat(), nl.SampleSource(), ref, flood_ok)
+    assert report["land"]["built_checked"] is True
+    assert report["metrics"]["a"]["built_pct"] <= plain["metrics"]["a"]["built_pct"]
+    assert report["metrics"]["change"]["built_pp"] == plain["metrics"]["change"]["built_pp"]
+    assert report["flood"]["rain"]["level"] == "high"
+
+
+def test_real_land_map_gets_the_worldcover_check(monkeypatch):
+    seen = {}
+
+    class RealLike(cr.LandMapSource):
+        def read(self, bbox, year, shape):
+            return RecordedLandMap().read(bbox, year, shape)
+
+    def fake_reference(bbox, shape, source=None):
+        seen["source"] = source
+        return None
+
+    monkeypatch.setattr(cr, "fetch_reference", fake_reference)
+    cr.build_report(BOX, "Houston", 2018, 2023, RecordedLandsat(), nl.SampleSource(), RealLike(), flood_ok)
+    assert isinstance(seen.get("source"), cr.BuiltReferenceSource)

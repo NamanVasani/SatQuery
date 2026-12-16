@@ -297,6 +297,202 @@ class LandMapSource:
         return np.nan_to_num(out, nan=0).astype("uint8")
 
 
+# ---------------------------------------------------------------- built-up check against ESA WorldCover
+# The Esri map paints whole neighbourhoods (gardens, lawns, tree-lined streets) as built-up: Houston 94%,
+# Phoenix suburbs 97%. ESA WorldCover 2021 (10 m, ESA-validated) maps roofs and paving much more tightly
+# (Houston 48%, Phoenix suburbs 69%). A pixel built-up in BOTH compared years is kept as built-up only when
+# WorldCover agrees; otherwise it takes WorldCover's own class (trees, grass, farmland ...). Pixels whose
+# built-up label CHANGED between the two years are left exactly as Esri has them, so the change in built-up
+# land (and the score) is the same as before - only the too-high level is corrected.
+REFERENCE_COLLECTION = "esa-worldcover"
+REFERENCE_VERSION = "2.0.0"
+WORLDCOVER_BUILT = 50
+# ESA WorldCover class -> Esri class code used by this report.
+WORLDCOVER_TO_ESRI = {10: 2, 20: 11, 30: 11, 40: 5, 50: 7, 60: 8, 70: 9, 80: 1, 90: 4, 95: 2, 100: 11}
+
+
+class BuiltReferenceSource:
+    """ESA WorldCover 2021 class codes on the report grid, from Planetary Computer (0 = no data)."""
+
+    kind = "esa-worldcover-2021"
+
+    def read(self, bbox, shape: tuple[int, int]) -> np.ndarray | None:
+        from . import providers
+
+        items = providers._stac_search(
+            providers.PC_STAC,
+            {
+                "collections": [REFERENCE_COLLECTION],
+                "bbox": list(bbox),
+                "limit": 20,
+                "query": {"esa_worldcover:product_version": {"eq": REFERENCE_VERSION}},
+            },
+        )
+        rows, cols = shape
+        out = np.full(shape, np.nan, dtype="float32")
+        for item in items:
+            asset = item.get("assets", {}).get("map")
+            if not asset:
+                continue
+            values = providers.read_window(
+                f"{asset['href']}?{providers.SAS.get(REFERENCE_COLLECTION)}", tuple(bbox), cols, rows, "nearest"
+            )
+            if values is not None:
+                out = np.where(np.isnan(out), values, out)
+        if not np.isfinite(out).any():
+            return None
+        return np.nan_to_num(out, nan=0).astype("uint8")
+
+
+def fetch_reference(bbox, shape, source=None) -> np.ndarray | None:
+    key = hashlib.sha256(json.dumps(["worldcover2021", [round(v, 4) for v in bbox], list(shape)]).encode()).hexdigest()[:24]
+    path = CACHE / f"{key}.npy"
+    if path.exists():
+        try:
+            return np.load(path)
+        except (OSError, ValueError):
+            pass
+    codes = (source or BuiltReferenceSource()).read(bbox, shape)
+    if codes is not None:
+        CACHE.mkdir(parents=True, exist_ok=True)
+        np.save(path, codes)
+    return codes
+
+
+def check_built(ca: np.ndarray, cb: np.ndarray, reference: np.ndarray | None) -> tuple[np.ndarray, np.ndarray, int]:
+    """Esri codes for both years with 'built-up in both years but not built-up in WorldCover' pixels given
+    WorldCover's class. Returns the two corrected maps and how many pixels moved."""
+    if reference is None or reference.shape != ca.shape:
+        return ca, cb, 0
+    lut = np.zeros(256, dtype="uint8")
+    for wc, esri in WORLDCOVER_TO_ESRI.items():
+        lut[wc] = esri
+    move = (ca == 7) & (cb == 7) & (reference > 0) & (reference != WORLDCOVER_BUILT)
+    if not move.any():
+        return ca, cb, 0
+    to = lut[reference]
+    ca, cb = ca.copy(), cb.copy()
+    ca[move] = to[move]
+    cb[move] = to[move]
+    return ca, cb, int(move.sum())
+
+
+# ---------------------------------------------------------------- heavy-rain (street) flooding
+# The Floods page model is about RIVER floods. Cities like Houston flood mostly from very heavy rain on flat,
+# paved ground (Harvey 2017, Allison 2001, Tax Day 2016), which a river model rates low. This adds a second,
+# simple and open measure: the usual wettest day of the year (median of the yearly 1-day maximum rain,
+# 1995-2024, ERA5 reanalysis via the free Open-Meteo archive). The city's level is the higher of the two.
+RAIN_ARCHIVE = "https://archive-api.open-meteo.com/v1/archive"
+RAIN_YEARS = (1995, 2024)
+# (lowest usual wettest day in mm, level id). For reference: Cairo 4 mm, London 26, Phoenix 29, Madrid 30,
+# Jakarta 50, Houston 75-76, Dhaka 80, New Orleans 81, Mumbai 107, Ahmedabad 116. ERA5 smooths rain over
+# ~25 km cells, so the 'high' line sits a little below Houston's value rather than exactly on it.
+RAIN_LEVELS = [(70.0, "high"), (45.0, "medium"), (30.0, "low"), (0.0, "very_low")]
+LEVEL_ORDER = ["very_low", "low", "medium", "high", "very_high"]
+LEVEL_LABELS = {"very_low": "Very low", "low": "Low", "medium": "Medium", "high": "High", "very_high": "Very high"}
+
+
+def rain_level(wettest_day_mm: float) -> str:
+    return next(level for floor, level in RAIN_LEVELS if wettest_day_mm >= floor)
+
+
+def wettest_days(daily: dict) -> dict:
+    """Median and highest yearly 1-day maximum rain (mm) from Open-Meteo's daily answer."""
+    per_year: dict[str, float] = {}
+    for day, mm in zip(daily.get("time") or [], daily.get("precipitation_sum") or []):
+        if mm is None:
+            continue
+        per_year[day[:4]] = max(per_year.get(day[:4], 0.0), float(mm))
+    if len(per_year) < 10:
+        raise ValueError("too few years of rain")
+    values = sorted(per_year.values())
+    return {
+        "usual_wettest_day_mm": round(float(np.median(values)), 1),
+        "record_day_mm": round(values[-1], 1),
+        "record_year": int(max(per_year, key=per_year.get)),
+        "years": len(values),
+    }
+
+
+def _default_rain(bbox) -> dict:
+    lon, lat = (bbox[0] + bbox[2]) / 2, (bbox[1] + bbox[3]) / 2
+    key = hashlib.sha256(json.dumps(["rain", round(lon, 1), round(lat, 1), RAIN_YEARS]).encode()).hexdigest()[:24]
+    path = CACHE / f"{key}.json"
+    if path.exists():
+        try:
+            return json.loads(path.read_text())
+        except (OSError, ValueError):
+            pass
+    params = {
+        "latitude": round(lat, 3),
+        "longitude": round(lon, 3),
+        "start_date": f"{RAIN_YEARS[0]}-01-01",
+        "end_date": f"{RAIN_YEARS[1]}-12-31",
+        "daily": "precipitation_sum",
+        "timezone": "UTC",
+    }
+    out = None
+    for attempt in range(3):
+        resp = httpx.get(RAIN_ARCHIVE, params=params, timeout=40)
+        if resp.status_code == 429 and attempt < 2:
+            time.sleep(3 * (attempt + 1))
+            continue
+        resp.raise_for_status()
+        out = wettest_days(resp.json().get("daily") or {})
+        break
+    CACHE.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(out))
+    return out
+
+
+def rain_flood(rain: dict) -> dict:
+    mm = rain["usual_wettest_day_mm"]
+    level = rain_level(mm)
+    return {
+        **rain,
+        "level": level,
+        "level_label": LEVEL_LABELS[level],
+        "headline": (
+            f"In a usual year the wettest day brings about {mm:.0f} mm of rain "
+            f"(record {rain['record_day_mm']:.0f} mm in {rain['record_year']})."
+        ),
+    }
+
+
+def combine_flood(river: dict, rain: dict | None) -> dict:
+    """One flood answer for the city: the higher of the river-flood and heavy-rain levels, both kept."""
+    if not rain:
+        return {**river, "river": dict(river)} if river.get("level") else river
+    if not river.get("level"):
+        out = {k: v for k, v in rain.items() if k in ("level", "level_label")}
+        out.update(
+            {
+                "headline": f"Heavy-rain flooding: {rain['level_label'].lower()}. {rain['headline']}",
+                "meaning": river.get("note") or "",
+                "rain": rain,
+                "note": river.get("note"),
+            }
+        )
+        return out
+    level = max(river["level"], rain["level"], key=LEVEL_ORDER.index)
+    rain_words = f"heavy-rain flooding {rain['level_label'].lower()}"
+    river_words = f"river flooding {river['level_label'].lower()}"
+    out = {
+        **river,
+        "level": level,
+        "level_label": LEVEL_LABELS[level],
+        "headline": f"{river_words.capitalize()} ({river.get('headline') or ''}); {rain_words}. {rain['headline']}",
+        "river": dict(river),
+        "rain": rain,
+    }
+    if LEVEL_ORDER.index(rain["level"]) > LEVEL_ORDER.index(river["level"]):
+        out["meaning"] = (
+            "Heavy rain is the bigger danger here: on flat, paved ground streets, underpasses and low homes can "
+            "flood even far from a river."
+        )
+    return out
+
+
 # ---------------------------------------------------------------- clear pixels and merging
 
 
@@ -713,6 +909,11 @@ def meaning(report: dict) -> str:
     flood = report.get("flood") or {}
     if flood.get("high_share") is not None and flood["high_share"] >= 0.2:
         parts.append(f"About {round(flood['high_share'] * 100)}% of the land is at high or very high river-flood risk.")
+    rain = flood.get("rain") or {}
+    if rain.get("level") in ("high", "very_high"):
+        parts.append(
+            f"Heavy rain is a real flood danger: the wettest day of a usual year brings about {rain['usual_wettest_day_mm']:.0f} mm."
+        )
     return " ".join(parts) or "Little changed between the two years."
 
 
@@ -812,14 +1013,23 @@ def build_report(
     landmap_source=None,
     flood_fn=None,
     progress: Progress = None,
+    reference_source=None,
+    rain_fn=None,
 ) -> dict:
-    """The whole report. The parts run at the same time; `progress(step)` is called as each one finishes."""
+    """The whole report. The parts run at the same time; `progress(step)` is called as each one finishes.
+
+    The WorldCover built-up check and the heavy-rain flood measure use the real free sources only when the
+    land map / flood risk are the real ones too (tests that inject recorded fakes stay offline)."""
     tick = progress or (lambda step: None)
     city = city or "This city"
     bbox = tuple(bbox)
     shape = grid_shape(bbox)
     area = box_area_km2(bbox)
     map_years = landmap_years(year_a, year_b)
+    if reference_source is None and (landmap_source is None or isinstance(landmap_source, LandMapSource)):
+        reference_source = BuiltReferenceSource()
+    if rain_fn is None and flood_fn is None:
+        rain_fn = _default_rain
     flood_fn = flood_fn or _default_flood
 
     def year(y, step):
@@ -832,8 +1042,14 @@ def build_report(
             tick("landmap")
             return None
         maps = [fetch_landmap(bbox, y, shape, landmap_source) for y in map_years]
+        reference = None
+        if reference_source is not None:
+            try:
+                reference = fetch_reference(bbox, shape, reference_source)
+            except Exception:  # noqa: BLE001 - the check is a bonus; the Esri map alone still works
+                log.exception("WorldCover built-up check failed in the city report")
         tick("landmap")
-        return maps
+        return maps + [reference]
 
     def lights():
         out = _night_lights(bbox, year_a, year_b, lights_source)
@@ -841,12 +1057,20 @@ def build_report(
         return out
 
     def flood():
+        rain_future = pool.submit(rain_fn, bbox) if rain_fn else None
         out = _flood(bbox, flood_fn)
+        rain = None
+        if rain_future is not None:
+            try:
+                rain = rain_flood(rain_future.result(timeout=PART_WAIT))
+            except Exception:  # noqa: BLE001 - river flood risk alone still answers
+                log.exception("heavy-rain record failed in the city report")
+        out = combine_flood(out, rain)
         tick("flood")
         return out
 
     started = time.time()
-    pool = ThreadPoolExecutor(max_workers=5)
+    pool = ThreadPoolExecutor(max_workers=6)
     try:
         fa, fb = pool.submit(year, year_a, "year_a"), pool.submit(year, year_b, "year_b")
         fm, fl, ff = pool.submit(landmap), pool.submit(lights), pool.submit(flood)
@@ -900,7 +1124,8 @@ def build_report(
     land = None
     codes = None
     if maps and maps[0] is not None and maps[1] is not None:
-        ca, cb = maps
+        ca, cb, reference = maps
+        ca, cb, _moved = check_built(ca, cb, reference)
         valid = ~np.isin(ca, NO_DATA_CODES) & ~np.isin(cb, NO_DATA_CODES)
         if valid.mean() > 0.3:
             land = {
@@ -908,7 +1133,9 @@ def build_report(
                 "year_b": map_years[1],
                 "a": land_shares(ca, valid, area),
                 "b": land_shares(cb, valid, area),
-                "source": "Esri / Impact Observatory 10 m land map",
+                "source": "Esri / Impact Observatory 10 m land map"
+                + (", built-up checked against ESA WorldCover 2021" if reference is not None else ""),
+                "built_checked": reference is not None,
             }
             codes = (ca, cb, valid, area)
     a = {
@@ -975,14 +1202,18 @@ def build_report(
             "Built-up land, trees, water and farmland come from a yearly 10 m land map made from Sentinel-2 by Esri and "
             "Impact Observatory (2017–2023). Pictures, green plants and summer ground heat come from Landsat: up to "
             "six clear summer pictures per year are merged, keeping only cloud-free ground seen in both years. "
-            "Night lights and flood risk are the same measurements as the Night lights and Floods pages."
+            "Built-up land seen in both years is checked against ESA WorldCover 2021. Night lights and river-flood risk "
+            "are the same measurements as the Night lights and Floods pages; heavy-rain flooding uses 30 years of daily rain."
         ),
         "caveats": [
-            "The land map counts gardens and small parks between houses as built-up, so its built-up share is higher "
-            "than ESA WorldCover's (for example Paris 92% vs 76%). Changes between years are more reliable than the level.",
+            "The Esri land map counts gardens, lawns and tree-lined streets between houses as built-up, so land it calls "
+            "built-up in both years is kept as built-up only where ESA WorldCover 2021 also sees roofs or paving "
+            "(otherwise it takes WorldCover's class, e.g. trees or grass). Built-up here means roofs and paved ground, "
+            "not just buildings. Changes between years still come from the yearly Esri map.",
             "Green plants and heat change with the weather: a wet or hot summer moves them even if the city did not change.",
             "Ground temperature is how hot the ground and roofs are on clear summer mornings (about 10–11 am), not the air.",
-            "Flood risk is about river floods; storm surge on the coast and street flooding after heavy rain are not included.",
+            "Flood risk is the higher of two measures: river flooding (the Floods page model) and heavy-rain street "
+            "flooding (how much rain the wettest day of a usual year brings, 1995–2024). Storm surge on the coast is not included.",
             "Night lights are not income (see the Night lights page).",
         ],
         "credits": [
@@ -990,6 +1221,8 @@ def build_report(
             "Landsat Collection 2 Level-2: courtesy of the U.S. Geological Survey (public domain), via Microsoft Planetary Computer.",
             "Night lights: NASA Black Marble (free and open NASA data).",
             "Flood risk: SatQuery's worldwide flood-risk model (Copernicus DEM, ASF HAND, ESA WorldCover, WorldClim).",
+            "Built-up check: ESA WorldCover 2021 v200 (© ESA WorldCover project, CC BY 4.0), via Microsoft Planetary Computer.",
+            "Heavy rain: ERA5 reanalysis (Copernicus Climate Change Service) via the free Open-Meteo historical weather API (CC BY 4.0).",
         ],
         "generated": date.today().isoformat(),
     }
@@ -1076,7 +1309,8 @@ def render_pdf(report: dict) -> bytes:
     pdf.ln()
     flood = report.get("flood") or {}
     if flood.get("level_label"):
-        for text, w in zip(("River-flood risk", "", "", flood["level_label"]), widths):
+        label = "Flood risk (rivers + heavy rain)" if flood.get("rain") else "River-flood risk"
+        for text, w in zip((label, "", "", flood["level_label"]), widths):
             pdf.cell(w, 7, _text(text))
         pdf.ln()
     if report.get("land_note"):

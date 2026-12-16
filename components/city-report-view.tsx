@@ -36,7 +36,16 @@ type CityReport = {
   land?: { year_a: number; year_b: number } | null;
   land_note?: string | null;
   night_lights: { change_pct: number | null; source?: string; note?: string; year_a?: number; year_b?: number };
-  flood?: { level?: string; level_label?: string; high_share?: number; headline?: string; meaning?: string; note?: string };
+  flood?: {
+    level?: string;
+    level_label?: string;
+    high_share?: number;
+    headline?: string;
+    meaning?: string;
+    note?: string;
+    river?: { level?: string; level_label?: string; headline?: string };
+    rain?: { level?: string; level_label?: string; usual_wettest_day_mm?: number; record_day_mm?: number; record_year?: number };
+  };
   score: number;
   grade: string;
   score_formula: string;
@@ -57,7 +66,7 @@ const signed = (v: number | null | undefined, unit: string) => (v === null || v 
 const STEP_LABELS: [string, string][] = [
   ["landmap", "Read the yearly 10 m land map (built-up land, trees, water, farmland)"],
   ["lights", "Measure night lights (same as the Night lights page)"],
-  ["flood", "Work out river-flood risk (same as the Floods page)"],
+  ["flood", "Work out flood risk (rivers and heavy rain)"],
   ["year_a", "Merge the clear summer pictures of the earlier year"],
   ["year_b", "Merge the clear summer pictures of the later year"],
   ["done", "Compare the two years and draw the Full HD pictures"],
@@ -176,7 +185,7 @@ export default function CityReportView() {
         <h1>City report card</h1>
         <span>
           Pick any city in the world and two years. You get how much land was built on, trees, water, farmland, green
-          plants, summer ground heat, night lights and river-flood risk, a score out of 100 and a PDF. All from free
+          plants, summer ground heat, night lights and flood risk (rivers and heavy rain), a score out of 100 and a PDF. All from free
           satellite data (NASA, the US Geological Survey and a yearly 10 m land map).
         </span>
       </header>
@@ -270,7 +279,7 @@ function shareText(report: CityReport) {
       return `${row.label} (${ya} → ${yb}): ${value(a[row.key], row.unit)} → ${value(b[row.key], row.unit)} (${signed(change[row.delta], row.unit === "%" ? " pts" : row.unit)})`;
     }),
     report.night_lights.source === "sample" ? "Night lights: not available (only sample data)" : `Night lights: ${signed(report.night_lights.change_pct, "%")}`,
-    report.flood?.level_label ? `River-flood risk: ${report.flood.level_label}` : "",
+    report.flood?.level_label ? `${report.flood.rain ? "Flood risk (rivers + heavy rain)" : "River-flood risk"}: ${report.flood.level_label}` : "",
     "Made with SatQuery AI (Landsat, Esri land map, NASA Black Marble).",
   ];
   return lines.filter(Boolean).join("\n");
@@ -343,10 +352,23 @@ function CityResult({ report }: { report: CityReport }) {
             <small>brightness at night (activity, electricity)</small>
           </div>
           {flood && (
-            <div className={`${styles.metricCard} ${flood.high_share !== undefined && flood.high_share >= 0.2 ? styles.tone_bad : styles.tone_neutral}`}>
-              <span className={styles.metricLabel}>River-flood risk</span>
+            <div
+              className={`${styles.metricCard} ${
+                (flood.high_share !== undefined && flood.high_share >= 0.2) || flood.level === "high" || flood.level === "very_high"
+                  ? styles.tone_bad
+                  : styles.tone_neutral
+              }`}
+            >
+              <span className={styles.metricLabel}>{flood.rain ? "Flood risk" : "River-flood risk"}</span>
               <b className={styles.metricDelta}>{flood.level_label ?? "n/a"}</b>
-              <span>{flood.headline ?? flood.note}</span>
+              {flood.rain ? (
+                <span>
+                  Rivers: {flood.river?.level_label ?? "n/a"} · Heavy rain: {flood.rain.level_label}
+                  {flood.rain.usual_wettest_day_mm !== undefined ? ` (usual wettest day ${Math.round(flood.rain.usual_wettest_day_mm)} mm)` : ""}
+                </span>
+              ) : (
+                <span>{flood.headline ?? flood.note}</span>
+              )}
               <small><Link href="/floods/risk">See the map on the Floods page</Link></small>
             </div>
           )}
