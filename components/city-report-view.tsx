@@ -308,7 +308,7 @@ function CityResult({ report }: { report: CityReport }) {
   const pictures = (k: "a" | "b") => {
     const scene = report.scenes[k];
     const n = scene.pictures ?? 1;
-    if (scene.picture) return `${report[`year_${k}`]} · picture: ${scene.picture} · numbers: ${satelliteLabel(scene.platform)}`;
+    if (scene.picture) return `${report[`year_${k}`]} · picture: ${scene.picture} · numbers: ${(scene.platform || "Landsat").replace(/[-_]/g, " ").replace(/\b\w/g, (c) => c.toUpperCase())}`;
     return `${report[`year_${k}`]} · ${satelliteLabel(scene.platform)} · ${n > 1 ? `${n} clear pictures merged, ${scene.season}` : scene.date}`;
   };
   return (

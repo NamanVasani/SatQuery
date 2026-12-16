@@ -818,7 +818,7 @@ def fetch_sharp_picture(bbox, year: int, month: int) -> dict | None:
     from . import providers
 
     shape = sharp_shape(bbox)
-    key = hashlib.sha256(json.dumps(["sharp-v1", [round(v, 4) for v in bbox], year, month, list(shape)]).encode()).hexdigest()[:24]
+    key = hashlib.sha256(json.dumps(["sharp-v2", [round(v, 4) for v in bbox], year, month, list(shape)]).encode()).hexdigest()[:24]
     path = CACHE / f"{key}-sharp.npz"
     if path.exists():
         try:
@@ -834,7 +834,15 @@ def fetch_sharp_picture(bbox, year: int, month: int) -> dict | None:
                 provider, bbox, datetime.fromisoformat(start + "T00:00:00+00:00"),
                 datetime.fromisoformat(end + "T23:59:59+00:00"), 40, 30,
             )
-            items = sorted(items, key=lambda i: (not providers.covers_box(i, bbox), float(i["properties"].get("eo:cloud_cover", 100))))
+            middle = date.fromisoformat(start) + (date.fromisoformat(end) - date.fromisoformat(start)) / 2
+
+            def rank(i):
+                cloud = float(i["properties"].get("eo:cloud_cover", 100))
+                day = date.fromisoformat(str(i["properties"].get("datetime", start))[:10])
+                # Whole box and fairly clear first, then the days nearest the target month (same season both years).
+                return (not providers.covers_box(i, bbox), cloud > 20, abs((day - middle).days), cloud)
+
+            items = sorted(items, key=rank)
             items = items[:SHARP_SCENES]
             if not items:
                 continue
@@ -1210,7 +1218,7 @@ def build_report(
     if rain_fn is None and flood_fn is None:
         rain_fn = _default_rain
     flood_fn = flood_fn or _default_flood
-    if sharp_fn is None and source is None:
+    if sharp_fn is None and (source is None or isinstance(source, LandsatSource)):
         sharp_fn = fetch_sharp_picture  # real archives only; tests with recorded Landsat stay offline
 
     def year(y, step):
