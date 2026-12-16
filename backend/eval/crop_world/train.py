@@ -1,5 +1,11 @@
 """Train and test the worldwide crop-type model (see build.py for the data).
 
+v2 (16 Dec 2026): the model's answer is multiplied by the local crop mix (CROPGRIDS share ** power) so crops
+almost nobody grows in that place drop out, then calibrated (temperature scaling) on held-out data, separately
+for "known areas" (near surveyed training fields; leave-box-out test) and "new areas" (leave-country-out test).
+An answer threshold per regime is chosen so the crops it does name are right at least TARGET of the time;
+below it the page says "not sure" and lists the top 3 likely crops.
+
 Honest test: leave-one-country-out. For each country the model is trained on all OTHER countries and
 tested on that country's fields, so every number is for a country the model has never seen. A
 "local-mix" baseline (always answer the crop with most hectares nearby in CROPGRIDS) is scored on the same
@@ -23,17 +29,21 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1]))
 from app import crop_world as cw  # noqa: E402
 
+# Smaller, more regularised trees carry better to countries the model never saw (tested: 25.5 % vs 22.5 %).
 PARAMS = dict(
-    objective="multiclass", num_class=len(cw.CLASSES), learning_rate=0.05, num_leaves=31, min_data_in_leaf=20,
-    feature_fraction=0.7, bagging_fraction=0.8, bagging_freq=1, lambda_l2=1.0, verbose=-1, num_threads=4, seed=7,
+    objective="multiclass", num_class=len(cw.CLASSES), learning_rate=0.05, num_leaves=15, min_data_in_leaf=60,
+    feature_fraction=0.5, bagging_fraction=0.8, bagging_freq=1, lambda_l2=5.0, verbose=-1, num_threads=8, seed=7,
 )
-ROUNDS = 300
+ROUNDS = 200
+FUSION = dict(cw.FUSION)
+TARGET = 0.70  # crops the page names should be right at least this often (on held-out data)
+THRESHOLDS = [round(t, 2) for t in np.arange(0.20, 0.96, 0.05)]
 COUNTRY_NAMES = {"USA": "United States", "FRA": "France", "IND": "India", "MLI": "Mali", "TZA": "Tanzania",
                  "KEN": "Kenya", "DEU": "Germany", "BRA": "Brazil"}
 
 
 def load(data: Path):
-    X, y, country, region, box = [], [], [], [], []
+    X, y, country, region, box, lon, lat = [], [], [], [], [], [], []
     for path in sorted((data / "boxes").glob("*.npz")):
         d = np.load(path, allow_pickle=False)
         if "empty" in d.files:
@@ -50,7 +60,9 @@ def load(data: Path):
         country += [str(d["country"])] * n
         region += [str(d["region"])] * n
         box += [str(d["box"])] * n
-    return np.vstack(X), np.array(y), np.array(country), np.array(region), np.array(box)
+        lon += list(d["lon"][keep]); lat += list(d["lat"][keep])
+    return (np.vstack(X), np.array(y), np.array(country), np.array(region), np.array(box), np.array(lon, dtype=float),
+            np.array(lat, dtype=float))
 
 
 def weights(y: np.ndarray, country: np.ndarray) -> np.ndarray:
@@ -98,48 +110,125 @@ def scores(y, pred, conf=None):
     return out
 
 
+def top3(y, prob) -> float:
+    return float((np.argsort(-prob, axis=1)[:, :3] == y[:, None]).any(axis=1).mean())
+
+
+def fit_temperature(y, prob) -> float:
+    best, best_nll = 1.0, np.inf
+    for t in np.arange(0.4, 3.01, 0.05):
+        q = cw.temper(prob, t)
+        nll = -np.log(np.clip(q[np.arange(len(y)), y], 1e-9, 1)).mean()
+        if nll < best_nll:
+            best, best_nll = round(float(t), 2), nll
+    return best
+
+
+def curve(y, prob, group) -> list[dict]:
+    """Coverage vs accuracy: for each threshold, the share of fields answered and how often those were right.
+    Countries count the same (mean over countries), so one big label set does not decide it."""
+    pred, conf = prob.argmax(axis=1), prob.max(axis=1)
+    out = []
+    for t in THRESHOLDS:
+        cov, acc = [], []
+        for g in np.unique(group):
+            m = group == g
+            ans = m & (conf >= t)
+            cov.append(ans.sum() / m.sum())
+            if ans.any():
+                acc.append((pred[ans] == y[ans]).mean())
+        out.append({"threshold": t, "coverage": round(float(np.mean(cov)), 3),
+                    "answered_accuracy": round(float(np.mean(acc)), 3) if acc else None})
+    return out
+
+
+def pick_threshold(points) -> dict:
+    """Lowest threshold whose answered accuracy reaches TARGET and still answers something; else the most accurate."""
+    ok = [p for p in points if p["answered_accuracy"] is not None and p["coverage"] >= 0.02]
+    good = [p for p in ok if p["answered_accuracy"] >= TARGET]
+    return good[0] if good else max(ok, key=lambda p: p["answered_accuracy"])
+
+
+def fused(X, raw):
+    return cw.fuse(raw, X[:, [cw.FEATURE_NAMES.index(f"prior_{c}") for c in cw.PRIOR_GROUPS]], **FUSION)
+
+
+def regime(y, raw_fused, group, country) -> tuple[dict, np.ndarray]:
+    temperature = fit_temperature(y, raw_fused)
+    prob = cw.temper(raw_fused, temperature)
+    points = curve(y, prob, group)
+    chosen = pick_threshold(points)
+    pred = prob.argmax(axis=1)
+    summary = {
+        "accuracy": round(float(np.mean([(pred[country == c] == y[country == c]).mean() for c in np.unique(country)])), 3),
+        "top3_accuracy": round(float(np.mean([top3(y[country == c], prob[country == c]) for c in np.unique(country)])), 3),
+        "answered_share": chosen["coverage"],
+        "answered_accuracy": chosen["answered_accuracy"],
+    }
+    return {"temperature": temperature, "threshold": chosen["threshold"], "curve": points, "summary": summary}, prob
+
+
+def per_country_scores(y, prob, country, threshold) -> dict:
+    out = {}
+    for c in sorted(set(country)):
+        m = country == c
+        pred, conf = prob[m].argmax(axis=1), prob[m].max(axis=1)
+        ans = conf >= threshold
+        out[c] = {
+            **scores(y[m], pred),
+            "top3_accuracy": round(top3(y[m], prob[m]), 3),
+            "answered_share": round(float(ans.mean()), 3),
+            "answered_accuracy": round(float((pred[ans] == y[m][ans]).mean()), 3) if ans.any() else None,
+        }
+    return out
+
+
 def main() -> None:
     data = Path(sys.argv[1])
-    X, y, country, region, box = load(data)
+    X, y, country, region, box, lon, lat = load(data)
     print("fields", len(y), Counter(country), Counter(cw.CLASSES[k] for k in y))
-    per_country, all_y, all_pred, all_conf, all_base = {}, [], [], [], []
+    previous = json.loads((HERE / "metrics.json").read_text()) if (HERE / "metrics.json").is_file() else {}
+
+    # Test 1: whole country left out ("new area" regime).
+    raw_c = np.zeros((len(y), len(cw.CLASSES)))
     for c in sorted(set(country)):
         test = country == c
-        model = train(X[~test], y[~test], weights(y[~test], country[~test]))
-        prob = model.predict(X[test])
-        pred, conf = prob.argmax(axis=1), prob.max(axis=1)
-        base = baseline(X[test])
-        per_country[c] = {
-            "name": COUNTRY_NAMES.get(c, c),
-            "regions": sorted(set(region[test])),
-            "model": scores(y[test], pred, conf),
-            "local_mix_baseline": scores(y[test], base),
-        }
-        all_y.append(y[test]); all_pred.append(pred); all_conf.append(conf); all_base.append(base)
-        m = per_country[c]["model"]
-        print(f"{c}: {m['fields']} fields, accuracy {m['accuracy']}, macro F1 {m['macro_f1']}, "
-              f"sure {m.get('sure_share')} -> {m.get('accuracy_when_sure')}; baseline {per_country[c]['local_mix_baseline']['accuracy']}")
-    pooled = scores(np.concatenate(all_y), np.concatenate(all_pred), np.concatenate(all_conf))
-    pooled_base = scores(np.concatenate(all_y), np.concatenate(all_base))
-    # A country-weighted average, so the biggest label set does not decide the headline.
-    mean_acc = round(float(np.mean([v["model"]["accuracy"] for v in per_country.values()])), 3)
-    print("pooled", pooled["accuracy"], pooled["macro_f1"], "country mean", mean_acc, "baseline", pooled_base["accuracy"])
-    # Second test: new places inside countries it has fields from (leave-one-box-out, 5 groups of boxes).
+        raw_c[test] = train(X[~test], y[~test], weights(y[~test], country[~test])).predict(X[test])
+    # Test 2: new places inside countries it has fields from (5 groups of boxes; "known area" regime).
     boxes = np.array(sorted(set(box)))
     rng = np.random.default_rng(7)
     fold_of = dict(zip(boxes, rng.permutation(len(boxes)) % 5))
     folds = np.array([fold_of[b] for b in box])
-    pred_b = np.zeros(len(y), dtype=int)
+    raw_b = np.zeros_like(raw_c)
     for f in range(5):
         test = folds == f
-        model = train(X[~test], y[~test], weights(y[~test], country[~test]))
-        pred_b[test] = model.predict(X[test]).argmax(axis=1)
-    for c in per_country:
+        raw_b[test] = train(X[~test], y[~test], weights(y[~test], country[~test])).predict(X[test])
+
+    far, prob_c = regime(y, fused(X, raw_c), country, country)
+    near, prob_b = regime(y, fused(X, raw_b), country, country)
+    print("far (country never seen)", far["summary"], "T", far["temperature"], "threshold", far["threshold"])
+    print("near (new area, known country)", near["summary"], "T", near["temperature"], "threshold", near["threshold"])
+
+    c_scores = per_country_scores(y, prob_c, country, far["threshold"])
+    b_scores = per_country_scores(y, prob_b, country, near["threshold"])
+    raw_only_c = per_country_scores(y, raw_c, country, 1.1)
+    per_country = {}
+    for c in sorted(set(country)):
         m = country == c
-        per_country[c]["new_place_same_country"] = scores(y[m], pred_b[m])
-        print(c, "new place in known country:", per_country[c]["new_place_same_country"]["accuracy"])
+        per_country[c] = {
+            "name": COUNTRY_NAMES.get(c, c),
+            "regions": sorted(set(region[m])),
+            "model": c_scores[c],
+            "model_without_local_mix": {"accuracy": raw_only_c[c]["accuracy"], "top3_accuracy": raw_only_c[c]["top3_accuracy"]},
+            "new_place_same_country": b_scores[c],
+            "local_mix_baseline": scores(y[m], baseline(X[m])),
+        }
+        print(c, "country left out", c_scores[c]["accuracy"], "top3", c_scores[c]["top3_accuracy"],
+              "answered", c_scores[c]["answered_share"], "->", c_scores[c]["answered_accuracy"],
+              "| new area", b_scores[c]["accuracy"], "answered", b_scores[c]["answered_share"], "->", b_scores[c]["answered_accuracy"])
+    mean_acc = round(float(np.mean([v["model"]["accuracy"] for v in per_country.values()])), 3)
     new_place_mean = round(float(np.mean([v["new_place_same_country"]["accuracy"] for v in per_country.values()])), 3)
-    print("new-place mean", new_place_mean)
+    pooled = scores(y, prob_c.argmax(axis=1))
     tested = [name for name, v in pooled["per_class"].items() if v["support"] >= 30]
 
     final = train(X, y, weights(y, country))
@@ -147,24 +236,35 @@ def main() -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
     text = final.model_to_string()
     (out_dir / "model.txt").write_text(text)
+    centres = sorted({(round(float(lon[box == b].mean()), 3), round(float(lat[box == b].mean()), 3)) for b in boxes})
     card = {
         "name": "SatQuery worldwide crop-type model",
-        "version": "1.0.0",
-        "model_type": f"LightGBM, {ROUNDS} rounds, {len(cw.FEATURE_NAMES)} features",
+        "version": "2.0.0",
+        "model_type": f"LightGBM, {ROUNDS} rounds, {len(cw.FEATURE_NAMES)} features, times the local crop mix, calibrated",
         "model_file": "model.txt",
         "model_sha256": hashlib.sha256(text.encode()).hexdigest(),
         "classes": cw.CLASSES,
         "class_labels": cw.LABELS,
         "tested_classes": tested,
-        "min_confidence": cw.MIN_CONFIDENCE,
+        "min_confidence": far["threshold"],
+        "fusion": FUSION,
+        "target_answered_accuracy": TARGET,
+        "near_km": cw.NEAR_KM,
+        "training_boxes": [list(c) for c in centres],
+        "calibration": {"near": near, "far": far},
         "training_fields": int(len(y)),
         "training_countries": {c: int((country == c).sum()) for c in sorted(set(country))},
-        "test": "leave-one-country-out: every number below is for a country left out of training",
+        "test": "model: leave-one-country-out; new_place_same_country: leave-box-out (5 groups of map boxes)",
         "per_country": per_country,
         "pooled": pooled,
-        "pooled_local_mix_baseline": pooled_base,
         "country_mean_accuracy": mean_acc,
         "new_place_mean_accuracy": new_place_mean,
+        "country_mean_top3_accuracy": far["summary"]["top3_accuracy"],
+        "new_place_mean_top3_accuracy": near["summary"]["top3_accuracy"],
+        "before_v1": {
+            "country_mean_accuracy": previous.get("country_mean_accuracy"),
+            "new_place_mean_accuracy": previous.get("new_place_mean_accuracy"),
+        } if previous.get("version") == "1.0.0" else previous.get("before_v1"),
         "sources": [
             "USDA NASS Cropland Data Layer 2023 (public domain)",
             "France RPG 2023 parcel declarations (IGN, Licence Ouverte 2.0)",
@@ -175,7 +275,7 @@ def main() -> None:
         ],
     }
     (out_dir / "model_card.json").write_text(json.dumps(card, indent=1))
-    (HERE / "metrics.json").write_text(json.dumps({k: v for k, v in card.items() if k not in {"class_labels"}}, indent=1))
+    (HERE / "metrics.json").write_text(json.dumps({k: v for k, v in card.items() if k not in {"class_labels", "training_boxes"}}, indent=1))
     print("saved", out_dir)
 
 

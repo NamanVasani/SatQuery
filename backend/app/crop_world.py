@@ -200,6 +200,53 @@ def predict(rows: np.ndarray) -> np.ndarray:
     return booster.predict(rows, num_threads=2)
 
 
+# ------------------------------------------------------------------ honesty: local crop mix, calibration, "not sure"
+
+# Defaults; the trained values are stored in the model card (chosen on countries left out of training).
+FUSION = {"power": 1.5, "other": 0.1, "eps": 0.05}
+NEAR_KM = 300  # closer than this to a surveyed training field = "known area"; farther = "new area"
+MIN_CLEAR_FOR_ANSWER = 6  # fewer clear months than this: never name one crop
+
+
+def local_share(prior_rows: np.ndarray, other: float) -> np.ndarray:
+    """(n, classes) share of each crop in the local crop mix (CROPGRIDS); other crop / grass get a fixed share."""
+    ha = np.expm1(prior_rows[:, : len(PRIOR_GROUPS)])
+    share = ha / (ha.sum(axis=1, keepdims=True) + 1e-6)
+    out = np.zeros((len(prior_rows), len(CLASSES)), dtype="float64")
+    for i, group in enumerate(PRIOR_GROUPS):
+        out[:, CLASSES.index(group)] = share[:, i]
+    out[:, CLASSES.index("other_crop")] = other
+    out[:, CLASSES.index("grass_fallow")] = other
+    return out
+
+
+def fuse(probs: np.ndarray, prior_rows: np.ndarray, power: float, other: float, eps: float) -> np.ndarray:
+    """Model probabilities times the local crop mix: crops almost nobody grows here become unlikely."""
+    q = probs * (local_share(prior_rows, other) + eps) ** power
+    return q / q.sum(axis=1, keepdims=True)
+
+
+def temper(probs: np.ndarray, temperature: float) -> np.ndarray:
+    """Temperature scaling: makes "70 % likely" right about 70 % of the time on held-out countries."""
+    logits = np.log(np.clip(probs, 1e-9, 1.0)) / temperature
+    logits -= logits.max(axis=1, keepdims=True)
+    e = np.exp(logits)
+    return e / e.sum(axis=1, keepdims=True)
+
+
+def near_training(lon: float, lat: float, card: dict) -> bool:
+    boxes = card.get("training_boxes") or []
+    return any(distance_km((lon, lat), (b[0], b[1])) <= card.get("near_km", NEAR_KM) for b in boxes)
+
+
+def calibrated(raw: np.ndarray, prior_rows: np.ndarray, card: dict, near: bool) -> tuple[np.ndarray, float]:
+    """(calibrated probabilities, answer threshold) for this place's regime (known area / new area)."""
+    fusion = card.get("fusion", FUSION)
+    probs = fuse(raw, prior_rows, fusion["power"], fusion["other"], fusion["eps"])
+    regime = (card.get("calibration") or {}).get("near" if near else "far") or {}
+    return temper(probs, regime.get("temperature", 1.0)), regime.get("threshold", MIN_CONFIDENCE)
+
+
 # ------------------------------------------------------------------ pictures
 
 
@@ -301,16 +348,16 @@ def classify_box(bbox, end, cropland_mask=None, pictures=None) -> dict:
     classes = np.full((h, w), -1, dtype="int16")
     conf = np.zeros((h, w), dtype="float32")
     probs_all = None
+    near = near_training((west + east) / 2, (south + north) / 2, card)
+    threshold = MIN_CONFIDENCE
     if valid.any():
         idx = np.nonzero(valid)
-        rows = features(
-            ndvi[idx].reshape(-1, 12), ndmi[idx].reshape(-1, 12), months, lat_grid[idx],
-            priors_at(lon_grid[idx], lat_grid[idx]),
-        )
-        probs_all = predict(rows)
+        prior_rows = priors_at(lon_grid[idx], lat_grid[idx])
+        rows = features(ndvi[idx].reshape(-1, 12), ndmi[idx].reshape(-1, 12), months, lat_grid[idx], prior_rows)
+        probs_all, threshold = calibrated(predict(rows), prior_rows, card, near)
         classes[idx] = probs_all.argmax(axis=1)
         conf[idx] = probs_all.max(axis=1)
-    sure = conf >= MIN_CONFIDENCE
+    sure = conf >= threshold
     weights = np.cos(np.radians(lat_grid))
     total = float((weights * valid).sum())
     shares = []
@@ -338,13 +385,27 @@ def classify_box(bbox, end, cropland_mask=None, pictures=None) -> dict:
             p = probs_all[picks].mean(axis=0)
             order = np.argsort(-p)
             tested = set(card.get("tested_classes", CLASSES))
+            centre_clear = int(np.median(clear[sel & valid]))
+            reasons = []
+            if p[order[0]] < threshold:
+                reasons.append("low_confidence")
+            if not near:
+                reasons.append("far_from_training")
+            if centre_clear < MIN_CLEAR_FOR_ANSWER:
+                reasons.append("few_clear_months")
+            answer = p[order[0]] >= threshold and centre_clear >= MIN_CLEAR_FOR_ANSWER
             centre = {
+                "confidence": round(float(p[order[0]]), 4),
+                "top3": [{"class": CLASSES[i], "label": LABELS[CLASSES[i]], "probability": round(float(p[i]), 4)} for i in order[:3]],
+                "top3_probability": round(float(p[order[:3]].sum()), 4),
+                "reasons": [] if answer else reasons,
+                "clear_months": centre_clear,
                 "probabilities": [
                     {"class": CLASSES[i], "label": LABELS[CLASSES[i]], "probability": round(float(p[i]), 4),
                      "tested": CLASSES[i] in tested}
                     for i in order
                 ],
-                "sure": bool(p[order[0]] >= MIN_CONFIDENCE),
+                "sure": bool(answer),
                 "curve": [round(float(np.nanmedian(ndvi[..., k][sel & valid])), 3) if np.isfinite(ndvi[..., k][sel & valid]).any() else None for k in range(12)],
             }
     curve = [
@@ -377,6 +438,10 @@ def classify_box(bbox, end, cropland_mask=None, pictures=None) -> dict:
         "local_mix": [{"crop": name, "ha_per_km2": round(v, 1)} for name, v in local if v >= 0.5][:4],
         "provider": provider,
         "model_version": card.get("version"),
+        "near_training": near,
+        "answer_threshold": round(float(threshold), 3),
+        "reliability": ((card.get("calibration") or {}).get("near" if near else "far") or {}).get("summary"),
+        "timings": {"satellite_s": round(fetched - started, 1), "total_s": round(time.monotonic() - started, 1)},
     }
 
 

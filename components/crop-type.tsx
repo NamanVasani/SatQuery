@@ -28,18 +28,36 @@ type CropResult = {
   map_png: string;
   shares: CropShare[];
   unsure_share: number;
-  centre: { probabilities: Probability[]; sure: boolean; curve: (number | null)[] } | null;
+  centre: {
+    probabilities: Probability[];
+    sure: boolean;
+    curve: (number | null)[];
+    reasons?: string[];
+    confidence?: number;
+    top3_probability?: number;
+  } | null;
   curve: (number | null)[];
   season: string;
   local_mix: { crop: string; ha_per_km2: number }[];
   provider: string;
+  near_training?: boolean;
+  reliability?: Reliability | null;
+  timings?: { total_s?: number; from_cache?: boolean };
 };
+type Reliability = { accuracy: number; top3_accuracy: number; answered_share: number; answered_accuracy: number };
 type CountryScore = {
   name: string;
   regions: string[];
-  model: { fields: number; accuracy: number; macro_f1: number; sure_share?: number; accuracy_when_sure?: number | null };
+  model: {
+    fields: number;
+    accuracy: number;
+    macro_f1: number;
+    top3_accuracy?: number;
+    answered_share?: number;
+    answered_accuracy?: number | null;
+  };
   local_mix_baseline: { accuracy: number };
-  new_place_same_country?: { accuracy: number };
+  new_place_same_country?: { accuracy: number; top3_accuracy?: number };
 };
 type Card = {
   training_fields: number;
@@ -267,7 +285,20 @@ export default function CropType() {
                   )}
                 </ul>
               )}
-              {result.centre && <p>{centreText(result.centre.probabilities, result.centre.sure, result.area_mode)}</p>}
+              {result.centre && (
+                <p className={result.centre.sure ? "crop-centre-answer" : "crop-centre-answer crop-centre-unsure"}>
+                  {centreText(result.centre.probabilities, result.centre.sure, result.area_mode, result.centre.reasons)}
+                </p>
+              )}
+              {result.reliability && (
+                <p className="module-note">
+                  {result.near_training
+                    ? "This place is near fields the model learnt from. In tests on new areas like this, "
+                    : "This place is far from every field the model learnt from. In tests on countries it had never seen, "}
+                  it named one crop for {pct(result.reliability.answered_share)} of fields and was right {pct(result.reliability.answered_accuracy)}{" "}
+                  of those times; the right crop was in its top 3 for {pct(result.reliability.top3_accuracy)} of fields.
+                </p>
+              )}
               <h3>What this means</h3>
               <ul className="advice-list">
                 {result.season && <li>{result.season}</li>}
@@ -314,6 +345,8 @@ export default function CropType() {
                           <th>Fields</th>
                           <th>Right crop, new area</th>
                           <th>Right crop, country never seen</th>
+                          <th>Right crop in top 3, country never seen</th>
+                          <th>When it named a crop (country never seen)</th>
                           <th>Just guessing the local main crop</th>
                         </tr>
                       </thead>
@@ -324,6 +357,12 @@ export default function CropType() {
                             <td>{c.model.fields.toLocaleString("en-GB")}</td>
                             <td>{c.new_place_same_country ? pct(c.new_place_same_country.accuracy) : "—"}</td>
                             <td>{pct(c.model.accuracy)}</td>
+                            <td>{c.model.top3_accuracy !== undefined ? pct(c.model.top3_accuracy) : "—"}</td>
+                            <td>
+                              {c.model.answered_accuracy !== undefined && c.model.answered_accuracy !== null
+                                ? `right ${pct(c.model.answered_accuracy)} (named one for ${pct(c.model.answered_share ?? 0)})`
+                                : "never sure enough"}
+                            </td>
                             <td>{pct(c.local_mix_baseline.accuracy)}</td>
                           </tr>
                         ))}
