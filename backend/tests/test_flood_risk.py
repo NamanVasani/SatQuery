@@ -155,3 +155,14 @@ def test_optical_check_ignores_pictures_far_from_the_radar_pass():
     got = asyncio.run(flood_check.optical_dry_ground(Client(), [68, 26, 68.1, 26.1], date(2022, 8, 10), date(2022, 9, 18),
                                                date(2022, 9, 3)))
     assert got is None and not calls
+
+
+def test_overlay_is_full_hd():
+    import base64, io
+    import numpy as np
+    from PIL import Image
+    from app.flood_risk import overlay_png
+
+    level = np.zeros((25, 20), int)
+    img = Image.open(io.BytesIO(base64.b64decode(overlay_png(level, level >= 0))))
+    assert max(img.size) == 1920 and img.size == (1536, 1920)

@@ -6,7 +6,7 @@ import { Crosshair, Search } from "lucide-react";
 import MapRow, { SelectedAreaSummary } from "@/components/map-row";
 import { useSatQuery } from "@/components/satquery-provider";
 import type { FieldBox } from "@/components/field-map";
-import { geometryBBox, mainlandBBox } from "@/lib/geography";
+import { geometryBBox, mainlandBBox, matchPlaces } from "@/lib/geography";
 import { WORLD_VIEW } from "@/lib/country-shape";
 import { savedRegion } from "@/lib/module-location";
 import { API_URL, apiFetch } from "@/lib/api";
@@ -170,7 +170,10 @@ export default function BoxPicker({
   const chooseCountry = (text: string) => {
     const typed = text.trim().toLocaleLowerCase();
     // "India" and "India (भारत)" both pick India.
-    const match = countries.find((option) => [clean(option.label), englishOnly(clean(option.label))].some((name) => name.toLocaleLowerCase() === typed));
+    // "USA", "United States" and "UK" too (same everyday names as the main place search).
+    const match =
+      countries.find((option) => [clean(option.label), englishOnly(clean(option.label))].some((name) => name.toLocaleLowerCase() === typed)) ??
+      matchPlaces(countries, text)[0];
     if (!match) {
       if (text.trim()) setProblem("Pick a country from the list.");
       return;

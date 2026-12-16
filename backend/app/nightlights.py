@@ -485,6 +485,12 @@ def part_name(row: int, col: int, n: int = 4) -> str:
     return f"Row {row + 1}, column {col + 1} part"
 
 
+def _where(name: str) -> str:
+    """'Far south, west of centre part' -> 'far south, west of centre' for use inside a sentence."""
+    name = name[0].lower() + name[1:]
+    return name[: -len(" part")] if name.endswith(" part") else name
+
+
 def sub_areas(grid: np.ndarray, bbox, n: int = 4) -> list[dict]:
     """Split the box into n x n parts with their mean brightness and position."""
     west, south, east, north = bbox
@@ -663,10 +669,10 @@ def summary_text(
         )
     if brightest and darkest:
         parts.append(
-            f"The brightest part is the {brightest[0]['name'].lower()}; the darkest is the {darkest[0]['name'].lower()}."
+            f"The brightest part is in the {_where(brightest[0]['name'])}; the darkest is in the {_where(darkest[0]['name'])}."
         )
     elif brightest:
-        parts.append(f"The brightest part is the {brightest[0]['name'].lower()}.")
+        parts.append(f"The brightest part is in the {_where(brightest[0]['name'])}.")
     if blackouts:
         b = blackouts[0]
         tail = (

@@ -584,6 +584,7 @@ function useWorkspaceState(pagePath: string) {
                     kind: "city" as const,
                     country: String(p.adm0_a3 ?? ""),
                     countryName: country,
+                    region: String(p.adm1name ?? ""),
                   },
                 ]
               : [];
@@ -592,8 +593,9 @@ function useWorkspaceState(pagePath: string) {
         const cityCounts = new Map<string, number>();
         cityOptions.forEach(option => cityCounts.set(option.label, (cityCounts.get(option.label) ?? 0) + 1));
         const distinctCities = cityOptions.map(option => cityCounts.get(option.label)! > 1
-          ? { ...option, label: option.label.replace(" — city", ` (${option.center[0].toFixed(3)}, ${option.center[1].toFixed(3)}) — city`) }
-          : option);
+          ? // Two cities of the same name in one country: tell them apart by their state or province, never by coordinates.
+            { ...option, label: option.label.replace(`, ${option.countryName} — city`, ` (${option.region || "another one"}), ${option.countryName} — city`) }
+          : option).map(({ region: _region, ...option }) => option);
         setPlaceOptions([...countryOptions, ...stateOptions, ...distinctCities]);
         const shapes: Record<string, CountryGeometry> = {};
         for (const feature of (countries as { features: GazetteerFeature[] }).features) {

@@ -311,10 +311,9 @@ def season_text(curve: list[float], months: list[str]) -> str:
     green = [months[i] for i in range(len(v)) if np.isfinite(v[i]) and v[i] >= max(0.45, np.nanmax(v) - 0.2)]
     if not green:
         return ""
-    return (
-        f"The farmland here was greenest in {month_label(months[peak])} (greenness {v[peak]:.2f}); it was green from "
-        f"{month_label(green[0])} to {month_label(green[-1])}."
-    )
+    first, last = month_label(green[0]), month_label(green[-1])
+    span = f"it was green only in {first}" if first == last else f"it was green from {first} to {last}"
+    return f"The farmland here was greenest in {month_label(months[peak])} (greenness {v[peak]:.2f}); {span}."
 
 
 def distance_km(a: tuple[float, float], b: tuple[float, float]) -> float:

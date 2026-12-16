@@ -67,6 +67,7 @@
 .metricCard.tone_bad { border-left-color: var(--sq-danger); }
 .metricCard.tone_bad .metricDelta { color: var(--sq-danger); }
 .metricCard.tone_neutral { border-left-color: var(--sq-primary); }
+.metricCard small.weatherFlag { color: var(--sq-text, inherit); font-weight: 600; }
 @media (max-width: 640px) { .scoreRing { width: 132px; height: 132px; } .scoreRing b { font-size: 40px; } .heroText h2 { font-size: 24px; } }
 .countryMaps { grid-template-columns: 1fr !important; }
 .maps.countryMaps :global(.country-lights-map) { height: 560px; }

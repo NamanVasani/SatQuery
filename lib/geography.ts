@@ -58,7 +58,45 @@ export function placeKey(text: string): string {
 }
 
 /** Built-in places whose label matches the typed text, ignoring case and accents ("reykjavik, iceland"). */
+/** Everyday short names people type for countries whose map name is longer or different. */
+const COUNTRY_ALIASES: Record<string, string> = {
+  usa: "united states of america",
+  us: "united states of america",
+  "united states": "united states of america",
+  america: "united states of america",
+  uk: "united kingdom",
+  britain: "united kingdom",
+  "great britain": "united kingdom",
+  uae: "united arab emirates",
+  "czech republic": "czechia",
+  "ivory coast": "cote d'ivoire",
+  drc: "dem. rep. congo",
+  "democratic republic of the congo": "dem. rep. congo",
+  "republic of korea": "south korea",
+  korea: "south korea",
+};
+
 export function matchPlaces<T extends { label: string }>(options: T[], typed: string, keep: (option: T) => boolean = () => true): T[] {
+  const exact = matchPlacesExactly(options, typed, keep);
+  if (exact.length) return exact;
+  const alias = COUNTRY_ALIASES[placeKey(typed)];
+  if (alias) {
+    const found = matchPlacesExactly(options, alias, keep);
+    if (found.length) return found;
+  }
+  // "United States" or "Bangla": a start of exactly one country name.
+  const key = placeKey(typed);
+  if (key.length < 4) return [];
+  const starts = options.filter(
+    (option) =>
+      keep(option) &&
+      option.label.endsWith(" — country") &&
+      placeKey(englishOnly(option.label)).replace(/ — country$/, "").startsWith(key),
+  );
+  return starts.length === 1 ? starts : [];
+}
+
+function matchPlacesExactly<T extends { label: string }>(options: T[], typed: string, keep: (option: T) => boolean): T[] {
   const key = placeKey(typed);
   return options.filter((option) => {
     if (!keep(option)) return false;

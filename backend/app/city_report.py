@@ -27,7 +27,7 @@ import uuid
 from collections import OrderedDict, deque
 from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FutureTimeout
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 from typing import Callable, ClassVar, Optional
 
@@ -51,7 +51,7 @@ LANDMAP_COLLECTION = "io-lulc-annual-v02"
 LANDMAP_SAS = f"{PC}/sas/v1/token/{LANDMAP_COLLECTION}"
 LANDMAP_FIRST, LANDMAP_LAST = 2017, 2023
 CACHE = Path(__file__).resolve().parents[1] / "data" / "cache" / "city_report"
-CACHE_VERSION = "v5"  # merged pictures around the same month every year (v1 cached single scenes)
+CACHE_VERSION = "v8"  # v6: stricter cloud filter for the picture; merged pictures around the same month every year (v1 cached single scenes)
 # Longest side of the analysed grid: 30 m pixels up to about 20 km, coarser for bigger boxes. Reading
 # Landsat's own half-size copy (overview) for big cities cut the bytes four times (Lagos: 320 s -> see
 # docs/MODEL_ACCURACY.md); the shares barely move because they are averages over thousands of pixels.
@@ -547,9 +547,31 @@ def _merge(scenes: list[dict], shape) -> dict:
                 temps.append(np.where(g & (t > 0) & (c > -40) & (c < 75), c, np.nan))
             out["heat"] = np.nanmedian(np.stack(temps), 0)
     out["clear"] = good.any(0)
-    # Picture: merged colours, and the least-cloudy raw scene where no picture was ever clear.
-    for key in ("red", "green", "blue"):
-        out[f"show_{key}"] = np.where(np.isfinite(out[key]), out[key], reflectance(scenes[0][key])).astype("float32")
+    # Picture: a stricter merge so haze, cloud edges and cloud shadows do not show as white or black blobs
+    # (Houston, Sept 2018). Per pixel, the reference is its least bright day that Landsat does not flag as
+    # cloud or shadow; only clear days within 0.03 of that blue are merged. Where no day passes, the least
+    # bright day that is not cloud is used (a dark shadow reads better than a white cloud), else any day.
+    # The numbers above keep the plain merge.
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)
+        qa = np.stack([s["qa"].astype("uint16") for s in scenes])
+        raw_blue = np.stack([reflectance(s["blue"]).astype("float32") for s in scenes])
+        filled = np.stack([s["blue"] > 0 for s in scenes]) & ((qa & 1) == 0)
+        not_cloud = filled & ((qa & 0b01110) == 0)  # no dilated cloud, cirrus or cloud
+        plain = not_cloud & ((qa & 0b10000) == 0)  # and no cloud shadow
+        reference = np.nanmin(np.where(plain, raw_blue, np.nan), 0)
+        strict = good & plain & ~(raw_blue > reference + 0.03)
+
+        def least_bright(mask):
+            return np.argmin(np.where(mask, raw_blue, np.inf), 0)
+
+        pick = np.where(plain.any(0), least_bright(plain), np.where(not_cloud.any(0), least_bright(not_cloud), least_bright(filled)))
+        for key in ("red", "green", "blue"):
+            raw = np.stack([reflectance(s[key]).astype("float32") for s in scenes])
+            stack = raw.copy()
+            stack[~strict] = np.nan
+            nice = np.nanmedian(stack, 0)
+            out[f"show_{key}"] = np.where(np.isfinite(nice), nice, np.take_along_axis(raw, pick[None], 0)[0]).astype("float32")
     return out
 
 
@@ -737,6 +759,126 @@ def resize(arr: np.ndarray, shape: tuple[int, int]) -> np.ndarray:
     return arr[rows][:, cols]
 
 
+SHARP_FIRST_YEAR = 2017  # Sentinel-2 surface pictures cover the whole world from 2017
+SHARP_METRES = 10  # Sentinel-2 red, green and blue are 10 m
+SHARP_SCENES = 4
+SHARP_MIN_CLEAR = 0.85  # below this the 10 m picture is too patchy; the 30 m Landsat picture is shown instead
+SHARP_CLEAR_SCL = (4, 5, 6, 7)  # plants, bare ground, water, unclassified (not cloud, cloud shadow, snow, dark)
+SHARP_NOT_CLOUD_SCL = (2, 4, 5, 6, 7, 11)  # also dark areas and snow, but never cloud (8-10) or shadow (3)
+
+
+def sharp_shape(bbox) -> tuple[int, int]:
+    """Grid at Sentinel-2's own 10 m, longest side at most Full HD (a 10 km box: 1000 px, 30 km: 1920 px)."""
+    return grid_shape_at(bbox, SHARP_METRES, FULL_HD)
+
+
+def grid_shape_at(bbox, metres: float, longest: int) -> tuple[int, int]:
+    west, south, east, north = bbox
+    width_m = (east - west) * 111_320 * math.cos(math.radians((south + north) / 2))
+    height_m = (north - south) * 110_570
+    scale = min(longest / max(width_m / metres, height_m / metres), 1.0)
+    return max(1, round(height_m / metres * scale)), max(1, round(width_m / metres * scale))
+
+
+def compose_sharp(scenes: list[dict]) -> tuple[dict, float]:
+    """Middle colour of each pixel's clear days (SCL: no cloud, cloud shadow or snow). Where no day is clear,
+    the least bright day that is neither cloud nor shadow, else the least bright day. Returns (picture, clear share)."""
+    import warnings
+
+    scl = np.stack([np.nan_to_num(s["SCL"], nan=0).astype("uint8") for s in scenes])
+    blue = np.stack([s["B02"] for s in scenes])
+    finite = np.isfinite(blue) & np.stack([np.isfinite(s["B04"]) & np.isfinite(s["B03"]) for s in scenes])
+    clear = np.isin(scl, SHARP_CLEAR_SCL) & finite
+    calm = np.isin(scl, SHARP_NOT_CLOUD_SCL) & finite
+
+    def least_bright(mask):
+        return np.argmin(np.where(mask, blue, np.inf), 0)
+
+    pick = np.where(calm.any(0), least_bright(calm), least_bright(finite))
+    out = {}
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)
+        for key, band in (("red", "B04"), ("green", "B03"), ("blue", "B02")):
+            raw = np.stack([s[band] for s in scenes]).astype("float32")
+            stack = np.where(clear, raw, np.nan)
+            nice = np.nanmedian(stack, 0)
+            fallback = np.take_along_axis(np.nan_to_num(raw), pick[None], 0)[0]
+            out[f"show_{key}"] = np.where(np.isfinite(nice), nice, fallback).astype("float32")
+    return out, float(clear.any(0).mean())
+
+
+def fetch_sharp_picture(bbox, year: int, month: int) -> dict | None:
+    """A 10 m Sentinel-2 natural-colour picture around the same month as the Landsat numbers (cached).
+
+    Only the picture: green plants and heat stay on Landsat so every year back to 1985 is measured the same
+    way. None when there is no Sentinel-2 year, too little clear ground or the archives fail (the Landsat
+    picture is then shown)."""
+    if year < SHARP_FIRST_YEAR:
+        return None
+    from . import providers
+
+    shape = sharp_shape(bbox)
+    key = hashlib.sha256(json.dumps(["sharp-v2", [round(v, 4) for v in bbox], year, month, list(shape)]).encode()).hexdigest()[:24]
+    path = CACHE / f"{key}-sharp.npz"
+    if path.exists():
+        try:
+            with np.load(path) as data:
+                return {k: data[k] for k in data.files}
+        except (OSError, ValueError):
+            pass
+    start, end = month_window(year, month)
+    h, w = shape
+    for provider in (providers.PLANETARY, providers.EARTH_SEARCH):
+        try:
+            items = providers.optical_items(
+                provider, bbox, datetime.fromisoformat(start + "T00:00:00+00:00"),
+                datetime.fromisoformat(end + "T23:59:59+00:00"), 40, 30,
+            )
+            middle = date.fromisoformat(start) + (date.fromisoformat(end) - date.fromisoformat(start)) / 2
+
+            def rank(i):
+                cloud = float(i["properties"].get("eo:cloud_cover", 100))
+                day = date.fromisoformat(str(i["properties"].get("datetime", start))[:10])
+                # Whole box and fairly clear first, then the days nearest the target month (same season both years).
+                return (not providers.covers_box(i, bbox), cloud > 20, abs((day - middle).days), cloud)
+
+            items = sorted(items, key=rank)
+            items = items[:SHARP_SCENES]
+            if not items:
+                continue
+
+            def read(item):
+                bands = {}
+                for band in ("SCL", "B04", "B03", "B02"):
+                    asset = item["assets"].get(providers.S2_ASSETS[provider][band])
+                    if not asset:
+                        return None
+                    href = providers._sign(asset["href"], provider, "sentinel-2-l2a")
+                    if band == "SCL":
+                        bands[band] = providers.read_window(href, bbox, w, h, "nearest")
+                    else:
+                        bands[band] = providers.read_window(href, bbox, w, h, "bilinear", *providers._band_scaling(asset, item["properties"]))
+                    if bands[band] is None:
+                        return None
+                return bands
+
+            with ThreadPoolExecutor(max_workers=SHARP_SCENES) as pool:
+                scenes = [s for s in pool.map(read, items) if s is not None]
+            if not scenes:
+                continue
+            picture, share = compose_sharp(scenes)
+            if share < SHARP_MIN_CLEAR:
+                log.info("10 m picture of %s only %.0f%% clear; keeping the Landsat picture", year, share * 100)
+                return None
+            picture["dates"] = np.array(sorted(str(i["properties"].get("datetime", ""))[:10] for i in items))
+            CACHE.mkdir(parents=True, exist_ok=True)
+            np.savez_compressed(path, **picture)
+            return picture
+        except Exception as exc:  # noqa: BLE001 - the 30 m Landsat picture is a fine fallback
+            log.warning("10 m picture for %s on %s failed: %s", year, provider, type(exc).__name__)
+    return None
+
+
 def picture_png(merged: dict, size: int = FULL_HD) -> str:
     """Natural-colour picture, longest side Full HD (1920 px), true proportions."""
     rgb = np.dstack([np.nan_to_num(merged[f"show_{k}"]) for k in ("red", "green", "blue")])
@@ -884,6 +1026,32 @@ def growth_notes(city: str, land: dict, codes_a, codes_b, valid, area_km2: float
     return notes
 
 
+WEATHER_GREEN_PP = 10.0  # green plants moving this many points between two summers is mostly weather
+WEATHER_HEAT_C = 4.0  # and so is summer ground heat moving this many °C (Houston 2018 → 2023 drought: -24 points, +6 °C)
+
+
+def weather_swing(change: dict) -> bool:
+    """True when green plants or summer ground heat moved so much that one summer's weather is the likely cause."""
+    green, heat = change.get("greenery_pp"), change.get("heat_c")
+    return (green is not None and abs(green) >= WEATHER_GREEN_PP) or (heat is not None and abs(heat) >= WEATHER_HEAT_C)
+
+
+def season_gap_days(dates_a: list[str], dates_b: list[str]) -> int | None:
+    """Days between the middle picture dates of two years, ignoring the year (May 9 vs Apr 21 -> 18)."""
+    def middle(dates):
+        days = sorted(date.fromisoformat(d).timetuple().tm_yday for d in dates if d)
+        return days[len(days) // 2] if days else None
+
+    a, b = middle(dates_a or []), middle(dates_b or [])
+    if a is None or b is None:
+        return None
+    gap = abs(a - b)
+    return min(gap, 365 - gap)
+
+
+SEASON_GAP_DAYS = 14  # pictures this far apart in the season are not like-for-like (Hamburg: May 2018 vs April 2023)
+
+
 def meaning(report: dict) -> str:
     """'What this means' in two or three plain sentences."""
     land, change = report["land"], report["metrics"]["change"]
@@ -902,7 +1070,12 @@ def meaning(report: dict) -> str:
         parts.append("It lost tree cover, which usually means hotter streets and more runoff after heavy rain.")
     elif trees is not None and trees >= 1:
         parts.append("Tree cover went up, which helps keep streets cooler.")
-    if heat is not None and abs(heat) >= 2:
+    if weather_swing(change):
+        parts.append(
+            "Green plants and summer ground heat changed a lot, which is mostly the weather of those two summers "
+            "(a drought, a heat wave or a very wet summer), not a lasting change in the city; they count only a little in the score."
+        )
+    elif heat is not None and abs(heat) >= 2:
         parts.append(
             f"Summer ground heat was {abs(heat):.1f} °C {'higher' if heat > 0 else 'lower'}; part of this can be the weather in those summers."
         )
@@ -931,6 +1104,19 @@ def build_notes(city, year_a, year_b, land, codes, merged_a, merged_b, common, l
                 f"Green plants (trees, gardens, fields and grass) covered {ga:.0f}% of the area in {year_a} and {gb:.0f}% in {year_b}; "
                 "a wet or dry year moves this a lot."
             )
+    d_heat = heat[1] - heat[0] if heat[0] is not None and heat[1] is not None else None
+    gap = season_gap_days(merged_a["meta"].get("dates", []), merged_b["meta"].get("dates", []))
+    if gap is not None and gap >= SEASON_GAP_DAYS:
+        month = lambda m: MONTH_NAMES[int(sorted(m["meta"]["dates"])[len(m["meta"]["dates"]) // 2][5:7]) - 1]  # noqa: E731
+        notes.append(
+            f"Season warning: the clear {year_a} pictures are mostly from {month(merged_a)} and the {year_b} ones from "
+            f"{month(merged_b)} (about {gap} days apart in the year), so green plants and ground heat are not like-for-like."
+        )
+    if weather_swing({"greenery_pp": d_green, "heat_c": d_heat}):
+        notes.append(
+            f"Weather warning: green plants or ground heat moved a lot between {year_a} and {year_b}. One summer can be much "
+            "drier, hotter or wetter than usual, so treat these two numbers with care and try a year either side to check."
+        )
     few = [str(y) for y, m in ((year_a, merged_a), (year_b, merged_b)) if m["meta"].get("pictures", 1) < 2]
     if few:
         notes.append(
@@ -1015,6 +1201,7 @@ def build_report(
     progress: Progress = None,
     reference_source=None,
     rain_fn=None,
+    sharp_fn=None,
 ) -> dict:
     """The whole report. The parts run at the same time; `progress(step)` is called as each one finishes.
 
@@ -1031,6 +1218,8 @@ def build_report(
     if rain_fn is None and flood_fn is None:
         rain_fn = _default_rain
     flood_fn = flood_fn or _default_flood
+    if sharp_fn is None and (source is None or isinstance(source, LandsatSource)):
+        sharp_fn = fetch_sharp_picture  # real archives only; tests with recorded Landsat stay offline
 
     def year(y, step):
         out = fetch_year(bbox, y, source)
@@ -1070,10 +1259,12 @@ def build_report(
         return out
 
     started = time.time()
-    pool = ThreadPoolExecutor(max_workers=6)
+    pool = ThreadPoolExecutor(max_workers=8)
     try:
         fa, fb = pool.submit(year, year_a, "year_a"), pool.submit(year, year_b, "year_b")
         fm, fl, ff = pool.submit(landmap), pool.submit(lights), pool.submit(flood)
+        month = target_month(bbox)
+        sharp = [pool.submit(sharp_fn, bbox, y, month) if sharp_fn else None for y in (year_a, year_b)]
         try:
             data_a, data_b = fa.result(), fb.result()
         except Exception:
@@ -1095,6 +1286,7 @@ def build_report(
 
         slow = object()
         maps = part(fm, slow)
+        sharp_out = [part(f, None) if f else None for f in sharp]
         lights_out = part(fl, {"change_pct": None, "note": "Night lights took too long this time; run the report again in a minute."})
         flood_out = part(ff, {"note": "Flood risk took too long this time (the free elevation maps were slow); run the report again in a minute or open the Floods page."})
         if maps is slow:
@@ -1104,6 +1296,13 @@ def build_report(
     finally:
         pool.shutdown(wait=False)
 
+    # Both years 10 m Sentinel-2 when both exist, else both 30 m Landsat (a fair side-by-side).
+    if all(p is not None for p in sharp_out):
+        pictures = sharp_out
+        for data, pic in zip((data_a, data_b), sharp_out):
+            data["meta"] = {**data["meta"], "picture": f"Sentinel-2, 10 m ({', '.join(str(d) for d in pic['dates'])})"}
+    else:
+        pictures = [data_a, data_b]
     common = data_a["clear"] & data_b["clear"]
     if common.mean() < 0.3:
         raise CityReportError(
@@ -1197,7 +1396,7 @@ def build_report(
         "score_explained": SCORE_EXPLAINED,
         "notes": build_notes(city, year_a, year_b, land, codes, data_a, data_b, common, lights_out, heat),
         "scenes": {"a": data_a["meta"], "b": data_b["meta"]},
-        "images": {"a": picture_png(data_a), "b": picture_png(data_b)},
+        "images": {"a": picture_png(pictures[0]), "b": picture_png(pictures[1])},
         "method": (
             "Built-up land, trees, water and farmland come from a yearly 10 m land map made from Sentinel-2 by Esri and "
             "Impact Observatory (2017–2023). Pictures, green plants and summer ground heat come from Landsat: up to "
@@ -1226,6 +1425,8 @@ def build_report(
         ],
         "generated": date.today().isoformat(),
     }
+    gap = season_gap_days(report["scenes"]["a"].get("dates", []), report["scenes"]["b"].get("dates", []))
+    report["weather_swing"] = weather_swing(report["metrics"]["change"]) or (gap is not None and gap >= SEASON_GAP_DAYS)
     report["meaning"] = meaning(report)
     tick("done")
     return report

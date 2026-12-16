@@ -25,7 +25,7 @@ type Metrics = {
   farmland_pct?: number | null;
   built_km2?: number | null;
 };
-type Scene = { scene: string; date: string; platform: string; season: string; pictures?: number; dates?: string[] };
+type Scene = { scene: string; date: string; platform: string; season: string; pictures?: number; dates?: string[]; picture?: string };
 type CityReport = {
   city: string;
   bbox?: number[];
@@ -52,6 +52,7 @@ type CityReport = {
   score_explained?: string;
   meaning?: string;
   notes: string[];
+  weather_swing?: boolean;
   scenes: { a: Scene; b: Scene };
   images: { a: string; b: string };
   method: string;
@@ -307,6 +308,7 @@ function CityResult({ report }: { report: CityReport }) {
   const pictures = (k: "a" | "b") => {
     const scene = report.scenes[k];
     const n = scene.pictures ?? 1;
+    if (scene.picture) return `${report[`year_${k}`]} · picture: ${scene.picture} · numbers: ${(scene.platform || "Landsat").replace(/[-_]/g, " ").replace(/\b\w/g, (c) => c.toUpperCase())}`;
     return `${report[`year_${k}`]} · ${satelliteLabel(scene.platform)} · ${n > 1 ? `${n} clear pictures merged, ${scene.season}` : scene.date}`;
   };
   return (
@@ -342,6 +344,9 @@ function CityResult({ report }: { report: CityReport }) {
                 <b className={styles.metricDelta}>{signed(delta, row.unit === "%" ? " points" : row.unit)}</b>
                 <span>{value(a[row.key], row.unit)} in {ya} → {value(b[row.key], row.unit)} in {yb}</span>
                 <small>{row.hint}</small>
+                {report.weather_swing && (row.delta === "greenery_pp" || row.delta === "heat_c") && (
+                  <small className={styles.weatherFlag}>Mostly the weather of those summers: treat with care</small>
+                )}
               </div>
             );
           })}
