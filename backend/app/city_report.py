@@ -385,8 +385,9 @@ def check_built(ca: np.ndarray, cb: np.ndarray, reference: np.ndarray | None) ->
 RAIN_ARCHIVE = "https://archive-api.open-meteo.com/v1/archive"
 RAIN_YEARS = (1995, 2024)
 # (lowest usual wettest day in mm, level id). For reference: Cairo 4 mm, London 26, Phoenix 29, Madrid 30,
-# Jakarta 50, Houston 76, Dhaka 81, New Orleans 81, Mumbai 107, Ahmedabad 118.
-RAIN_LEVELS = [(75.0, "high"), (45.0, "medium"), (30.0, "low"), (0.0, "very_low")]
+# Jakarta 50, Houston 75-76, Dhaka 80, New Orleans 81, Mumbai 107, Ahmedabad 116. ERA5 smooths rain over
+# ~25 km cells, so the 'high' line sits a little below Houston's value rather than exactly on it.
+RAIN_LEVELS = [(70.0, "high"), (45.0, "medium"), (30.0, "low"), (0.0, "very_low")]
 LEVEL_ORDER = ["very_low", "low", "medium", "high", "very_high"]
 LEVEL_LABELS = {"very_low": "Very low", "low": "Low", "medium": "Medium", "high": "High", "very_high": "Very high"}
 

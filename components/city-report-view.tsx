@@ -36,7 +36,16 @@ type CityReport = {
   land?: { year_a: number; year_b: number } | null;
   land_note?: string | null;
   night_lights: { change_pct: number | null; source?: string; note?: string; year_a?: number; year_b?: number };
-  flood?: { level?: string; level_label?: string; high_share?: number; headline?: string; meaning?: string; note?: string };
+  flood?: {
+    level?: string;
+    level_label?: string;
+    high_share?: number;
+    headline?: string;
+    meaning?: string;
+    note?: string;
+    river?: { level?: string; level_label?: string; headline?: string };
+    rain?: { level?: string; level_label?: string; usual_wettest_day_mm?: number; record_day_mm?: number; record_year?: number };
+  };
   score: number;
   grade: string;
   score_formula: string;
@@ -270,7 +279,7 @@ function shareText(report: CityReport) {
       return `${row.label} (${ya} → ${yb}): ${value(a[row.key], row.unit)} → ${value(b[row.key], row.unit)} (${signed(change[row.delta], row.unit === "%" ? " pts" : row.unit)})`;
     }),
     report.night_lights.source === "sample" ? "Night lights: not available (only sample data)" : `Night lights: ${signed(report.night_lights.change_pct, "%")}`,
-    report.flood?.level_label ? `River-flood risk: ${report.flood.level_label}` : "",
+    report.flood?.level_label ? `${report.flood.rain ? "Flood risk (rivers + heavy rain)" : "River-flood risk"}: ${report.flood.level_label}` : "",
     "Made with SatQuery AI (Landsat, Esri land map, NASA Black Marble).",
   ];
   return lines.filter(Boolean).join("\n");
@@ -343,10 +352,23 @@ function CityResult({ report }: { report: CityReport }) {
             <small>brightness at night (activity, electricity)</small>
           </div>
           {flood && (
-            <div className={`${styles.metricCard} ${flood.high_share !== undefined && flood.high_share >= 0.2 ? styles.tone_bad : styles.tone_neutral}`}>
-              <span className={styles.metricLabel}>River-flood risk</span>
+            <div
+              className={`${styles.metricCard} ${
+                (flood.high_share !== undefined && flood.high_share >= 0.2) || flood.level === "high" || flood.level === "very_high"
+                  ? styles.tone_bad
+                  : styles.tone_neutral
+              }`}
+            >
+              <span className={styles.metricLabel}>{flood.rain ? "Flood risk" : "River-flood risk"}</span>
               <b className={styles.metricDelta}>{flood.level_label ?? "n/a"}</b>
-              <span>{flood.headline ?? flood.note}</span>
+              {flood.rain ? (
+                <span>
+                  Rivers: {flood.river?.level_label ?? "n/a"} · Heavy rain: {flood.rain.level_label}
+                  {flood.rain.usual_wettest_day_mm !== undefined ? ` (usual wettest day ${Math.round(flood.rain.usual_wettest_day_mm)} mm)` : ""}
+                </span>
+              ) : (
+                <span>{flood.headline ?? flood.note}</span>
+              )}
               <small><Link href="/floods/risk">See the map on the Floods page</Link></small>
             </div>
           )}

@@ -335,7 +335,7 @@ def test_wettest_days_and_levels():
     daily = {"time": [f"{y}-06-01" for y in range(2000, 2012)], "precipitation_sum": [80.0] * 11 + [300.0]}
     rain = cr.wettest_days(daily)
     assert rain["usual_wettest_day_mm"] == 80.0 and rain["record_day_mm"] == 300.0 and rain["record_year"] == 2011
-    assert cr.rain_level(80) == "high" and cr.rain_level(50) == "medium"
+    assert cr.rain_level(75.2) == "high" and cr.rain_level(50) == "medium"
     assert cr.rain_level(26) == "very_low" and cr.rain_level(35) == "low"
 
 
