@@ -22,6 +22,8 @@ import hashlib
 import io
 import json
 import math
+import time
+from concurrent.futures import ThreadPoolExecutor
 from functools import lru_cache
 from pathlib import Path
 
@@ -266,13 +268,21 @@ def classify_box(bbox, end, cropland_mask=None, pictures=None) -> dict:
     from . import farm_series
 
     booster, card = load_model()
+    started = time.monotonic()
+    area_mode = box_side_m(bbox) > FIELD_ONLY_BELOW_M
+    farmland = None
     if pictures is None:
-        pictures, w, h, pixel, provider = farm_series.monthly_pictures(bbox, end, 12, 80, 0.5, max_side=MAX_SIDE_PX)
+        # The farmland map is read at the same time as the twelve months (it was read after them: +2-4 s).
+        gw, gh, _ = farm_series.grid_for(bbox, MAX_SIDE_PX)
+        with ThreadPoolExecutor(max_workers=1) as side:
+            mask_job = side.submit(cropland_mask, bbox, gw, gh) if (area_mode and cropland_mask) else None
+            pictures, w, h, pixel, provider = farm_series.monthly_pictures(bbox, end, 12, 80, 0.5, max_side=MAX_SIDE_PX)
+            farmland = mask_job.result() if mask_job else None
     else:
         pictures, w, h, pixel, provider = pictures
+        farmland = cropland_mask(bbox, w, h) if (area_mode and cropland_mask) else None
+    fetched = time.monotonic()
     months = [p.month for p in pictures]
-    area_mode = box_side_m(bbox) > FIELD_ONLY_BELOW_M
-    farmland = cropland_mask(bbox, w, h) if (area_mode and cropland_mask) else None
     ndvi = np.full((h, w, 12), np.nan, dtype="float32")
     ndmi = np.full((h, w, 12), np.nan, dtype="float32")
     for k, pic in enumerate(pictures):
@@ -368,3 +378,35 @@ def classify_box(bbox, end, cropland_mask=None, pictures=None) -> dict:
         "provider": provider,
         "model_version": card.get("version"),
     }
+
+
+# ------------------------------------------------------------------ result cache (repeats are instant)
+
+CACHE_DIR = Path(__file__).resolve().parents[1] / "data" / "cache" / "crop_map"
+
+
+def cache_key(bbox, end) -> str:
+    _, card = load_model()
+    raw = json.dumps([[round(float(v), 5) for v in bbox], str(end), card.get("model_sha256")])
+    return hashlib.sha256(raw.encode()).hexdigest()[:32]
+
+
+def classify_box_cached(bbox, end, cropland_mask=None) -> dict:
+    """classify_box with an on-disk answer cache: the same box and year answer instantly the second time."""
+    path = CACHE_DIR / f"{cache_key(bbox, end)}.json"
+    if path.is_file():
+        try:
+            result = json.loads(path.read_text())
+            result["timings"] = {**result.get("timings", {}), "from_cache": True}
+            return result
+        except (OSError, ValueError):
+            pass
+    result = classify_box(bbox, end, cropland_mask)
+    try:
+        CACHE_DIR.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(result))
+        tmp.replace(path)
+    except OSError:
+        pass
+    return result

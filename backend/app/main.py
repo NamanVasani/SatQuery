@@ -1590,7 +1590,7 @@ async def crop_map_area(request: CropMapRequest):
     bbox = [request.west, request.south, request.east, request.north]
     try:
         async with crop_jobs:
-            return await run_in_threadpool(crop_world.classify_box, bbox, end, cropland_mask)
+            return await run_in_threadpool(crop_world.classify_box_cached, bbox, end, cropland_mask)
     except crop_world.ModelMissing as exc:
         raise HTTPException(503, str(exc)) from exc
     except RuntimeError as exc:
