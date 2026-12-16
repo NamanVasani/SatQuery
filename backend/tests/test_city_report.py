@@ -381,3 +381,14 @@ def test_real_land_map_gets_the_worldcover_check(monkeypatch):
     monkeypatch.setattr(cr, "fetch_reference", fake_reference)
     cr.build_report(BOX, "Houston", 2018, 2023, RecordedLandsat(), nl.SampleSource(), RealLike(), flood_ok)
     assert isinstance(seen.get("source"), cr.BuiltReferenceSource)
+
+
+def test_weather_swing_is_flagged_in_meaning():
+    assert cr.weather_swing({"greenery_pp": -24, "heat_c": 6.4})
+    assert cr.weather_swing({"greenery_pp": 1, "heat_c": -4.5})
+    assert not cr.weather_swing({"greenery_pp": 5, "heat_c": 2})
+    assert not cr.weather_swing({"greenery_pp": None, "heat_c": None})
+    report = {"city": "Houston", "land": None, "metrics": {"change": {"greenery_pp": -24, "heat_c": 6.4}}, "flood": {}}
+    text = cr.meaning(report)
+    assert "mostly the weather of those two summers" in text
+    assert "6.4 °C higher" not in text

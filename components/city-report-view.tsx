@@ -52,6 +52,7 @@ type CityReport = {
   score_explained?: string;
   meaning?: string;
   notes: string[];
+  weather_swing?: boolean;
   scenes: { a: Scene; b: Scene };
   images: { a: string; b: string };
   method: string;
@@ -342,6 +343,9 @@ function CityResult({ report }: { report: CityReport }) {
                 <b className={styles.metricDelta}>{signed(delta, row.unit === "%" ? " points" : row.unit)}</b>
                 <span>{value(a[row.key], row.unit)} in {ya} → {value(b[row.key], row.unit)} in {yb}</span>
                 <small>{row.hint}</small>
+                {report.weather_swing && (row.delta === "greenery_pp" || row.delta === "heat_c") && (
+                  <small className={styles.weatherFlag}>Mostly the weather of those summers: treat with care</small>
+                )}
               </div>
             );
           })}

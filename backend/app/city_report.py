@@ -51,7 +51,7 @@ LANDMAP_COLLECTION = "io-lulc-annual-v02"
 LANDMAP_SAS = f"{PC}/sas/v1/token/{LANDMAP_COLLECTION}"
 LANDMAP_FIRST, LANDMAP_LAST = 2017, 2023
 CACHE = Path(__file__).resolve().parents[1] / "data" / "cache" / "city_report"
-CACHE_VERSION = "v5"  # merged pictures around the same month every year (v1 cached single scenes)
+CACHE_VERSION = "v6"  # v6: stricter cloud filter for the picture; merged pictures around the same month every year (v1 cached single scenes)
 # Longest side of the analysed grid: 30 m pixels up to about 20 km, coarser for bigger boxes. Reading
 # Landsat's own half-size copy (overview) for big cities cut the bytes four times (Lagos: 320 s -> see
 # docs/MODEL_ACCURACY.md); the shares barely move because they are averages over thousands of pixels.
@@ -547,9 +547,25 @@ def _merge(scenes: list[dict], shape) -> dict:
                 temps.append(np.where(g & (t > 0) & (c > -40) & (c < 75), c, np.nan))
             out["heat"] = np.nanmedian(np.stack(temps), 0)
     out["clear"] = good.any(0)
-    # Picture: merged colours, and the least-cloudy raw scene where no picture was ever clear.
-    for key in ("red", "green", "blue"):
-        out[f"show_{key}"] = np.where(np.isfinite(out[key]), out[key], reflectance(scenes[0][key])).astype("float32")
+    # Picture: a stricter merge so cloud edges, thin haze and shadows next to clouds do not show as white
+    # or black blobs (Houston, Sept 2018): cloud masks grown by 2 pixels, and per pixel only the days whose
+    # blue is close to that pixel's clearest (least hazy) day. The numbers above keep the plain merge.
+    from scipy import ndimage
+
+    strict = np.stack([~ndimage.binary_dilation(~g, iterations=2) for g in good])
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)
+        blue = np.stack([reflectance(s["blue"]).astype("float32") for s in scenes])
+        blue[~strict] = np.nan
+        strict &= ~(blue > np.nanmin(blue, 0) + 0.03)
+        for key in ("red", "green", "blue"):
+            stack = np.stack([reflectance(s[key]).astype("float32") for s in scenes])
+            stack[~strict] = np.nan
+            nice = np.nanmedian(stack, 0)
+            # Least-cloudy raw scene where no picture was ever clear.
+            out[f"show_{key}"] = np.where(
+                np.isfinite(nice), nice, np.where(np.isfinite(out[key]), out[key], reflectance(scenes[0][key]))
+            ).astype("float32")
     return out
 
 
@@ -884,6 +900,16 @@ def growth_notes(city: str, land: dict, codes_a, codes_b, valid, area_km2: float
     return notes
 
 
+WEATHER_GREEN_PP = 10.0  # green plants moving this many points between two summers is mostly weather
+WEATHER_HEAT_C = 4.0  # and so is summer ground heat moving this many °C (Houston 2018 → 2023 drought: -24 points, +6 °C)
+
+
+def weather_swing(change: dict) -> bool:
+    """True when green plants or summer ground heat moved so much that one summer's weather is the likely cause."""
+    green, heat = change.get("greenery_pp"), change.get("heat_c")
+    return (green is not None and abs(green) >= WEATHER_GREEN_PP) or (heat is not None and abs(heat) >= WEATHER_HEAT_C)
+
+
 def meaning(report: dict) -> str:
     """'What this means' in two or three plain sentences."""
     land, change = report["land"], report["metrics"]["change"]
@@ -902,7 +928,12 @@ def meaning(report: dict) -> str:
         parts.append("It lost tree cover, which usually means hotter streets and more runoff after heavy rain.")
     elif trees is not None and trees >= 1:
         parts.append("Tree cover went up, which helps keep streets cooler.")
-    if heat is not None and abs(heat) >= 2:
+    if weather_swing(change):
+        parts.append(
+            "Green plants and summer ground heat changed a lot, which is mostly the weather of those two summers "
+            "(a drought, a heat wave or a very wet summer), not a lasting change in the city; they count only a little in the score."
+        )
+    elif heat is not None and abs(heat) >= 2:
         parts.append(
             f"Summer ground heat was {abs(heat):.1f} °C {'higher' if heat > 0 else 'lower'}; part of this can be the weather in those summers."
         )
@@ -931,6 +962,12 @@ def build_notes(city, year_a, year_b, land, codes, merged_a, merged_b, common, l
                 f"Green plants (trees, gardens, fields and grass) covered {ga:.0f}% of the area in {year_a} and {gb:.0f}% in {year_b}; "
                 "a wet or dry year moves this a lot."
             )
+    d_heat = heat[1] - heat[0] if heat[0] is not None and heat[1] is not None else None
+    if weather_swing({"greenery_pp": d_green, "heat_c": d_heat}):
+        notes.append(
+            f"Weather warning: green plants or ground heat moved a lot between {year_a} and {year_b}. One summer can be much "
+            "drier, hotter or wetter than usual, so treat these two numbers with care and try a year either side to check."
+        )
     few = [str(y) for y, m in ((year_a, merged_a), (year_b, merged_b)) if m["meta"].get("pictures", 1) < 2]
     if few:
         notes.append(
@@ -1226,6 +1263,7 @@ def build_report(
         ],
         "generated": date.today().isoformat(),
     }
+    report["weather_swing"] = weather_swing(report["metrics"]["change"])
     report["meaning"] = meaning(report)
     tick("done")
     return report
