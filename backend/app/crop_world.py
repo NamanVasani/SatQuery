@@ -9,7 +9,7 @@ How it works (same code for training in eval/crop_world/ and for the live page, 
    between clear months, and summarised (peak month, season length, how green, how many seasons).
 4. The local crop mix from the CROPGRIDS 2020 world crop maps (~28 km squares) is added as a hint: a maize
    curve in Iowa and a maize curve in Mali look different, but both places grow a lot of maize.
-5. A LightGBM model trained on field labels from 8 countries on 5 continents gives each pixel crop probabilities;
+5. A LightGBM model trained on field labels from 27 countries on 6 continents gives each pixel crop probabilities;
    they are multiplied by the local crop mix (crops nobody grows nearby drop out) and calibrated on held-out tests,
    separately for places near the training fields and places far from them (model card "calibration").
 6. Below the calibrated threshold, or with too few clear months, the answer is "not sure" plus the top 3 crops.
@@ -262,12 +262,19 @@ def reliability(lon: float, lat: float, card: dict) -> dict | None:
     return {**summary, "country": None} if summary else None
 
 
-def calibrated(raw: np.ndarray, prior_rows: np.ndarray, card: dict, near: bool) -> tuple[np.ndarray, float]:
-    """(calibrated probabilities, answer threshold) for this place's regime (known area / new area)."""
+def calibrated(raw: np.ndarray, prior_rows: np.ndarray, card: dict, near: bool,
+               country: str | None = None) -> tuple[np.ndarray, float]:
+    """(calibrated probabilities, answer threshold) for this place's regime (known area / new area).
+
+    Near a training country that has its own held-out threshold (model card, v3), that one is used: the model is
+    sure more often where it has proved reliable, and less often where it has not."""
     fusion = card.get("fusion", FUSION)
     probs = fuse(raw, prior_rows, fusion["power"], fusion["other"], fusion["eps"])
     regime = (card.get("calibration") or {}).get("near" if near else "far") or {}
-    return temper(probs, regime.get("temperature", 1.0)), regime.get("threshold", MIN_CONFIDENCE)
+    threshold = regime.get("threshold", MIN_CONFIDENCE)
+    if near and country:
+        threshold = (regime.get("country_thresholds") or {}).get(country, threshold)
+    return temper(probs, regime.get("temperature", 1.0)), threshold
 
 
 # ------------------------------------------------------------------ pictures
@@ -376,13 +383,14 @@ def classify_box(bbox, end, cropland_mask=None, pictures=None) -> dict:
     classes = np.full((h, w), -1, dtype="int16")
     conf = np.zeros((h, w), dtype="float32")
     probs_all = None
-    near = near_training((west + east) / 2, (south + north) / 2, card)
+    km, near_country = nearest_training((west + east) / 2, (south + north) / 2, card)
+    near = km <= card.get("near_km", NEAR_KM)
     threshold = MIN_CONFIDENCE
     if valid.any():
         idx = np.nonzero(valid)
         prior_rows = priors_at(lon_grid[idx], lat_grid[idx])
         rows = features(ndvi[idx].reshape(-1, 12), ndmi[idx].reshape(-1, 12), months, lat_grid[idx], prior_rows)
-        probs_all, threshold = calibrated(predict(rows), prior_rows, card, near)
+        probs_all, threshold = calibrated(predict(rows), prior_rows, card, near, near_country)
         classes[idx] = probs_all.argmax(axis=1)
         conf[idx] = probs_all.max(axis=1)
     sure = conf >= threshold
