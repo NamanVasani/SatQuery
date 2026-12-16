@@ -196,7 +196,7 @@ export default function CropType() {
                     <i style={{ background: s.colour }} /> {s.short}
                   </span>
                 ))}
-                {result.unsure_share > 0 && (
+                {result.unsure_share >= 0.005 && (
                   <span>
                     <i style={{ background: "rgba(60,60,60,.6)" }} /> Not sure
                   </span>
@@ -274,7 +274,7 @@ export default function CropType() {
                       <b>{pct(s.share)}</b>
                     </li>
                   ))}
-                  {result.unsure_share > 0 && (
+                  {result.unsure_share >= 0.005 && (
                     <li>
                       <span>Not sure (no crop is likely enough)</span>
                       <span className="crop-bar">

@@ -59,8 +59,9 @@ export type Reliability = {
 
 /** How far to trust the answer here, from held-out tests that fit this place (its own country, or unseen countries). */
 export function reliabilityText(r: Reliability): string {
-  const where = r.country
-    ? `This place is near surveyed fields in ${r.country} that the model learnt from. In tests on new areas of ${r.country}, `
+  const country = r.country?.startsWith("United ") ? `the ${r.country}` : r.country;
+  const where = country
+    ? `This place is near surveyed fields in ${country} that the model learnt from. In tests on new areas of ${country}, `
     : "This place is far from every surveyed field the model learnt from. In tests on countries it had never seen, ";
   const named =
     r.answered_accuracy === null || r.answered_share < 0.01

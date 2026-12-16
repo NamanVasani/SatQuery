@@ -184,7 +184,14 @@ Before / after (each country counts the same; "new area" = leave-box-out inside 
 | Right crop in the top 3, new area / never seen | not measured | 81 % / 66 % |
 | When it names one crop, new area | not calibrated (said "sure" for ~85 %, right ~30–50 %) | right **80 %**, names one for 35 % of fields |
 | When it names one crop, country never seen | not calibrated (said "sure" for ~85 %, right ~23 %) | right 60 %, names one for only 2 %: almost always "not sure" + top 3 |
-| Time, 1 km farm, first run (measured on a home link) | 15–17 s | see the speed table below |
+| Time, 1 km farm, first run (measured on a home link) | 13–21 s usually, but 78 s (Kenya) and 96 s (Argentina) when one archive tile was slow | 14–24 s (9 fresh places, real signed-in browser); same box again: 3–4 s |
+
+Speed (1 km farm, 16 Dec 2026, home link, new places never fetched before, timed in the signed-in browser from the
+button press to the answer): India Punjab 18 s, Brazil Mato Grosso 16 s, Australia NSW 24 s, Ukraine 17 s, France Beauce
+14 s; the same boxes again 3–5 s (answers are kept on disk). The old code took 13–21 s for most places but had no cap:
+one slow archive tile made a 1 km farm in Argentina take 96 s and one in Kenya 78 s. Now months still downloading
+after 22 s are left out and filled from their neighbours (if that leaves fewer than 6 clear months the page says
+"not sure" because of clouds). Bigger boxes are slower (5 km: about 35 s first time).
 
 Per country:
 
