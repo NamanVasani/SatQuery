@@ -113,7 +113,12 @@ export default function PlacePicker({ map = false, wholeCountry = false }: { map
         </p>
       ) : hasSelectedLocation && (
         <p className="area-description">
-          <b>Analysed area:</b> {areaDescription.size}{pickedActive && selectedOption ? `, the whole of ${placeName(selectedOption)}` : ` inside ${place}`}.
+          <b>Analysed area:</b> {areaDescription.size}
+          {pickedActive && selectedOption
+            ? selectedOption.coversWhole
+              ? `, the whole of ${placeName(selectedOption)}`
+              : ` at the centre of ${placeName(selectedOption)}. ${placeName(selectedOption)} is larger than the 2° (about 220 km) satellite limit, so a box at its centre is used. Pick a smaller place in the list for another part`
+            : ` inside ${place}`}.
         </p>
       )}
       <small className="module-note">Search a country, then pick a state or city from the list, or click the map to put a square there.</small>
