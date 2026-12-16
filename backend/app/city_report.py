@@ -51,7 +51,7 @@ LANDMAP_COLLECTION = "io-lulc-annual-v02"
 LANDMAP_SAS = f"{PC}/sas/v1/token/{LANDMAP_COLLECTION}"
 LANDMAP_FIRST, LANDMAP_LAST = 2017, 2023
 CACHE = Path(__file__).resolve().parents[1] / "data" / "cache" / "city_report"
-CACHE_VERSION = "v6"  # v6: stricter cloud filter for the picture; merged pictures around the same month every year (v1 cached single scenes)
+CACHE_VERSION = "v8"  # v6: stricter cloud filter for the picture; merged pictures around the same month every year (v1 cached single scenes)
 # Longest side of the analysed grid: 30 m pixels up to about 20 km, coarser for bigger boxes. Reading
 # Landsat's own half-size copy (overview) for big cities cut the bytes four times (Lagos: 320 s -> see
 # docs/MODEL_ACCURACY.md); the shares barely move because they are averages over thousands of pixels.
@@ -547,25 +547,31 @@ def _merge(scenes: list[dict], shape) -> dict:
                 temps.append(np.where(g & (t > 0) & (c > -40) & (c < 75), c, np.nan))
             out["heat"] = np.nanmedian(np.stack(temps), 0)
     out["clear"] = good.any(0)
-    # Picture: a stricter merge so cloud edges, thin haze and shadows next to clouds do not show as white
-    # or black blobs (Houston, Sept 2018): cloud masks grown by 2 pixels, and per pixel only the days whose
-    # blue is close to that pixel's clearest (least hazy) day. The numbers above keep the plain merge.
-    from scipy import ndimage
-
-    strict = np.stack([~ndimage.binary_dilation(~g, iterations=2) for g in good])
+    # Picture: a stricter merge so haze, cloud edges and cloud shadows do not show as white or black blobs
+    # (Houston, Sept 2018). Per pixel, the reference is its least bright day that Landsat does not flag as
+    # cloud or shadow; only clear days within 0.03 of that blue are merged. Where no day passes, the least
+    # bright day that is not cloud is used (a dark shadow reads better than a white cloud), else any day.
+    # The numbers above keep the plain merge.
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", RuntimeWarning)
-        blue = np.stack([reflectance(s["blue"]).astype("float32") for s in scenes])
-        blue[~strict] = np.nan
-        strict &= ~(blue > np.nanmin(blue, 0) + 0.03)
+        qa = np.stack([s["qa"].astype("uint16") for s in scenes])
+        raw_blue = np.stack([reflectance(s["blue"]).astype("float32") for s in scenes])
+        filled = np.stack([s["blue"] > 0 for s in scenes]) & ((qa & 1) == 0)
+        not_cloud = filled & ((qa & 0b01110) == 0)  # no dilated cloud, cirrus or cloud
+        plain = not_cloud & ((qa & 0b10000) == 0)  # and no cloud shadow
+        reference = np.nanmin(np.where(plain, raw_blue, np.nan), 0)
+        strict = good & plain & ~(raw_blue > reference + 0.03)
+
+        def least_bright(mask):
+            return np.argmin(np.where(mask, raw_blue, np.inf), 0)
+
+        pick = np.where(plain.any(0), least_bright(plain), np.where(not_cloud.any(0), least_bright(not_cloud), least_bright(filled)))
         for key in ("red", "green", "blue"):
-            stack = np.stack([reflectance(s[key]).astype("float32") for s in scenes])
+            raw = np.stack([reflectance(s[key]).astype("float32") for s in scenes])
+            stack = raw.copy()
             stack[~strict] = np.nan
             nice = np.nanmedian(stack, 0)
-            # Least-cloudy raw scene where no picture was ever clear.
-            out[f"show_{key}"] = np.where(
-                np.isfinite(nice), nice, np.where(np.isfinite(out[key]), out[key], reflectance(scenes[0][key]))
-            ).astype("float32")
+            out[f"show_{key}"] = np.where(np.isfinite(nice), nice, np.take_along_axis(raw, pick[None], 0)[0]).astype("float32")
     return out
 
 
