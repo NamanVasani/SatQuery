@@ -42,6 +42,7 @@ from . import cdse as cdse_messages
 from . import sar_change
 from . import key_store
 from .account_routes import _admin as admin_only
+from .account_routes import _client_address
 from . import audit
 from typing import Optional
 from datetime import date
@@ -231,6 +232,9 @@ async def local_security(request: Request, call_next):
         length = request.headers.get("content-length")
         if length and (not length.isdecimal() or int(length) > MAX_REPORT_BYTES):
             return JSONResponse({"detail": "This report is too large to save"}, status_code=413)
+    # Online, every request reaches the API from nginx on loopback: count per real visitor,
+    # not one shared bucket for everybody (which would let one visitor lock out all sign-ins).
+    visitor = _client_address(request) or client
     if request.method != "OPTIONS" and request.url.path.startswith("/api/"):
         group = (
             # Every page load asks "who am I?": keep it out of the strict sign-in bucket so
@@ -259,7 +263,7 @@ async def local_security(request: Request, call_next):
             "search": 120,
         }[group]
         now = time.monotonic()
-        bucket = request_times[(client, group)]
+        bucket = request_times[(visitor, group)]
         while bucket and bucket[0] < now - 60:
             bucket.popleft()
         if len(bucket) >= limit:
@@ -275,7 +279,7 @@ async def local_security(request: Request, call_next):
         refused = await authorize(request)
         if refused is not None:
             return _demo_cors(request, refused)
-        limited = user_rate_limit(request, client)
+        limited = user_rate_limit(request, visitor)
         if limited is not None:
             return _demo_cors(request, limited)
     if settings.satquery_demo and request.method == "POST" and request.url.path in demo.REPLAYED:

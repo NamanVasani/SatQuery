@@ -95,3 +95,18 @@ def test_captcha_when_on_refuses_missing_or_bad_tokens(auth_on, monkeypatch):
 def test_credentials_never_show_the_password():
     text = repr(Credentials(email="x@example.com", password="hunter22-secret"))
     assert "hunter22" not in text and "hunter22" not in str(Credentials(email="x@example.com", password="hunter22-secret"))
+
+
+def test_hosted_sign_in_limit_counts_each_visitor_separately(auth_on, monkeypatch):
+    """Behind nginx every request comes from loopback; one visitor must not lock out the others."""
+    from fastapi.testclient import TestClient
+
+    monkeypatch.setenv("SPACE_ID", "test-space")  # makes the app count as hosted
+    client = TestClient(main.app, base_url="https://testserver", client=("127.0.0.1", 50000))
+    body = {"email": "nobody@example.com", "password": "wrong password"}
+    for _ in range(40):
+        client.post("/api/auth/login", json=body, headers={"X-SatQuery-Client": "203.0.113.9"})
+    blocked = client.post("/api/auth/login", json=body, headers={"X-SatQuery-Client": "203.0.113.9"})
+    other = client.post("/api/auth/login", json=body, headers={"X-SatQuery-Client": "198.51.100.7"})
+    assert blocked.status_code == 429
+    assert other.status_code != 429
