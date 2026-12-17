@@ -53,7 +53,9 @@ def feature_stack(reflectance: np.ndarray, clear: np.ndarray) -> np.ndarray:
         for size in (3, 9):
             w = _box_mean(weight, size)
             mean = np.divide(_box_mean(layer * weight, size), w, out=np.zeros_like(layer), where=w > 1e-3)
-            sq = np.divide(_box_mean(layer * layer * weight, size), w, out=np.zeros_like(layer), where=w > 1e-3)
+            sq = np.divide(
+                _box_mean(layer * layer * weight, size), w, out=np.zeros_like(layer), where=w > 1e-3
+            )
             context += [mean, np.sqrt(np.maximum(sq - mean * mean, 0))]
     return np.stack(base + context).astype("float32")
 
@@ -98,7 +100,9 @@ def probabilities(reflectance: np.ndarray, clear: np.ndarray) -> np.ndarray:
     booster, _ = load()
     features = feature_stack(reflectance, clear)
     n, h, w = features.shape
-    probs = booster.predict(features.reshape(n, -1).T, num_threads=PREDICT_THREADS).T.reshape(len(CLASSES), h, w)
+    probs = booster.predict(features.reshape(n, -1).T, num_threads=PREDICT_THREADS).T.reshape(
+        len(CLASSES), h, w
+    )
     return np.stack([_box_mean(p.astype("float32"), 3) for p in probs])
 
 

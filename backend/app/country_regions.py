@@ -112,7 +112,11 @@ def regions(iso3: str) -> dict:
             continue
         # One entry per name (the data repeats a few names, and FATA merges into Khyber Pakhtunkhwa).
         old = merged.get(name)
-        merged[name] = box if old is None else [min(old[0], box[0]), min(old[1], box[1]), max(old[2], box[2]), max(old[3], box[3])]
+        merged[name] = (
+            box
+            if old is None
+            else [min(old[0], box[0]), min(old[1], box[1]), max(old[2], box[2]), max(old[3], box[3])]
+        )
     out = [{"name": name, "bbox": box} for name, box in merged.items()]
     out.sort(key=lambda r: r["name"])
     return {"country": entry["country"], "regions": out}

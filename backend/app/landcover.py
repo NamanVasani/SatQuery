@@ -123,7 +123,9 @@ def full_hd(channels: np.ndarray, smooth: bool = False, size: int = OUTPUT_SIZE)
     for index, band in enumerate(channels):
         hard = not smooth or (channels.shape[0] == 4 and index == 3)
         method = Image.Resampling.NEAREST if hard else Image.Resampling.LANCZOS
-        out.append(np.asarray(Image.fromarray(np.ascontiguousarray(band, dtype="uint8")).resize(target, method)))
+        out.append(
+            np.asarray(Image.fromarray(np.ascontiguousarray(band, dtype="uint8")).resize(target, method))
+        )
     return np.stack(out)
 
 

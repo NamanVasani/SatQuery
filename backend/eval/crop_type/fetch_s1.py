@@ -33,7 +33,9 @@ ENV = dict(GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR", GDAL_HTTP_MAX_RETRY="4", GD
 
 *series_dirs, out = sys.argv[1:]
 os.makedirs(out, exist_ok=True)
-fields = pd.concat([pd.read_csv(os.path.join(s, "fields_used.csv")) for s in series_dirs]).drop_duplicates("field_id")
+fields = pd.concat([pd.read_csv(os.path.join(s, "fields_used.csv")) for s in series_dirs]).drop_duplicates(
+    "field_id"
+)
 print(len(fields), "fields in", fields.blk.nunique(), "blocks", flush=True)
 _token = {"value": "", "at": 0.0}
 
@@ -46,11 +48,18 @@ def token():
 
 
 def pick_scenes(bbox):
-    body = {"collections": ["sentinel-1-rtc"], "bbox": bbox, "datetime": "2021-11-01/2022-04-30", "limit": 200}
+    body = {
+        "collections": ["sentinel-1-rtc"],
+        "bbox": bbox,
+        "datetime": "2021-11-01/2022-04-30",
+        "limit": 200,
+    }
     items = httpx.post(STAC, json=body, timeout=60).json()["features"]
     if not items:
         return []
-    tracks = pd.Series([(i["properties"]["sat:orbit_state"], i["properties"]["sat:relative_orbit"]) for i in items])
+    tracks = pd.Series(
+        [(i["properties"]["sat:orbit_state"], i["properties"]["sat:relative_orbit"]) for i in items]
+    )
     track = tracks.value_counts().index[0]
     chosen = {}
     for item in sorted(items, key=lambda i: i["properties"]["datetime"]):
@@ -65,7 +74,11 @@ def pick_scenes(bbox):
 def sample(href, lons, lats, bbox):
     with rasterio.Env(**ENV), rasterio.open(f"{href}?{token()}", overview_level=OVERVIEW) as d:
         left, bottom, right, top = transform_bounds("EPSG:4326", d.crs, *bbox)
-        win = rasterio.windows.from_bounds(left, bottom, right, top, d.transform).round_offsets().round_lengths()
+        win = (
+            rasterio.windows.from_bounds(left, bottom, right, top, d.transform)
+            .round_offsets()
+            .round_lengths()
+        )
         a = d.read(1, window=win, boundless=True, fill_value=0).astype("float32")
         t = d.window_transform(win)
         xs, ys = transform("EPSG:4326", d.crs, list(lons), list(lats))

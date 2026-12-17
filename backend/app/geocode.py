@@ -19,7 +19,18 @@ USER_AGENT = "SatQuery/1.0"
 MAX_SIDE_DEG = 2.0  # satellite processing limit per axis
 MIN_SIDE_DEG = 0.05  # about 5 km, so a farm or a point still gets a useful box
 CITY_SIDE_DEG = 0.4  # a city search gets a city-sized box (~40 km), not its whole district or emirate
-CITY_KINDS = {"city", "town", "village", "suburb", "municipality", "hamlet", "neighbourhood", "quarter", "borough", "city district"}
+CITY_KINDS = {
+    "city",
+    "town",
+    "village",
+    "suburb",
+    "municipality",
+    "hamlet",
+    "neighbourhood",
+    "quarter",
+    "borough",
+    "city district",
+}
 POINT_SIDE_DEG = 0.1  # box around a typed coordinate (about 11 km)
 CACHE_SIZE = 512
 
@@ -30,7 +41,13 @@ _COORD = re.compile(r"^\s*(-?\d{1,2}(?:\.\d+)?)\s*[, ]\s*(-?\d{1,3}(?:\.\d+)?)\s
 
 
 def _box(
-    lat: float, lon: float, south: float, north: float, west: float, east: float, max_side: float = MAX_SIDE_DEG
+    lat: float,
+    lon: float,
+    south: float,
+    north: float,
+    west: float,
+    east: float,
+    max_side: float = MAX_SIDE_DEG,
 ) -> dict:
     """Clamp a box to max_side around its centre and keep it at least MIN_SIDE_DEG wide."""
     half_h = min(max(north - south, MIN_SIDE_DEG), max_side) / 2
@@ -232,7 +249,9 @@ async def name_coordinates(place: dict, transport: httpx.AsyncBaseTransport | No
         if wait > 0:
             await asyncio.sleep(wait)
         try:
-            async with httpx.AsyncClient(timeout=6, headers={"User-Agent": USER_AGENT}, transport=transport) as client:
+            async with httpx.AsyncClient(
+                timeout=6, headers={"User-Agent": USER_AGENT}, transport=transport
+            ) as client:
                 response = await client.get(
                     NOMINATIM_REVERSE_URL,
                     params={

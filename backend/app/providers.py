@@ -129,9 +129,7 @@ NO_PIXELS = (
     "cloud limit."
 )
 
-SLOW_SERVER = (
-    "The satellite server is slow right now — try again in a minute or pick a smaller area."
-)
+SLOW_SERVER = "The satellite server is slow right now — try again in a minute or pick a smaller area."
 # Network reads of one band window at the same time (all requests together). More parallel reads on
 # a saturated connection only make every read slower, until single reads hit the GDAL timeout.
 COG_PARALLEL_READS = 6
@@ -151,14 +149,18 @@ _prefetch_executor = ThreadPoolExecutor(max_workers=2, thread_name_prefix="cog-p
 # kill a thread, so without this an abandoned download kept looping over scenes for minutes, holding
 # the read slots and the "cog" workers: every NEW area then queued behind it and timed out, while
 # cached areas (no download) still worked.
-_abort: contextvars.ContextVar[threading.Event | None] = contextvars.ContextVar("satquery_abort", default=None)
+_abort: contextvars.ContextVar[threading.Event | None] = contextvars.ContextVar(
+    "satquery_abort", default=None
+)
 
 
 # How much coarser than the output a satellite overview may be and still be read. 1.0 (default) keeps
 # today's rule: an overview only when the output is at least 2x coarser. Ask the Earth's full-detail pass
 # sets 1.25 (see overview_tolerance): a 33 km box on a 1920 grid has 17 m pixels, so the 20 m overview
 # is read instead of the 10 m bands, 4x fewer bytes for almost the same numbers.
-_overview_tolerance: contextvars.ContextVar[float] = contextvars.ContextVar("satquery_overview_tolerance", default=1.0)
+_overview_tolerance: contextvars.ContextVar[float] = contextvars.ContextVar(
+    "satquery_overview_tolerance", default=1.0
+)
 
 
 @contextlib.contextmanager
@@ -219,8 +221,14 @@ def _transient(exc: BaseException) -> bool:
     if " 404" in text or "Not Found" in text or "403" in text or "No such file" in text:
         return False  # missing or forbidden asset: retrying cannot help
     names = {type(e).__name__ for e in _chain(exc)}
-    if names & {"RasterioIOError", "CPLE_HttpResponseError", "CPLE_OpenFailedError", "CPLE_FileIOError",
-                "CPLE_AppDefinedError", "CPLE_ReadError"}:
+    if names & {
+        "RasterioIOError",
+        "CPLE_HttpResponseError",
+        "CPLE_OpenFailedError",
+        "CPLE_FileIOError",
+        "CPLE_AppDefinedError",
+        "CPLE_ReadError",
+    }:
         return True
     return isinstance(exc, OSError)
 
@@ -376,6 +384,7 @@ class _SasTokens:
             token, expiry = self._tokens.get(collection, ("", 0.0))
             if token and time.time() < expiry - 300:
                 return token
+
         def fetch():
             reply = httpx.get(PC_SAS.format(collection=collection), timeout=20)
             reply.raise_for_status()
@@ -481,7 +490,12 @@ class _DiskWindows:
             self.folder.mkdir(parents=True, exist_ok=True)
             path = self._path(key)
             finite = data[np.isfinite(data)]
-            if finite.size and finite.min() >= 0 and finite.max() < 65535 and np.all(finite == np.round(finite)):
+            if (
+                finite.size
+                and finite.min() >= 0
+                and finite.max() < 65535
+                and np.all(finite == np.round(finite))
+            ):
                 # Sentinel-2 digital numbers: store as 16-bit whole numbers (exact, 2x smaller before zip).
                 data = np.where(np.isfinite(data), data, 65535).astype(np.uint16)
             tmp = path.with_suffix(f".{threading.get_ident()}.tmp")
@@ -778,8 +792,19 @@ def footprint_mask(item: dict, bbox, width: int, height: int) -> np.ndarray | No
 
 
 def fill_optical(
-    items, provider, bands, bbox, width, height, resampling, out, filled, sources,
-    stop_fraction: float | None = None, deadline: float | None = None, max_items: int | None = None,
+    items,
+    provider,
+    bands,
+    bbox,
+    width,
+    height,
+    resampling,
+    out,
+    filled,
+    sources,
+    stop_fraction: float | None = None,
+    deadline: float | None = None,
+    max_items: int | None = None,
 ) -> None:
     """Fill still-empty pixels of `out` from clear pixels of `items` (best first), in place.
 
@@ -810,7 +835,13 @@ def fill_optical(
             break
         # 1. The clear-pixel masks (SCL, 20 m: small) of a few candidates at once.
         masks = [
-            _submit(read_window, _sign(item["assets"][keys["SCL"]]["href"], provider, "sentinel-2-l2a"), bbox, width, height)
+            _submit(
+                read_window,
+                _sign(item["assets"][keys["SCL"]]["href"], provider, "sentinel-2-l2a"),
+                bbox,
+                width,
+                height,
+            )
             for item in candidates
         ]
         # 2. Full bands only for scenes that really fill empty pixels (footprints are rough outlines:
@@ -1044,7 +1075,11 @@ def extra_highlight_rgba(render: str, b: dict, mask: np.ndarray) -> np.ndarray:
 
 
 def highlight_rgba(
-    render: str, bands: dict, mask: np.ndarray, pixel_m: float = 10.0, water_reference: np.ndarray | None = None
+    render: str,
+    bands: dict,
+    mask: np.ndarray,
+    pixel_m: float = 10.0,
+    water_reference: np.ndarray | None = None,
 ) -> np.ndarray:
     """numpy port of cdse.VISUAL_EVALSCRIPTS; the built-up picture uses the same rule as the built-up number."""
     b = {k: np.nan_to_num(v) for k, v in bands.items()}
@@ -1376,9 +1411,13 @@ class ProviderClient(CDSEClient):
                 continue
             except Exception as exc:  # network, GDAL read, timeout
                 log.warning("Imagery provider %s failed: %s", provider, gdal_error_text(exc))
-                slow = isinstance(exc, (SlowReadError, TimeoutError, asyncio.TimeoutError, httpx.TimeoutException))
+                slow = isinstance(
+                    exc, (SlowReadError, TimeoutError, asyncio.TimeoutError, httpx.TimeoutException)
+                )
                 errors.append(
-                    HTTPException(504 if slow else 502, f"{PROVIDER_LABELS[provider]} failed: {type(exc).__name__}")
+                    HTTPException(
+                        504 if slow else 502, f"{PROVIDER_LABELS[provider]} failed: {type(exc).__name__}"
+                    )
                 )
                 continue
             self.last_provider = provider
@@ -1400,7 +1439,9 @@ class ProviderClient(CDSEClient):
             scene,
         )
         if getattr(request, "preview", False):
-            return self._optical_preview(provider, items, bands, request.bbox, width, height, resampling, start, end)
+            return self._optical_preview(
+                provider, items, bands, request.bbox, width, height, resampling, start, end
+            )
         values, mask, sources = mosaic_optical(
             items, provider, bands, request.bbox, width, height, resampling
         )
@@ -1410,14 +1451,29 @@ class ProviderClient(CDSEClient):
             wide_start, wide_end = fill_window(request, scene, GAP_FILL_DAYS)
             if (wide_start, wide_end) != (start, end):
                 more = optical_items(
-                    provider, request.bbox, wide_start, wide_end, request.max_cloud_cover, OPTICAL_SEARCH_LIMIT
+                    provider,
+                    request.bbox,
+                    wide_start,
+                    wide_end,
+                    request.max_cloud_cover,
+                    OPTICAL_SEARCH_LIMIT,
                 )
                 seen = {item["id"] for item in items}
                 more = [item for item in more if item["id"] not in seen]
                 before = len(sources)
                 fill_optical(
-                    more, provider, bands, request.bbox, width, height, resampling, values, mask, sources,
-                    stop_fraction=MAIN_STOP_FRACTION, deadline=started + GAP_FILL_SECONDS,
+                    more,
+                    provider,
+                    bands,
+                    request.bbox,
+                    width,
+                    height,
+                    resampling,
+                    values,
+                    mask,
+                    sources,
+                    stop_fraction=MAIN_STOP_FRACTION,
+                    deadline=started + GAP_FILL_SECONDS,
                 )
                 if len(sources) > before:
                     start, end = min(start, wide_start), max(end, wide_end)
@@ -1437,8 +1493,18 @@ class ProviderClient(CDSEClient):
         sources: list[dict] = []
         with overview_tolerance(PREVIEW_OVERVIEW_TOLERANCE):
             fill_optical(
-                items, provider, bands, bbox, width, height, resampling, out, filled, sources,
-                stop_fraction=PREVIEW_STOP_FRACTION, max_items=PREVIEW_MAX_ITEMS,
+                items,
+                provider,
+                bands,
+                bbox,
+                width,
+                height,
+                resampling,
+                out,
+                filled,
+                sources,
+                stop_fraction=PREVIEW_STOP_FRACTION,
+                max_items=PREVIEW_MAX_ITEMS,
             )
         if not sources:
             raise HTTPException(422, NO_PIXELS)
@@ -1449,7 +1515,10 @@ class ProviderClient(CDSEClient):
         items = prefer_selected(sar_items(request.bbox, start, end), scene)
         vv, vh, mask, sources = mosaic_sar(items, request.bbox, width, height, resampling)
         if not sources:
-            raise HTTPException(422, "The radar archive has no usable pixels for this area on these dates (Sentinel-1 does not image every place on every pass, e.g. much of South America and Africa since 2022). Try another end date or a nearby area.")
+            raise HTTPException(
+                422,
+                "The radar archive has no usable pixels for this area on these dates (Sentinel-1 does not image every place on every pass, e.g. much of South America and Africa since 2022). Try another end date or a nearby area.",
+            )
         return vv, vh, mask, sources, start, end
 
     @staticmethod
@@ -1478,7 +1547,12 @@ class ProviderClient(CDSEClient):
                 data = enhance_true_color(true_color_tiff(values, mask, request.bbox))
             else:
                 west, south, east, north = request.bbox
-                pixel_m = (east - west) * 111_320 * math.cos(math.radians((south + north) / 2)) / max(1, values["B04"].shape[1])
+                pixel_m = (
+                    (east - west)
+                    * 111_320
+                    * math.cos(math.radians((south + north) / 2))
+                    / max(1, values["B04"].shape[1])
+                )
                 water = None
                 if request.render == "ndvi" and width == height:
                     from . import worldcover
@@ -1620,7 +1694,9 @@ class ProviderClient(CDSEClient):
         def backup(provider):
             width, height = native_size(request.bbox) if native else (request.width, request.height)
             with overview_tolerance(PREVIEW_OVERVIEW_TOLERANCE if request.preview else 1.0):
-                vv, vh, mask, sources, start, end = self._sar_backup(request, scene, width, height, "bilinear")
+                vv, vh, mask, sources, start, end = self._sar_backup(
+                    request, scene, width, height, "bilinear"
+                )
             data = sharpen_png(_png(sar_rgba(vv, vh, mask)))
             return data, self._provenance("sentinel-1-grd", start, end, "mostRecent", sources, data, provider)
 

@@ -36,6 +36,9 @@ class Settings(BaseSettings):
     # Optional first-run admin seed (local development only; never commit these values).
     satquery_admin_email: str = ""
     satquery_admin_password: Optional[SecretStr] = None
+    # Optional CAPTCHA on sign-in/sign-up (Cloudflare Turnstile, free). Off unless BOTH keys are set.
+    turnstile_site_key: str = ""
+    turnstile_secret_key: Optional[SecretStr] = None
     # Copernicus processing is known to be refused until this date (YYYY-MM-DD, empty = unknown).
     # Planet chat and the monsoon tracker do not start processing before it.
     satellite_quota_blocked_until: str = ""

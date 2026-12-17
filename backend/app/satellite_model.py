@@ -200,7 +200,9 @@ def analyze_multispectral(data, bbox=None, keep_labels=False):
     try:
         _, card = landcover_s2.load()
         labels = (
-            landcover_s2.predict_for_bbox(refl, clear, bbox) if bbox is not None else landcover_s2.predict(refl, clear)
+            landcover_s2.predict_for_bbox(refl, clear, bbox)
+            if bbox is not None
+            else landcover_s2.predict(refl, clear)
         )
     except Exception as exc:
         raise HTTPException(

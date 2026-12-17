@@ -62,7 +62,9 @@ class FloodAreaRequest(BaseModel):
             raise ValueError("bbox must be [west, south, east, north]")
         w, s, e, n = value
         if not (-180 <= w < e <= 180 and -60 <= s < n <= 75):
-            raise ValueError("Pick an area on land between 60° south and 75° north (west < east, south < north).")
+            raise ValueError(
+                "Pick an area on land between 60° south and 75° north (west < east, south < north)."
+            )
         if e - w > MAX_AREA_DEG or n - s > MAX_AREA_DEG:
             raise ValueError("Pick a smaller area (at most about 100 km on each side).")
         return value
@@ -96,7 +98,12 @@ def model_summary() -> dict:
         "roc_auc_median": aucs[len(aucs) // 2] if aucs else None,
         "roc_auc_range": [aucs[0], aucs[-1]] if aucs else None,
         "held_out_regions": [
-            {"id": r, "name": v["name"], "roc_auc": v.get("roc_auc"), "baseline_roc_auc": v.get("baseline_hand_roc_auc")}
+            {
+                "id": r,
+                "name": v["name"],
+                "roc_auc": v.get("roc_auc"),
+                "baseline_roc_auc": v.get("baseline_hand_roc_auc"),
+            }
             for r, v in test.items()
         ],
     }
@@ -134,25 +141,29 @@ def reasons(contrib: np.ndarray, X: np.ndarray, typical: dict) -> list[dict]:
             continue
         c = float(contrib[:, j].mean())
         ref = typical.get(f)
-        out.append({
-            "feature": f, "label": FEATURE_TEXT[f][0], "effect": round(c, 3),
-            "direction": "raises" if c > 0 else "lowers",
-            "area_value": show_value(f, float(np.nanmean(col))),
-            "region_value": show_value(f, ref) if ref is not None else "",
-        })
+        out.append(
+            {
+                "feature": f,
+                "label": FEATURE_TEXT[f][0],
+                "effect": round(c, 3),
+                "direction": "raises" if c > 0 else "lowers",
+                "area_value": show_value(f, float(np.nanmean(col))),
+                "region_value": show_value(f, ref) if ref is not None else "",
+            }
+        )
     out.sort(key=lambda x: -abs(x["effect"]))
     return out[:5]
 
 
 MEANING = {
     "very_high": "Large parts of this area are low, flat land next to rivers that flooded in past big floods. "
-                 "Expect water here in a big flood year.",
+    "Expect water here in a big flood year.",
     "high": "A good part of this area is low ground near rivers. It is likely to get water in a big flood year, "
-            "though not every year.",
+    "though not every year.",
     "medium": "Some low-lying parts could flood in a big flood year; most of the area usually stays dry.",
     "low": "Mostly raised or well-drained ground. Small low spots near streams can still get water.",
     "very_low": "Mostly high, sloping or dry ground. River flooding is unlikely here (flash floods and blocked "
-                "drains are not covered).",
+    "drains are not covered).",
 }
 
 
@@ -186,7 +197,9 @@ def _analyze(bbox: tuple) -> dict:
     feats = F.build(bbox)
     X3, land = feats["X"], feats["land"]
     if land.sum() == 0:
-        raise HTTPException(404, "No land with data in this area (it may be sea, or outside the free maps' coverage).")
+        raise HTTPException(
+            404, "No land with data in this area (it may be sea, or outside the free maps' coverage)."
+        )
     rows = X3[:, land].T.astype("float64")
     prob = np.interp(booster.predict(rows), cx, cy)
     contrib = booster.predict(rows, pred_contrib=True)[:, :-1]
@@ -205,8 +218,16 @@ def _analyze(bbox: tuple) -> dict:
         "level": level,
         "level_label": next(lv["label"] for lv in LEVELS if lv["id"] == level),
         "title": area_title(level, shares),
-        "levels": [{"id": lv["id"], "label": lv["label"], "from": lv["from"], "share": shares[lv["id"]],
-                    "colour": "#%02x%02x%02x" % lv["colour"][:3]} for lv in LEVELS],
+        "levels": [
+            {
+                "id": lv["id"],
+                "label": lv["label"],
+                "from": lv["from"],
+                "share": shares[lv["id"]],
+                "colour": "#%02x%02x%02x" % lv["colour"][:3],
+            }
+            for lv in LEVELS
+        ],
         "headline": f"{(shares['high'] + shares['very_high']) * 100:.0f}% of the land is high or very high risk.",
         "meaning": MEANING[level],
         "mean_probability": round(float(prob.mean()), 4),
@@ -229,7 +250,9 @@ def analyze_area(bbox: list[float]) -> dict:
         raise
     except Exception as exc:  # network trouble reading the free maps
         log.exception("Flood risk failed for %s", bbox)
-        raise HTTPException(503, "The free elevation and land maps could not be read just now. Please try again in a minute.") from exc
+        raise HTTPException(
+            503, "The free elevation and land maps could not be read just now. Please try again in a minute."
+        ) from exc
 
 
 router = APIRouter(prefix="/api/flood-risk", tags=["flood risk"])
@@ -238,8 +261,11 @@ router = APIRouter(prefix="/api/flood-risk", tags=["flood risk"])
 @router.get("/model")
 def flood_model():
     """The model's honest test scores and limits."""
-    return {"model": model_summary(), "caveats": CAVEATS,
-            "levels": [{"id": lv["id"], "label": lv["label"], "from": lv["from"]} for lv in LEVELS]}
+    return {
+        "model": model_summary(),
+        "caveats": CAVEATS,
+        "levels": [{"id": lv["id"], "label": lv["label"], "from": lv["from"]} for lv in LEVELS],
+    }
 
 
 @router.post("/area")

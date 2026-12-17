@@ -446,7 +446,12 @@ class CDSEClient:
             "limit": 50,
             "fields": {
                 "include": [
-                    "id", "bbox", "geometry", "collection", "properties.datetime", "properties.eo:cloud_cover"
+                    "id",
+                    "bbox",
+                    "geometry",
+                    "collection",
+                    "properties.datetime",
+                    "properties.eo:cloud_cover",
                 ]
             },
         }

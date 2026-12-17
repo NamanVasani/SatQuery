@@ -96,7 +96,10 @@ def plan_months(items: list[dict], windows: list[tuple[date, date]], bbox) -> li
     for first, last in windows:
         inside = [i for i in items if first <= _item_day(i) <= last]
         inside.sort(
-            key=lambda i: (not providers.covers_box(i, bbox), float(i["properties"].get("eo:cloud_cover", 100)))
+            key=lambda i: (
+                not providers.covers_box(i, bbox),
+                float(i["properties"].get("eo:cloud_cover", 100)),
+            )
         )
         plan.append(inside[:CANDIDATES_PER_MONTH])
     return plan
@@ -109,7 +112,9 @@ def _read(item: dict, provider: str, band: str, bbox, w: int, h: int) -> np.ndar
     href = providers._sign(asset["href"], provider, "sentinel-2-l2a")
     if band == "SCL":
         return providers.read_window(href, bbox, w, h, "nearest")
-    return providers.read_window(href, bbox, w, h, "nearest", *providers._band_scaling(asset, item["properties"]))
+    return providers.read_window(
+        href, bbox, w, h, "nearest", *providers._band_scaling(asset, item["properties"])
+    )
 
 
 def read_scene(item: dict, provider: str, bbox, w: int, h: int, pool: ThreadPoolExecutor):
@@ -130,7 +135,13 @@ def read_scene(item: dict, provider: str, bbox, w: int, h: int, pool: ThreadPool
 
 
 def monthly_pictures(
-    bbox, end: date, months: int, max_cloud: float, min_clear: float, on_step=None, max_side: int = MAX_SIDE_PX,
+    bbox,
+    end: date,
+    months: int,
+    max_cloud: float,
+    min_clear: float,
+    on_step=None,
+    max_side: int = MAX_SIDE_PX,
     budget_s: float | None = None,
 ) -> tuple[list[MonthPicture], int, int, float, str | None]:
     """One picture per month (oldest first). Returns (pictures, width, height, pixel metres, provider).
@@ -181,7 +192,9 @@ def monthly_pictures(
                 wait(jobs, timeout=budget_s)
                 late = [i for i, job in enumerate(jobs) if not job.done()]
                 if late:
-                    log.warning("farm reads: %d month(s) still reading after %s s, left out", len(late), budget_s)
+                    log.warning(
+                        "farm reads: %d month(s) still reading after %s s, left out", len(late), budget_s
+                    )
                 pictures = [pictures[i] if i in late else job.result() for i, job in enumerate(jobs)]
             except Exception as exc:  # a broken archive: try the next one
                 log.warning("farm reads on %s failed: %s", provider, providers.gdal_error_text(exc))

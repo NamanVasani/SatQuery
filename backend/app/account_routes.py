@@ -8,7 +8,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, field_validator
 from starlette.concurrency import run_in_threadpool
 
-from . import accounts
+from . import accounts, audit, captcha
 from .config import get_settings
 from .report_pdf import render_pdf
 
@@ -21,6 +21,13 @@ MAX_REPORT_BYTES = 120 * 1024 * 1024  # several Full HD pictures, base64 in JSON
 class Credentials(BaseModel):
     email: str = Field(min_length=3, max_length=320)
     password: str = Field(min_length=1, max_length=accounts.MAX_PASSWORD)
+    # Cloudflare Turnstile token (only checked when the CAPTCHA is switched on).
+    captcha: str = Field(default="", max_length=2048)
+
+    def __repr__(self) -> str:  # never show the password in logs or tracebacks
+        return f"Credentials(email={self.email!r}, password=***)"
+
+    __str__ = __repr__
 
 
 class ChartBar(BaseModel):
@@ -117,10 +124,17 @@ def _no_accounts_in_demo() -> None:
         raise HTTPException(403, "Accounts are turned off in the demo. Everyone uses the demo guest.")
 
 
+@router.get("/api/auth/captcha")
+async def captcha_config():
+    """Public: the Turnstile site key when the CAPTCHA is on (null when off)."""
+    return {"site_key": captcha.site_key()}
+
+
 @router.post("/api/auth/signup")
-async def signup(body: Credentials):
+async def signup(body: Credentials, request: Request):
     """Create an account and sign in."""
     _no_accounts_in_demo()
+    await captcha.require(body.captcha, _client_address(request))
     try:
         user = await run_in_threadpool(accounts.create_user, body.email, body.password)
     except accounts.AccountError as exc:
@@ -134,6 +148,7 @@ async def login(body: Credentials, request: Request):
     """Sign in with email and password (rate-limited)."""
     _no_accounts_in_demo()
     client = _client_address(request)
+    await captcha.require(body.captcha, client)
     try:
         user = await run_in_threadpool(accounts.authenticate, body.email, body.password, client)
     except accounts.AccountError as exc:
@@ -272,6 +287,7 @@ async def remove_report(report_id: str, request: Request):
 def _admin(request: Request) -> dict:
     user = current_user(request)
     if not user["is_admin"]:
+        audit.admin_refused(request)
         raise HTTPException(403, "Only the admin can open this page.")
     return user
 
@@ -291,4 +307,5 @@ async def admin_delete_user(user_id: int, request: Request):
         raise HTTPException(400, "You cannot delete your own admin account.")
     if not await run_in_threadpool(accounts.delete_user, user_id):
         raise HTTPException(404, "User not found")
+    audit.admin_action(request, "delete-user", target_user=user_id)
     return {"ok": True}

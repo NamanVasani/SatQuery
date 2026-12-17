@@ -338,7 +338,9 @@ GIBS_FIRST_DAY = date(2012, 1, 19)
 @lru_cache(maxsize=1)
 def _grey_lookup() -> np.ndarray:
     """256-entry table: grey level of NASA's DNB picture -> radiance (middle of its colour bin)."""
-    table = json.loads((Path(__file__).resolve().parent / "gibs_dnb_colormap.json").read_text())["grey_to_range"]
+    table = json.loads((Path(__file__).resolve().parent / "gibs_dnb_colormap.json").read_text())[
+        "grey_to_range"
+    ]
     greys = np.array([g for g, _, _ in table])
     mids = np.array([(lo + hi) / 2 for _, lo, hi in table])
     return np.interp(np.arange(256), greys, mids, left=0.0)
@@ -364,22 +366,34 @@ class GibsSource:
 
     def __init__(self, cache_dir: Path, client: httpx.Client | None = None, workers: int = 3):
         self.cache_dir = cache_dir
-        self.client = client or httpx.Client(timeout=httpx.Timeout(30), headers={"User-Agent": "SatQuery-AI/0.1"})
+        self.client = client or httpx.Client(
+            timeout=httpx.Timeout(30), headers={"User-Agent": "SatQuery-AI/0.1"}
+        )
         self.workers = workers
 
     def _day(self, day: date, bbox, width: int, height: int) -> Optional[np.ndarray]:
         west, south, east, north = bbox
         params = {
-            "SERVICE": "WMS", "REQUEST": "GetMap", "VERSION": "1.3.0", "LAYERS": GIBS_LAYER,
-            "CRS": "EPSG:4326", "BBOX": f"{south},{west},{north},{east}", "WIDTH": width, "HEIGHT": height,
-            "FORMAT": "image/png", "TIME": day.isoformat(), "TRANSPARENT": "TRUE",
+            "SERVICE": "WMS",
+            "REQUEST": "GetMap",
+            "VERSION": "1.3.0",
+            "LAYERS": GIBS_LAYER,
+            "CRS": "EPSG:4326",
+            "BBOX": f"{south},{west},{north},{east}",
+            "WIDTH": width,
+            "HEIGHT": height,
+            "FORMAT": "image/png",
+            "TIME": day.isoformat(),
+            "TRANSPARENT": "TRUE",
         }
         for attempt in range(2):
             try:
                 response = self.client.get(GIBS_WMS, params=params)
             except httpx.HTTPError:
                 continue
-            if response.status_code == 200 and response.headers.get("content-type", "").startswith("image/png"):
+            if response.status_code == 200 and response.headers.get("content-type", "").startswith(
+                "image/png"
+            ):
                 grid = decode_dnb_png(response.content)
                 return grid if np.isfinite(grid).any() else None
             if response.status_code < 500:
@@ -388,8 +402,12 @@ class GibsSource:
 
     def grid(self, product: str, period, bbox) -> Optional[np.ndarray]:
         row0, row1, col0, col1 = grid_window(bbox)
-        snapped = (col0 / PIXELS_PER_DEGREE - 180, 90 - row1 / PIXELS_PER_DEGREE,
-                   col1 / PIXELS_PER_DEGREE - 180, 90 - row0 / PIXELS_PER_DEGREE)
+        snapped = (
+            col0 / PIXELS_PER_DEGREE - 180,
+            90 - row1 / PIXELS_PER_DEGREE,
+            col1 / PIXELS_PER_DEGREE - 180,
+            90 - row0 / PIXELS_PER_DEGREE,
+        )
         # Same cache key as before the whole-country view, so cached areas stay valid.
         key = json.dumps(["gibs", product, period, [round(v, 4) for v in bbox]])
         return self.grid_sized(product, period, snapped, col1 - col0, row1 - row0, key)
@@ -399,7 +417,9 @@ class GibsSource:
     ) -> Optional[np.ndarray]:
         """Radiance on a width x height grid over exactly this box (coarser than native for a whole country)."""
         year, month = period
-        cache_key = cache_key or json.dumps(["gibs", product, period, [round(v, 4) for v in bbox], width, height])
+        cache_key = cache_key or json.dumps(
+            ["gibs", product, period, [round(v, 4) for v in bbox], width, height]
+        )
         if month is None:
             days = [date(year, m, d) for m, d in YEAR_SAMPLE_DAYS]
         else:
@@ -424,7 +444,9 @@ class GibsSource:
         stack = np.stack(grids)
         with np.errstate(all="ignore"):
             out = np.nanmedian(stack, axis=0) if np.isfinite(stack).any() else stack[0]
-        if len(grids) == len(days):  # complete: a past period never changes; a running one is keyed by its days
+        if len(grids) == len(
+            days
+        ):  # complete: a past period never changes; a running one is keyed by its days
             cached.parent.mkdir(parents=True, exist_ok=True)
             np.save(cached, out)
         return out
@@ -560,12 +582,16 @@ def _label(img: Image.Image, text: str) -> Image.Image:
     draw = ImageDraw.Draw(img)
     size = max(18, img.width // 20)
     try:
-        font = ImageFont.truetype(str(Path(__file__).resolve().parent / "fonts" / "DejaVuSans-Bold.ttf"), size)
+        font = ImageFont.truetype(
+            str(Path(__file__).resolve().parent / "fonts" / "DejaVuSans-Bold.ttf"), size
+        )
     except OSError:
         font = ImageFont.load_default()
     pad = size // 2
     box = draw.textbbox((pad, pad), text, font=font)
-    draw.rectangle((box[0] - pad // 2, box[1] - pad // 2, box[2] + pad // 2, box[3] + pad // 2), fill=(0, 0, 0))
+    draw.rectangle(
+        (box[0] - pad // 2, box[1] - pad // 2, box[2] + pad // 2, box[3] + pad // 2), fill=(0, 0, 0)
+    )
     draw.text((pad, pad), text, font=font, fill=(255, 255, 255))
     return img
 
@@ -660,7 +686,9 @@ def summary_text(
             "Sample data (not real measurements): add a free NASA Earthdata token to see real lights."
         )
     if change is None:
-        parts.append(f"{who} had an average night-time brightness of {_num(last['mean'])} in {last['period']}.")
+        parts.append(
+            f"{who} had an average night-time brightness of {_num(last['mean'])} in {last['period']}."
+        )
     else:
         trend = "brighter" if change > 5 else "dimmer" if change < -5 else "about as bright"
         parts.append(
@@ -693,10 +721,7 @@ def _lit_sentence(growth: dict) -> str:
     a, b = growth.get("lit_km2_from"), growth.get("lit_km2_to")
     if a is None or b is None or growth["from"] == growth["to"]:
         return ""
-    return (
-        f" Lit ground went from {a:,.0f} km² in {growth['from']} "
-        f"to {b:,.0f} km² in {growth['to']}."
-    )
+    return f" Lit ground went from {a:,.0f} km² in {growth['from']} " f"to {b:,.0f} km² in {growth['to']}."
 
 
 PERIOD_WORKERS = 4  # periods fetched at the same time (each also fetches its days in parallel)
@@ -737,7 +762,9 @@ def analyse(
     series, grids, missing = [], {}, []
     periods = [(y, None) for y in range(start_year, end_year + 1)]
     periods += [(monthly_year, m) for m in range(1, 13)] if monthly_year else []
-    fetched = fetch_periods(lambda period: source.grid(MONTHLY if period[1] else ANNUAL, period, bbox), periods)
+    fetched = fetch_periods(
+        lambda period: source.grid(MONTHLY if period[1] else ANNUAL, period, bbox), periods
+    )
     for year in range(start_year, end_year + 1):
         grid = fetched.get((year, None))
         if grid is None:
@@ -786,7 +813,10 @@ def analyse(
         "lit_km2_to": lit_last,
         "lit_area_change_pct": pct_change(lit_first, lit_last),
         "newly_lit_km2": lit_area_km2(
-            np.where((np.nan_to_num(first_grid) <= LIT_THRESHOLD) & np.isfinite(first_grid), last_grid, np.nan), bbox
+            np.where(
+                (np.nan_to_num(first_grid) <= LIT_THRESHOLD) & np.isfinite(first_grid), last_grid, np.nan
+            ),
+            bbox,
         ),
         "colour_scale_pct": growth_scale,
     }
@@ -816,7 +846,8 @@ def analyse(
         "lit_threshold": LIT_THRESHOLD,
         "capped_share": round(capped, 3),
         "source_label": SOURCE_LABELS.get(getattr(source, "kind", ""), ""),
-        "summary": summary_text(place, series, change, brightest, darkest, blackouts, sample) + _lit_sentence(growth),
+        "summary": summary_text(place, series, change, brightest, darkest, blackouts, sample)
+        + _lit_sentence(growth),
         "caveats": ([running_year_note(years[-1])] if running_year_note(years[-1]) else [])
         + CAVEATS
         + (FREE_CAVEATS if free else []),
@@ -904,8 +935,12 @@ def main_parts(polygons: list) -> tuple[list, int]:
         rings = []
         for ring in poly:
             if crosses:
-                rings.append([[x + 360.0 if x < centre - 180 else x - 360.0 if x > centre + 180 else x, y, *rest]
-                              for x, y, *rest in ring])
+                rings.append(
+                    [
+                        [x + 360.0 if x < centre - 180 else x - 360.0 if x > centre + 180 else x, y, *rest]
+                        for x, y, *rest in ring
+                    ]
+                )
             else:
                 rings.append([[x + shift, y, *rest] for x, y, *rest in ring])
         shifted.append(rings)
@@ -988,7 +1023,9 @@ def grid_lit_km2(grid: np.ndarray, bbox) -> float | None:
     west, south, east, north = bbox
     height, width = grid.shape
     lats = north - (np.arange(height) + 0.5) * (north - south) / height
-    cell_km2 = (111.32 * (east - west) / width) * (110.57 * (north - south) / height) * np.cos(np.radians(lats))
+    cell_km2 = (
+        (111.32 * (east - west) / width) * (110.57 * (north - south) / height) * np.cos(np.radians(lats))
+    )
     lit = (np.nan_to_num(grid) > LIT_THRESHOLD).sum(axis=1)
     return round(float((lit * cell_km2).sum()), 1)
 
@@ -1017,7 +1054,9 @@ def analyse_country(
     source = source or get_source()
     if getattr(source, "kind", "") == "nasa":
         # A whole country needs dozens of 100 MB NASA files per year; NASA's free daily pictures cover it.
-        source = GibsSource(Path(__file__).resolve().parents[1] / "data" / "cache" / "nightlights_free", workers=6)
+        source = GibsSource(
+            Path(__file__).resolve().parents[1] / "data" / "cache" / "nightlights_free", workers=6
+        )
     polygons, left_out = main_parts(geometry_polygons(geometry))
     if not polygons:
         raise NightLightsError("The country outline is missing.", status=422)
@@ -1027,9 +1066,12 @@ def analyse_country(
     if not inside.any():
         raise NightLightsError("The country outline is too small to measure.", status=422)
     year_list = list(range(start_year, end_year + 1))
-    periods = [(y, None) for y in year_list] + ([(monthly_year, m) for m in range(1, 13)] if monthly_year else [])
+    periods = [(y, None) for y in year_list] + (
+        [(monthly_year, m) for m in range(1, 13)] if monthly_year else []
+    )
     fetched = fetch_periods(
-        lambda period: country_grid(source, MONTHLY if period[1] else ANNUAL, period, bbox, width, height), periods
+        lambda period: country_grid(source, MONTHLY if period[1] else ANNUAL, period, bbox, width, height),
+        periods,
     )
     series, grids, missing = [], {}, []
     for year in year_list:
@@ -1051,7 +1093,9 @@ def analyse_country(
     for month in range(1, 13) if monthly_year else ():
         grid = fetched.get((monthly_year, month))
         if grid is not None:
-            monthly.append({"period": period_label((monthly_year, month)), **stats(np.where(inside, grid, np.nan))})
+            monthly.append(
+                {"period": period_label((monthly_year, month)), **stats(np.where(inside, grid, np.nan))}
+            )
     years = sorted(grids)
     first_grid, last_grid = grids[years[0]], grids[years[-1]]
     change = pct_change(series[0]["mean"], series[-1]["mean"])
@@ -1065,7 +1109,9 @@ def analyse_country(
     darkest = [p for p in ranked[::-1] if p not in brightest][:3]
     blackouts = find_blackouts(monthly) + find_blackouts(series, window=2)
     # Colour scale from the lit places only (a dark country's 99.5th percentile is background glow).
-    lit_values = np.concatenate([np.nan_to_num(g[inside])[np.nan_to_num(g[inside]) >= BACKGROUND] for g in (first_grid, last_grid)])
+    lit_values = np.concatenate(
+        [np.nan_to_num(g[inside])[np.nan_to_num(g[inside]) >= BACKGROUND] for g in (first_grid, last_grid)]
+    )
     vmax = max(float(np.percentile(lit_values, 95)) if lit_values.size else 0.0, 2 * BACKGROUND)
     sample = getattr(source, "kind", "") == "sample"
     free = getattr(source, "kind", "") == "nasa_free"
@@ -1088,8 +1134,14 @@ def analyse_country(
     caveats = [
         f"Whole-country view: each square of this picture is about {pixel_km:.1f} km wide (NASA's own grid is "
         "about 0.46 km), so towns blur together. Pick a city or your own box for street-level detail.",
-        *([f"Far-away islands or overseas parts of {who} ({left_out} small part{'s' if left_out > 1 else ''}) are "
-           "left out, so the main country fills the picture."] if left_out else []),
+        *(
+            [
+                f"Far-away islands or overseas parts of {who} ({left_out} small part{'s' if left_out > 1 else ''}) are "
+                "left out, so the main country fills the picture."
+            ]
+            if left_out
+            else []
+        ),
         *([running_year_note(years[-1])] if running_year_note(years[-1]) else []),
         *CAVEATS,
         *(FREE_CAVEATS if free else []),
@@ -1123,7 +1175,8 @@ def analyse_country(
         "lit_threshold": LIT_THRESHOLD,
         "capped_share": round(capped, 3),
         "source_label": SOURCE_LABELS.get(getattr(source, "kind", ""), ""),
-        "summary": summary_text(who, series, change, brightest, darkest, blackouts, sample) + _lit_sentence(growth),
+        "summary": summary_text(who, series, change, brightest, darkest, blackouts, sample)
+        + _lit_sentence(growth),
         "caveats": caveats,
         "free_map": FREE_MAP,
         "credit": "Source: NASA Black Marble.",
@@ -1210,7 +1263,9 @@ async def nightlights_analyze(request: NightLightsRequest):
         raise HTTPException(exc.status, str(exc)) from exc
     except Exception as exc:  # never a bare 500 (the browser would only say "Failed to fetch")
         log.exception("night lights failed")
-        raise HTTPException(500, "Night lights could not be measured for this area. Please try again.") from exc
+        raise HTTPException(
+            500, "Night lights could not be measured for this area. Please try again."
+        ) from exc
 
 
 class CountryLightsRequest(BaseModel):
@@ -1261,4 +1316,6 @@ async def nightlights_country(request: CountryLightsRequest):
         raise HTTPException(exc.status, str(exc)) from exc
     except Exception as exc:  # never a bare 500 (the browser would only say "Failed to fetch")
         log.exception("whole-country night lights failed")
-        raise HTTPException(500, "Night lights could not be measured for this country. Please try again.") from exc
+        raise HTTPException(
+            500, "Night lights could not be measured for this country. Please try again."
+        ) from exc

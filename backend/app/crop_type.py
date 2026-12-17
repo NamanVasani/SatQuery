@@ -474,7 +474,9 @@ def model_input(vector: np.ndarray, lon: float, lat: float, card: dict) -> np.nd
     return vector.reshape(1, -1)
 
 
-def predict_vector(vector: np.ndarray, lon: float | None = None, lat: float | None = None) -> list[tuple[str, float]]:
+def predict_vector(
+    vector: np.ndarray, lon: float | None = None, lat: float | None = None
+) -> list[tuple[str, float]]:
     """Return (class, probability) sorted from most to least likely."""
     booster, card = load_model()
     if card.get("feature_set") == "v3" and (lon is None or lat is None):

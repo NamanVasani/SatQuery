@@ -28,7 +28,7 @@ from typing import Awaitable, Callable
 from fastapi import APIRouter, HTTPException, Request
 from starlette.concurrency import run_in_threadpool
 
-from . import accounts, feature_db, providers, quota_guard
+from . import accounts, audit, feature_db, providers, quota_guard
 from .config import get_settings
 from .names import bilingual, city_local_name
 
@@ -198,7 +198,9 @@ def _record_result(run: dict, district_id: str, status: str, values: dict | None
 _running = asyncio.Lock()
 MONSOON_PARALLEL = 2
 DISTRICT_TIMEOUT_SECONDS = 300
-TIMEOUT_MESSAGE = f"The satellite server was too slow (we stopped waiting after {DISTRICT_TIMEOUT_SECONDS // 60} minutes)."
+TIMEOUT_MESSAGE = (
+    f"The satellite server was too slow (we stopped waiting after {DISTRICT_TIMEOUT_SECONDS // 60} minutes)."
+)
 # Live progress of the run in progress (shown on the public page while a run is going).
 PROGRESS: dict = {"run_id": None, "total": 0, "done": 0, "reused": 0, "current": [], "started": None}
 
@@ -325,7 +327,9 @@ async def run_monsoon(
                 "slow or failed); they are tried again in the next run."
             )
         run["status"] = (
-            "partial" if stopped or failed or run["checks_used"] + state["reused"] < len(districts) else "done"
+            "partial"
+            if stopped or failed or run["checks_used"] + state["reused"] < len(districts)
+            else "done"
         )
         run["finished_at"] = _now()
         await run_in_threadpool(_record_run, run)
@@ -436,7 +440,10 @@ def latest_view(today: date | None = None) -> dict:
             "id": district["id"],
             "name": district["name"],
             # "Mumbai (मुंबई)" when the built-in city list has a trusted local name of the same town.
-            "label": bilingual(district["name"], city_local_name((south + north) / 2, (west + east) / 2, district["name"], max_km=0)),
+            "label": bilingual(
+                district["name"],
+                city_local_name((south + north) / 2, (west + east) / 2, district["name"], max_km=0),
+            ),
             "state": district["state"],
             "week": latest["week"] if latest else None,
             "flooded_km2": latest["flooded_km2"] if latest else None,
@@ -485,9 +492,15 @@ def latest_view(today: date | None = None) -> dict:
         "source": data["source"],
         "caveats": CAVEATS,
         "running": (
-            {"done": PROGRESS["done"], "total": PROGRESS["total"], "reused": PROGRESS["reused"],
-             "checking": list(PROGRESS["current"]), "started_at": PROGRESS["started"]}
-            if PROGRESS["run_id"] else None
+            {
+                "done": PROGRESS["done"],
+                "total": PROGRESS["total"],
+                "reused": PROGRESS["reused"],
+                "checking": list(PROGRESS["current"]),
+                "started_at": PROGRESS["started"],
+            }
+            if PROGRESS["run_id"]
+            else None
         ),  # fmt: skip
     }
 
@@ -504,6 +517,7 @@ def _require_admin(request: Request) -> None:
     if not settings.auth_required and user is None:
         return  # local single-user mode: the operator is the admin
     if not isinstance(user, dict) or not user.get("is_admin"):
+        audit.admin_refused(request)
         raise HTTPException(403, "Only the admin can start a monsoon run.")
 
 
@@ -516,6 +530,7 @@ async def admin_monsoon_run(request: Request):
     _require_admin(request)
     if _running.locked():
         raise HTTPException(409, "A monsoon run is already in progress.")
+    audit.admin_action(request, "monsoon-run")
     task = asyncio.create_task(run_monsoon("admin"))
     _admin_tasks.add(task)
     task.add_done_callback(_admin_tasks.discard)

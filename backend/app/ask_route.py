@@ -27,8 +27,19 @@ from .geocode import search_place
 router = APIRouter()
 
 Route = Literal[
-    "flood_now", "flood_risk", "monsoon", "farm", "crop_type", "crop_atlas", "landcover",
-    "current", "change", "sar", "night_lights", "city_report", "places",
+    "flood_now",
+    "flood_risk",
+    "monsoon",
+    "farm",
+    "crop_type",
+    "crop_atlas",
+    "landcover",
+    "current",
+    "change",
+    "sar",
+    "night_lights",
+    "city_report",
+    "places",
 ]
 
 # The page (tab key, see lib/routes.ts) that answers each route, and how it is named to the person.
@@ -50,36 +61,206 @@ PAGES: dict[str, tuple[str, str]] = {
 
 # Hinglish and common short forms -> English words the rules below understand.
 SYNONYMS = {
-    "baadh": "flood", "badh": "flood", "baad": "flood", "baarh": "flood", "barh": "flood", "sailaab": "flood",
-    "selab": "flood", "sailab": "flood", "baarish": "rain", "barish": "rain", "barsaat": "rain", "barsat": "rain",
-    "hariyali": "greenery", "hariyaali": "greenery", "hara": "green", "hari": "green", "fasal": "crop",
-    "fasl": "crop", "fasalein": "crops", "kheti": "farming", "khet": "field", "kheton": "fields", "raat": "night",
-    "roshni": "lights", "bijli": "electricity", "shehar": "city", "sheher": "city", "shahar": "city",
-    "paani": "water", "pani": "water", "jungle": "forest", "jangal": "forest", "nadi": "river", "abhi": "now",
-    "aaj": "today", "kitni": "how much", "kitna": "how much", "kaisa": "how", "kaise": "how", "kahan": "where",
-    "kaha": "where", "kaun": "which", "kaunsi": "which", "konsi": "which", "kab": "when", "zameen": "land",
-    "jamin": "land", "zamin": "land", "imaratein": "buildings", "ugta": "grows", "ugti": "grows", "ugaya": "grown",
-    "rite": "right", "ryt": "right", "ther": "there", "thr": "there", "hw": "how", "wat": "what", "wht": "what",
-    "wher": "where", "abt": "about", "plz": "please", "nw": "now", "tdy": "today", "u": "you", "r": "are",
-    "veg": "vegetation", "nite": "night", "rn": "now", "pls": "please",
+    "baadh": "flood",
+    "badh": "flood",
+    "baad": "flood",
+    "baarh": "flood",
+    "barh": "flood",
+    "sailaab": "flood",
+    "selab": "flood",
+    "sailab": "flood",
+    "baarish": "rain",
+    "barish": "rain",
+    "barsaat": "rain",
+    "barsat": "rain",
+    "hariyali": "greenery",
+    "hariyaali": "greenery",
+    "hara": "green",
+    "hari": "green",
+    "fasal": "crop",
+    "fasl": "crop",
+    "fasalein": "crops",
+    "kheti": "farming",
+    "khet": "field",
+    "kheton": "fields",
+    "raat": "night",
+    "roshni": "lights",
+    "bijli": "electricity",
+    "shehar": "city",
+    "sheher": "city",
+    "shahar": "city",
+    "paani": "water",
+    "pani": "water",
+    "jungle": "forest",
+    "jangal": "forest",
+    "nadi": "river",
+    "abhi": "now",
+    "aaj": "today",
+    "kitni": "how much",
+    "kitna": "how much",
+    "kaisa": "how",
+    "kaise": "how",
+    "kahan": "where",
+    "kaha": "where",
+    "kaun": "which",
+    "kaunsi": "which",
+    "konsi": "which",
+    "kab": "when",
+    "zameen": "land",
+    "jamin": "land",
+    "zamin": "land",
+    "imaratein": "buildings",
+    "ugta": "grows",
+    "ugti": "grows",
+    "ugaya": "grown",
+    "rite": "right",
+    "ryt": "right",
+    "ther": "there",
+    "thr": "there",
+    "hw": "how",
+    "wat": "what",
+    "wht": "what",
+    "wher": "where",
+    "abt": "about",
+    "plz": "please",
+    "nw": "now",
+    "tdy": "today",
+    "u": "you",
+    "r": "are",
+    "veg": "vegetation",
+    "nite": "night",
+    "rn": "now",
+    "pls": "please",
 }
 # Hinglish filler words: never a place name.
 FILLER = {
-    "kya", "hai", "hain", "mein", "me", "main", "ka", "ki", "ke", "ko", "se", "aur", "ya", "tha", "thi", "hoga",
-    "hogi", "raha", "rahi", "rahe", "aayi", "aaya", "ayi", "aya", "gaya", "gayi", "par", "pe", "bhi", "batao",
-    "bataiye", "dikhao", "hua", "hui", "wala", "wali", "yahan", "yaha", "is", "iss", "us", "uss",
+    "kya",
+    "hai",
+    "hain",
+    "mein",
+    "me",
+    "main",
+    "ka",
+    "ki",
+    "ke",
+    "ko",
+    "se",
+    "aur",
+    "ya",
+    "tha",
+    "thi",
+    "hoga",
+    "hogi",
+    "raha",
+    "rahi",
+    "rahe",
+    "aayi",
+    "aaya",
+    "ayi",
+    "aya",
+    "gaya",
+    "gayi",
+    "par",
+    "pe",
+    "bhi",
+    "batao",
+    "bataiye",
+    "dikhao",
+    "hua",
+    "hui",
+    "wala",
+    "wali",
+    "yahan",
+    "yaha",
+    "is",
+    "iss",
+    "us",
+    "uss",
 }
 # Words the typo fixer may correct to (topic words only; place names are left alone).
-VOCAB = sorted({
-    "flood", "flooded", "flooding", "floods", "risk", "rainy", "season", "monsoon", "crop", "crops", "farm",
-    "farms", "farmland", "field", "fields", "healthy", "health", "vegetation", "greenery", "green", "greener",
-    "forest", "forests", "trees", "water", "lake", "river", "night", "lights", "bright", "brightness", "dark",
-    "darker", "electricity", "blackout", "city", "cities", "urban", "built", "buildings", "growth", "grown",
-    "change", "changed", "compare", "between", "since", "radar", "satellite", "land", "cover", "wetland",
-    "wetlands", "drought", "rice", "wheat", "maize", "cotton", "sugarcane", "soybean", "coffee", "growing",
-    "deforestation", "expanding", "shrink", "shrinking", "likely", "chance", "danger", "prone", "rain",
-    "rainfall", "underwater", "inundated", "today", "currently", "right", "biggest", "largest",
-})
+VOCAB = sorted(
+    {
+        "flood",
+        "flooded",
+        "flooding",
+        "floods",
+        "risk",
+        "rainy",
+        "season",
+        "monsoon",
+        "crop",
+        "crops",
+        "farm",
+        "farms",
+        "farmland",
+        "field",
+        "fields",
+        "healthy",
+        "health",
+        "vegetation",
+        "greenery",
+        "green",
+        "greener",
+        "forest",
+        "forests",
+        "trees",
+        "water",
+        "lake",
+        "river",
+        "night",
+        "lights",
+        "bright",
+        "brightness",
+        "dark",
+        "darker",
+        "electricity",
+        "blackout",
+        "city",
+        "cities",
+        "urban",
+        "built",
+        "buildings",
+        "growth",
+        "grown",
+        "change",
+        "changed",
+        "compare",
+        "between",
+        "since",
+        "radar",
+        "satellite",
+        "land",
+        "cover",
+        "wetland",
+        "wetlands",
+        "drought",
+        "rice",
+        "wheat",
+        "maize",
+        "cotton",
+        "sugarcane",
+        "soybean",
+        "coffee",
+        "growing",
+        "deforestation",
+        "expanding",
+        "shrink",
+        "shrinking",
+        "likely",
+        "chance",
+        "danger",
+        "prone",
+        "rain",
+        "rainfall",
+        "underwater",
+        "inundated",
+        "today",
+        "currently",
+        "right",
+        "biggest",
+        "largest",
+    }
+)
 
 INDEX_CUES = {
     "ndvi": r"\b(ndvi|vegetat\w*|green\w*|plants?|forests?|trees?|canopy|deforest\w*|woodland|jungle)\b",
@@ -87,8 +268,23 @@ INDEX_CUES = {
     "ndbi": r"\b(ndbi|urban\w*|built[ -]?up|buildings?|construct\w*|concrete|sprawl)\b",
 }
 
-CONTINENTS = {"africa", "asia", "europe", "south america", "north america", "antarctica", "oceania", "australia continent",
-              "the world", "world", "earth", "the earth", "planet", "whole world", "globe"}
+CONTINENTS = {
+    "africa",
+    "asia",
+    "europe",
+    "south america",
+    "north america",
+    "antarctica",
+    "oceania",
+    "australia continent",
+    "the world",
+    "world",
+    "earth",
+    "the earth",
+    "planet",
+    "whole world",
+    "globe",
+}
 
 
 class AreaIn(BaseModel):
@@ -134,18 +330,154 @@ class CannotAnswer(Exception):
 
 # Ordinary English words that look like topic words ("what" ~ "wheat", "sinking" ~ "shrinking"): never "fixed".
 COMMON = {
-    "what", "when", "where", "which", "while", "with", "will", "would", "this", "that", "than", "then", "there",
-    "their", "they", "them", "these", "those", "have", "here", "into", "over", "under", "show", "tell", "much",
-    "many", "more", "most", "less", "least", "sinking", "thinking", "fold", "food", "good", "wood", "woods",
-    "fresh", "cover", "coast", "count", "court", "change", "charge", "chance", "dance", "light", "right", "night",
-    "might", "fight", "sight", "tight", "weight", "height", "brought", "bright", "right", "rice", "price", "nice",
-    "race", "place", "space", "face", "field", "yield", "fields", "yields", "farm", "form", "firm", "from", "frame",
-    "risk", "disk", "river", "rivers", "driver", "drivers", "liver", "lake", "like", "make", "take", "sake",
-    "green", "grown", "grow", "grows", "crown", "brown", "drown", "town", "towns", "down", "data", "date",
-    "dates", "city", "cities", "built", "build", "guilt", "trees", "three", "there", "lights", "flight", "flights",
-    "floor", "flow", "flows", "dark", "park", "mark", "bark", "rain", "train", "brain", "main", "again", "plain",
-    "plains", "dry", "drier", "season", "reason", "reasons", "health", "wealth", "state", "states", "water",
-    "later", "after", "today", "toda", "crops", "drops", "props", "corn", "born", "worn", "torn", "horn", "growth",
+    "what",
+    "when",
+    "where",
+    "which",
+    "while",
+    "with",
+    "will",
+    "would",
+    "this",
+    "that",
+    "than",
+    "then",
+    "there",
+    "their",
+    "they",
+    "them",
+    "these",
+    "those",
+    "have",
+    "here",
+    "into",
+    "over",
+    "under",
+    "show",
+    "tell",
+    "much",
+    "many",
+    "more",
+    "most",
+    "less",
+    "least",
+    "sinking",
+    "thinking",
+    "fold",
+    "food",
+    "good",
+    "wood",
+    "woods",
+    "fresh",
+    "cover",
+    "coast",
+    "count",
+    "court",
+    "change",
+    "charge",
+    "chance",
+    "dance",
+    "light",
+    "right",
+    "night",
+    "might",
+    "fight",
+    "sight",
+    "tight",
+    "weight",
+    "height",
+    "brought",
+    "bright",
+    "right",
+    "rice",
+    "price",
+    "nice",
+    "race",
+    "place",
+    "space",
+    "face",
+    "field",
+    "yield",
+    "fields",
+    "yields",
+    "farm",
+    "form",
+    "firm",
+    "from",
+    "frame",
+    "risk",
+    "disk",
+    "river",
+    "rivers",
+    "driver",
+    "drivers",
+    "liver",
+    "lake",
+    "like",
+    "make",
+    "take",
+    "sake",
+    "green",
+    "grown",
+    "grow",
+    "grows",
+    "crown",
+    "brown",
+    "drown",
+    "town",
+    "towns",
+    "down",
+    "data",
+    "date",
+    "dates",
+    "city",
+    "cities",
+    "built",
+    "build",
+    "guilt",
+    "trees",
+    "three",
+    "there",
+    "lights",
+    "flight",
+    "flights",
+    "floor",
+    "flow",
+    "flows",
+    "dark",
+    "park",
+    "mark",
+    "bark",
+    "rain",
+    "train",
+    "brain",
+    "main",
+    "again",
+    "plain",
+    "plains",
+    "dry",
+    "drier",
+    "season",
+    "reason",
+    "reasons",
+    "health",
+    "wealth",
+    "state",
+    "states",
+    "water",
+    "later",
+    "after",
+    "today",
+    "toda",
+    "crops",
+    "drops",
+    "props",
+    "corn",
+    "born",
+    "worn",
+    "torn",
+    "horn",
+    "growth",
 }
 
 
@@ -174,6 +506,7 @@ def _has(text: str, pattern: str) -> bool:
 
 FLOOD = r"\b(flood\w*|inundat\w*|under ?water|submerged|waterlogg\w*|deluge)\b"
 
+
 @lru_cache(maxsize=1)
 def crop_names() -> dict[str, str]:
     """Words -> crop key from the crop atlas list (rice, corn, peanut, ...)."""
@@ -181,19 +514,67 @@ def crop_names() -> dict[str, str]:
         crops = crop_atlas.crop_list()
     except Exception:  # noqa: BLE001 - atlas data missing: fall back to the common names below
         crops = []
-    names = {"rice": "rice", "paddy": "rice", "wheat": "wheat", "maize": "maize", "corn": "maize", "cotton": "cotton",
-             "sugarcane": "sugarcane", "soybean": "soybean", "soybeans": "soybean", "soya": "soybean", "coffee": "coffee",
-             "tea": "tea", "cocoa": "cocoa", "barley": "barley", "potato": "potato", "potatoes": "potato",
-             "millet": "bajra_millets", "millets": "bajra_millets", "bajra": "bajra_millets", "sorghum": "jowar",
-             "jowar": "jowar", "mustard": "mustard", "canola": "mustard", "rapeseed": "mustard", "groundnut": "groundnut",
-             "peanut": "groundnut", "peanuts": "groundnut", "sunflower": "sunflower", "banana": "banana",
-             "bananas": "banana", "cassava": "cassava", "oil palm": "oil_palm", "palm oil": "oil_palm",
-             "rubber": "rubber", "grapes": "grape", "grape": "grape", "olive": "olive", "olives": "olive",
-             "apple": "apple", "apples": "apple", "oats": "oats", "rye": "rye", "jute": "jute", "tobacco": "tobacco",
-             "coconut": "coconut", "mango": "mango", "mangoes": "mango", "onion": "onion", "tomato": "tomato",
-             "chickpea": "chana", "lentil": "lentil", "lentils": "lentil", "sugar beet": "sugar_beet",
-             "sweet potato": "sweet_potato", "yam": "yam", "sesame": "sesame", "citrus": "citrus", "orange": "citrus",
-             "oranges": "citrus"}
+    names = {
+        "rice": "rice",
+        "paddy": "rice",
+        "wheat": "wheat",
+        "maize": "maize",
+        "corn": "maize",
+        "cotton": "cotton",
+        "sugarcane": "sugarcane",
+        "soybean": "soybean",
+        "soybeans": "soybean",
+        "soya": "soybean",
+        "coffee": "coffee",
+        "tea": "tea",
+        "cocoa": "cocoa",
+        "barley": "barley",
+        "potato": "potato",
+        "potatoes": "potato",
+        "millet": "bajra_millets",
+        "millets": "bajra_millets",
+        "bajra": "bajra_millets",
+        "sorghum": "jowar",
+        "jowar": "jowar",
+        "mustard": "mustard",
+        "canola": "mustard",
+        "rapeseed": "mustard",
+        "groundnut": "groundnut",
+        "peanut": "groundnut",
+        "peanuts": "groundnut",
+        "sunflower": "sunflower",
+        "banana": "banana",
+        "bananas": "banana",
+        "cassava": "cassava",
+        "oil palm": "oil_palm",
+        "palm oil": "oil_palm",
+        "rubber": "rubber",
+        "grapes": "grape",
+        "grape": "grape",
+        "olive": "olive",
+        "olives": "olive",
+        "apple": "apple",
+        "apples": "apple",
+        "oats": "oats",
+        "rye": "rye",
+        "jute": "jute",
+        "tobacco": "tobacco",
+        "coconut": "coconut",
+        "mango": "mango",
+        "mangoes": "mango",
+        "onion": "onion",
+        "tomato": "tomato",
+        "chickpea": "chana",
+        "lentil": "lentil",
+        "lentils": "lentil",
+        "sugar beet": "sugar_beet",
+        "sweet potato": "sweet_potato",
+        "yam": "yam",
+        "sesame": "sesame",
+        "citrus": "citrus",
+        "orange": "citrus",
+        "oranges": "citrus",
+    }
     for crop in crops:
         key = crop.get("key")
         if key:
@@ -213,34 +594,50 @@ def cannot(text: str, raw: str) -> str | None:
     this_year = date.today().year
     future_years = [y for y in years_in(text) if y > this_year]
     if future_years:
-        return (f"Satellites can only show what has already happened, so nobody can show {future_years[0]}. "
-                "Try “How has this city grown since 2017?” or “What is the flood risk here?” instead.")
+        return (
+            f"Satellites can only show what has already happened, so nobody can show {future_years[0]}. "
+            "Try “How has this city grown since 2017?” or “What is the flood risk here?” instead."
+        )
     rules = (
-        (r"\b(drink\w*|potab\w*|safe to swim|toxic\w*|contamin\w*|water quality|pollut\w*|air quality|smog)\b",
-         "Satellite pictures here cannot tell if water or air is clean or safe. Ask a local health or water authority. "
-         "SatQuery can show where water is and how it changed."),
-        (r"\b(how many|number of|count\w*)\b.*\b(cars?|people|persons?|vehicles?|houses?|buildings?|trees?|cows?|animals?|ships?)\b"
-         r"|\b(population|how many people)\b",
-         "SatQuery cannot count cars, people, houses or trees one by one: the free satellite pictures are 10 m per "
-         "pixel. It can measure how much of an area is built-up, green or water."),
-        (r"\b(sinking|subsid\w*|earthquakes?|landslides?|volcan\w*|tsunami\w*|wildfires?|burn\w*|fires?)\b",
-         "This is not measured by SatQuery yet (sinking ground, earthquakes, landslides, volcanoes and fires need "
-         "other satellite methods). It can check floods, crops, land cover, greenery, night lights and city growth."),
-        (r"\b(weather|forecast|temperature tomorrow|will it rain|rain tomorrow)\b",
-         "SatQuery does not forecast the weather. For forecasts use your national weather service. It can show past "
-         "floods, flood risk and rainy-season floods."),
-        (r"\b(depth|how deep|height|how tall|volume|price|cost|value of|who (owns|lives)|address of|phone)\b",
-         "Satellite pictures here cannot measure depth, height, prices or who owns or lives somewhere."),
-        (r"\b(ignore (all|previous|the)|system prompt|jailbreak)\b",
-         "SatQuery only answers questions about places on Earth, like “Is Dhaka flooded right now?”."),
+        (
+            r"\b(drink\w*|potab\w*|safe to swim|toxic\w*|contamin\w*|water quality|pollut\w*|air quality|smog)\b",
+            "Satellite pictures here cannot tell if water or air is clean or safe. Ask a local health or water authority. "
+            "SatQuery can show where water is and how it changed.",
+        ),
+        (
+            r"\b(how many|number of|count\w*)\b.*\b(cars?|people|persons?|vehicles?|houses?|buildings?|trees?|cows?|animals?|ships?)\b"
+            r"|\b(population|how many people)\b",
+            "SatQuery cannot count cars, people, houses or trees one by one: the free satellite pictures are 10 m per "
+            "pixel. It can measure how much of an area is built-up, green or water.",
+        ),
+        (
+            r"\b(sinking|subsid\w*|earthquakes?|landslides?|volcan\w*|tsunami\w*|wildfires?|burn\w*|fires?)\b",
+            "This is not measured by SatQuery yet (sinking ground, earthquakes, landslides, volcanoes and fires need "
+            "other satellite methods). It can check floods, crops, land cover, greenery, night lights and city growth.",
+        ),
+        (
+            r"\b(weather|forecast|temperature tomorrow|will it rain|rain tomorrow)\b",
+            "SatQuery does not forecast the weather. For forecasts use your national weather service. It can show past "
+            "floods, flood risk and rainy-season floods.",
+        ),
+        (
+            r"\b(depth|how deep|height|how tall|volume|price|cost|value of|who (owns|lives)|address of|phone)\b",
+            "Satellite pictures here cannot measure depth, height, prices or who owns or lives somewhere.",
+        ),
+        (
+            r"\b(ignore (all|previous|the)|system prompt|jailbreak)\b",
+            "SatQuery only answers questions about places on Earth, like “Is Dhaka flooded right now?”.",
+        ),
     )
     for pattern, message in rules:
         if re.search(pattern, text):
             return message
     letters = [c for c in raw if c.isalpha()]
     if letters and sum(1 for c in letters if c.isascii()) < len(letters) / 2:
-        return ("Please ask in English (or Hinglish in Latin letters), for example “Is Patna flooded right now?” or "
-                "“Mumbai mein hariyali kitni hai?”.")
+        return (
+            "Please ask in English (or Hinglish in Latin letters), for example “Is Patna flooded right now?” or "
+            "“Mumbai mein hariyali kitni hai?”."
+        )
     return None
 
 
@@ -248,41 +645,78 @@ def pick_route(text: str) -> tuple[str, list[str]]:
     """Which module answers this (already normalised) question, plus honest notes about it."""
     notes: list[str] = []
     years = years_in(text)
-    future = _has(text, r"\b(will|future|next (week|month|year|monsoon|season)|tomorrow|going to|predict\w*|forecast\w*)\b")
-    if _has(text, r"\b(which|top|rank\w*|list)\b.{0,40}\b(\d+|ten|five|three|biggest|largest|most|least|cities|countries|states|places)\b.{0,60}\b(most|least|lost|gained|greenest|brightest|more|less|cities|places)\b"):
+    future = _has(
+        text,
+        r"\b(will|future|next (week|month|year|monsoon|season)|tomorrow|going to|predict\w*|forecast\w*)\b",
+    )
+    if _has(
+        text,
+        r"\b(which|top|rank\w*|list)\b.{0,40}\b(\d+|ten|five|three|biggest|largest|most|least|cities|countries|states|places)\b.{0,60}\b(most|least|lost|gained|greenest|brightest|more|less|cities|places)\b",
+    ):
         return "places", notes
-    if _has(text, r"\b(night|nighttime|lights?|bright\w*|dark\w*|electricity|blackouts?|power ?cuts?|power outage\w*)\b") \
-            and not _has(text, r"\b(green\w*|vegetat\w*|flood\w*)\b"):
+    if _has(
+        text,
+        r"\b(night|nighttime|lights?|bright\w*|dark\w*|electricity|blackouts?|power ?cuts?|power outage\w*)\b",
+    ) and not _has(text, r"\b(green\w*|vegetat\w*|flood\w*)\b"):
         return "night_lights", notes
-    if _has(text, FLOOD) or _has(text, r"\b(rain|rainy|monsoon|rainfall)\b") and _has(text, r"\b(water|flood\w*|season)\b"):
+    if (
+        _has(text, FLOOD)
+        or _has(text, r"\b(rain|rainy|monsoon|rainfall)\b")
+        and _has(text, r"\b(water|flood\w*|season)\b")
+    ):
         if _has(text, r"\b(rainy|monsoon|rain|rainfall|wet season|every year|each year|seasonal|season)\b"):
             return "monsoon", notes
-        if future or _has(text, r"\b(risk\w*|likely|likelihood|chance|prone|danger\w*|safe|vulnerab\w*|probab\w*|hazard\w*|exposed)\b"):
+        if future or _has(
+            text,
+            r"\b(risk\w*|likely|likelihood|chance|prone|danger\w*|safe|vulnerab\w*|probab\w*|hazard\w*|exposed)\b",
+        ):
             if future:
-                notes.append("Nobody can say if a place will flood in a given year. This shows how likely flooding "
-                             "is in a big flood year, learnt from past floods.")
+                notes.append(
+                    "Nobody can say if a place will flood in a given year. This shows how likely flooding "
+                    "is in a big flood year, learnt from past floods."
+                )
             return "flood_risk", notes
         if _has(text, r"\b(radar|sar|backscatter|sentinel-?1)\b"):
             return "sar", notes
-        if len(years) >= 1 and not _has(text, r"\b(now|today|currently|right now|latest|this week|recent\w*)\b"):
-            notes.append("“Flooded now” checks the newest radar pictures. Past flood years are in Floods › Rainy season.")
+        if len(years) >= 1 and not _has(
+            text, r"\b(now|today|currently|right now|latest|this week|recent\w*)\b"
+        ):
+            notes.append(
+                "“Flooded now” checks the newest radar pictures. Past flood years are in Floods › Rainy season."
+            )
         return "flood_now", notes
     if _has(text, r"\b(radar|sar|backscatter|sentinel-?1|ships?|boats?|oil spill|oil slick)\b"):
         return "sar", notes
     crop = crop_in(text)
-    if _has(text, r"\b(where|which (areas|regions|states|districts|parts))\b.{0,60}\b(grow\w*|grown|cultivat\w*|produc\w*|farmed|planted)\b") \
-            or (crop and _has(text, r"\b(grow\w*|grown|cultivat\w*|produc\w*)\b") and _has(text, r"\bwhere\b")):
+    if _has(
+        text,
+        r"\b(where|which (areas|regions|states|districts|parts))\b.{0,60}\b(grow\w*|grown|cultivat\w*|produc\w*|farmed|planted)\b",
+    ) or (crop and _has(text, r"\b(grow\w*|grown|cultivat\w*|produc\w*)\b") and _has(text, r"\bwhere\b")):
         return "crop_atlas", notes
-    if _has(text, r"\b(which|what|kind of|type of)\b.{0,20}\b(crops?|growing|grown|planted|grows)\b|\bcrop type\b|\bwhat is (growing|planted)\b"):
+    if _has(
+        text,
+        r"\b(which|what|kind of|type of)\b.{0,20}\b(crops?|growing|grown|planted|grows)\b|\bcrop type\b|\bwhat is (growing|planted)\b",
+    ):
         return "crop_type", notes
-    if _has(text, r"\b(farm\w*|fields?|crops?|agricultur\w*|harvest\w*|orchards?|plantations?)\b") \
-            and _has(text, r"\b(health\w*|stress\w*|condition|doing|drought|dry|sick|growing well|good|bad|state)\b"):
+    if _has(text, r"\b(farm\w*|fields?|crops?|agricultur\w*|harvest\w*|orchards?|plantations?)\b") and _has(
+        text, r"\b(health\w*|stress\w*|condition|doing|drought|dry|sick|growing well|good|bad|state)\b"
+    ):
         return "farm", notes
-    if _has(text, r"\b(city report|grow(n|th)?|expan\w*|sprawl\w*|develop\w*|urbani[sz]\w*)\b") and not _has(text, r"\b(green\w*|vegetat\w*|forests?|trees?|water|crops?)\b") \
-            or (_has(text, r"\bcompare\b") and len(years) == 2 and not any(_has(text, c) for c in INDEX_CUES.values())):
+    if (
+        _has(text, r"\b(city report|grow(n|th)?|expan\w*|sprawl\w*|develop\w*|urbani[sz]\w*)\b")
+        and not _has(text, r"\b(green\w*|vegetat\w*|forests?|trees?|water|crops?)\b")
+        or (
+            _has(text, r"\bcompare\b")
+            and len(years) == 2
+            and not any(_has(text, c) for c in INDEX_CUES.values())
+        )
+    ):
         return "city_report", notes
-    if _has(text, r"\b(land ?cover|land ?use|what is the land|land made|made of|what (is|'s) (there|here|on the ground)|"
-                  r"tell me about|overview|describe|what does .* look like|what kind of land|map of)\b"):
+    if _has(
+        text,
+        r"\b(land ?cover|land ?use|what is the land|land made|made of|what (is|'s) (there|here|on the ground)|"
+        r"tell me about|overview|describe|what does .* look like|what kind of land|map of)\b",
+    ):
         return "landcover", notes
     index_hits = [k for k, p in INDEX_CUES.items() if _has(text, p)]
     if _has(text, r"\b(farm\w*|crops?|fields?|agricultur\w*)\b") and not index_hits:
@@ -291,8 +725,18 @@ def pick_route(text: str) -> tuple[str, list[str]]:
         if _has(text, r"\b(chang\w*|compar\w*|grow\w*|grew|since|over the years|over time)\b"):
             return "city_report", notes
         return "", notes
-    change = len(years) >= 1 and _has(text, r"\b(since|than|compar\w*|chang\w*|between|from|vs|versus|before|after|lost|gain\w*|shrink\w*|shrank|grew|increas\w*|decreas\w*)\b") \
-        or len(years) == 2 or _has(text, r"\b(chang\w*|shrink\w*|shrank|lost|loss|gain\w*|deforest\w*|disappear\w*|increas\w*|decreas\w*|over the years|over time|trend)\b")
+    change = (
+        len(years) >= 1
+        and _has(
+            text,
+            r"\b(since|than|compar\w*|chang\w*|between|from|vs|versus|before|after|lost|gain\w*|shrink\w*|shrank|grew|increas\w*|decreas\w*)\b",
+        )
+        or len(years) == 2
+        or _has(
+            text,
+            r"\b(chang\w*|shrink\w*|shrank|lost|loss|gain\w*|deforest\w*|disappear\w*|increas\w*|decreas\w*|over the years|over time|trend)\b",
+        )
+    )
     return ("change" if change else "current"), notes
 
 
@@ -306,27 +750,141 @@ TOPIC_WORDS = re.compile(
     r"surroundings|around|near|in|at|of|for|across|all)\b"
 )
 # Words that are part of many place names ("Lake Chad", "Nile Delta", "Amazon Rainforest") and are kept.
-NAME_PARTS = {"lake", "river", "delta", "forest", "rainforest", "valley", "bay", "gulf", "island", "islands", "coast",
-              "mountains", "desert", "sea", "falls", "national", "park", "basin", "plateau", "wetlands"}
+NAME_PARTS = {
+    "lake",
+    "river",
+    "delta",
+    "forest",
+    "rainforest",
+    "valley",
+    "bay",
+    "gulf",
+    "island",
+    "islands",
+    "coast",
+    "mountains",
+    "desert",
+    "sea",
+    "falls",
+    "national",
+    "park",
+    "basin",
+    "plateau",
+    "wetlands",
+}
 # Topic words that are never part of the place ("built-up", "greenery", "nighttime").
-TOPIC_TOKENS = (r"built[ -]?up\w*", r"green\w*", r"vegetat\w*", r"urban\w*", r"flood\w*", r"night\w*", r"crops?",
-                r"farm\w*", r"health\w*", r"risk\w*", r"bright\w*", r"dark\w*", r"lights?", r"water\w*", r"grow\w*",
-                r"chang\w*", r"shrink\w*", r"rainy", r"monsoon", r"seasons?", r"radar", r"sar", r"land", r"cover",
-                r"forests?", r"trees?", r"rice|wheat|maize|corn|cotton|coffee|tea|soybeans?|sugarcane")
-GENERIC_PLACES = {"this", "here", "this area", "this field", "this place", "my field", "my farm", "the area", "there",
-                  "this region", "my area", "it", ""}
+TOPIC_TOKENS = (
+    r"built[ -]?up\w*",
+    r"green\w*",
+    r"vegetat\w*",
+    r"urban\w*",
+    r"flood\w*",
+    r"night\w*",
+    r"crops?",
+    r"farm\w*",
+    r"health\w*",
+    r"risk\w*",
+    r"bright\w*",
+    r"dark\w*",
+    r"lights?",
+    r"water\w*",
+    r"grow\w*",
+    r"chang\w*",
+    r"shrink\w*",
+    r"rainy",
+    r"monsoon",
+    r"seasons?",
+    r"radar",
+    r"sar",
+    r"land",
+    r"cover",
+    r"forests?",
+    r"trees?",
+    r"rice|wheat|maize|corn|cotton|coffee|tea|soybeans?|sugarcane",
+)
+GENERIC_PLACES = {
+    "this",
+    "here",
+    "this area",
+    "this field",
+    "this place",
+    "my field",
+    "my farm",
+    "the area",
+    "there",
+    "this region",
+    "my area",
+    "it",
+    "",
+}
 
 
-NOT_PLACE = {"is", "are", "was", "were", "how", "what", "which", "where", "when", "why", "does", "did", "do", "has",
-             "have", "had", "show", "check", "tell", "me", "about", "compare", "will", "can", "could", "there", "any",
-             "much", "many", "flood", "risk", "green", "i", "you", "please", "look", "like", "get", "find", "they",
-             "still", "left", "got", "get", "into", "up", "it", "its", "we", "who", "grow", "grown", "growing", "report"}
+NOT_PLACE = {
+    "is",
+    "are",
+    "was",
+    "were",
+    "how",
+    "what",
+    "which",
+    "where",
+    "when",
+    "why",
+    "does",
+    "did",
+    "do",
+    "has",
+    "have",
+    "had",
+    "show",
+    "check",
+    "tell",
+    "me",
+    "about",
+    "compare",
+    "will",
+    "can",
+    "could",
+    "there",
+    "any",
+    "much",
+    "many",
+    "flood",
+    "risk",
+    "green",
+    "i",
+    "you",
+    "please",
+    "look",
+    "like",
+    "get",
+    "find",
+    "they",
+    "still",
+    "left",
+    "got",
+    "get",
+    "into",
+    "up",
+    "it",
+    "its",
+    "we",
+    "who",
+    "grow",
+    "grown",
+    "growing",
+    "report",
+}
 
 
 def _place_word(w: str) -> bool:
     low = w.casefold()
-    return (low not in FILLER and normalise(w) not in VOCAB and low not in NOT_PLACE
-            and not any(re.fullmatch(p, low) for p in TOPIC_TOKENS))
+    return (
+        low not in FILLER
+        and normalise(w) not in VOCAB
+        and low not in NOT_PLACE
+        and not any(re.fullmatch(p, low) for p in TOPIC_TOKENS)
+    )
 
 
 def place_phrase(raw: str) -> str:
@@ -340,7 +898,9 @@ def place_phrase(raw: str) -> str:
         for later in re.finditer(r"\b(?:in|near|around|of|at|for|across|outside|inside)\s+(.+)", tail, re.I):
             tail = later.group(1)
         candidates.append(tail)
-    caps = re.findall(r"(?:[A-Z][\w'’.-]*(?:[ -](?:de|do|da|del|la|el|al|of|upon|on|am|an|sur)?\s?[A-Z][\w'’.-]*)*)", text)
+    caps = re.findall(
+        r"(?:[A-Z][\w'’.-]*(?:[ -](?:de|do|da|del|la|el|al|of|upon|on|am|an|sur)?\s?[A-Z][\w'’.-]*)*)", text
+    )
     candidates += caps
     # Hinglish: "Patna mein ...", "Mumbai ki ..."
     hm = re.search(r"([\w'-]+(?:\s[\w'-]+)?)\s+(?:mein|me|main|ki|ka|ke|par)\b", text, re.I)
@@ -350,16 +910,26 @@ def place_phrase(raw: str) -> str:
         cut = ""
         for seg in re.finditer(r"[^?.!,;:]+", cand):
             low = seg.group(0)
-            pieces = [p for p in STOP_FOR_PLACE.split(low.casefold()) if p and p.strip() and not STOP_FOR_PLACE.fullmatch(p.strip())]
+            pieces = [
+                p
+                for p in STOP_FOR_PLACE.split(low.casefold())
+                if p and p.strip() and not STOP_FOR_PLACE.fullmatch(p.strip())
+            ]
             kept_piece = next((p for p in pieces if TOPIC_WORDS.sub(" ", p).strip()), "")
             if kept_piece:
                 start = low.casefold().find(kept_piece)
-                cut = low[start: start + len(kept_piece)]
+                cut = low[start : start + len(kept_piece)]
                 break
         words = [w for w in re.split(r"\s+", cut.strip()) if w and not w.isdigit()]
         kept = []
         for i, w in enumerate(words):
-            proper_tail = i > 0 and w[:1].isupper() and words[i - 1][:1].isupper() and bool(kept) and kept[-1] == words[i - 1]
+            proper_tail = (
+                i > 0
+                and w[:1].isupper()
+                and words[i - 1][:1].isupper()
+                and bool(kept)
+                and kept[-1] == words[i - 1]
+            )
             if proper_tail or w.casefold() in NAME_PARTS or _place_word(w):
                 kept.append(w)
         phrase = " ".join(kept).strip(" '\"-")
@@ -389,7 +959,12 @@ def _countries() -> tuple:
 
 def _country_exact(lon: float, lat: float) -> str:
     for iso3, (w, s, e, n), outer, holes in _countries():
-        if w <= lon <= e and s <= lat <= n and _inside_ring(lon, lat, outer) and not any(_inside_ring(lon, lat, h) for h in holes):
+        if (
+            w <= lon <= e
+            and s <= lat <= n
+            and _inside_ring(lon, lat, outer)
+            and not any(_inside_ring(lon, lat, h) for h in holes)
+        ):
             return iso3
     return ""
 
@@ -398,7 +973,9 @@ def country_at(lon: float, lat: float) -> str:
     """ISO3 code of the country at a point; coastal cities (Lagos, Mumbai) may sit just outside the simplified
     outlines, so nearby points up to ~15 km away are tried too ('' far out at sea)."""
     for d in (0.0, 0.05, 0.1, 0.15):
-        for dx, dy in ((0, 0),) if d == 0 else ((d, 0), (-d, 0), (0, d), (0, -d), (d, d), (-d, -d), (d, -d), (-d, d)):
+        for dx, dy in (
+            ((0, 0),) if d == 0 else ((d, 0), (-d, 0), (0, d), (0, -d), (d, d), (-d, -d), (d, -d), (-d, d))
+        ):
             iso3 = _country_exact(lon + dx, lat + dy)
             if iso3:
                 return iso3
@@ -421,13 +998,35 @@ async def find_place(phrase: str) -> PlaceOut | None:
         return None
     top = found[0]
     lat, lon = top["center"]
-    kind = KIND_OF.get(top.get("kind", ""), "city" if top.get("kind") in
-                       {"city", "town", "village", "suburb", "municipality", "hamlet", "neighbourhood", "quarter",
-                        "borough", "city district"} else "area")
+    kind = KIND_OF.get(
+        top.get("kind", ""),
+        "city"
+        if top.get("kind")
+        in {
+            "city",
+            "town",
+            "village",
+            "suburb",
+            "municipality",
+            "hamlet",
+            "neighbourhood",
+            "quarter",
+            "borough",
+            "city district",
+        }
+        else "area",
+    )
     iso3 = country_at(lon, lat)
     name = top["label"].split(",")[0].strip()
-    return PlaceOut(label=top["label"], name=name, kind=kind, center=[lat, lon], bbox=top["bbox"], country=iso3,
-                    country_name=top["label"].split(",")[-1].strip() if "," in top["label"] else name)
+    return PlaceOut(
+        label=top["label"],
+        name=name,
+        kind=kind,
+        center=[lat, lon],
+        bbox=top["bbox"],
+        country=iso3,
+        country_name=top["label"].split(",")[-1].strip() if "," in top["label"] else name,
+    )
 
 
 def nearest_farmland(lat: float, lon: float, half_km: float = 12.0) -> tuple[float, float, float] | None:
@@ -504,13 +1103,28 @@ def nearest_floodplain(lat: float, lon: float, bbox: list[float]) -> tuple[float
     return round(float(new_lat), 5), round(float(new_lon), 5), round(float(km[r, c]), 0)
 
 
-AREA_ROUTES = {"flood_now", "flood_risk", "monsoon", "farm", "crop_type", "landcover", "current", "change", "sar"}
+AREA_ROUTES = {
+    "flood_now",
+    "flood_risk",
+    "monsoon",
+    "farm",
+    "crop_type",
+    "landcover",
+    "current",
+    "change",
+    "sar",
+}
 COUNTRY_OK = {"night_lights", "crop_atlas", "places"}
 
 
 def describe(route: str, plan: AskOut) -> str:
     where = plan.place.label.split(",")[0] if plan.place else "the selected area"
-    if plan.place and plan.place.kind != "country" and plan.place.country_name and plan.place.country_name != where:
+    if (
+        plan.place
+        and plan.place.kind != "country"
+        and plan.place.country_name
+        and plan.place.country_name != where
+    ):
         where = f"{where}, {plan.place.country_name}"
     words = {
         "flood_now": f"Is {where} flooded now? Comparing the newest radar picture with a dry-season one.",
@@ -541,7 +1155,10 @@ async def plan_question(body: AskIn) -> AskOut:
     if letters and sum(1 for c in letters if c.isascii()) < len(letters) / 2:
         raise HTTPException(422, cannot("", raw) or "Please ask in English.")
     if len(re.findall(r"[a-z]{2,}", text)) < 2 and not re.search(r"[a-z]{4,}", text):
-        raise HTTPException(422, "Please ask a full question, for example “Is Lagos at risk of flooding?” or “How green is Nairobi?”.")
+        raise HTTPException(
+            422,
+            "Please ask a full question, for example “Is Lagos at risk of flooding?” or “How green is Nairobi?”.",
+        )
     message = cannot(text, raw)
     if message:
         raise HTTPException(422, message)
@@ -565,7 +1182,10 @@ async def plan_question(body: AskIn) -> AskOut:
         if len(years) >= 2:
             plan.before_year, plan.after_year = years[0], years[-1]
         elif len(years) == 1:
-            plan.before_year, plan.after_year = years[0], this_year - 1 if years[0] < this_year - 1 else this_year
+            plan.before_year, plan.after_year = (
+                years[0],
+                this_year - 1 if years[0] < this_year - 1 else this_year,
+            )
         else:
             plan.before_year, plan.after_year = 2017, this_year - 1
             notes.append(f"No years were named, so {plan.before_year} is compared with {plan.after_year}.")
@@ -573,7 +1193,9 @@ async def plan_question(body: AskIn) -> AskOut:
             notes.append(f"Sentinel-2 pictures start in 2017, so {plan.before_year} was moved to 2017.")
             plan.before_year = 2017
         if plan.before_year >= plan.after_year:
-            raise HTTPException(422, "Please name two different years from 2017 on, for example “between 2018 and 2024”.")
+            raise HTTPException(
+                422, "Please name two different years from 2017 on, for example “between 2018 and 2024”."
+            )
     elif route == "night_lights":
         from .nightlights import FIRST_YEAR, latest_year
 
@@ -586,7 +1208,9 @@ async def plan_question(body: AskIn) -> AskOut:
             else:
                 first, last = years[0], newest
             if first < FIRST_YEAR:
-                notes.append(f"Night-light records start in {FIRST_YEAR}, so {first} was moved to {FIRST_YEAR}.")
+                notes.append(
+                    f"Night-light records start in {FIRST_YEAR}, so {first} was moved to {FIRST_YEAR}."
+                )
             if last > newest:
                 notes.append(f"The newest night-light year is {newest}, so {last} was moved to {newest}.")
             first, last = max(FIRST_YEAR, min(first, newest)), max(FIRST_YEAR, min(last, newest))
@@ -594,19 +1218,27 @@ async def plan_question(body: AskIn) -> AskOut:
     elif route == "current":
         plan.index = next((k for k, p in INDEX_CUES.items() if _has(text, p)), "ndvi")
         if years:
-            notes.append("This shows the newest clear picture. For a past year, ask “… between 2018 and 2024”.")
+            notes.append(
+                "This shows the newest clear picture. For a past year, ask “… between 2018 and 2024”."
+            )
     elif route == "city_report":
         last = this_year - 1
-        plan.before_year = years[0] if len(years) >= 2 else (years[0] if years and years[0] < last else last - 5)
+        plan.before_year = (
+            years[0] if len(years) >= 2 else (years[0] if years and years[0] < last else last - 5)
+        )
         plan.after_year = years[-1] if len(years) >= 2 else last
         if plan.before_year < 1985:
             plan.before_year = 1985
     elif route == "crop_atlas":
         plan.crop = crop_in(text)
         if not plan.crop:
-            raise HTTPException(422, "Which crop? Ask for example “Where is rice grown in Vietnam?”. 40 crops are covered.")
+            raise HTTPException(
+                422, "Which crop? Ask for example “Where is rice grown in Vietnam?”. 40 crops are covered."
+            )
 
-    generic = _has(raw.casefold(), r"\b(this|my|here|selected)\b") and not re.search(r"\b(in|near|around|of|at)\s+[A-Z]", raw)
+    generic = _has(raw.casefold(), r"\b(this|my|here|selected)\b") and not re.search(
+        r"\b(in|near|around|of|at)\s+[A-Z]", raw
+    )
     phrase = "" if generic else place_phrase(raw)
     if phrase.casefold() in CONTINENTS or phrase.casefold().replace("all of ", "") in CONTINENTS:
         raise HTTPException(
@@ -619,40 +1251,62 @@ async def plan_question(body: AskIn) -> AskOut:
         if body.area:
             notes.append(f"No place called “{phrase}” was found, so your selected area is used.")
         else:
-            raise HTTPException(422, f"No place called “{phrase}” was found. Check the spelling, or choose the area on the map.")
+            raise HTTPException(
+                422,
+                f"No place called “{phrase}” was found. Check the spelling, or choose the area on the map.",
+            )
     if place is None and body.area:
         b = body.area.bbox
-        place = PlaceOut(label=body.area.label or "Selected area", name=body.area.label or "Selected area", kind="area",
-                         center=[(b[1] + b[3]) / 2, (b[0] + b[2]) / 2], bbox=b, country=body.area.country,
-                         country_name="", from_question=False)
+        place = PlaceOut(
+            label=body.area.label or "Selected area",
+            name=body.area.label or "Selected area",
+            kind="area",
+            center=[(b[1] + b[3]) / 2, (b[0] + b[2]) / 2],
+            bbox=b,
+            country=body.area.country,
+            country_name="",
+            from_question=False,
+        )
     if place is None:
         raise HTTPException(
             422,
             "Which place? Name it in the question (for example “… in Nairobi”) or choose an area on the map first.",
         )
     if place.kind == "country" and route in AREA_ROUTES:
-        notes.append(f"{place.name} is a whole country; satellite checks cover up to about 100 km, so an area at its "
-                     "centre is used. Name a city or region for a more useful answer.")
+        notes.append(
+            f"{place.name} is a whole country; satellite checks cover up to about 100 km, so an area at its "
+            "centre is used. Name a city or region for a more useful answer."
+        )
     if route == "crop_atlas" and not place.country:
-        raise HTTPException(422, f"Could not tell which country {place.name} is in. Name the country, e.g. “… in Vietnam”.")
+        raise HTTPException(
+            422, f"Could not tell which country {place.name} is in. Name the country, e.g. “… in Vietnam”."
+        )
     if route in ("farm", "crop_type") and place.from_question and place.kind != "country":
         import asyncio
 
         found = await asyncio.to_thread(nearest_farmland, place.center[0], place.center[1])
         if found and found[2] > 0:
             place.center = [found[0], found[1]]
-            notes.append(f"The centre of {place.name} is not farmland, so the nearest fields (about {found[2]:.0f} km "
-                         "away) are checked. Click the map to move the box.")
-    if route in ("flood_now", "monsoon") and place.from_question and place.kind in ("state", "country", "area") \
-            and max(place.bbox[2] - place.bbox[0], place.bbox[3] - place.bbox[1]) > 0.5:
+            notes.append(
+                f"The centre of {place.name} is not farmland, so the nearest fields (about {found[2]:.0f} km "
+                "away) are checked. Click the map to move the box."
+            )
+    if (
+        route in ("flood_now", "monsoon")
+        and place.from_question
+        and place.kind in ("state", "country", "area")
+        and max(place.bbox[2] - place.bbox[0], place.bbox[3] - place.bbox[1]) > 0.5
+    ):
         import asyncio
 
         found = await asyncio.to_thread(nearest_floodplain, place.center[0], place.center[1], place.bbox)
         if found:
             place.center = [found[0], found[1]]
-            notes.append(f"{place.name} is large, so a 10 km area by a river with fields or towns (where floods "
-                         f"usually happen), about {found[2]:.0f} km from its centre, is checked. Name a town for "
-                         "another spot, or click the map.")
+            notes.append(
+                f"{place.name} is large, so a 10 km area by a river with fields or towns (where floods "
+                f"usually happen), about {found[2]:.0f} km from its centre, is checked. Name a town for "
+                "another spot, or click the map."
+            )
     plan.place = place
     plan.summary = describe(route, plan)
     return plan

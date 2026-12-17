@@ -31,7 +31,9 @@ DEFAULT = ["delhi", "ludhiana", "nairobi", "dubai", "sao_paulo", "berlin", "madr
 def fetch(items, bbox, width, height):
     values = {b: np.full((height, width), np.nan, dtype="float32") for b in BANDS}
     mask = np.zeros((height, width), dtype=bool)
-    P.fill_optical(items, P.PLANETARY, BANDS, bbox, width, height, "nearest", values, mask, [], stop_fraction=0.15)
+    P.fill_optical(
+        items, P.PLANETARY, BANDS, bbox, width, height, "nearest", values, mask, [], stop_fraction=0.15
+    )
     refl = np.stack([np.where(mask, np.nan_to_num(values[b]), 0) for b in BANDS]).astype("float32")
     return refl, mask
 
@@ -65,11 +67,17 @@ def run(place):
     new_cpu = time.perf_counter() - t
     del refl
     ok = clear & (truth != 255)
-    out = {"place": place["id"], "country": place["country"], "grid": [gw, gh], "clear": round(float(clear.mean()), 3)}
+    out = {
+        "place": place["id"],
+        "country": place["country"],
+        "grid": [gw, gh],
+        "clear": round(float(clear.mean()), 3),
+    }
     for name, pred, dl, cpu in (("old", old, old_dl, old_cpu), ("new", new, new_dl, new_cpu)):
         m = metrics(truth[ok], pred[ok])
         out[name] = {
-            "download_s": round(dl, 1), "classify_s": round(cpu, 1),
+            "download_s": round(dl, 1),
+            "classify_s": round(cpu, 1),
             "pixel_accuracy": round(m["pixel_accuracy"], 4),
             "built_up_share": m["pred_share"]["artificial_surface"],
             "built_up_iou": m["iou"]["artificial_surface"],
@@ -91,21 +99,37 @@ if __name__ == "__main__":
             row = run(place)
         except Exception as exc:  # a cloudy or failing box is reported, not hidden
             row = {"place": place["id"], "error": f"{type(exc).__name__}: {exc}"[:200]}
-        print(json.dumps({k: v for k, v in row.items() if k not in ("old", "new")} | {
-            k: {kk: vv for kk, vv in row[k].items() if kk != "confusion"} for k in ("old", "new") if k in row}), flush=True)
+        print(
+            json.dumps(
+                {k: v for k, v in row.items() if k not in ("old", "new")}
+                | {
+                    k: {kk: vv for kk, vv in row[k].items() if kk != "confusion"}
+                    for k in ("old", "new")
+                    if k in row
+                }
+            ),
+            flush=True,
+        )
         done.setdefault("per_place", {})[place["id"]] = row
         path.write_text(json.dumps(done, indent=1))
         time.sleep(5)
     rows = [r for r in done["per_place"].values() if "old" in r]
     if rows:
+
         def pooled(k):
             cm = np.sum([r[k]["confusion"] for r in rows], axis=0)
             return round(float(np.trace(cm) / cm.sum()), 4)
+
         done["summary"] = {
             "places": len(rows),
-            "old_pooled_accuracy": pooled("old"), "new_pooled_accuracy": pooled("new"),
-            "old_mean_seconds": round(float(np.mean([r["old"]["download_s"] + r["old"]["classify_s"] for r in rows])), 1),
-            "new_mean_seconds": round(float(np.mean([r["new"]["download_s"] + r["new"]["classify_s"] for r in rows])), 1),
+            "old_pooled_accuracy": pooled("old"),
+            "new_pooled_accuracy": pooled("new"),
+            "old_mean_seconds": round(
+                float(np.mean([r["old"]["download_s"] + r["old"]["classify_s"] for r in rows])), 1
+            ),
+            "new_mean_seconds": round(
+                float(np.mean([r["new"]["download_s"] + r["new"]["classify_s"] for r in rows])), 1
+            ),
         }
         path.write_text(json.dumps(done, indent=1))
         print(json.dumps(done["summary"]))

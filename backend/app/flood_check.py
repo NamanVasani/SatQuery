@@ -439,7 +439,9 @@ async def run_flood_check(client, request: FloodCheckRequest, today: date | None
         # months one and two years earlier before giving up.
         for years in (1, 2):
             first, last = _years_back(ref_first, years), _years_back(ref_last, years)
-            reference = await client.search_sar(recent_params.model_copy(update={"date_from": first, "date_to": last}))
+            reference = await client.search_sar(
+                recent_params.model_copy(update={"date_from": first, "date_to": last})
+            )
             if reference:
                 ref_first, ref_last = first, last
                 break

@@ -37,7 +37,6 @@ _LOCAL_PART = re.compile(r" \(([^()]*)\)")
 _GLYPHS: set[int] | None = None
 
 
-
 # Saved answers can carry formula details (index names, thresholds, "valid pixels");
 # the PDF shows them in plain words, the same way the web page does (lib/plain-text.ts).
 _PLAIN_REWRITES = [
@@ -68,6 +67,7 @@ def plain_answer(text: object) -> str:
     for pattern, replacement in _PLAIN_REWRITES:
         out = re.sub(pattern, replacement, out)
     return out.strip()
+
 
 def _glyphs() -> set[int]:
     """Code points the bundled fonts (DejaVu Sans + Noto Sans Devanagari) can draw."""
@@ -266,7 +266,16 @@ def render_pdf(report: dict, images: list[tuple[str, str, bytes]]) -> bytes:
     pdf.set_draw_color(*BLUE)
     top = pdf.get_y()
     pdf.set_x(pdf.l_margin + 3)
-    pdf.multi_cell(pdf.epw - 3, 6.5, _text(plain_answer(report.get("answer", ""))), fill=True, align="L", padding=(2.5, 3, 2.5, 3), new_x="LMARGIN", new_y="NEXT")
+    pdf.multi_cell(
+        pdf.epw - 3,
+        6.5,
+        _text(plain_answer(report.get("answer", ""))),
+        fill=True,
+        align="L",
+        padding=(2.5, 3, 2.5, 3),
+        new_x="LMARGIN",
+        new_y="NEXT",
+    )
     pdf.set_line_width(1.2)
     pdf.line(pdf.l_margin + 0.6, top, pdf.l_margin + 0.6, pdf.get_y())
     pdf.ln(2)

@@ -56,7 +56,7 @@ def _point_inside(lon: float, lat: float, polygons: tuple) -> bool:
 
 
 def outside_message(country: str | None, west: float, south: float, east: float, north: float) -> str:
-    """"" when the box centre is inside the country (or the country is unknown), else a plain message."""
+    """ "" when the box centre is inside the country (or the country is unknown), else a plain message."""
     code = (country or "").strip().upper()
     if len(code) != 3 or not code.isalpha():
         return ""
@@ -66,11 +66,12 @@ def outside_message(country: str | None, west: float, south: float, east: float,
     name, polygons = found
     lon, lat = (west + east) / 2, (south + north) / 2
     m = MARGIN_DEGREES
-    if any(_point_inside(x, y, polygons) for x, y in ((lon, lat), (lon - m, lat), (lon + m, lat), (lon, lat - m), (lon, lat + m))):
+    if any(
+        _point_inside(x, y, polygons)
+        for x, y in ((lon, lat), (lon - m, lat), (lon + m, lat), (lon, lat - m), (lon, lat + m))
+    ):
         return ""
-    return (
-        f"That spot is outside {name}. Click a place inside {name}, or change the country on this page."
-    )
+    return f"That spot is outside {name}. Click a place inside {name}, or change the country on this page."
 
 
 def check(country: str | None, west: float, south: float, east: float, north: float) -> None:

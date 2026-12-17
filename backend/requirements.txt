@@ -7,7 +7,7 @@ pytest==9.0.3
 rasterio==1.4.3
 python-multipart==0.0.31
 numpy==2.0.2
-fpdf2==2.8.3
+fpdf2==2.8.8
 # Reads NASA Black Marble night-light files (HDF5).
 h5py==3.16.0
 pillow==13.0.0
@@ -24,7 +24,7 @@ python-dotenv==1.2.2
 certifi==2026.10.18
 setuptools==84.1.0
 uharfbuzz==0.57.0
-pypdf==6.1.1
+pypdf==6.21.4
 # Latin spelling of a place name when OpenStreetMap has no English name.
 Unidecode==1.4.0
 # PostgreSQL driver, used only when DATABASE_URL is set (hosted deploys).

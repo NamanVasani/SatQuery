@@ -25,29 +25,95 @@ def shape(code: str) -> dict:
 # expect: "down" (at least 10 % dimmer), "up" (at least 10 % brighter), "flat" (within ±15 %),
 # "blackout" (a month at least 30 % below the months before it).
 CASES = [
-    {"name": "Ukraine, war (2021 → 2023)", "kind": "country", "code": "UKR", "years": (2021, 2023), "expect": "down",
-     "fact": "Russian strikes on power plants from Oct 2022; large parts of Ukraine dark in winter 2022-23."},
-    {"name": "Sudan, civil war (2022 → 2024)", "kind": "country", "code": "SDN", "years": (2022, 2024), "expect": "down",
-     "fact": "War since April 2023; Khartoum's grid and fuel supply collapsed."},
-    {"name": "Gaza Strip, war (2022 → 2024)", "kind": "box", "bbox": (34.21, 31.21, 34.57, 31.6), "years": (2022, 2024),
-     "expect": "down", "fact": "Since Oct 2023 the only power plant stopped and Israeli supply lines were cut."},
-    {"name": "Syria, war (2012 → 2014)", "kind": "country", "code": "SYR", "years": (2012, 2014), "expect": "down",
-     "fact": "Studies (Li & Li 2014) found Syria lost most of its night lights in 2011-2014."},
-    {"name": "Venezuela, power crisis (2014 → 2020)", "kind": "country", "code": "VEN", "years": (2014, 2020), "expect": "down",
-     "fact": "Economic collapse and nationwide blackouts in 2019."},
-    {"name": "Puerto Rico, Hurricane Maria (2017)", "kind": "month", "bbox": (-66.3, 18.25, -65.85, 18.5),
-     "month_year": 2017, "years": (2016, 2017), "expect": "blackout",
-     "fact": "Maria (20 Sep 2017) cut power to the whole island for months."},
-    {"name": "Bangladesh, fast growth (2013 → 2023)", "kind": "country", "code": "BGD", "years": (2013, 2023), "expect": "up",
-     "fact": "Electricity access rose from about 60 % to almost 100 % (World Bank)."},
-    {"name": "India, rural electrification (2013 → 2023)", "kind": "country", "code": "IND", "years": (2013, 2023), "expect": "up",
-     "fact": "All villages electrified by 2018 (Saubhagya / DDUGJY)."},
-    {"name": "Ethiopia, Addis Ababa growth (2014 → 2024)", "kind": "box", "bbox": (38.6, 8.85, 38.95, 9.15), "years": (2014, 2024),
-     "expect": "up", "fact": "One of Africa's fastest-growing capitals."},
-    {"name": "Netherlands, steady rich country (2016 → 2024)", "kind": "country", "code": "NLD", "years": (2016, 2024),
-     "expect": "flat", "fact": "Fully electrified for decades; slow change only (LED street lights, greenhouses)."},
-    {"name": "Japan, steady rich country (2016 → 2024)", "kind": "country", "code": "JPN", "years": (2016, 2024),
-     "expect": "flat", "fact": "Fully electrified; population slowly shrinking."},
+    {
+        "name": "Ukraine, war (2021 → 2023)",
+        "kind": "country",
+        "code": "UKR",
+        "years": (2021, 2023),
+        "expect": "down",
+        "fact": "Russian strikes on power plants from Oct 2022; large parts of Ukraine dark in winter 2022-23.",
+    },
+    {
+        "name": "Sudan, civil war (2022 → 2024)",
+        "kind": "country",
+        "code": "SDN",
+        "years": (2022, 2024),
+        "expect": "down",
+        "fact": "War since April 2023; Khartoum's grid and fuel supply collapsed.",
+    },
+    {
+        "name": "Gaza Strip, war (2022 → 2024)",
+        "kind": "box",
+        "bbox": (34.21, 31.21, 34.57, 31.6),
+        "years": (2022, 2024),
+        "expect": "down",
+        "fact": "Since Oct 2023 the only power plant stopped and Israeli supply lines were cut.",
+    },
+    {
+        "name": "Syria, war (2012 → 2014)",
+        "kind": "country",
+        "code": "SYR",
+        "years": (2012, 2014),
+        "expect": "down",
+        "fact": "Studies (Li & Li 2014) found Syria lost most of its night lights in 2011-2014.",
+    },
+    {
+        "name": "Venezuela, power crisis (2014 → 2020)",
+        "kind": "country",
+        "code": "VEN",
+        "years": (2014, 2020),
+        "expect": "down",
+        "fact": "Economic collapse and nationwide blackouts in 2019.",
+    },
+    {
+        "name": "Puerto Rico, Hurricane Maria (2017)",
+        "kind": "month",
+        "bbox": (-66.3, 18.25, -65.85, 18.5),
+        "month_year": 2017,
+        "years": (2016, 2017),
+        "expect": "blackout",
+        "fact": "Maria (20 Sep 2017) cut power to the whole island for months.",
+    },
+    {
+        "name": "Bangladesh, fast growth (2013 → 2023)",
+        "kind": "country",
+        "code": "BGD",
+        "years": (2013, 2023),
+        "expect": "up",
+        "fact": "Electricity access rose from about 60 % to almost 100 % (World Bank).",
+    },
+    {
+        "name": "India, rural electrification (2013 → 2023)",
+        "kind": "country",
+        "code": "IND",
+        "years": (2013, 2023),
+        "expect": "up",
+        "fact": "All villages electrified by 2018 (Saubhagya / DDUGJY).",
+    },
+    {
+        "name": "Ethiopia, Addis Ababa growth (2014 → 2024)",
+        "kind": "box",
+        "bbox": (38.6, 8.85, 38.95, 9.15),
+        "years": (2014, 2024),
+        "expect": "up",
+        "fact": "One of Africa's fastest-growing capitals.",
+    },
+    {
+        "name": "Netherlands, steady rich country (2016 → 2024)",
+        "kind": "country",
+        "code": "NLD",
+        "years": (2016, 2024),
+        "expect": "flat",
+        "fact": "Fully electrified for decades; slow change only (LED street lights, greenhouses).",
+    },
+    {
+        "name": "Japan, steady rich country (2016 → 2024)",
+        "kind": "country",
+        "code": "JPN",
+        "years": (2016, 2024),
+        "expect": "flat",
+        "fact": "Fully electrified; population slowly shrinking.",
+    },
 ]
 
 
@@ -81,7 +147,12 @@ def run() -> list[dict]:
             "seconds": round(time.time() - t0, 1),
         }
         row["agrees"] = judge(case["expect"], report["change_pct"], blackouts)
-        print(json.dumps({k: row[k] for k in ("name", "expect", "change_pct", "blackouts", "agrees", "seconds")}), flush=True)
+        print(
+            json.dumps(
+                {k: row[k] for k in ("name", "expect", "change_pct", "blackouts", "agrees", "seconds")}
+            ),
+            flush=True,
+        )
         out.append(row)
     (HERE / "results.json").write_text(json.dumps(out, indent=1))
     print(f"agrees: {sum(r['agrees'] for r in out)} / {len(out)}")
