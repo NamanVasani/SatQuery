@@ -42,6 +42,7 @@ from . import cdse as cdse_messages
 from . import sar_change
 from . import key_store
 from .account_routes import _admin as admin_only
+from . import audit
 from typing import Optional
 from datetime import date
 from typing import ClassVar
@@ -133,7 +134,7 @@ def _demo_cors(request: Request, response):
 
 
 PUBLIC_API = frozenset(
-    {"/api/auth/login", "/api/auth/signup", "/api/auth/logout", "/api/auth/me", "/api/monsoon/latest", "/api/watch/run-due"}
+    {"/api/auth/login", "/api/auth/signup", "/api/auth/logout", "/api/auth/me", "/api/auth/captcha", "/api/monsoon/latest", "/api/watch/run-due"}
 )
 CSRF_EXEMPT = frozenset({"/api/auth/login", "/api/auth/signup", "/api/auth/logout"})
 
@@ -235,7 +236,7 @@ async def local_security(request: Request, call_next):
             # Every page load asks "who am I?": keep it out of the strict sign-in bucket so
             # browsing quickly never looks like a password-guessing attack.
             "session"
-            if request.url.path in ("/api/auth/me", "/api/auth/logout")
+            if request.url.path in ("/api/auth/me", "/api/auth/logout", "/api/auth/captcha")
             else "auth"
             if request.url.path.startswith("/api/auth/")
             else "reports"
@@ -592,6 +593,7 @@ async def admin_providers_update(update: ProviderSettings, request: Request):
     """Admin: choose the provider order or force one provider."""
     admin_only(request)
     await run_in_threadpool(providers.save_settings, update.order, update.force)
+    audit.admin_action(request, "imagery-providers", order=",".join(update.order), force=update.force)
     _satellite_status.clear()
     return await admin_providers(request)
 
@@ -655,6 +657,7 @@ async def admin_key_update(update: KeyUpdate, request: Request, client: CDSEClie
                 + ("" if exc.detail == cdse_messages.AUTH_REJECTED else exc.detail),
             ) from None
     await run_in_threadpool(key_store.save_credentials, client_id, client_secret, update.expires_on)
+    audit.admin_action(request, "satellite-key", client_id=key_store.mask_id(client_id), expires=update.expires_on)
     client.forget_token()
     _satellite_status.clear()
     return await admin_key_status(request, client)
@@ -665,6 +668,7 @@ async def admin_key_expiry(update: KeyExpiry, request: Request, client: CDSEClie
     """Admin: set or clear the date the current key expires (for the 14-day reminder)."""
     admin_only(request)
     await run_in_threadpool(key_store.set_expiry, update.expires_on)
+    audit.admin_action(request, "satellite-key-expiry", expires=update.expires_on)
     return await admin_key_status(request, client)
 
 

@@ -28,7 +28,7 @@ from typing import Awaitable, Callable
 from fastapi import APIRouter, HTTPException, Request
 from starlette.concurrency import run_in_threadpool
 
-from . import accounts, feature_db, providers, quota_guard
+from . import accounts, audit, feature_db, providers, quota_guard
 from .config import get_settings
 from .names import bilingual, city_local_name
 
@@ -504,6 +504,7 @@ def _require_admin(request: Request) -> None:
     if not settings.auth_required and user is None:
         return  # local single-user mode: the operator is the admin
     if not isinstance(user, dict) or not user.get("is_admin"):
+        audit.admin_refused(request)
         raise HTTPException(403, "Only the admin can start a monsoon run.")
 
 
@@ -516,6 +517,7 @@ async def admin_monsoon_run(request: Request):
     _require_admin(request)
     if _running.locked():
         raise HTTPException(409, "A monsoon run is already in progress.")
+    audit.admin_action(request, "monsoon-run")
     task = asyncio.create_task(run_monsoon("admin"))
     _admin_tasks.add(task)
     task.add_done_callback(_admin_tasks.discard)

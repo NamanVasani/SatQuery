@@ -11,7 +11,7 @@ type AuthState = {
   checking: boolean;
   /** The API could not be reached at all (not the same as "signed out"). */
   offline: boolean;
-  signIn: (mode: "login" | "signup", email: string, password: string) => Promise<void>;
+  signIn: (mode: "login" | "signup", email: string, password: string, captcha?: string) => Promise<void>;
   signOut: () => Promise<void>;
   retry: () => void;
 };
@@ -73,11 +73,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (user && isPublic) router.replace("/");
   }, [checking, offline, user, isPublic, isOpen, router]);
 
-  async function signIn(mode: "login" | "signup", email: string, password: string) {
+  async function signIn(mode: "login" | "signup", email: string, password: string, captcha = "") {
     const response = await apiFetch(`${API_URL}/api/auth/${mode}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email, password }),
+      body: JSON.stringify(captcha ? { email, password, captcha } : { email, password }),
     });
     const payload = await response.json().catch(() => null);
     if (!response.ok) throw new Error(apiError(payload, mode === "login" ? "Sign-in failed." : "Sign-up failed."));

@@ -124,7 +124,12 @@ export default function CropAtlasMap({
                 : r.status === "suitable"
                   ? `Suitable, little grown (${Math.round((r.suitable_share ?? 0) * 100)}% of land suitable)`
                   : `Little or none (${Math.round(r.area_ha).toLocaleString(numberLocale)} ha)`;
-            layer.bindTooltip(`<b>${r.name}</b>${r.state ? `, ${r.state}` : ""}<br/>${what}`, { sticky: true });
+            // Build the tooltip from text nodes: region names never become markup.
+            const tip = document.createElement("span");
+            const name = document.createElement("b");
+            name.textContent = r.name;
+            tip.append(name, r.state ? `, ${r.state}` : "", document.createElement("br"), what);
+            layer.bindTooltip(tip, { sticky: true });
           }}
         />
       )}

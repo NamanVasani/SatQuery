@@ -33,7 +33,7 @@ from typing import Callable, ClassVar, Optional
 
 import httpx
 import numpy as np
-from fastapi import APIRouter, HTTPException, Response
+from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.concurrency import run_in_threadpool
 from PIL import Image
 from pydantic import Field, field_validator
@@ -1671,24 +1671,30 @@ def _job_worker(job_id: str, request: CityReportRequest, a: int, b: int) -> None
                      time.time() - _JOBS[job_id]["started"], _JOBS[job_id]["timings"])
 
 
+def _job_owner(http: Request) -> str:
+    """Who started a job: only that person may read it back."""
+    user = getattr(http.state, "user", None)
+    return f"user:{user['id']}" if isinstance(user, dict) and "id" in user else "local"
+
+
 @router.post("/api/cityreport/start")
-async def city_report_start(request: CityReportRequest):
+async def city_report_start(request: CityReportRequest, http: Request):
     a, b = _checked(request)
     job_id = uuid.uuid4().hex
     now = time.time()
     with _JOBS_LOCK:
         for old in [k for k, j in _JOBS.items() if now - j.get("finished", now) > 900 or now - j["started"] > 3600]:
             _JOBS.pop(old, None)
-        _JOBS[job_id] = {"status": "running", "done": [], "timings": {}, "started": now}
+        _JOBS[job_id] = {"status": "running", "done": [], "timings": {}, "started": now, "owner": _job_owner(http)}
     _POOL.submit(_job_worker, job_id, request, a, b)
     return {"job": job_id, "steps": list(STEPS)}
 
 
 @router.get("/api/cityreport/job/{job_id}")
-async def city_report_job(job_id: str):
+async def city_report_job(job_id: str, http: Request):
     with _JOBS_LOCK:
         job = _JOBS.get(job_id)
-        if job is None:
+        if job is None or job.get("owner") != _job_owner(http):
             raise HTTPException(404, "This city report run was not found (the server may have restarted). Press the button again.")
         out = {"status": job["status"], "done": list(job["done"]), "timings": dict(job["timings"]),
                "seconds": round(time.time() - job["started"], 1)}

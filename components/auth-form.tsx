@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useState, useSyncExternalStore } from "react";
 import { useAuth } from "@/components/auth-provider";
+import TurnstileBox from "@/components/turnstile-box";
 
 export default function AuthForm({ mode }: { mode: "login" | "signup" }) {
   const { signIn } = useAuth();
@@ -9,6 +10,10 @@ export default function AuthForm({ mode }: { mode: "login" | "signup" }) {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  // Optional CAPTCHA (only when the server has it switched on).
+  const [captcha, setCaptcha] = useState("");
+  const [captchaNeeded, setCaptchaNeeded] = useState(false);
+  const [captchaReset, setCaptchaReset] = useState(0);
   // Until the page's JavaScript runs, the form must not be sendable: a native submit would put the
   // email and password into the address bar (GET query string).
   const ready = useSyncExternalStore(
@@ -28,9 +33,11 @@ export default function AuthForm({ mode }: { mode: "login" | "signup" }) {
           setBusy(true);
           setError("");
           try {
-            await signIn(mode, email, password);
+            await signIn(mode, email, password, captcha);
           } catch (cause) {
             setError(cause instanceof Error ? cause.message : "Please try again.");
+            // A Turnstile token works once: get a fresh one for the next try.
+            if (captchaNeeded) setCaptchaReset((count) => count + 1);
           } finally {
             setBusy(false);
           }
@@ -55,7 +62,8 @@ export default function AuthForm({ mode }: { mode: "login" | "signup" }) {
           />
         </label>
         {!login && <p className="module-note">Use at least 8 characters.</p>}
-        <button className="run-button" type="submit" disabled={busy || !ready}>
+        <TurnstileBox onToken={setCaptcha} onRequired={setCaptchaNeeded} resetKey={captchaReset} />
+        <button className="run-button" type="submit" disabled={busy || !ready || (captchaNeeded && !captcha)}>
           {busy ? "Please wait…" : login ? "Sign in" : "Create account"}
         </button>
       </form>
