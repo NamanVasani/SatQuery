@@ -415,7 +415,10 @@ def status_summary(user_id: int) -> dict:
         "max_places": MAX_PLACES,
         "max_box_degrees": MAX_BOX_DEGREES,
         "questions": [
-            *({"id": id_, "label": label, "unit": unit} for id_, (label, unit) in watch_checks.EXTRA_QUESTIONS.items()),
+            *(
+                {"id": id_, "label": label, "unit": unit}
+                for id_, (label, unit) in watch_checks.EXTRA_QUESTIONS.items()
+            ),
             *({"id": q.id, "label": q.label, "unit": "%"} for q in QUESTIONS.values()),
         ],
         "pause": pause_state(),
@@ -675,7 +678,13 @@ async def _check_extras(client, user_id: int, place: dict, extras: list[str], ha
     results = []
     if "flood" in extras:
         if pause_state()["paused"]:
-            results.append({"state": "paused", "message": "Flooding: waiting until satellite checks restart.", "processed": 0})
+            results.append(
+                {
+                    "state": "paused",
+                    "message": "Flooding: waiting until satellite checks restart.",
+                    "processed": 0,
+                }
+            )
         else:
             with connect() as db:
                 last_pass = _meta_get(db, f"flood_pass:{place['id']}")
@@ -683,7 +692,11 @@ async def _check_extras(client, user_id: int, place: dict, extras: list[str], ha
                 result = await watch_checks.check_flood(client, place, previous, last_pass, reserve, today)
             except HTTPException as exc:
                 if exc.status_code == 422 and not is_quota_problem(exc):
-                    result = {"state": "no_new_scene", "message": "Flooding: no usable radar data here yet.", "processed": 0}
+                    result = {
+                        "state": "no_new_scene",
+                        "message": "Flooding: no usable radar data here yet.",
+                        "processed": 0,
+                    }
                 else:
                     message = "Flooding: " + _plain_failure(exc)
                     if is_quota_problem(exc):
@@ -698,7 +711,11 @@ async def _check_extras(client, user_id: int, place: dict, extras: list[str], ha
             result = await watch_checks.check_night_lights(place, previous, today)
         except Exception:  # NASA did not answer; free source, simply retry next time
             log.warning("night lights check failed", exc_info=True)
-            result = {"state": "error", "message": "Night lights: NASA did not answer; retried later.", "processed": 0}
+            result = {
+                "state": "error",
+                "message": "Night lights: NASA did not answer; retried later.",
+                "processed": 0,
+            }
         results.append({**result, "id": "night_lights"})
     values = {r["id"]: r["value"] for r in results if r.get("value") is not None}
     with connect() as db:
@@ -717,7 +734,11 @@ async def _check_extras(client, user_id: int, place: dict, extras: list[str], ha
                 "First measurement saved: "
                 + " ".join(r["message"] for r in results if r.get("value") is not None)
                 + " You will get an alert when a later check shows a real change."
-                + ("" if len(values) == len(results) else f" ({', '.join(labels[r['id']] for r in results if r.get('value') is None)}: waiting for data.)"),
+                + (
+                    ""
+                    if len(values) == len(results)
+                    else f" ({', '.join(labels[r['id']] for r in results if r.get('value') is None)}: waiting for data.)"
+                ),
                 today.isoformat(),
             )
     if values:
@@ -738,7 +759,11 @@ async def _check_extras(client, user_id: int, place: dict, extras: list[str], ha
 
 def _max_alert_id(user_id: int) -> int:
     with connect() as db:
-        return int(db.execute("SELECT COALESCE(MAX(id), 0) FROM watch_alerts WHERE user_id = ?", (user_id,)).fetchone()[0])
+        return int(
+            db.execute(
+                "SELECT COALESCE(MAX(id), 0) FROM watch_alerts WHERE user_id = ?", (user_id,)
+            ).fetchone()[0]
+        )
 
 
 async def _email_new_alerts(user_id: int, after_id: int) -> None:

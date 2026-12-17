@@ -33,8 +33,16 @@ import numpy as np
 
 MODEL_DIR = Path(__file__).resolve().parents[1] / "models" / "crop_world"
 CLASSES = [
-    "maize", "wheat_barley", "rice", "soybean", "cotton", "sugarcane", "rapeseed", "millet_sorghum",
-    "other_crop", "grass_fallow",
+    "maize",
+    "wheat_barley",
+    "rice",
+    "soybean",
+    "cotton",
+    "sugarcane",
+    "rapeseed",
+    "millet_sorghum",
+    "other_crop",
+    "grass_fallow",
 ]
 LABELS = {
     "maize": "Maize (corn)",
@@ -49,22 +57,41 @@ LABELS = {
     "grass_fallow": "Grass, pasture or fallow (no field crop)",
 }
 SHORT = {
-    "maize": "Maize", "wheat_barley": "Wheat / barley", "rice": "Rice", "soybean": "Soybean", "cotton": "Cotton",
-    "sugarcane": "Sugarcane", "rapeseed": "Rapeseed / mustard", "millet_sorghum": "Millet / sorghum",
-    "other_crop": "Other crop", "grass_fallow": "Grass / fallow",
+    "maize": "Maize",
+    "wheat_barley": "Wheat / barley",
+    "rice": "Rice",
+    "soybean": "Soybean",
+    "cotton": "Cotton",
+    "sugarcane": "Sugarcane",
+    "rapeseed": "Rapeseed / mustard",
+    "millet_sorghum": "Millet / sorghum",
+    "other_crop": "Other crop",
+    "grass_fallow": "Grass / fallow",
 }
 COLOURS = {
-    "maize": (232, 89, 12), "wheat_barley": (214, 170, 38), "rice": (28, 126, 214), "soybean": (47, 158, 68),
-    "cotton": (190, 75, 219), "sugarcane": (12, 166, 120), "rapeseed": (250, 220, 40),
-    "millet_sorghum": (156, 102, 68), "other_crop": (134, 142, 150), "grass_fallow": (196, 220, 170),
+    "maize": (232, 89, 12),
+    "wheat_barley": (214, 170, 38),
+    "rice": (28, 126, 214),
+    "soybean": (47, 158, 68),
+    "cotton": (190, 75, 219),
+    "sugarcane": (12, 166, 120),
+    "rapeseed": (250, 220, 40),
+    "millet_sorghum": (156, 102, 68),
+    "other_crop": (134, 142, 150),
+    "grass_fallow": (196, 220, 170),
 }
 UNSURE_COLOUR = (60, 60, 60)
 MIN_CONFIDENCE = 0.45
 MIN_CLEAR_MONTHS = 4
 # Crop groups of the local-mix hint: CROPGRIDS layers (crop atlas keys) per class.
 PRIOR_GROUPS = {
-    "maize": ["maize"], "wheat_barley": ["wheat", "barley", "oats", "rye"], "rice": ["rice"],
-    "soybean": ["soybean"], "cotton": ["cotton"], "sugarcane": ["sugarcane"], "rapeseed": ["mustard"],
+    "maize": ["maize"],
+    "wheat_barley": ["wheat", "barley", "oats", "rye"],
+    "rice": ["rice"],
+    "soybean": ["soybean"],
+    "cotton": ["cotton"],
+    "sugarcane": ["sugarcane"],
+    "rapeseed": ["mustard"],
     "millet_sorghum": ["bajra_millets", "jowar"],
 }
 PRIOR_CELL = 0.25  # degrees (about 28 km): the local crop mix, not the field itself
@@ -99,14 +126,30 @@ def fill_gaps(values: np.ndarray) -> np.ndarray:
 FEATURE_NAMES = (
     [f"ndvi_m{m:02d}" for m in range(1, 13)]
     + [f"ndmi_m{m:02d}" for m in range(1, 13)]
-    + ["ndvi_max", "ndvi_min", "ndvi_mean", "ndvi_amp", "peak_sin", "peak_cos", "green_months", "seasons",
-       "ndmi_mean", "ndmi_at_peak", "rise", "fall", "clear_months", "abs_lat"]
+    + [
+        "ndvi_max",
+        "ndvi_min",
+        "ndvi_mean",
+        "ndvi_amp",
+        "peak_sin",
+        "peak_cos",
+        "green_months",
+        "seasons",
+        "ndmi_mean",
+        "ndmi_at_peak",
+        "rise",
+        "fall",
+        "clear_months",
+        "abs_lat",
+    ]
     + [f"prior_{c}" for c in PRIOR_GROUPS]
     + ["prior_total"]
 )
 
 
-def features(ndvi: np.ndarray, ndmi: np.ndarray, months: list[str], lat: np.ndarray, priors: np.ndarray) -> np.ndarray:
+def features(
+    ndvi: np.ndarray, ndmi: np.ndarray, months: list[str], lat: np.ndarray, priors: np.ndarray
+) -> np.ndarray:
     """Feature rows for n pixels. ndvi/ndmi: (n, 12) in the order of `months`; lat: (n,); priors: (n, 9)."""
     n = len(ndvi)
     lat = np.broadcast_to(np.asarray(lat, dtype="float32"), (n,))
@@ -128,13 +171,22 @@ def features(ndvi: np.ndarray, ndmi: np.ndarray, months: list[str], lat: np.ndar
     rows = np.arange(n)
     out = np.column_stack(
         [
-            v, m,
-            vmax, vmin, v.mean(axis=1), vmax - vmin,
-            np.sin(2 * np.pi * peak / 12), np.cos(2 * np.pi * peak / 12),
-            (v >= 0.5).sum(axis=1), seasons,
-            m.mean(axis=1), m[rows, peak],
-            steps.max(axis=1), -steps.min(axis=1),
-            clear, np.abs(lat),
+            v,
+            m,
+            vmax,
+            vmin,
+            v.mean(axis=1),
+            vmax - vmin,
+            np.sin(2 * np.pi * peak / 12),
+            np.cos(2 * np.pi * peak / 12),
+            (v >= 0.5).sum(axis=1),
+            seasons,
+            m.mean(axis=1),
+            m[rows, peak],
+            steps.max(axis=1),
+            -steps.min(axis=1),
+            clear,
+            np.abs(lat),
             priors,
         ]
     )
@@ -256,14 +308,20 @@ def reliability(lon: float, lat: float, card: dict) -> dict | None:
     km, code = nearest_training(lon, lat, card)
     if km <= card.get("near_km", NEAR_KM) and code in (card.get("per_country") or {}):
         c = card["per_country"][code]["new_place_same_country"]
-        return {"accuracy": c["accuracy"], "top3_accuracy": c["top3_accuracy"], "answered_share": c["answered_share"],
-                "answered_accuracy": c["answered_accuracy"], "country": card["per_country"][code]["name"]}
+        return {
+            "accuracy": c["accuracy"],
+            "top3_accuracy": c["top3_accuracy"],
+            "answered_share": c["answered_share"],
+            "answered_accuracy": c["answered_accuracy"],
+            "country": card["per_country"][code]["name"],
+        }
     summary = ((card.get("calibration") or {}).get("far") or {}).get("summary")
     return {**summary, "country": None} if summary else None
 
 
-def calibrated(raw: np.ndarray, prior_rows: np.ndarray, card: dict, near: bool,
-               country: str | None = None) -> tuple[np.ndarray, float]:
+def calibrated(
+    raw: np.ndarray, prior_rows: np.ndarray, card: dict, near: bool, country: str | None = None
+) -> tuple[np.ndarray, float]:
     """(calibrated probabilities, answer threshold) for this place's regime (known area / new area).
 
     Near a training country that has its own held-out threshold (model card, v3), that one is used: the model is
@@ -342,7 +400,6 @@ def classify_box(bbox, end, cropland_mask=None, pictures=None) -> dict:
     """Crop map, crop shares and the centre field's answer for a box. `end` is the last day of the 12 months.
 
     cropland_mask(bbox, w, h) -> bool array | None and pictures (from farm_series) can be injected by tests."""
-    from datetime import date as _date
 
     from . import farm_series
 
@@ -388,7 +445,9 @@ def classify_box(bbox, end, cropland_mask=None, pictures=None) -> dict:
     if valid.any():
         idx = np.nonzero(valid)
         prior_rows = priors_at(lon_grid[idx], lat_grid[idx])
-        rows = features(ndvi[idx].reshape(-1, 12), ndmi[idx].reshape(-1, 12), months, lat_grid[idx], prior_rows)
+        rows = features(
+            ndvi[idx].reshape(-1, 12), ndmi[idx].reshape(-1, 12), months, lat_grid[idx], prior_rows
+        )
         probs_all, threshold = calibrated(predict(rows), prior_rows, card, near, near_country)
         classes[idx] = probs_all.argmax(axis=1)
         conf[idx] = probs_all.max(axis=1)
@@ -400,8 +459,15 @@ def classify_box(bbox, end, cropland_mask=None, pictures=None) -> dict:
         for k, name in enumerate(CLASSES):
             share = float((weights * (valid & sure & (classes == k))).sum()) / total
             if share >= 0.005:  # under half a percent would show as "0%"
-                shares.append({"class": name, "label": LABELS[name], "short": SHORT[name], "share": round(share, 4),
-                               "colour": "#%02x%02x%02x" % COLOURS[name]})
+                shares.append(
+                    {
+                        "class": name,
+                        "label": LABELS[name],
+                        "short": SHORT[name],
+                        "share": round(share, 4),
+                        "colour": "#%02x%02x%02x" % COLOURS[name],
+                    }
+                )
         shares.sort(key=lambda s: -s["share"])
         unsure_share = float((weights * (valid & ~sure)).sum()) / total
     else:
@@ -412,7 +478,7 @@ def classify_box(bbox, end, cropland_mask=None, pictures=None) -> dict:
         cy, cx = h // 2, w // 2
         r = 1 if area_mode else max(h, w)
         sel = np.zeros((h, w), bool)
-        sel[max(0, cy - r): cy + r + 1, max(0, cx - r): cx + r + 1] = True
+        sel[max(0, cy - r) : cy + r + 1, max(0, cx - r) : cx + r + 1] = True
         flat = np.zeros((h, w), dtype=int) - 1
         flat[np.nonzero(valid)] = np.arange(valid.sum())
         picks = flat[sel & valid]
@@ -431,21 +497,40 @@ def classify_box(bbox, end, cropland_mask=None, pictures=None) -> dict:
             answer = p[order[0]] >= threshold and centre_clear >= MIN_CLEAR_FOR_ANSWER
             centre = {
                 "confidence": round(float(p[order[0]]), 4),
-                "top3": [{"class": CLASSES[i], "label": LABELS[CLASSES[i]], "short": SHORT[CLASSES[i]], "probability": round(float(p[i]), 4)}
-                         for i in order[:3]],
+                "top3": [
+                    {
+                        "class": CLASSES[i],
+                        "label": LABELS[CLASSES[i]],
+                        "short": SHORT[CLASSES[i]],
+                        "probability": round(float(p[i]), 4),
+                    }
+                    for i in order[:3]
+                ],
                 "top3_probability": round(float(p[order[:3]].sum()), 4),
                 "reasons": [] if answer else reasons,
                 "clear_months": centre_clear,
                 "probabilities": [
-                    {"class": CLASSES[i], "label": LABELS[CLASSES[i]], "short": SHORT[CLASSES[i]],
-                     "probability": round(float(p[i]), 4), "tested": CLASSES[i] in tested}
+                    {
+                        "class": CLASSES[i],
+                        "label": LABELS[CLASSES[i]],
+                        "short": SHORT[CLASSES[i]],
+                        "probability": round(float(p[i]), 4),
+                        "tested": CLASSES[i] in tested,
+                    }
                     for i in order
                 ],
                 "sure": bool(answer),
-                "curve": [round(float(np.nanmedian(ndvi[..., k][sel & valid])), 3) if np.isfinite(ndvi[..., k][sel & valid]).any() else None for k in range(12)],
+                "curve": [
+                    round(float(np.nanmedian(ndvi[..., k][sel & valid])), 3)
+                    if np.isfinite(ndvi[..., k][sel & valid]).any()
+                    else None
+                    for k in range(12)
+                ],
             }
     curve = [
-        round(float(np.nanmedian(ndvi[..., k][valid])), 3) if valid.any() and np.isfinite(ndvi[..., k][valid]).any() else None
+        round(float(np.nanmedian(ndvi[..., k][valid])), 3)
+        if valid.any() and np.isfinite(ndvi[..., k][valid]).any()
+        else None
         for k in range(12)
     ]
     mix = priors_at(np.array([(west + east) / 2]), np.array([(south + north) / 2]))[0]
@@ -457,8 +542,12 @@ def classify_box(bbox, end, cropland_mask=None, pictures=None) -> dict:
         "months": months,
         "month_labels": [month_label(m) for m in months],
         "pictures": [
-            {"month": p.month, "date": p.day.isoformat() if p.day else None, "scene_id": p.scene_id,
-             "clear_share": None if p.mask is None else round(float(p.mask.mean()), 3)}
+            {
+                "month": p.month,
+                "date": p.day.isoformat() if p.day else None,
+                "scene_id": p.scene_id,
+                "clear_share": None if p.mask is None else round(float(p.mask.mean()), 3),
+            }
             for p in pictures
         ],
         "pixel_size_m": round(pixel, 1),
@@ -477,7 +566,10 @@ def classify_box(bbox, end, cropland_mask=None, pictures=None) -> dict:
         "near_training": near,
         "answer_threshold": round(float(threshold), 3),
         "reliability": reliability((west + east) / 2, (south + north) / 2, card),
-        "timings": {"satellite_s": round(fetched - started, 1), "total_s": round(time.monotonic() - started, 1)},
+        "timings": {
+            "satellite_s": round(fetched - started, 1),
+            "total_s": round(time.monotonic() - started, 1),
+        },
     }
 
 

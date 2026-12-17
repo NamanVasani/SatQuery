@@ -145,7 +145,12 @@ def country_window(iso3: str) -> tuple[float, float, float, float]:
             xs.append(x)
             ys.append(y)
     snap = lambda v, up: (np.ceil if up else np.floor)(v / FINE_CELL) * FINE_CELL  # noqa: E731
-    return (float(snap(min(xs), False)), float(snap(min(ys), False)), float(snap(max(xs), True)), float(snap(max(ys), True)))
+    return (
+        float(snap(min(xs), False)),
+        float(snap(min(ys), False)),
+        float(snap(max(xs), True)),
+        float(snap(max(ys), True)),
+    )
 
 
 def _fine_rgba(density: np.ndarray) -> np.ndarray:
@@ -172,7 +177,9 @@ def fine_map(crop: str, iso3: str = "IND") -> dict | None:
     if _fine_codes(crop) is None:
         return None
     west, south, east, north = country_window(iso3)
-    if east - west > 180:  # crosses the date line (Fiji, Russia, USA with the Aleutians): use the crop's own extent
+    if (
+        east - west > 180
+    ):  # crosses the date line (Fiji, Russia, USA with the Aleutians): use the crop's own extent
         west, east = -180.0, 180.0
     r0, r1 = int(round((90 - north) / FINE_CELL)), int(round((90 - south) / FINE_CELL))
     c0, c1 = int(round((west + 180) / FINE_CELL)), int(round((east + 180) / FINE_CELL))
@@ -366,9 +373,21 @@ def analyse(crop: str, iso3: str) -> dict:
     s1 = stats["adm1"][crop]
     states = []
     for rid, name, lat, lon, land in country["regions"]:
-        a, su, p = s1.get(str(rid), [0, 0 if meta["has_suitability"] else None, 0 if meta["has_production"] else None])
-        states.append({"id": rid, "name": name, "lat": lat, "lon": lon, "land_km2": land,
-                       "area_ha": a, "suit_km2": su, "production_t": p})
+        a, su, p = s1.get(
+            str(rid), [0, 0 if meta["has_suitability"] else None, 0 if meta["has_production"] else None]
+        )
+        states.append(
+            {
+                "id": rid,
+                "name": name,
+                "lat": lat,
+                "lon": lon,
+                "land_km2": land,
+                "area_ha": a,
+                "suit_km2": su,
+                "production_t": p,
+            }
+        )
     total_ha = sum(r["area_ha"] for r in states)
     states = _classify(states, total_ha, meta["has_suitability"], MIN_SHARE_STATE)
     states.sort(key=lambda r: (-r["area_ha"], r["name"]))
@@ -378,8 +397,19 @@ def analyse(crop: str, iso3: str) -> dict:
         s2 = stats["ind_adm2"][crop]
         for rid, name, state, lat, lon, land in regions["ind_adm2"]:
             a, su, p = s2.get(str(rid), [0, 0 if meta["has_suitability"] else None, None])
-            districts.append({"id": rid, "name": name, "state": state, "lat": lat, "lon": lon, "land_km2": land,
-                              "area_ha": a, "suit_km2": su, "production_t": None})
+            districts.append(
+                {
+                    "id": rid,
+                    "name": name,
+                    "state": state,
+                    "lat": lat,
+                    "lon": lon,
+                    "land_km2": land,
+                    "area_ha": a,
+                    "suit_km2": su,
+                    "production_t": None,
+                }
+            )
         d_total = sum(r["area_ha"] for r in districts)
         districts = _classify(districts, d_total, meta["has_suitability"], MIN_SHARE_DISTRICT)
         districts.sort(key=lambda r: (-r["area_ha"], r["name"]))
@@ -415,8 +445,15 @@ def analyse(crop: str, iso3: str) -> dict:
             "districts_grown": sum(r["status"] == "grown" for r in districts),
             "districts_suitable": sum(r["status"] == "suitable" for r in districts),
         },
-        "sources": {**SOURCES, "fine_map": {"name": FINE_SOURCE, "year": "about 2020", "licence": "CC BY 4.0",
-                                            "url": SOURCES["grown_now"]["url"]}},
+        "sources": {
+            **SOURCES,
+            "fine_map": {
+                "name": FINE_SOURCE,
+                "year": "about 2020",
+                "licence": "CC BY 4.0",
+                "url": SOURCES["grown_now"]["url"],
+            },
+        },
         "caveats": CAVEATS,
         "fine": fine_map(crop, iso3),
         "trend": trend(crop, iso3),

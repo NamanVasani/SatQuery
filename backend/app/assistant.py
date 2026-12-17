@@ -328,7 +328,7 @@ Schema: {schema}"""
             raise HTTPException(
                 422,
                 "The AI helper is off on this server, so please name what to measure: vegetation, "
-                "surface water, or built-up area (for example: \"How green is this area?\").",
+                'surface water, or built-up area (for example: "How green is this area?").',
             )
         result = self._finish(ToolPlan(mode=mode, index=index or "ndvi"), mode, years, clean, categories)
         return result.model_copy(update={"model": "rules (no LLM)"})

@@ -42,6 +42,8 @@ async def require(token: str, client_address: str = "") -> None:
         ok = reply.status_code == 200 and bool(reply.json().get("success"))
     except (httpx.HTTPError, ValueError):
         log.warning("Turnstile could not be reached; sign-in refused for safety")
-        raise HTTPException(503, "The 'I am human' check is not reachable right now. Please try again shortly.") from None
+        raise HTTPException(
+            503, "The 'I am human' check is not reachable right now. Please try again shortly."
+        ) from None
     if not ok:
         raise HTTPException(400, FAILED)

@@ -6,9 +6,9 @@ from pydantic import AwareDatetime, BaseModel, Field, model_validator
 from .country_check import CountryChecked
 
 
-
 # Output picture sizes in pixels (square). Every module uses Full HD 1920; smaller sizes stay valid for old saved requests.
 ALLOWED_SIZES = (256, 512, 1024, 1080, 1920)
+
 
 class SearchParams(CountryChecked):
     """Area and date range for a scene search."""

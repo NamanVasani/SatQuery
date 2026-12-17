@@ -21,7 +21,6 @@ from pathlib import Path
 from typing import Callable, Optional
 
 import numpy as np
-from fastapi import HTTPException
 
 from .flood_check import box_smooth, classify_flood, dry_season_window
 from .models import ImageRequest, SearchParams
@@ -48,9 +47,15 @@ NIGHT_LIT_FLOOR = 0.5  # nW/cm²/sr: darker places are too dim to call a "drop"
 NIGHT_MIN_VALID = 0.3
 
 
-
 def _result(state: str, message: str, processed: int = 0, value: float | None = None, alert=None, **extra):
-    return {"state": state, "message": message, "processed": processed, "value": value, "alert": alert, **extra}
+    return {
+        "state": state,
+        "message": message,
+        "processed": processed,
+        "value": value,
+        "alert": alert,
+        **extra,
+    }
 
 
 def _sar_request(bbox: list[float], first: date, last: date) -> ImageRequest:
@@ -84,7 +89,9 @@ async def check_flood(
     if now_scene.id == last_pass_id:
         return _result("no_new_scene", "Flooding: no new radar pass since the last check.")
     ref_first, ref_last = dry_season_window(now_scene.datetime.date(), (south + north) / 2, (west + east) / 2)
-    reference = await client.search_sar(params.model_copy(update={"date_from": ref_first, "date_to": ref_last}))
+    reference = await client.search_sar(
+        params.model_copy(update={"date_from": ref_first, "date_to": ref_last})
+    )
     if not reference:
         return _result("no_new_scene", "Flooding: no dry-season radar picture to compare with.")
     if not reserve(2):
@@ -97,7 +104,10 @@ async def check_flood(
     valid = mask_now & mask_ref
     if valid.mean() < 0.2:
         return _result(
-            "too_cloudy", "Flooding: the radar pass covered too little of this place.", 2, pass_id=now_scene.id
+            "too_cloudy",
+            "Flooding: the radar pass covered too little of this place.",
+            2,
+            pass_id=now_scene.id,
         )
     smooth_now, smooth_ref = box_smooth(vv_now, mask_now), box_smooth(vv_ref, mask_ref)
     valid &= np.isfinite(smooth_now) & np.isfinite(smooth_ref)
@@ -144,18 +154,26 @@ def night_drop(before: float | None, now: float) -> float | None:
 
 
 async def check_night_lights(
-    place: dict, previous: dict, today: date, fetch: Callable[[date, list[float]], np.ndarray | None] | None = None
+    place: dict,
+    previous: dict,
+    today: date,
+    fetch: Callable[[date, list[float]], np.ndarray | None] | None = None,
 ) -> dict:
     fetch = fetch or default_fetch_night
     usable: list[tuple[date, np.ndarray]] = []
     for start in range(NIGHT_FIRST_OFFSET, NIGHT_MAX_OFFSET, NIGHT_BATCH_DAYS):
         days = [today - timedelta(days=start + n) for n in range(NIGHT_BATCH_DAYS)]
         grids = await asyncio.gather(*(asyncio.to_thread(fetch, day, place["bbox"]) for day in days))
-        usable += [(d, g) for d, g in zip(days, grids) if g is not None and np.isfinite(g).mean() >= NIGHT_MIN_VALID]
+        usable += [
+            (d, g) for d, g in zip(days, grids) if g is not None and np.isfinite(g).mean() >= NIGHT_MIN_VALID
+        ]
         if len(usable) >= 3:
             break
     if len(usable) < NIGHT_MIN_NIGHTS:
-        return _result("no_new_scene", "Night lights: NASA has no clear night pictures of this place from the last 10 weeks.")
+        return _result(
+            "no_new_scene",
+            "Night lights: NASA has no clear night pictures of this place from the last 10 weeks.",
+        )
     usable = usable[:3]  # the three most recent clear nights
     with np.errstate(all="ignore"):
         value = round(float(np.nanmean(np.nanmedian(np.stack([g for _, g in usable]), axis=0))), 3)
@@ -174,4 +192,3 @@ async def check_night_lights(
     return _result(
         "ok", f"Night lights: {value:.2f} nW/cm²/sr (newest NASA nights up to {newest}).", 0, value, alert
     )
-

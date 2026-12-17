@@ -141,7 +141,20 @@ WINDOW_MONTHS = {
     "September-November": (9, 10, 11),
     "December-February": (12, 1, 2),
 }
-MONTH_NAMES = ("January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December")
+MONTH_NAMES = (
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December",
+)
 
 
 def target_month(bbox) -> int:
@@ -194,7 +207,14 @@ class LandsatSource:
     """Reads Landsat Collection 2 Level-2 windows from Microsoft Planetary Computer."""
 
     kind = "landsat"
-    BANDS = {"red": "red", "green": "green", "blue": "blue", "nir": "nir08", "swir": "swir16", "qa": "qa_pixel"}
+    BANDS = {
+        "red": "red",
+        "green": "green",
+        "blue": "blue",
+        "nir": "nir08",
+        "swir": "swir16",
+        "qa": "qa_pixel",
+    }
 
     def __init__(self, client: httpx.Client | None = None):
         self.client = client or httpx.Client(timeout=60, follow_redirects=True)
@@ -257,7 +277,9 @@ class LandsatSource:
                 bounds = transform_bounds("EPSG:4326", src.crs, *bbox, densify_pts=21)
                 window = from_bounds(*bounds, transform=src.transform)
                 resampling = Resampling.nearest if key == "qa" else Resampling.average
-                return src.read(1, window=window, out_shape=shape, boundless=True, fill_value=0, resampling=resampling)
+                return src.read(
+                    1, window=window, out_shape=shape, boundless=True, fill_value=0, resampling=resampling
+                )
 
         with ThreadPoolExecutor(max_workers=len(bands)) as pool:
             futures = {key: pool.submit(one, key) for key in bands}
@@ -335,7 +357,11 @@ class BuiltReferenceSource:
             if not asset:
                 continue
             values = providers.read_window(
-                f"{asset['href']}?{providers.SAS.get(REFERENCE_COLLECTION)}", tuple(bbox), cols, rows, "nearest"
+                f"{asset['href']}?{providers.SAS.get(REFERENCE_COLLECTION)}",
+                tuple(bbox),
+                cols,
+                rows,
+                "nearest",
             )
             if values is not None:
                 out = np.where(np.isnan(out), values, out)
@@ -345,7 +371,9 @@ class BuiltReferenceSource:
 
 
 def fetch_reference(bbox, shape, source=None) -> np.ndarray | None:
-    key = hashlib.sha256(json.dumps(["worldcover2021", [round(v, 4) for v in bbox], list(shape)]).encode()).hexdigest()[:24]
+    key = hashlib.sha256(
+        json.dumps(["worldcover2021", [round(v, 4) for v in bbox], list(shape)]).encode()
+    ).hexdigest()[:24]
     path = CACHE / f"{key}.npy"
     if path.exists():
         try:
@@ -359,7 +387,9 @@ def fetch_reference(bbox, shape, source=None) -> np.ndarray | None:
     return codes
 
 
-def check_built(ca: np.ndarray, cb: np.ndarray, reference: np.ndarray | None) -> tuple[np.ndarray, np.ndarray, int]:
+def check_built(
+    ca: np.ndarray, cb: np.ndarray, reference: np.ndarray | None
+) -> tuple[np.ndarray, np.ndarray, int]:
     """Esri codes for both years with 'built-up in both years but not built-up in WorldCover' pixels given
     WorldCover's class. Returns the two corrected maps and how many pixels moved."""
     if reference is None or reference.shape != ca.shape:
@@ -389,7 +419,13 @@ RAIN_YEARS = (1995, 2024)
 # ~25 km cells, so the 'high' line sits a little below Houston's value rather than exactly on it.
 RAIN_LEVELS = [(70.0, "high"), (45.0, "medium"), (30.0, "low"), (0.0, "very_low")]
 LEVEL_ORDER = ["very_low", "low", "medium", "high", "very_high"]
-LEVEL_LABELS = {"very_low": "Very low", "low": "Low", "medium": "Medium", "high": "High", "very_high": "Very high"}
+LEVEL_LABELS = {
+    "very_low": "Very low",
+    "low": "Low",
+    "medium": "Medium",
+    "high": "High",
+    "very_high": "Very high",
+}
 
 
 def rain_level(wettest_day_mm: float) -> str:
@@ -416,7 +452,9 @@ def wettest_days(daily: dict) -> dict:
 
 def _default_rain(bbox) -> dict:
     lon, lat = (bbox[0] + bbox[2]) / 2, (bbox[1] + bbox[3]) / 2
-    key = hashlib.sha256(json.dumps(["rain", round(lon, 1), round(lat, 1), RAIN_YEARS]).encode()).hexdigest()[:24]
+    key = hashlib.sha256(json.dumps(["rain", round(lon, 1), round(lat, 1), RAIN_YEARS]).encode()).hexdigest()[
+        :24
+    ]
     path = CACHE / f"{key}.json"
     if path.exists():
         try:
@@ -543,7 +581,7 @@ def _merge(scenes: list[dict], shape) -> dict:
                 if t is None:
                     temps.append(np.full(shape, np.nan, "float32"))
                     continue
-                c = (t.astype("float32") * 0.00341802 + 149.0 - 273.15)
+                c = t.astype("float32") * 0.00341802 + 149.0 - 273.15
                 temps.append(np.where(g & (t > 0) & (c > -40) & (c < 75), c, np.nan))
             out["heat"] = np.nanmedian(np.stack(temps), 0)
     out["clear"] = good.any(0)
@@ -565,13 +603,19 @@ def _merge(scenes: list[dict], shape) -> dict:
         def least_bright(mask):
             return np.argmin(np.where(mask, raw_blue, np.inf), 0)
 
-        pick = np.where(plain.any(0), least_bright(plain), np.where(not_cloud.any(0), least_bright(not_cloud), least_bright(filled)))
+        pick = np.where(
+            plain.any(0),
+            least_bright(plain),
+            np.where(not_cloud.any(0), least_bright(not_cloud), least_bright(filled)),
+        )
         for key in ("red", "green", "blue"):
             raw = np.stack([reflectance(s[key]).astype("float32") for s in scenes])
             stack = raw.copy()
             stack[~strict] = np.nan
             nice = np.nanmedian(stack, 0)
-            out[f"show_{key}"] = np.where(np.isfinite(nice), nice, np.take_along_axis(raw, pick[None], 0)[0]).astype("float32")
+            out[f"show_{key}"] = np.where(
+                np.isfinite(nice), nice, np.take_along_axis(raw, pick[None], 0)[0]
+            ).astype("float32")
     return out
 
 
@@ -645,7 +689,11 @@ def fetch_year(bbox, year: int, source=None) -> dict:
                 used.append(item)
 
     def covered() -> float:
-        return float(np.stack([clear_mask(s["qa"], s["blue"], s["red"]) for s in scenes]).any(0).mean()) if scenes else 0.0
+        return (
+            float(np.stack([clear_mask(s["qa"], s["blue"], s["red"]) for s in scenes]).any(0).mean())
+            if scenes
+            else 0.0
+        )
 
     # Around the same (driest) month every year first; the whole season, then the whole year, only when
     # that is too cloudy. At most MAX_SCENES new pictures per step.
@@ -656,7 +704,13 @@ def fetch_year(bbox, year: int, source=None) -> dict:
             break
         try:
             fresh = [i for i in source.search(bbox, year, **kwargs) if i.get("id") not in seen]
-            tracks = {(i.get("properties", {}).get("landsat:wrs_path"), i.get("properties", {}).get("landsat:wrs_row")) for i in fresh}
+            tracks = {
+                (
+                    i.get("properties", {}).get("landsat:wrs_path"),
+                    i.get("properties", {}).get("landsat:wrs_row"),
+                )
+                for i in fresh
+            }
             found = spread_over_tracks(fresh, MAX_SCENES + (1 if len(tracks) > 1 else 0))
         except httpx.HTTPError as exc:
             if tier == 0:
@@ -671,12 +725,18 @@ def fetch_year(bbox, year: int, source=None) -> dict:
     whole_year = reached == "year"
     if not scenes:
         if last_error is not None:
-            raise CityReportError("The Landsat images could not be read just now. Retry in a few minutes.") from last_error
+            raise CityReportError(
+                "The Landsat images could not be read just now. Retry in a few minutes."
+            ) from last_error
         raise CityReportError(
-            f"No Landsat picture of this area was found for {year}. Try a year or two earlier or later.", status=404
+            f"No Landsat picture of this area was found for {year}. Try a year or two earlier or later.",
+            status=404,
         )
     # Least-cloudy scene first (it fills the picture where nothing was ever clear).
-    order = sorted(range(len(scenes)), key=lambda i: -clear_mask(scenes[i]["qa"], scenes[i]["blue"], scenes[i]["red"]).mean())
+    order = sorted(
+        range(len(scenes)),
+        key=lambda i: -clear_mask(scenes[i]["qa"], scenes[i]["blue"], scenes[i]["red"]).mean(),
+    )
     scenes, used = [scenes[i] for i in order], [used[i] for i in order]
     merged = _merge(scenes, shape)
     share = float(merged["clear"].mean())
@@ -696,7 +756,9 @@ def fetch_year(bbox, year: int, source=None) -> dict:
         "season": (
             "the whole year (the summer was too cloudy)"
             if whole_year
-            else f"around {MONTH_NAMES[month - 1]}" if reached == "month" else season
+            else f"around {MONTH_NAMES[month - 1]}"
+            if reached == "month"
+            else season
         ),
         "whole_year": whole_year,
     }
@@ -707,7 +769,9 @@ def fetch_year(bbox, year: int, source=None) -> dict:
 
 
 def fetch_landmap(bbox, year: int, shape, source=None) -> np.ndarray | None:
-    key = hashlib.sha256(json.dumps(["landmap", [round(v, 4) for v in bbox], year, list(shape)]).encode()).hexdigest()[:24]
+    key = hashlib.sha256(
+        json.dumps(["landmap", [round(v, 4) for v in bbox], year, list(shape)]).encode()
+    ).hexdigest()[:24]
     path = CACHE / f"{key}.npy"
     if path.exists():
         try:
@@ -763,7 +827,12 @@ SHARP_FIRST_YEAR = 2017  # Sentinel-2 surface pictures cover the whole world fro
 SHARP_METRES = 10  # Sentinel-2 red, green and blue are 10 m
 SHARP_SCENES = 4
 SHARP_MIN_CLEAR = 0.85  # below this the 10 m picture is too patchy; the 30 m Landsat picture is shown instead
-SHARP_CLEAR_SCL = (4, 5, 6, 7)  # plants, bare ground, water, unclassified (not cloud, cloud shadow, snow, dark)
+SHARP_CLEAR_SCL = (
+    4,
+    5,
+    6,
+    7,
+)  # plants, bare ground, water, unclassified (not cloud, cloud shadow, snow, dark)
 SHARP_NOT_CLOUD_SCL = (2, 4, 5, 6, 7, 11)  # also dark areas and snow, but never cloud (8-10) or shadow (3)
 
 
@@ -818,7 +887,9 @@ def fetch_sharp_picture(bbox, year: int, month: int) -> dict | None:
     from . import providers
 
     shape = sharp_shape(bbox)
-    key = hashlib.sha256(json.dumps(["sharp-v2", [round(v, 4) for v in bbox], year, month, list(shape)]).encode()).hexdigest()[:24]
+    key = hashlib.sha256(
+        json.dumps(["sharp-v2", [round(v, 4) for v in bbox], year, month, list(shape)]).encode()
+    ).hexdigest()[:24]
     path = CACHE / f"{key}-sharp.npz"
     if path.exists():
         try:
@@ -831,8 +902,12 @@ def fetch_sharp_picture(bbox, year: int, month: int) -> dict | None:
     for provider in (providers.PLANETARY, providers.EARTH_SEARCH):
         try:
             items = providers.optical_items(
-                provider, bbox, datetime.fromisoformat(start + "T00:00:00+00:00"),
-                datetime.fromisoformat(end + "T23:59:59+00:00"), 40, 30,
+                provider,
+                bbox,
+                datetime.fromisoformat(start + "T00:00:00+00:00"),
+                datetime.fromisoformat(end + "T23:59:59+00:00"),
+                40,
+                30,
             )
             middle = date.fromisoformat(start) + (date.fromisoformat(end) - date.fromisoformat(start)) / 2
 
@@ -857,7 +932,9 @@ def fetch_sharp_picture(bbox, year: int, month: int) -> dict | None:
                     if band == "SCL":
                         bands[band] = providers.read_window(href, bbox, w, h, "nearest")
                     else:
-                        bands[band] = providers.read_window(href, bbox, w, h, "bilinear", *providers._band_scaling(asset, item["properties"]))
+                        bands[band] = providers.read_window(
+                            href, bbox, w, h, "bilinear", *providers._band_scaling(asset, item["properties"])
+                        )
                     if bands[band] is None:
                         return None
                 return bands
@@ -868,7 +945,9 @@ def fetch_sharp_picture(bbox, year: int, month: int) -> dict | None:
                 continue
             picture, share = compose_sharp(scenes)
             if share < SHARP_MIN_CLEAR:
-                log.info("10 m picture of %s only %.0f%% clear; keeping the Landsat picture", year, share * 100)
+                log.info(
+                    "10 m picture of %s only %.0f%% clear; keeping the Landsat picture", year, share * 100
+                )
                 return None
             picture["dates"] = np.array(sorted(str(i["properties"].get("datetime", ""))[:10] for i in items))
             CACHE.mkdir(parents=True, exist_ok=True)
@@ -970,7 +1049,17 @@ def score(diff: dict) -> int:
 
 
 def grade(points: int) -> str:
-    return "A" if points >= 70 else "B" if points >= 55 else "C" if points >= 45 else "D" if points >= 30 else "E"
+    return (
+        "A"
+        if points >= 70
+        else "B"
+        if points >= 55
+        else "C"
+        if points >= 45
+        else "D"
+        if points >= 30
+        else "E"
+    )
 
 
 def _plural(n: int, word: str, many: str | None = None) -> str:
@@ -990,10 +1079,14 @@ def growth_notes(city: str, land: dict, codes_a, codes_b, valid, area_km2: float
     gain = (codes_b == 7) & (codes_a != 7) & valid
     if d_built >= 0.5 and gain.sum() > 20:
         where = direction_of(gain)
-        before = {name: int(((codes_a == code) & gain).sum()) for code, name in LAND_CLASSES.items() if code != 7}
+        before = {
+            name: int(((codes_a == code) & gain).sum()) for code, name in LAND_CLASSES.items() if code != 7
+        }
         top = sorted(before.items(), key=lambda kv: -kv[1])[:2]
         total = max(int(gain.sum()), 1)
-        was = " and ".join(f"{CLASS_WORDS[name]} ({round(n / total * 100)}%)" for name, n in top if n / total >= 0.1)
+        was = " and ".join(
+            f"{CLASS_WORDS[name]} ({round(n / total * 100)}%)" for name, n in top if n / total >= 0.1
+        )
         notes.append(
             f"{city} grew {'all around' if where == 'all around' else 'mostly towards the ' + where}: built-up land went "
             f"from {_km2(a['built_km2'])} to {_km2(b['built_km2'])} ({d_built:+.1f} points) between {ya} and {yb}"
@@ -1005,12 +1098,18 @@ def growth_notes(city: str, land: dict, codes_a, codes_b, valid, area_km2: float
             "parks or building sites, not real demolition."
         )
     else:
-        notes.append(f"Built-up land hardly changed between {ya} and {yb} ({a['built_pct']}% → {b['built_pct']}%).")
+        notes.append(
+            f"Built-up land hardly changed between {ya} and {yb} ({a['built_pct']}% → {b['built_pct']}%)."
+        )
     d_trees = b["trees_pct"] - a["trees_pct"]
     if abs(d_trees) >= 0.5:
         loss = (codes_a == 2) & (codes_b != 2) & valid
         where = direction_of(loss) if d_trees < 0 else None
-        spot = "" if not where else (", spread all around" if where == "all around" else f", mostly in the {where}")
+        spot = (
+            ""
+            if not where
+            else (", spread all around" if where == "all around" else f", mostly in the {where}")
+        )
         notes.append(f"Tree cover {'fell' if d_trees < 0 else 'rose'} {abs(d_trees):.1f} points{spot}.")
     # Only lakes of at least 0.2 km² count: the map's edges flicker by a pixel or two from year to year.
     lakes = water_bodies(codes_a == 1, codes_b == 1, valid, max(12, round(0.2 / (area_km2 / codes_a.size))))
@@ -1022,22 +1121,29 @@ def growth_notes(city: str, land: dict, codes_a, codes_b, valid, area_km2: float
             bits.append(f"{_plural(lakes['dried_up'], 'lake or pond', 'lakes or ponds')} almost disappeared")
         notes.append(" and ".join(bits) + f" between {ya} and {yb}.")
     if lakes["new"]:
-        notes.append(f"{_plural(lakes['new'], 'new water body', 'new water bodies')} appeared (new lakes, reservoirs or reclaimed land works).")
+        notes.append(
+            f"{_plural(lakes['new'], 'new water body', 'new water bodies')} appeared (new lakes, reservoirs or reclaimed land works)."
+        )
     return notes
 
 
 WEATHER_GREEN_PP = 10.0  # green plants moving this many points between two summers is mostly weather
-WEATHER_HEAT_C = 4.0  # and so is summer ground heat moving this many °C (Houston 2018 → 2023 drought: -24 points, +6 °C)
+WEATHER_HEAT_C = (
+    4.0  # and so is summer ground heat moving this many °C (Houston 2018 → 2023 drought: -24 points, +6 °C)
+)
 
 
 def weather_swing(change: dict) -> bool:
     """True when green plants or summer ground heat moved so much that one summer's weather is the likely cause."""
     green, heat = change.get("greenery_pp"), change.get("heat_c")
-    return (green is not None and abs(green) >= WEATHER_GREEN_PP) or (heat is not None and abs(heat) >= WEATHER_HEAT_C)
+    return (green is not None and abs(green) >= WEATHER_GREEN_PP) or (
+        heat is not None and abs(heat) >= WEATHER_HEAT_C
+    )
 
 
 def season_gap_days(dates_a: list[str], dates_b: list[str]) -> int | None:
     """Days between the middle picture dates of two years, ignoring the year (May 9 vs Apr 21 -> 18)."""
+
     def middle(dates):
         days = sorted(date.fromisoformat(d).timetuple().tm_yday for d in dates if d)
         return days[len(days) // 2] if days else None
@@ -1049,7 +1155,9 @@ def season_gap_days(dates_a: list[str], dates_b: list[str]) -> int | None:
     return min(gap, 365 - gap)
 
 
-SEASON_GAP_DAYS = 14  # pictures this far apart in the season are not like-for-like (Hamburg: May 2018 vs April 2023)
+SEASON_GAP_DAYS = (
+    14  # pictures this far apart in the season are not like-for-like (Hamburg: May 2018 vs April 2023)
+)
 
 
 def meaning(report: dict) -> str:
@@ -1060,14 +1168,18 @@ def meaning(report: dict) -> str:
     if land and built is not None:
         per_year = built / max(1, land["year_b"] - land["year_a"])
         if built >= 3 or per_year >= 0.8:
-            parts.append(f"{report['city']} is growing fast: about {per_year:.1f} points of the area turned into buildings and roads each year.")
+            parts.append(
+                f"{report['city']} is growing fast: about {per_year:.1f} points of the area turned into buildings and roads each year."
+            )
         elif built >= 0.5:
             parts.append(f"{report['city']} is growing slowly ({built:+.1f} points of built-up land).")
         else:
             parts.append(f"{report['city']} is a settled city: its built-up area barely changed.")
     trees, heat = change.get("trees_pp"), change.get("heat_c")
     if trees is not None and trees <= -1:
-        parts.append("It lost tree cover, which usually means hotter streets and more runoff after heavy rain.")
+        parts.append(
+            "It lost tree cover, which usually means hotter streets and more runoff after heavy rain."
+        )
     elif trees is not None and trees >= 1:
         parts.append("Tree cover went up, which helps keep streets cooler.")
     if weather_swing(change):
@@ -1081,7 +1193,9 @@ def meaning(report: dict) -> str:
         )
     flood = report.get("flood") or {}
     if flood.get("high_share") is not None and flood["high_share"] >= 0.2:
-        parts.append(f"About {round(flood['high_share'] * 100)}% of the land is at high or very high river-flood risk.")
+        parts.append(
+            f"About {round(flood['high_share'] * 100)}% of the land is at high or very high river-flood risk."
+        )
     rain = flood.get("rain") or {}
     if rain.get("level") in ("high", "very_high"):
         parts.append(
@@ -1287,8 +1401,19 @@ def build_report(
         slow = object()
         maps = part(fm, slow)
         sharp_out = [part(f, None) if f else None for f in sharp]
-        lights_out = part(fl, {"change_pct": None, "note": "Night lights took too long this time; run the report again in a minute."})
-        flood_out = part(ff, {"note": "Flood risk took too long this time (the free elevation maps were slow); run the report again in a minute or open the Floods page."})
+        lights_out = part(
+            fl,
+            {
+                "change_pct": None,
+                "note": "Night lights took too long this time; run the report again in a minute.",
+            },
+        )
+        flood_out = part(
+            ff,
+            {
+                "note": "Flood risk took too long this time (the free elevation maps were slow); run the report again in a minute or open the Floods page."
+            },
+        )
         if maps is slow:
             maps = None
             for step in ("landmap",):
@@ -1300,7 +1425,10 @@ def build_report(
     if all(p is not None for p in sharp_out):
         pictures = sharp_out
         for data, pic in zip((data_a, data_b), sharp_out):
-            data["meta"] = {**data["meta"], "picture": f"Sentinel-2, 10 m ({', '.join(str(d) for d in pic['dates'])})"}
+            data["meta"] = {
+                **data["meta"],
+                "picture": f"Sentinel-2, 10 m ({', '.join(str(d) for d in pic['dates'])})",
+            }
     else:
         pictures = [data_a, data_b]
     common = data_a["clear"] & data_b["clear"]
@@ -1426,7 +1554,9 @@ def build_report(
         "generated": date.today().isoformat(),
     }
     gap = season_gap_days(report["scenes"]["a"].get("dates", []), report["scenes"]["b"].get("dates", []))
-    report["weather_swing"] = weather_swing(report["metrics"]["change"]) or (gap is not None and gap >= SEASON_GAP_DAYS)
+    report["weather_swing"] = weather_swing(report["metrics"]["change"]) or (
+        gap is not None and gap >= SEASON_GAP_DAYS
+    )
     report["meaning"] = meaning(report)
     tick("done")
     return report
@@ -1524,7 +1654,13 @@ def render_pdf(report: dict) -> bytes:
     for note in report["notes"]:
         pdf.multi_cell(0, 6, _text(f"• {note}"), new_x="LMARGIN", new_y="NEXT")
     if flood.get("headline"):
-        pdf.multi_cell(0, 6, _text(f"• Flood risk: {flood['headline']} {flood.get('meaning') or ''}"), new_x="LMARGIN", new_y="NEXT")
+        pdf.multi_cell(
+            0,
+            6,
+            _text(f"• Flood risk: {flood['headline']} {flood.get('meaning') or ''}"),
+            new_x="LMARGIN",
+            new_y="NEXT",
+        )
     _heading(pdf, "Before and after", keep=100)
     y = pdf.get_y()
     for i, side in enumerate(("a", "b")):
@@ -1551,7 +1687,9 @@ def render_pdf(report: dict) -> bytes:
     pdf.set_xy(pdf.l_margin, y + min(88 * ratio, 120) + 12)
     _heading(pdf, "How the score works")
     pdf.set_font(FONT, size=9)
-    pdf.multi_cell(0, 5, _text(report.get("score_explained") or SCORE_EXPLAINED), new_x="LMARGIN", new_y="NEXT")
+    pdf.multi_cell(
+        0, 5, _text(report.get("score_explained") or SCORE_EXPLAINED), new_x="LMARGIN", new_y="NEXT"
+    )
     _heading(pdf, "How reliable is it?")
     pdf.multi_cell(0, 5, _text(report["method"]), new_x="LMARGIN", new_y="NEXT")
     for caveat in report["caveats"]:
@@ -1624,7 +1762,9 @@ def _run(request: CityReportRequest, a: int, b: int, progress: Progress = None) 
             return _REPORTS[key]
     _source = _source or LandsatSource()
     _landmap = _landmap or LandMapSource()
-    report = build_report(tuple(request.bbox), request.city.strip(), a, b, _source, None, _landmap, None, progress)
+    report = build_report(
+        tuple(request.bbox), request.city.strip(), a, b, _source, None, _landmap, None, progress
+    )
     with _REPORTS_LOCK:
         _REPORTS[key] = report
         while len(_REPORTS) > MAX_REPORTS:
@@ -1663,12 +1803,21 @@ def _job_worker(job_id: str, request: CityReportRequest, a: int, b: int) -> None
         state = {"status": "error", "error": str(exc), "code": exc.status}
     except Exception:  # noqa: BLE001 - never leave the page waiting forever
         log.exception("city report job failed")
-        state = {"status": "error", "error": "The city report could not be made. Please try again.", "code": 500}
+        state = {
+            "status": "error",
+            "error": "The city report could not be made. Please try again.",
+            "code": 500,
+        }
     with _JOBS_LOCK:
         if job_id in _JOBS:
             _JOBS[job_id].update(state, finished=time.time())
-            log.info("city report %s: %s in %.0f s, steps %s", request.city, state["status"],
-                     time.time() - _JOBS[job_id]["started"], _JOBS[job_id]["timings"])
+            log.info(
+                "city report %s: %s in %.0f s, steps %s",
+                request.city,
+                state["status"],
+                time.time() - _JOBS[job_id]["started"],
+                _JOBS[job_id]["timings"],
+            )
 
 
 def _job_owner(http: Request) -> str:
@@ -1683,9 +1832,17 @@ async def city_report_start(request: CityReportRequest, http: Request):
     job_id = uuid.uuid4().hex
     now = time.time()
     with _JOBS_LOCK:
-        for old in [k for k, j in _JOBS.items() if now - j.get("finished", now) > 900 or now - j["started"] > 3600]:
+        for old in [
+            k for k, j in _JOBS.items() if now - j.get("finished", now) > 900 or now - j["started"] > 3600
+        ]:
             _JOBS.pop(old, None)
-        _JOBS[job_id] = {"status": "running", "done": [], "timings": {}, "started": now, "owner": _job_owner(http)}
+        _JOBS[job_id] = {
+            "status": "running",
+            "done": [],
+            "timings": {},
+            "started": now,
+            "owner": _job_owner(http),
+        }
     _POOL.submit(_job_worker, job_id, request, a, b)
     return {"job": job_id, "steps": list(STEPS)}
 
@@ -1695,9 +1852,16 @@ async def city_report_job(job_id: str, http: Request):
     with _JOBS_LOCK:
         job = _JOBS.get(job_id)
         if job is None or job.get("owner") != _job_owner(http):
-            raise HTTPException(404, "This city report run was not found (the server may have restarted). Press the button again.")
-        out = {"status": job["status"], "done": list(job["done"]), "timings": dict(job["timings"]),
-               "seconds": round(time.time() - job["started"], 1)}
+            raise HTTPException(
+                404,
+                "This city report run was not found (the server may have restarted). Press the button again.",
+            )
+        out = {
+            "status": job["status"],
+            "done": list(job["done"]),
+            "timings": dict(job["timings"]),
+            "seconds": round(time.time() - job["started"], 1),
+        }
         if job["status"] == "done":
             out["report"] = job["report"]
         elif job["status"] == "error":
@@ -1714,7 +1878,10 @@ async def city_report_pdf(request: CityReportRequest):
         raise HTTPException(exc.status, str(exc)) from exc
     pdf = await run_in_threadpool(render_pdf, report)
     # Header values must be plain ASCII: "Surat (સુરત)" used to crash the download (500).
-    name = "".join(ch if ch.isascii() and ch.isalnum() else "-" for ch in report["city"]).strip("-")[:60] or "city"
+    name = (
+        "".join(ch if ch.isascii() and ch.isalnum() else "-" for ch in report["city"]).strip("-")[:60]
+        or "city"
+    )
     while "--" in name:
         name = name.replace("--", "-")
     return Response(

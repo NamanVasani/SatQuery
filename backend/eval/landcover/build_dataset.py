@@ -37,7 +37,11 @@ def worldcover(bbox):
     from rasterio.warp import reproject
 
     items = P._stac_search(P.PC_STAC, {"collections": ["esa-worldcover"], "bbox": list(bbox), "limit": 10})
-    items = [i for i in items if "2021" in i["properties"].get("esa_worldcover:product_version", "") or "2021" in i["id"]]
+    items = [
+        i
+        for i in items
+        if "2021" in i["properties"].get("esa_worldcover:product_version", "") or "2021" in i["id"]
+    ]
     out = np.zeros((SIZE, SIZE), dtype="uint8")
     for item in items:
         href = item["assets"]["map"]["href"] + "?" + P.SAS.get("esa-worldcover")
@@ -45,9 +49,17 @@ def worldcover(bbox):
             win = rasterio.windows.from_bounds(*bbox, src.transform).round_offsets().round_lengths()
             data = src.read(1, window=win, boundless=True, fill_value=0)
             dst = np.zeros((SIZE, SIZE), dtype="uint8")
-            reproject(data, dst, src_transform=src.window_transform(win), src_crs=src.crs, src_nodata=0,
-                      dst_transform=from_bounds(*bbox, SIZE, SIZE), dst_crs="EPSG:4326", dst_nodata=0,
-                      resampling=Resampling.mode)
+            reproject(
+                data,
+                dst,
+                src_transform=src.window_transform(win),
+                src_crs=src.crs,
+                src_nodata=0,
+                dst_transform=from_bounds(*bbox, SIZE, SIZE),
+                dst_crs="EPSG:4326",
+                dst_nodata=0,
+                resampling=Resampling.mode,
+            )
             out = np.where(out == 0, dst, out)
     return out
 
@@ -63,13 +75,21 @@ def build(place, key):
     mask = np.zeros((SIZE, SIZE), dtype=bool)
     sources = []
     # Up to 2 clearest scenes; stop at 85 % clear (cloud specks are simply left out of training).
-    P.fill_optical(items, P.PLANETARY, BANDS, bbox, SIZE, SIZE, "nearest", values, mask, sources, stop_fraction=0.15)
+    P.fill_optical(
+        items, P.PLANETARY, BANDS, bbox, SIZE, SIZE, "nearest", values, mask, sources, stop_fraction=0.15
+    )
     if mask.mean() < 0.6:
         return path, f"skip clear={mask.mean():.2f}"
     wc = worldcover(bbox)
     refl = np.stack([np.where(mask, np.nan_to_num(values[b]), 0) for b in BANDS]).astype("float16")
-    np.savez_compressed(path, refl=refl, clear=mask, wc=wc, bbox=np.array(bbox),
-                        sources=json.dumps([s["id"] for s in sources]))
+    np.savez_compressed(
+        path,
+        refl=refl,
+        clear=mask,
+        wc=wc,
+        bbox=np.array(bbox),
+        sources=json.dumps([s["id"] for s in sources]),
+    )
     return path, f"ok clear={mask.mean():.2f}"
 
 
@@ -77,10 +97,15 @@ if __name__ == "__main__":
     CACHE.mkdir(exist_ok=True)
     only = set(sys.argv[1:])
     # Held-out places get both seasons; training places alternate one season each (download time).
-    jobs = [(p, k) for i, p in enumerate(PLACES) if not only or p["id"] in only
-            for k in (WINDOWS if p["split"] == "test" else ["ab"[i % 2]])]
+    jobs = [
+        (p, k)
+        for i, p in enumerate(PLACES)
+        if not only or p["id"] in only
+        for k in (WINDOWS if p["split"] == "test" else ["ab"[i % 2]])
+    ]
     # Keep network use light (one box at a time, two band reads) so a live app on the same link stays fast.
     from concurrent.futures import ThreadPoolExecutor as _Pool
+
     P._executor = _Pool(max_workers=2, thread_name_prefix="cog")
 
     def run(job):

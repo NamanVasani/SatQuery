@@ -36,7 +36,14 @@ from .optical_questions import INDEX_ONLY, built_change_masks, measure_bands, op
 from .optical_questions import QUESTIONS as OPTICAL_QUESTIONS
 from .optical_questions import limitations as optical_limitations
 from .sar_questions import LABELS as SAR_LABELS
-from .sar_questions import apply_dry_land_check, despeckle, dry_land_check, sar_limitations, sar_measure, sar_target
+from .sar_questions import (
+    apply_dry_land_check,
+    despeckle,
+    dry_land_check,
+    sar_limitations,
+    sar_measure,
+    sar_target,
+)
 from .sar_questions import vegetation_check
 from . import cdse as cdse_messages
 from . import sar_change
@@ -135,7 +142,15 @@ def _demo_cors(request: Request, response):
 
 
 PUBLIC_API = frozenset(
-    {"/api/auth/login", "/api/auth/signup", "/api/auth/logout", "/api/auth/me", "/api/auth/captcha", "/api/monsoon/latest", "/api/watch/run-due"}
+    {
+        "/api/auth/login",
+        "/api/auth/signup",
+        "/api/auth/logout",
+        "/api/auth/me",
+        "/api/auth/captcha",
+        "/api/monsoon/latest",
+        "/api/watch/run-due",
+    }
 )
 CSRF_EXEMPT = frozenset({"/api/auth/login", "/api/auth/signup", "/api/auth/logout"})
 
@@ -661,7 +676,9 @@ async def admin_key_update(update: KeyUpdate, request: Request, client: CDSEClie
                 + ("" if exc.detail == cdse_messages.AUTH_REJECTED else exc.detail),
             ) from None
     await run_in_threadpool(key_store.save_credentials, client_id, client_secret, update.expires_on)
-    audit.admin_action(request, "satellite-key", client_id=key_store.mask_id(client_id), expires=update.expires_on)
+    audit.admin_action(
+        request, "satellite-key", client_id=key_store.mask_id(client_id), expires=update.expires_on
+    )
     client.forget_token()
     _satellite_status.clear()
     return await admin_key_status(request, client)
@@ -890,9 +907,11 @@ async def analyze_question(request: SpectralAnalysisRequest, client: CDSEClient 
         pixel_m = math.sqrt(bbox_area_km2(request.bbox)) * 1000 / max(request.width, request.height)
         water_reference = None
         if question_id == "vegetation":
-            water_reference = await asyncio.to_thread(
-                worldcover.water_reference, request.bbox, request.width
-            ) if request.width == request.height else None
+            water_reference = (
+                await asyncio.to_thread(worldcover.water_reference, request.bbox, request.width)
+                if request.width == request.height
+                else None
+            )
         statistics, answer = measure_bands(question_id, bands, mask, pixel_m, water_reference)
     return SpectralAnalysisResponse(
         intent=intent,
@@ -937,14 +956,20 @@ async def analyze_change(request: ChangeRequest, client: CDSEClient = Depends(se
         # Built-up: the same rule as the Optical built-up number (built_up_mask), not raw NDBI, which
         # swings with haze and soil moisture (Ahmedabad 2017-2026: NDBI said 10.1% of the city LOST
         # built-up land).
-        (b_bands, before_mask, before_provenance), (a_bands, after_mask, after_provenance) = await asyncio.gather(
+        (
+            (b_bands, before_mask, before_provenance),
+            (a_bands, after_mask, after_provenance),
+        ) = await asyncio.gather(
             client.band_data(before_request, before_scene), client.band_data(after_request, after_scene)
         )
         pixel_m = math.sqrt(bbox_area_km2(request.bbox)) * 1000 / max(request.width, request.height)
         before_built, after_built, gained, lost = built_change_masks(b_bands, a_bands, pixel_m)
         before, after = before_built.astype("float32"), after_built.astype("float32")
     else:
-        (before, before_mask, before_provenance), (after, after_mask, after_provenance) = await asyncio.gather(
+        (
+            (before, before_mask, before_provenance),
+            (after, after_mask, after_provenance),
+        ) = await asyncio.gather(
             client.index_data(before_request, before_scene, request.index),
             client.index_data(after_request, after_scene, request.index),
         )
@@ -983,23 +1008,51 @@ async def analyze_change(request: ChangeRequest, client: CDSEClient = Depends(se
             f"(about {gain_km2:.1f} km² newly built-up, {loss_km2:.1f} km² no longer looks built-up)."
         )
         return change_response(
-            request, answer, before_scene, after_scene, before_provenance, after_provenance,
-            mean_before, mean_after, mean_delta, gain, loss, stable, valid_fraction, gain_km2, loss_km2,
+            request,
+            answer,
+            before_scene,
+            after_scene,
+            before_provenance,
+            after_provenance,
+            mean_before,
+            mean_after,
+            mean_delta,
+            gain,
+            loss,
+            stable,
+            valid_fraction,
+            gain_km2,
+            loss_km2,
         )
     direction = "increase" if mean_delta > 0 else "decrease" if mean_delta < 0 else "no net change"
     label = {"ndbi": "built-up indication", "ndvi": "vegetation", "ndwi": "surface-water indication"}[
         request.index
     ]
     noun = {"ndvi": "greenery", "ndwi": "water", "ndbi": "built-up"}[request.index]
-    went = {"increase": "went up", "decrease": "went down", "no net change": "did not change overall"}[direction]
+    went = {"increase": "went up", "decrease": "went down", "no net change": "did not change overall"}[
+        direction
+    ]
     answer = (
         f"{noun.capitalize() if noun != 'water' else 'Surface water'} {went} here: {loss*100:.1f}% of the area lost "
         f"{noun} and {gain*100:.1f}% gained it (mean {request.index.upper()} changed from {mean_before:.3f} to "
         f"{mean_after:.3f}, {label}, beyond the {request.threshold:.2f} threshold)."
     )
     return change_response(
-        request, answer, before_scene, after_scene, before_provenance, after_provenance,
-        mean_before, mean_after, mean_delta, gain, loss, stable, valid_fraction, gain_km2, loss_km2,
+        request,
+        answer,
+        before_scene,
+        after_scene,
+        before_provenance,
+        after_provenance,
+        mean_before,
+        mean_after,
+        mean_delta,
+        gain,
+        loss,
+        stable,
+        valid_fraction,
+        gain_km2,
+        loss_km2,
     )
 
 
@@ -1020,8 +1073,21 @@ def same_season_scene(scenes: list, target):
 
 
 def change_response(
-    request, answer, before_scene, after_scene, before_provenance, after_provenance,
-    mean_before, mean_after, mean_delta, gain, loss, stable, valid_fraction, gain_km2, loss_km2,
+    request,
+    answer,
+    before_scene,
+    after_scene,
+    before_provenance,
+    after_provenance,
+    mean_before,
+    mean_after,
+    mean_delta,
+    gain,
+    loss,
+    stable,
+    valid_fraction,
+    gain_km2,
+    loss_km2,
 ) -> ChangeAnalysisResponse:
     return ChangeAnalysisResponse(
         index=request.index,
@@ -1442,7 +1508,10 @@ async def landcover_reference_only(request: ImageRequest):
     """The official ESA WorldCover map for the box alone (fast: shown while our model still runs)."""
     reference, _ = await run_in_threadpool(worldcover.reference, tuple(request.bbox), 1920)
     if reference is None:
-        raise HTTPException(503, "The official ESA WorldCover map could not be read right now. SatQuery's own estimate still works.")
+        raise HTTPException(
+            503,
+            "The official ESA WorldCover map could not be read right now. SatQuery's own estimate still works.",
+        )
     return reference
 
 
@@ -1522,7 +1591,11 @@ class CropAtlasRequest(BaseModel):
 @app.get("/api/crop-atlas/options")
 async def crop_atlas_options():
     """Crops and countries for the "where is it grown" dropdowns (offline data, no quota)."""
-    return {"crops": crop_atlas.crop_list(), "countries": crop_atlas.country_list(), "sources": crop_atlas.SOURCES}
+    return {
+        "crops": crop_atlas.crop_list(),
+        "countries": crop_atlas.country_list(),
+        "sources": crop_atlas.SOURCES,
+    }
 
 
 @app.post("/api/crop-atlas/analyse")
@@ -1602,7 +1675,9 @@ async def crop_map_area(request: CropMapRequest):
     except crop_world.ModelMissing as exc:
         raise HTTPException(503, str(exc)) from exc
     except RuntimeError as exc:
-        raise HTTPException(503, "The free satellite archives did not answer. Please try again in a minute.") from exc
+        raise HTTPException(
+            503, "The free satellite archives did not answer. Please try again in a minute."
+        ) from exc
 
 
 @app.get("/api/crop-type/model")

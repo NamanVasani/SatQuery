@@ -66,7 +66,11 @@ lines += [
 for key in ["majority_class", "curve_rule", "baseline", "previous_model", "model"]:
     if key not in m or (key == "baseline" and "previous_model" in m):
         continue
-    name = m[key].get("name", card["model_type"]) if key != "model" else f"**v{card['version']}**: {card['model_type']}"
+    name = (
+        m[key].get("name", card["model_type"])
+        if key != "model"
+        else f"**v{card['version']}**: {card['model_type']}"
+    )
     lines.append(f"| {name} | {pct(m[key]['overall_accuracy'])} | {m[key]['macro_f1']:.3f} |")
 if "v2_minus_v1_bootstrap" in m:
     b = m["v2_minus_v1_bootstrap"]

@@ -198,7 +198,9 @@ def _record_result(run: dict, district_id: str, status: str, values: dict | None
 _running = asyncio.Lock()
 MONSOON_PARALLEL = 2
 DISTRICT_TIMEOUT_SECONDS = 300
-TIMEOUT_MESSAGE = f"The satellite server was too slow (we stopped waiting after {DISTRICT_TIMEOUT_SECONDS // 60} minutes)."
+TIMEOUT_MESSAGE = (
+    f"The satellite server was too slow (we stopped waiting after {DISTRICT_TIMEOUT_SECONDS // 60} minutes)."
+)
 # Live progress of the run in progress (shown on the public page while a run is going).
 PROGRESS: dict = {"run_id": None, "total": 0, "done": 0, "reused": 0, "current": [], "started": None}
 
@@ -325,7 +327,9 @@ async def run_monsoon(
                 "slow or failed); they are tried again in the next run."
             )
         run["status"] = (
-            "partial" if stopped or failed or run["checks_used"] + state["reused"] < len(districts) else "done"
+            "partial"
+            if stopped or failed or run["checks_used"] + state["reused"] < len(districts)
+            else "done"
         )
         run["finished_at"] = _now()
         await run_in_threadpool(_record_run, run)
@@ -436,7 +440,10 @@ def latest_view(today: date | None = None) -> dict:
             "id": district["id"],
             "name": district["name"],
             # "Mumbai (मुंबई)" when the built-in city list has a trusted local name of the same town.
-            "label": bilingual(district["name"], city_local_name((south + north) / 2, (west + east) / 2, district["name"], max_km=0)),
+            "label": bilingual(
+                district["name"],
+                city_local_name((south + north) / 2, (west + east) / 2, district["name"], max_km=0),
+            ),
             "state": district["state"],
             "week": latest["week"] if latest else None,
             "flooded_km2": latest["flooded_km2"] if latest else None,
@@ -485,9 +492,15 @@ def latest_view(today: date | None = None) -> dict:
         "source": data["source"],
         "caveats": CAVEATS,
         "running": (
-            {"done": PROGRESS["done"], "total": PROGRESS["total"], "reused": PROGRESS["reused"],
-             "checking": list(PROGRESS["current"]), "started_at": PROGRESS["started"]}
-            if PROGRESS["run_id"] else None
+            {
+                "done": PROGRESS["done"],
+                "total": PROGRESS["total"],
+                "reused": PROGRESS["reused"],
+                "checking": list(PROGRESS["current"]),
+                "started_at": PROGRESS["started"],
+            }
+            if PROGRESS["run_id"]
+            else None
         ),  # fmt: skip
     }
 

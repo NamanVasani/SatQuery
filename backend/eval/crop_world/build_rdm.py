@@ -43,8 +43,14 @@ COUNTRIES = {
     "NPL": ("Nepal (Terai)", ["2023_npl_cimmyt_poly_110"]),
     "LKA": ("Sri Lanka", ["2021_lka_faowapor2_poly_111", "2021_lka_faowapor1_poly_111"]),
     # East / South-East / Central Asia
-    "CHN": ("China (North-East)", ["2019_chn_youlili_point_110", "2019_chn_youmeisoybean_point_110",
-                                   "2019_chn_youhanshenrice_point_110"]),
+    "CHN": (
+        "China (North-East)",
+        [
+            "2019_chn_youlili_point_110",
+            "2019_chn_youmeisoybean_point_110",
+            "2019_chn_youhanshenrice_point_110",
+        ],
+    ),
     "IDN": ("Indonesia (Java)", ["2023_idn_vitocampaign_poly_110"]),
     "UZB": ("Uzbekistan (Central Asia)", ["2018_as_cawaproject_poly_111"]),
     # Africa
@@ -106,7 +112,9 @@ def to_class(code: int) -> str | None:
         return "grass_fallow"
     if group == "1101" and sub == "110100":
         return None  # cereal, kind unknown
-    if group in {"1102", "1103", "1105", "1107", "1108", "1109", "1110", "1112"} or (group == "1106" and s != "1106000000"):
+    if group in {"1102", "1103", "1105", "1107", "1108", "1109", "1110", "1112"} or (
+        group == "1106" and s != "1106000000"
+    ):
         return "other_crop"
     if group.startswith("12") and sub != "120000":
         return "other_crop"  # orchards, vineyards, coffee ... (same as the France / Brazil labels)
@@ -116,7 +124,9 @@ def to_class(code: int) -> str | None:
 def get(url: str, tries: int = 4) -> dict:
     for i in range(tries):
         try:
-            req = urllib.request.Request(url, headers={"User-Agent": "curl/8.7.1", "Accept": "application/json"})
+            req = urllib.request.Request(
+                url, headers={"User-Agent": "curl/8.7.1", "Accept": "application/json"}
+            )
             return json.loads(urllib.request.urlopen(req, timeout=180).read())
         except Exception:
             if i == tries - 1:
@@ -272,12 +282,19 @@ def choose_boxes(code: str, region: str, collections: list[str], cache: Path) ->
         ys_ = [p[1] for p in points]
         pad = 0.003
         where = country_at(code, c[0], c[1])
-        out.append({
-            "name": f"RDM {where} {c[0]:.1f} {c[1]:.1f}", "country": where,
-            "region": region if where == code else COUNTRIES[where][0],
-            "end": f"{end[0]}-{end[1]:02d}", "points": points, "kind": "points",
-            "bbox": [round(v, 5) for v in (min(xs_) - pad, min(ys_) - pad, max(xs_) + pad, max(ys_) + pad)],
-        })
+        out.append(
+            {
+                "name": f"RDM {where} {c[0]:.1f} {c[1]:.1f}",
+                "country": where,
+                "region": region if where == code else COUNTRIES[where][0],
+                "end": f"{end[0]}-{end[1]:02d}",
+                "points": points,
+                "kind": "points",
+                "bbox": [
+                    round(v, 5) for v in (min(xs_) - pad, min(ys_) - pad, max(xs_) + pad, max(ys_) + pad)
+                ],
+            }
+        )
         print(code, c, "end", out[-1]["end"], dict(Counter(p[2] for p in points)), flush=True)
     return out
 
@@ -295,7 +312,11 @@ def main() -> None:
     with ThreadPoolExecutor(max_workers=6) as pool:  # label downloads are slow per request, not heavy
         chosen = list(pool.map(lambda c: choose_boxes(c, *COUNTRIES[c], cache), codes))
     todo = [b for boxes in chosen for b in boxes]
-    (data / "rdm_boxes.json").write_text(json.dumps([{k: v for k, v in b.items() if k != "points"} | {"n": len(b["points"])} for b in todo], indent=1))
+    (data / "rdm_boxes.json").write_text(
+        json.dumps(
+            [{k: v for k, v in b.items() if k != "points"} | {"n": len(b["points"])} for b in todo], indent=1
+        )
+    )
 
     def run(box):
         try:

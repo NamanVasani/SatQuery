@@ -23,7 +23,15 @@ def route_of(question: str) -> str:
     if cannot(text, question):
         return "unsupported"
     phrase = place_phrase(question).casefold()
-    if pick_route(text)[0] != "places" and phrase.replace("all of ", "") in {"africa", "asia", "europe", "antarctica", "the world", "world", "earth"}:
+    if pick_route(text)[0] != "places" and phrase.replace("all of ", "") in {
+        "africa",
+        "asia",
+        "europe",
+        "antarctica",
+        "the world",
+        "world",
+        "earth",
+    }:
         return "too_large"
     route, _ = pick_route(text)
     if not route:
@@ -47,7 +55,13 @@ def score(name: str) -> dict:
         place_hits += ok and place_ok
         if not (ok and place_ok):
             misses.append({"question": question, "want": want, "got": got, "place": place_phrase(question)})
-    return {"set": name, "questions": len(rows), "route_correct": hits, "route_and_place_correct": place_hits, "misses": misses}
+    return {
+        "set": name,
+        "questions": len(rows),
+        "route_correct": hits,
+        "route_and_place_correct": place_hits,
+        "misses": misses,
+    }
 
 
 if __name__ == "__main__":

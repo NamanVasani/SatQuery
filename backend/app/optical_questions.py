@@ -128,7 +128,9 @@ WATER_NIR_MAX = 0.15
 SNOW_VISIBLE_MIN = 0.20
 # Built-up rule (built_up_mask), tuned on 15 boxes and checked on 10 held-out boxes against ESA WorldCover.
 BUILT_NDVI_MAX = 0.30
-BUILT_SOIL_RED_BLUE = 1.6  # desert sand and dry soil are redder (about 1.8-2.3); roofs and roads about 1.2-1.5
+BUILT_SOIL_RED_BLUE = (
+    1.6  # desert sand and dry soil are redder (about 1.8-2.3); roofs and roads about 1.2-1.5
+)
 BUILT_SAND_RED_BLUE = 1.85  # this red is sand or soil even when busy
 BUILT_SMOOTH_SWIR = 0.30  # bright short-wave infrared that is also smooth = open sand or rock
 BUILT_SMOOTH_TEXTURE = 0.12
@@ -337,9 +339,7 @@ def measure_bands(
         built, _ = built_up_mask(bands, pixel_m)
         sparse = float(np.mean(((ndvi > 0.20) & (ndvi <= 0.60) & ~built)[region]))
         extra = {"secondary_label": "Sparse or patchy vegetation", "secondary_fraction": round(sparse, 4)}
-        answer = (
-            f"Thick greenery covers {percent:.1f}% of this area, and thin or patchy greenery {sparse * 100:.1f}%."
-        )
+        answer = f"Thick greenery covers {percent:.1f}% of this area, and thin or patchy greenery {sparse * 100:.1f}%."
     elif question_id == "leaf_moisture":
         region_share = float(region.sum() / clear.sum())
         extra = {

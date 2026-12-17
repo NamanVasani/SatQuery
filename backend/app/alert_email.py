@@ -27,8 +27,12 @@ TIMEOUT_SECONDS = 20
 def _settings():
     s = get_settings()
     password = s.smtp_password.get_secret_value() if s.smtp_password else ""
-    return s.smtp_host.strip(), int(s.smtp_port), s.smtp_username.strip(), password, (
-        s.alert_email_from.strip() or s.smtp_username.strip()
+    return (
+        s.smtp_host.strip(),
+        int(s.smtp_port),
+        s.smtp_username.strip(),
+        password,
+        (s.alert_email_from.strip() or s.smtp_username.strip()),
     )
 
 

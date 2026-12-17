@@ -49,16 +49,24 @@ FEATURES = [
     "tree_share",
     "wetland_share",
 ]
-GDAL = dict(GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR", GDAL_HTTP_MAX_RETRY="4", GDAL_HTTP_RETRY_DELAY="2",
-            CPL_VSIL_CURL_ALLOWED_EXTENSIONS=".tif")
+GDAL = dict(
+    GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR",
+    GDAL_HTTP_MAX_RETRY="4",
+    GDAL_HTTP_RETRY_DELAY="2",
+    CPL_VSIL_CURL_ALLOWED_EXTENSIONS=".tif",
+)
 
 
 def snap(bbox) -> tuple:
     """Snap a box outwards to the 0.01-degree cell grid, so every cell is whole."""
     c = CELL_DEG
     w, s, e, n = bbox
-    return (round(math.floor(w / c + 1e-6) * c, 2), round(math.floor(s / c + 1e-6) * c, 2),
-            round(math.ceil(e / c - 1e-6) * c, 2), round(math.ceil(n / c - 1e-6) * c, 2))
+    return (
+        round(math.floor(w / c + 1e-6) * c, 2),
+        round(math.floor(s / c + 1e-6) * c, 2),
+        round(math.ceil(e / c - 1e-6) * c, 2),
+        round(math.ceil(n / c - 1e-6) * c, 2),
+    )
 
 
 def grid(bbox, cell=CELL_DEG):
@@ -85,8 +93,17 @@ def warp_into(dst, transform, src, src_transform, src_crs, resampling, src_nodat
     from rasterio.warp import reproject
 
     tmp = np.full(dst.shape, np.nan, "float32")
-    reproject(src, tmp, src_transform=src_transform, src_crs=src_crs, src_nodata=src_nodata, dst_transform=transform,
-              dst_crs="EPSG:4326", dst_nodata=np.nan, resampling=resampling)
+    reproject(
+        src,
+        tmp,
+        src_transform=src_transform,
+        src_crs=src_crs,
+        src_nodata=src_nodata,
+        dst_transform=transform,
+        dst_crs="EPSG:4326",
+        dst_nodata=np.nan,
+        resampling=resampling,
+    )
     ok = ~np.isnan(tmp)
     dst[ok] = tmp[ok]
 
@@ -148,8 +165,10 @@ def hand(bbox, shape):
     h, w = shape
     fine_t = from_origin(bbox[0], bbox[3], CELL_DEG / 4, CELL_DEG / 4)
     fine = np.full((h * 4, w * 4), np.nan, "float32")
-    jobs = [(_read_window, f"/vsicurl/{SOURCES['hand']}{tile_name(lat, lon, '10')}_HAND.tif", bbox, 2)
-            for lat, lon in tiles(bbox)]
+    jobs = [
+        (_read_window, f"/vsicurl/{SOURCES['hand']}{tile_name(lat, lon, '10')}_HAND.tif", bbox, 2)
+        for lat, lon in tiles(bbox)
+    ]
     for got in _parallel(jobs):
         if got is not None:
             a, t, crs, _ = got
@@ -158,7 +177,9 @@ def hand(bbox, shape):
     with np.errstate(invalid="ignore"), warnings.catch_warnings():
         warnings.simplefilter("ignore", RuntimeWarning)
         mean = np.nanmean(blocks, axis=(1, 3))
-        low = np.nanmean((blocks < HAND_LOW_M).astype("float32") + np.where(np.isnan(blocks), np.nan, 0), axis=(1, 3))
+        low = np.nanmean(
+            (blocks < HAND_LOW_M).astype("float32") + np.where(np.isnan(blocks), np.nan, 0), axis=(1, 3)
+        )
     drain = np.nan_to_num(fine, nan=99.0) < DRAIN_HAND_M
     if drain.any():
         lat = math.radians((bbox[1] + bbox[3]) / 2)
@@ -264,7 +285,8 @@ def build(bbox) -> dict:
     big_t, big_shape = grid(big)
     transform, shape = grid(bbox)
     (elev, slope), (hand_mean, hand_low, drain), lc = _parallel(
-        [(terrain, big, big_t, big_shape), (hand, bbox, shape), (worldcover, bbox, transform, shape)])
+        [(terrain, big, big_t, big_shape), (hand, bbox, shape), (worldcover, bbox, transform, shape)]
+    )
     filled = np.where(np.isnan(elev), np.nanmax(elev) if np.isfinite(elev).any() else 0, elev)
     relief5 = elev - ndimage.minimum_filter(filled, size=5)
     relief15 = elev - ndimage.minimum_filter(filled, size=2 * MARGIN_CELLS + 1)

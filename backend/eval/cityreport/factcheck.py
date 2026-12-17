@@ -12,7 +12,11 @@ from app import city_report as cr, worldcover as wc
 CITIES = {
     "Lagos": ([3.20, 6.40, 3.60, 6.70], "grows fast (Lekki, Ikorodu)", "up"),
     "Dhaka": ([90.30, 23.65, 90.50, 23.90], "one of the fastest-growing megacities", "up"),
-    "Delhi": ([77.00, 28.50, 77.35, 28.80], "core already built; growth is outside this box (Gurugram, Noida)", "small"),
+    "Delhi": (
+        [77.00, 28.50, 77.35, 28.80],
+        "core already built; growth is outside this box (Gurugram, Noida)",
+        "small",
+    ),
     "Dubai": ([55.10, 25.00, 55.45, 25.30], "new districts (Dubai South, MBR City, Dubai Hills)", "up"),
     "Cairo": ([31.15, 29.95, 31.40, 30.15], "dense; slow edge growth", "small"),
     "Paris": ([2.22, 48.80, 2.47, 48.91], "fully built city of Paris, stable", "flat"),
@@ -40,9 +44,17 @@ def main():
         built = {y: round(float((m[valid] == 7).mean() * 100), 1) for y, m in maps.items()}
         ref = wc.summarise(wc.read_codes(bbox, max(shape)), bbox)["group_fractions"][1] * 100
         change = round(built[2023] - built[2017], 1)
-        out[name] = {"fact": fact, "expected": direction, "built_2017": built[2017], "built_2021": built[2021],
-                     "built_2023": built[2023], "change_2017_2023": change, "worldcover_2021": round(ref, 1),
-                     "gap_vs_worldcover_2021": round(built[2021] - ref, 1), "matches": ok(direction, change)}
+        out[name] = {
+            "fact": fact,
+            "expected": direction,
+            "built_2017": built[2017],
+            "built_2021": built[2021],
+            "built_2023": built[2023],
+            "change_2017_2023": change,
+            "worldcover_2021": round(ref, 1),
+            "gap_vs_worldcover_2021": round(built[2021] - ref, 1),
+            "matches": ok(direction, change),
+        }
         print(name, out[name], flush=True)
     Path(__file__).with_name("results.json").write_text(json.dumps(out, indent=1))
     print("matches", sum(v["matches"] for v in out.values()), "/", len(out))

@@ -583,7 +583,9 @@ async def run_job(job: dict, plan: PlanetPlan, analyser: Analyser, user_key: str
             )
             if hit:
                 _store(row, plan, hit, "full")
-                row.update(status="done", cached=True, message="Saved result from an earlier identical question.")
+                row.update(
+                    status="done", cached=True, message="Saved result from an earlier identical question."
+                )
     todo = [row for row in places if row["status"] != "done"]
     if len(todo) < len(places):
         _rank(job, plan)
@@ -629,7 +631,9 @@ async def run_job(job: dict, plan: PlanetPlan, analyser: Analyser, user_key: str
                 row["quota"] = True
                 stopped = True
                 return None
-            row["message"] = str(exc.detail) if isinstance(exc.detail, str) else "This place could not be measured."
+            row["message"] = (
+                str(exc.detail) if isinstance(exc.detail, str) else "This place could not be measured."
+            )
             return None
         except Exception:  # never leak internals into the public job
             row["message"] = "This place could not be measured."
@@ -642,7 +646,9 @@ async def run_job(job: dict, plan: PlanetPlan, analyser: Analyser, user_key: str
     # Places run side by side (PLACES_PARALLEL at a time) instead of one after another: each read waits
     # mostly on the satellite server, and the backup readers (PR #52) cache downloads and stop early.
     # Analysers without a size do one full pass only.
-    first_size, first_limit = (PREVIEW_SIZE, PREVIEW_TIMEOUT_SECONDS) if two_pass else (FULL_SIZE, FULL_TIMEOUT_SECONDS)
+    first_size, first_limit = (
+        (PREVIEW_SIZE, PREVIEW_TIMEOUT_SECONDS) if two_pass else (FULL_SIZE, FULL_TIMEOUT_SECONDS)
+    )
     first_detail = "quick" if two_pass else "full"
     gate = asyncio.Semaphore(PLACES_PARALLEL)
     full_until = time.monotonic() + FULL_PASS_BUDGET_SECONDS
@@ -666,7 +672,9 @@ async def run_job(job: dict, plan: PlanetPlan, analyser: Analyser, user_key: str
         name = row.get("label") or row["name"]
         if stopped or index >= granted:
             row["status"] = "skipped"
-            row["message"] = "Not analysed: satellite quota used up." if stopped else "Not analysed: daily budget reached."
+            row["message"] = (
+                "Not analysed: satellite quota used up." if stopped else "Not analysed: daily budget reached."
+            )
             return
         async with gate:
             if stopped:
@@ -691,7 +699,9 @@ async def run_job(job: dict, plan: PlanetPlan, analyser: Analyser, user_key: str
         row["status"] = "done"
         _rank(job, plan)
         if two_pass:
-            job["summary"] = summarize(plan, job["ranking"], 0, 0) + " Quick estimate: full-detail numbers follow."
+            job["summary"] = (
+                summarize(plan, job["ranking"], 0, 0) + " Quick estimate: full-detail numbers follow."
+            )
         show()
         if not two_pass or stopped:
             return
@@ -714,12 +724,16 @@ async def run_job(job: dict, plan: PlanetPlan, analyser: Analyser, user_key: str
             row.pop("refining", None)
             row.pop("quota", None)
         if full is None:
-            row["message"] = "Full-detail check did not finish, so the quick estimate is shown. " + row.get("message", "")
+            row["message"] = "Full-detail check did not finish, so the quick estimate is shown. " + row.get(
+                "message", ""
+            )
         else:
             row["message"] = note
             _store(row, plan, full, "full")
             _rank(job, plan)
-            job["summary"] = summarize(plan, job["ranking"], 0, 0) + " Quick estimate: full-detail numbers follow."
+            job["summary"] = (
+                summarize(plan, job["ranking"], 0, 0) + " Quick estimate: full-detail numbers follow."
+            )
         show()
 
     # Places not started are given back even when the person cancels (bug: a cancelled 10-place
@@ -735,7 +749,9 @@ async def run_job(job: dict, plan: PlanetPlan, analyser: Analyser, user_key: str
     done = [row for row in places if row["status"] == "done"]
     job["summary"] = summarize(plan, job["ranking"], skipped, failed)
     if any(r.get("detail") == "quick" for r in job["ranking"]):
-        job["summary"] += " Some places show the quick estimate (512 x 512 grid) because the full-detail check did not finish."
+        job["summary"] += (
+            " Some places show the quick estimate (512 x 512 grid) because the full-detail check did not finish."
+        )
     job["status"] = "partial" if (skipped or failed) and done else "done" if done else "stopped"
     job["finished_at"] = time.time()
     progress(f"Finished in {round(time.monotonic() - started)} seconds.")
@@ -766,6 +782,8 @@ def finish_early(job: dict, status: str, message: str, plan: PlanetPlan) -> None
     job["message"] = message
     job["finished_at"] = time.time()
     job["progress"] = message
+
+
 _run_lock = asyncio.Lock()  # one batch at a time for the whole app
 
 
@@ -790,7 +808,6 @@ def place_label(place: PlannedPlace) -> str:
     return city_label(place.name, (south + north) / 2, (west + east) / 2)
 
 
-
 def report_from_job(job: dict, question: str) -> dict | None:
     """The Reports entry for a finished Ask the Earth question (None when nothing was measured)."""
     ranking = job.get("ranking") or []
@@ -805,9 +822,14 @@ def report_from_job(job: dict, question: str) -> dict | None:
         for r in ranking
     ][:12]
     chart = {
-        "title": f"{plan.get('measure', 'Change')} {plan.get('before_year', '')}–{plan.get('after_year', '')}".strip()[:120],
+        "title": f"{plan.get('measure', 'Change')} {plan.get('before_year', '')}–{plan.get('after_year', '')}".strip()[
+            :120
+        ],
         "unit": "%",
-        "bars": [{"label": (r.get("label") or r["name"])[:60], "value": float(r["value_percent"])} for r in ranking[:12]],
+        "bars": [
+            {"label": (r.get("label") or r["name"])[:60], "value": float(r["value_percent"])}
+            for r in ranking[:12]
+        ],
     }
     answer = job.get("summary") or job.get("message") or "No place could be measured."
     if job.get("status") in {"cancelled", "stopped", "partial", "failed"} and job.get("message"):
@@ -820,7 +842,10 @@ def report_from_job(job: dict, question: str) -> dict | None:
         "answer": answer[:4000],
         "details": details,
         "limitations": [n for n in plan.get("notes", []) if isinstance(n, str)][:16],
-        "credits": ["Contains modified Copernicus Sentinel-2 data.", "Place names: Natural Earth and GeoNames (CC BY 4.0)."],
+        "credits": [
+            "Contains modified Copernicus Sentinel-2 data.",
+            "Place names: Natural Earth and GeoNames (CC BY 4.0).",
+        ],
         "charts": [chart] if chart["bars"] else [],
         "images": {},
         "data": {"sample_values": bool(job.get("sample_values"))},
@@ -883,7 +908,13 @@ async def ask_the_earth(body: PlanetQuestion, request: Request):
         "summary": "",
         "ranking": [],
         "places": [
-            {"name": p.name, "label": place_label(p), "place": p.model_dump(), "status": "waiting", "message": ""}
+            {
+                "name": p.name,
+                "label": place_label(p),
+                "place": p.model_dump(),
+                "status": "waiting",
+                "message": "",
+            }
             for p in plan.places
         ],
     }
@@ -895,12 +926,16 @@ async def ask_the_earth(body: PlanetQuestion, request: Request):
                 await asyncio.wait_for(run_job(job, plan, analyser, user_key), JOB_HARD_LIMIT_SECONDS)
         except asyncio.TimeoutError:
             finish_early(
-                job, "partial" if job.get("ranking") else "stopped",
+                job,
+                "partial" if job.get("ranking") else "stopped",
                 f"Stopped after {JOB_HARD_LIMIT_SECONDS // 60} minutes (the satellite server is slow). "
-                "Places measured so far are shown.", plan,
+                "Places measured so far are shown.",
+                plan,
             )
         except asyncio.CancelledError:
-            finish_early(job, "cancelled", "You cancelled this question. Places measured so far are shown.", plan)
+            finish_early(
+                job, "cancelled", "You cancelled this question. Places measured so far are shown.", plan
+            )
         except Exception:
             log.exception("Ask the Earth job failed")
             finish_early(job, "failed", "This question could not be finished. Please ask again.", plan)
@@ -940,8 +975,12 @@ async def planet_cancel(job_id: str, request: Request):
         except BaseException:
             pass
     if job["status"] in ACTIVE:
-        finish_early(job, "cancelled", "You cancelled this question. Places measured so far are shown.",
-                     PlanetPlan(**job["plan"]))
+        finish_early(
+            job,
+            "cancelled",
+            "You cancelled this question. Places measured so far are shown.",
+            PlanetPlan(**job["plan"]),
+        )
     return public_job(job)
 
 

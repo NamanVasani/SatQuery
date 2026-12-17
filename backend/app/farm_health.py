@@ -98,9 +98,7 @@ class FarmHealthRequest(CountryChecked):
         if self.west >= self.east or self.south >= self.north:
             raise ValueError("Field box must satisfy west < east and south < north")
         if too_big(self.west, self.south, self.east, self.north, MAX_FIELD_DEGREES):
-            raise ValueError(
-                "Area is too large: draw a box under about 30 km per side."
-            )
+            raise ValueError("Area is too large: draw a box under about 30 km per side.")
         if too_small(self.west, self.south, self.east, self.north, MIN_FIELD_DEGREES):
             raise ValueError(
                 "Field is too small: draw a box at least about 100 m per side (a 10 m pixel grid)."
@@ -323,7 +321,7 @@ def trend_notes(points: list[dict]) -> list[str]:
             if CROP_PRESENT_NDVI < latest["ndvi_mean"] < 0.6 * peak["ndvi_mean"]:
                 # Bug (France, November): a winter-wheat field just after sowing scored "Low" with no context.
                 notes.append(
-                    f"The latest picture is much less green than that peak. Outside the growing season (after harvest, "
+                    "The latest picture is much less green than that peak. Outside the growing season (after harvest, "
                     "a young crop, winter or a dry season) this is normal, so judge the crop by the curve, not only "
                     "by today's score."
                 )
@@ -444,7 +442,12 @@ async def _months_via_processing(client, request: FarmHealthRequest, end: date) 
 
 async def _months_direct(request: FarmHealthRequest, end: date) -> list[tuple]:
     pictures, *_ = await asyncio.to_thread(
-        farm_series.monthly_pictures, request.bbox, end, request.months, request.max_cloud_cover, MIN_CLEAR_SHARE
+        farm_series.monthly_pictures,
+        request.bbox,
+        end,
+        request.months,
+        request.max_cloud_cover,
+        MIN_CLEAR_SHARE,
     )
     rows = []
     for pic in pictures:
@@ -482,7 +485,11 @@ async def run_farm_health(client, request: FarmHealthRequest, today: date | None
         return None
 
     # The farmland map is read at the same time as the months (one after the other added ~8 s).
-    months_job = _months_direct(request, end) if use_direct_reads(client) else _months_via_processing(client, request, end)
+    months_job = (
+        _months_direct(request, end)
+        if use_direct_reads(client)
+        else _months_via_processing(client, request, end)
+    )
     mask_job = asyncio.to_thread(cropland_mask, request.bbox, width, height) if area_mode else no_mask()
     months, farmland = await asyncio.gather(months_job, mask_job)
     if not use_direct_reads(client):
@@ -567,7 +574,9 @@ async def run_farm_health(client, request: FarmHealthRequest, today: date | None
     noun = "area" if area_mode else "field"
     if area_mode:
         notes = [
-            n.replace("Field greenness", "Farmland greenness").replace("of the field", "of the farmland").replace("the field", "the farmland")
+            n.replace("Field greenness", "Farmland greenness")
+            .replace("of the field", "of the farmland")
+            .replace("the field", "the farmland")
             for n in notes
         ]
     pixel_m = farm_series.grid_for(request.bbox)[2]

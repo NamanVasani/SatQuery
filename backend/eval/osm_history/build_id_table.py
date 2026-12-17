@@ -41,5 +41,14 @@ if __name__ == "__main__":
     kinds = {}
     for path in sys.argv[1:]:
         kinds[Path(path).stem] = boundaries(json.loads(Path(path).read_text()))
-    OUT.write_text(json.dumps({"source": "OSM API version-1 timestamps of sampled ids", "built": datetime.now(timezone.utc).date().isoformat(), **kinds}, indent=1))
+    OUT.write_text(
+        json.dumps(
+            {
+                "source": "OSM API version-1 timestamps of sampled ids",
+                "built": datetime.now(timezone.utc).date().isoformat(),
+                **kinds,
+            },
+            indent=1,
+        )
+    )
     print(OUT, {k: len(v) for k, v in kinds.items()})

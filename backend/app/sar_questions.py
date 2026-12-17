@@ -29,7 +29,9 @@ from .sar_change import LABELS as CHANGE_LABELS
 from .sar_change import LIMITATIONS as CHANGE_LIMITATIONS
 
 LOW_VV_DB = -17.0
-LOW_VH_DB = -21.0  # rough water: VV can reach -15 dB in wind, VH stays near -22 dB (land 5th percentile -19.5)
+LOW_VH_DB = (
+    -21.0
+)  # rough water: VV can reach -15 dB in wind, VH stays near -22 dB (land 5th percentile -19.5)
 DESPECKLE_M = 30.0
 STRONG_VV_DB = -8.0
 OPEN_WATER_VH_DB = -24.0
@@ -296,7 +298,9 @@ def apply_dry_land_check(
                 "optical picture was available to check, so look at the picture before calling it a flood."
             )
         elif fractions["surface_water"] >= 0.05:
-            answer += " Note: not checked against an optical picture, so dry sand or smooth ground may be included."
+            answer += (
+                " Note: not checked against an optical picture, so dry sand or smooth ground may be included."
+            )
         return answer, share
     share = check["water_checked"] if target == "surface_water" else check["open_water_checked"]
     answer = f"About {share * 100:.1f}% of this area is {kind}."

@@ -49,9 +49,20 @@ def train():
     counts = np.bincount(y, minlength=4)
     # Mild balancing (square root) so rare water/built-up are learnt without being over-predicted.
     weight = (counts.sum() / np.maximum(counts, 1)) ** 0.5
-    params = dict(objective="multiclass", num_class=4, learning_rate=0.08, num_leaves=63,
-                  min_data_in_leaf=200, feature_fraction=0.8, bagging_fraction=0.8, bagging_freq=1,
-                  lambda_l2=1.0, num_threads=4, verbose=-1, seed=7)
+    params = dict(
+        objective="multiclass",
+        num_class=4,
+        learning_rate=0.08,
+        num_leaves=63,
+        min_data_in_leaf=200,
+        feature_fraction=0.8,
+        bagging_fraction=0.8,
+        bagging_freq=1,
+        lambda_l2=1.0,
+        num_threads=4,
+        verbose=-1,
+        seed=7,
+    )
     booster = lightgbm.train(params, lightgbm.Dataset(x, y, weight=weight[y]), num_boost_round=300)
     return booster, int(len(y)), counts.tolist()
 
@@ -61,7 +72,11 @@ def evaluate():
     for pid, key, refl, clear, y in boxes("test"):
         ok = clear & (y < 4)
         preds = {"old": old_model_predict(refl, clear), "new": S2.predict(refl, clear)}
-        row = {"place": pid, "country": PLACES[pid].get("country", ""), "reference_built_up": float((y[ok] == 1).mean())}
+        row = {
+            "place": pid,
+            "country": PLACES[pid].get("country", ""),
+            "reference_built_up": float((y[ok] == 1).mean()),
+        }
         for name, p in preds.items():
             row[f"{name}_built_up"] = float((p[ok] == 1).mean())
             row[f"{name}_accuracy"] = float((p[ok] == y[ok]).mean())
@@ -96,7 +111,9 @@ if __name__ == "__main__":
     S2.CARD_PATH.write_text(json.dumps(card, indent=1))
     (HERE / "results.json").write_text(json.dumps({"per_box": rows, "pooled": summary}, indent=1))
     for key, r in rows.items():
-        print(f"{key:18s} ref {r['reference_built_up']:.1%}  old {r['old_built_up']:.1%} (acc {r['old_accuracy']:.1%})  new {r['new_built_up']:.1%} (acc {r['new_accuracy']:.1%})")
+        print(
+            f"{key:18s} ref {r['reference_built_up']:.1%}  old {r['old_built_up']:.1%} (acc {r['old_accuracy']:.1%})  new {r['new_built_up']:.1%} (acc {r['new_accuracy']:.1%})"
+        )
     for name in ("old", "new"):
         s = summary[name]
         print(name, "acc", round(s["pixel_accuracy"], 4), "P", s["precision"], "R", s["recall"])

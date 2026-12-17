@@ -209,7 +209,9 @@ def label_blobs(mask: np.ndarray) -> list[int]:
     return sizes
 
 
-def sea_masks(vv: np.ndarray, valid: np.ndarray, vh: np.ndarray | None = None) -> dict[str, np.ndarray | float]:
+def sea_masks(
+    vv: np.ndarray, valid: np.ndarray, vh: np.ndarray | None = None
+) -> dict[str, np.ndarray | float]:
     """Sea background, bright objects on it and calm dark patches (vv, vh in dB).
 
     With VH given, wind-roughened sea (bright in VV, dark in VH) also counts as water."""

@@ -67,11 +67,27 @@ assert not set(meta.index[tr]) & set(meta.index[te]), "field leakage"
 print("fields", len(X), "train", len(tr), "test", len(te), "test blocks", len(set(groups[te])), flush=True)
 
 LGB_V1 = dict(
-    objective="multiclass", num_class=K, learning_rate=0.05, num_leaves=15, min_child_samples=10,
-    feature_fraction=0.7, bagging_fraction=0.8, bagging_freq=1, lambda_l2=1.0, num_threads=4, verbose=-1, seed=0,
+    objective="multiclass",
+    num_class=K,
+    learning_rate=0.05,
+    num_leaves=15,
+    min_child_samples=10,
+    feature_fraction=0.7,
+    bagging_fraction=0.8,
+    bagging_freq=1,
+    lambda_l2=1.0,
+    num_threads=4,
+    verbose=-1,
+    seed=0,
 )
-LGB_REG = {**LGB_V1, "learning_rate": 0.03, "num_leaves": 7, "min_child_samples": 30, "feature_fraction": 0.5,
-           "lambda_l2": 5.0}
+LGB_REG = {
+    **LGB_V1,
+    "learning_rate": 0.03,
+    "num_leaves": 7,
+    "min_child_samples": 30,
+    "feature_fraction": 0.5,
+    "lambda_l2": 5.0,
+}
 CANDIDATES = {
     "lgb_v1_config_sqrt_weights": (LGB_V1, 300, 0.5),
     "lgb_regularised_sqrt_weights": (LGB_REG, 500, 0.5),
@@ -88,8 +104,9 @@ def weights(ya, power):
 def fit(name, Xa, ya):
     spec = CANDIDATES[name]
     if spec is None:
-        model = fit.last_rf = RandomForestClassifier(n_estimators=400, min_samples_leaf=2, n_jobs=4, random_state=0,
-                                       class_weight="balanced").fit(Xa, ya)
+        model = fit.last_rf = RandomForestClassifier(
+            n_estimators=400, min_samples_leaf=2, n_jobs=4, random_state=0, class_weight="balanced"
+        ).fit(Xa, ya)
         return lambda Xb: _rf_proba(model, Xb)
     params, rounds, power = spec
     booster = lgb.train(params, lgb.Dataset(Xa, ya, weight=weights(ya, power)), num_boost_round=rounds)
@@ -147,8 +164,13 @@ for _ in range(2000):
     d_acc.append(accuracy_score(yt[idx], yp_v2[idx]) - accuracy_score(yt[idx], yp_v1[idx]))
     d_tf1.append(tested_macro_f1(yt[idx], yp_v2[idx], tested) - tested_macro_f1(yt[idx], yp_v1[idx], tested))
 ci = lambda a: [round(float(np.percentile(a, 2.5)), 4), round(float(np.percentile(a, 97.5)), 4)]  # noqa: E731
-bootstrap = {"macro_f1_diff_95ci": ci(d_f1), "accuracy_diff_95ci": ci(d_acc), "tested_macro_f1_diff_95ci": ci(d_tf1),
-             "resamples": 2000, "unit": "20 km test block"}
+bootstrap = {
+    "macro_f1_diff_95ci": ci(d_f1),
+    "accuracy_diff_95ci": ci(d_acc),
+    "tested_macro_f1_diff_95ci": ci(d_tf1),
+    "resamples": 2000,
+    "unit": "20 km test block",
+}
 
 
 def report(yp):
@@ -157,8 +179,13 @@ def report(yp):
         **scores(yt, yp),
         "macro_f1_tested_classes": round(tested_macro_f1(yt, yp, tested), 4),
         "per_class": {
-            c: {"precision": round(float(pr[i]), 4), "recall": round(float(rc[i]), 4), "f1": round(float(f1[i]), 4),
-                "support": int(sup[i]), "tested": bool(sup[i] >= MIN_TESTED)}
+            c: {
+                "precision": round(float(pr[i]), 4),
+                "recall": round(float(rc[i]), 4),
+                "f1": round(float(f1[i]), 4),
+                "support": int(sup[i]),
+                "tested": bool(sup[i] >= MIN_TESTED),
+            }
             for i, c in enumerate(classes)
         },
     }
@@ -173,10 +200,24 @@ cm_v2 = confusion_matrix(yt, yp_v2, labels=range(K)).tolist()
 cm_v1 = confusion_matrix(yt, yp_v1, labels=range(K)).tolist()
 print("CM v2", cm_v2, "\nCM v1", cm_v1)
 os.makedirs(outdir, exist_ok=True)
-json.dump({"v1": rep_v1, "v2": rep_v2, "majority": rep_maj, "bootstrap": bootstrap, "cv": cv, "chosen": best,
-           "cm_v1": cm_v1, "cm_v2": cm_v2}, open(os.path.join(outdir, "comparison.json"), "w"), indent=1)
+json.dump(
+    {
+        "v1": rep_v1,
+        "v2": rep_v2,
+        "majority": rep_maj,
+        "bootstrap": bootstrap,
+        "cv": cv,
+        "chosen": best,
+        "cm_v1": cm_v1,
+        "cm_v2": cm_v2,
+    },
+    open(os.path.join(outdir, "comparison.json"), "w"),
+    indent=1,
+)
 
-clearly_better = (bootstrap["macro_f1_diff_95ci"][0] > 0 and rep_v2["overall_accuracy"] >= rep_v1["overall_accuracy"])
+clearly_better = (
+    bootstrap["macro_f1_diff_95ci"][0] > 0 and rep_v2["overall_accuracy"] >= rep_v1["overall_accuracy"]
+)
 if not clearly_better:
     print("v2 NOT clearly better than v1: keeping v1.", flush=True)
     sys.exit(3)
@@ -188,11 +229,19 @@ calib = []
 for lo, hi in [(0, 0.4), (0.4, 0.6), (0.6, 0.8), (0.8, 1.01)]:
     m = (conf >= lo) & (conf < hi)
     if m.sum():
-        calib.append({"confidence_from": lo, "confidence_to": min(hi, 1.0), "fields": int(m.sum()),
-                      "accuracy": round(float((yp_v2[m] == yt[m]).mean()), 4)})
+        calib.append(
+            {
+                "confidence_from": lo,
+                "confidence_to": min(hi, 1.0),
+                "fields": int(m.sum()),
+                "accuracy": round(float((yp_v2[m] == yt[m]).mean()), 4),
+            }
+        )
 ndvi_idx = [i for i, f in enumerate(ct.FEATURE_NAMES) if f.startswith("ndvi_d")]
-typical = {c: [round(float(v), 4) for v in np.median(X[tr][y[tr] == k][:, ndvi_idx], axis=0)]
-           for k, c in enumerate(classes)}
+typical = {
+    c: [round(float(v), 4) for v in np.median(X[tr][y[tr] == k][:, ndvi_idx], axis=0)]
+    for k, c in enumerate(classes)
+}
 ex = []
 pick = np.random.default_rng(1)
 for k, c in enumerate(classes):
@@ -200,8 +249,15 @@ for k, c in enumerate(classes):
     if len(cand) == 0 or k not in tested:
         continue
     j = te[pick.choice(cand)]
-    ex.append({"name": f"{ct.CLASS_LABELS[c].split(' (')[0]} field (test)", "lat": round(float(meta.lat.iloc[j]), 5),
-               "lon": round(float(meta.lon.iloc[j]), 5), "label": c, "season_year": 2022})
+    ex.append(
+        {
+            "name": f"{ct.CLASS_LABELS[c].split(' (')[0]} field (test)",
+            "lat": round(float(meta.lat.iloc[j]), 5),
+            "lon": round(float(meta.lon.iloc[j]), 5),
+            "label": c,
+            "season_year": 2022,
+        }
+    )
 
 if is_rf:
     import joblib
@@ -209,7 +265,10 @@ if is_rf:
     model_path = os.path.join(outdir, "model.joblib")
     joblib.dump(fit.last_rf, model_path, compress=("xz", 9))
     gains = fit.last_rf.feature_importances_
-    model_type, model_format = f"Random forest ({best}), {len(fit.last_rf.estimators_)} trees", "sklearn_joblib"
+    model_type, model_format = (
+        f"Random forest ({best}), {len(fit.last_rf.estimators_)} trees",
+        "sklearn_joblib",
+    )
 else:
     booster = fit.last_booster
     model_path = os.path.join(outdir, "model.txt")
@@ -235,22 +294,22 @@ card = {
     "typical_curves": typical,
     "training_data": {
         "labels": "AgriFieldNet Competition Dataset v1.0 (Radiant Earth Foundation & IDinsight, 2022), train split, "
-                  "field-level ground survey labels",
+        "field-level ground survey labels",
         "labels_licence": "CC-BY-4.0",
         "labels_doi": "https://doi.org/10.34911/rdnt.wu92p1",
         "label_season": "Rabi 2021-22 (dataset chip imagery matched to Sentinel-2 of 20 March 2022, r=0.996)",
         "imagery": "Sentinel-2 L2A COGs from AWS Open Data (sentinel-cogs) via Element84 Earth Search STAC; "
-                   "Copernicus Sentinel data terms (free, attribution)",
+        "Copernicus Sentinel data terms (free, attribution)",
         "states": "Uttar Pradesh and Bihar (approx., from coordinates)",
         "fields_used": int(len(X)),
         "fields_dropped_cloudy": int(drop1 + drop2),
         "class_counts": counts,
         "sampling": f"the {len(set(groups))} most field-dense 20 km x 20 km map blocks of AgriFieldNet "
-                    "(v1 used 16)",
+        "(v1 used 16)",
     },
     "split": {
         "method": "spatially blocked by 20 km map block. Test = v1's own 4 held-out blocks + 20% of the new blocks "
-                  "(v1 never saw any of them). Model chosen by 5-fold GroupKFold on the training blocks only.",
+        "(v1 never saw any of them). Model chosen by 5-fold GroupKFold on the training blocks only.",
         "train_fields": int(len(tr)),
         "test_fields": int(len(te)),
         "test_blocks": int(len(blocks)),
@@ -270,7 +329,7 @@ card = {
     "examples": ex,
     "intended_use": "Teaching / exploration: rough crop type of a field in the rabi season in north and east India.",
     "not_for": "Insurance, subsidy, legal or any per-farmer decision. Kharif crops, cotton, other states and other "
-               "years are unvalidated.",
+    "years are unvalidated.",
 }
 json.dump(card, open(os.path.join(outdir, "model_card.json"), "w"), indent=1)
 print("WROTE v2", model_path, os.path.getsize(model_path), flush=True)

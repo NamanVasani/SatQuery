@@ -161,7 +161,9 @@ def history_explanation(records: list[InfrastructureYear], bbox, exact: bool) ->
             jumps.append(f"{before.year}→{after.year} (+{grew:,})")
     if jumps:
         text += (
-            " Sudden jumps " + ", ".join(jumps) + " are much faster than real building usually is: most likely a "
+            " Sudden jumps "
+            + ", ".join(jumps)
+            + " are much faster than real building usually is: most likely a "
             "mapping campaign or a bulk import of buildings, not construction in that year."
         )
     if exact:

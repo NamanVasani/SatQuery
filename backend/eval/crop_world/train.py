@@ -31,16 +31,45 @@ from app import crop_world as cw  # noqa: E402
 
 # Smaller, more regularised trees carry better to countries the model never saw (tested: 25.5 % vs 22.5 %).
 PARAMS = dict(
-    objective="multiclass", num_class=len(cw.CLASSES), learning_rate=0.05, num_leaves=31, min_data_in_leaf=40,
-    feature_fraction=0.5, bagging_fraction=0.8, bagging_freq=1, lambda_l2=5.0, verbose=-1, num_threads=8, seed=7,
+    objective="multiclass",
+    num_class=len(cw.CLASSES),
+    learning_rate=0.05,
+    num_leaves=31,
+    min_data_in_leaf=40,
+    feature_fraction=0.5,
+    bagging_fraction=0.8,
+    bagging_freq=1,
+    lambda_l2=5.0,
+    verbose=-1,
+    num_threads=8,
+    seed=7,
 )
 ROUNDS = 300
 FUSION = dict(cw.FUSION)
-TARGET = 0.80  # crops the page names should be right at least this often (on held-out data); v2 reached 0.80 near
-ORIGINAL = ["BRA", "DEU", "FRA", "IND", "KEN", "MLI", "TZA", "USA"]  # v2's 8 countries: like-for-like before/after
+TARGET = (
+    0.80  # crops the page names should be right at least this often (on held-out data); v2 reached 0.80 near
+)
+ORIGINAL = [
+    "BRA",
+    "DEU",
+    "FRA",
+    "IND",
+    "KEN",
+    "MLI",
+    "TZA",
+    "USA",
+]  # v2's 8 countries: like-for-like before/after
 THRESHOLDS = [round(t, 2) for t in np.arange(0.20, 0.96, 0.05)]
-COUNTRY_NAMES = {"USA": "United States", "FRA": "France", "IND": "India", "MLI": "Mali", "TZA": "Tanzania",
-                 "KEN": "Kenya", "DEU": "Germany", "BRA": "Brazil"}
+COUNTRY_NAMES = {
+    "USA": "United States",
+    "FRA": "France",
+    "IND": "India",
+    "MLI": "Mali",
+    "TZA": "Tanzania",
+    "KEN": "Kenya",
+    "DEU": "Germany",
+    "BRA": "Brazil",
+}
 try:
     sys.path.insert(0, str(HERE))
     from build_rdm import COUNTRIES as _RDM  # noqa: E402
@@ -68,9 +97,17 @@ def load(data: Path):
         country += [str(d["country"])] * n
         region += [str(d["region"])] * n
         box += [str(d["box"])] * n
-        lon += list(d["lon"][keep]); lat += list(d["lat"][keep])
-    return (np.vstack(X), np.array(y), np.array(country), np.array(region), np.array(box), np.array(lon, dtype=float),
-            np.array(lat, dtype=float))
+        lon += list(d["lon"][keep])
+        lat += list(d["lat"][keep])
+    return (
+        np.vstack(X),
+        np.array(y),
+        np.array(country),
+        np.array(region),
+        np.array(box),
+        np.array(lon, dtype=float),
+        np.array(lat, dtype=float),
+    )
 
 
 def weights(y: np.ndarray, country: np.ndarray) -> np.ndarray:
@@ -108,8 +145,12 @@ def scores(y, pred, conf=None):
             continue
         p = tp / (tp + fp) if tp + fp else 0.0
         r = tp / (tp + fn)
-        f1s[name] = {"f1": round(2 * p * r / (p + r), 3) if p + r else 0.0, "recall": round(r, 3),
-                     "precision": round(p, 3), "support": tp + fn}
+        f1s[name] = {
+            "f1": round(2 * p * r / (p + r), 3) if p + r else 0.0,
+            "recall": round(r, 3),
+            "precision": round(p, 3),
+            "support": tp + fn,
+        }
     out["per_class"] = f1s
     out["macro_f1"] = round(float(np.mean([v["f1"] for v in f1s.values()])), 3) if f1s else 0.0
     if conf is not None:
@@ -146,8 +187,13 @@ def curve(y, prob, group) -> list[dict]:
             cov.append(ans.sum() / m.sum())
             if ans.any():
                 acc.append((pred[ans] == y[ans]).mean())
-        out.append({"threshold": t, "coverage": round(float(np.mean(cov)), 3),
-                    "answered_accuracy": round(float(np.mean(acc)), 3) if acc else None})
+        out.append(
+            {
+                "threshold": t,
+                "coverage": round(float(np.mean(cov)), 3),
+                "answered_accuracy": round(float(np.mean(acc)), 3) if acc else None,
+            }
+        )
     return out
 
 
@@ -169,12 +215,21 @@ def regime(y, raw_fused, group, country) -> tuple[dict, np.ndarray]:
     chosen = pick_threshold(points)
     pred = prob.argmax(axis=1)
     summary = {
-        "accuracy": round(float(np.mean([(pred[country == c] == y[country == c]).mean() for c in np.unique(country)])), 3),
-        "top3_accuracy": round(float(np.mean([top3(y[country == c], prob[country == c]) for c in np.unique(country)])), 3),
+        "accuracy": round(
+            float(np.mean([(pred[country == c] == y[country == c]).mean() for c in np.unique(country)])), 3
+        ),
+        "top3_accuracy": round(
+            float(np.mean([top3(y[country == c], prob[country == c]) for c in np.unique(country)])), 3
+        ),
         "answered_share": chosen["coverage"],
         "answered_accuracy": chosen["answered_accuracy"],
     }
-    return {"temperature": temperature, "threshold": chosen["threshold"], "curve": points, "summary": summary}, prob
+    return {
+        "temperature": temperature,
+        "threshold": chosen["threshold"],
+        "curve": points,
+        "summary": summary,
+    }, prob
 
 
 def lowest_ok(y, prob, mask, min_answered=15):
@@ -205,17 +260,25 @@ def country_thresholds(y, prob, country, box, fallback) -> tuple[dict, dict]:
             ta = lowest_ok(y, prob, halves[a], min_answered=8) if len(bx) > 1 else None
             ta = ta if ta is not None else 0.99
             ans = halves[b] & (conf >= ta)
-            answered += int(ans.sum()); right += int((pred[ans] == y[ans]).sum())
+            answered += int(ans.sum())
+            right += int((pred[ans] == y[ans]).sum())
         acc = right / answered if answered else None
-        honest[c] = {"fields": int(m.sum()), "answered_share": round(answered / int(m.sum()), 3),
-                     "answered_accuracy": round(acc, 3) if acc is not None else None, "threshold": float(shipped[c])}
+        honest[c] = {
+            "fields": int(m.sum()),
+            "answered_share": round(answered / int(m.sum()), 3),
+            "answered_accuracy": round(acc, 3) if acc is not None else None,
+            "threshold": float(shipped[c]),
+        }
         if acc is None or acc < TARGET:
             # The split test did not confirm TARGET here: keep the regime threshold (and score that instead).
             del shipped[c]
             ans = m & (conf >= fallback)
-            honest[c].update(threshold=float(fallback), own_threshold_failed=True,
-                             answered_share=round(float(ans.sum() / m.sum()), 3),
-                             answered_accuracy=round(float((pred[ans] == y[ans]).mean()), 3) if ans.any() else None)
+            honest[c].update(
+                threshold=float(fallback),
+                own_threshold_failed=True,
+                answered_share=round(float(ans.sum() / m.sum()), 3),
+                answered_accuracy=round(float((pred[ans] == y[ans]).mean()), 3) if ans.any() else None,
+            )
     return {c: float(t) for c, t in shipped.items()}, honest
 
 
@@ -258,12 +321,21 @@ def main() -> None:
     far, prob_c = regime(y, fused(X, raw_c), country, country)
     near, prob_b = regime(y, fused(X, raw_b), country, country)
     print("far (country never seen)", far["summary"], "T", far["temperature"], "threshold", far["threshold"])
-    print("near (new area, known country)", near["summary"], "T", near["temperature"], "threshold", near["threshold"])
+    print(
+        "near (new area, known country)",
+        near["summary"],
+        "T",
+        near["temperature"],
+        "threshold",
+        near["threshold"],
+    )
 
     shipped_t, honest_t = country_thresholds(y, prob_b, country, box, near["threshold"])
     near["country_thresholds"] = shipped_t
     answered_all = sum(v["answered_share"] * v["fields"] for v in honest_t.values())
-    right_all = sum((v["answered_accuracy"] or 0) * v["answered_share"] * v["fields"] for v in honest_t.values())
+    right_all = sum(
+        (v["answered_accuracy"] or 0) * v["answered_share"] * v["fields"] for v in honest_t.values()
+    )
     near["country_threshold_test"] = {
         "per_country": honest_t,
         "answered_share": round(float(np.mean([v["answered_share"] for v in honest_t.values()])), 3),
@@ -271,7 +343,10 @@ def main() -> None:
         "answered_accuracy_pooled": round(right_all / answered_all, 3) if answered_all else None,
         "how": "threshold chosen on half of a country's boxes, scored on the other half",
     }
-    print("near, per-country thresholds (honest split)", {k: v for k, v in near["country_threshold_test"].items() if k != "per_country"})
+    print(
+        "near, per-country thresholds (honest split)",
+        {k: v for k, v in near["country_threshold_test"].items() if k != "per_country"},
+    )
     for c, v in honest_t.items():
         print("  ", c, v)
     c_scores = per_country_scores(y, prob_c, country, far["threshold"])
@@ -284,23 +359,55 @@ def main() -> None:
             "name": COUNTRY_NAMES.get(c, c),
             "regions": sorted(set(region[m])),
             "model": c_scores[c],
-            "model_without_local_mix": {"accuracy": raw_only_c[c]["accuracy"], "top3_accuracy": raw_only_c[c]["top3_accuracy"]},
+            "model_without_local_mix": {
+                "accuracy": raw_only_c[c]["accuracy"],
+                "top3_accuracy": raw_only_c[c]["top3_accuracy"],
+            },
             "new_place_same_country": b_scores[c],
             "local_mix_baseline": scores(y[m], baseline(X[m])),
         }
-        print(c, "country left out", c_scores[c]["accuracy"], "top3", c_scores[c]["top3_accuracy"],
-              "answered", c_scores[c]["answered_share"], "->", c_scores[c]["answered_accuracy"],
-              "| new area", b_scores[c]["accuracy"], "answered", b_scores[c]["answered_share"], "->", b_scores[c]["answered_accuracy"])
+        print(
+            c,
+            "country left out",
+            c_scores[c]["accuracy"],
+            "top3",
+            c_scores[c]["top3_accuracy"],
+            "answered",
+            c_scores[c]["answered_share"],
+            "->",
+            c_scores[c]["answered_accuracy"],
+            "| new area",
+            b_scores[c]["accuracy"],
+            "answered",
+            b_scores[c]["answered_share"],
+            "->",
+            b_scores[c]["answered_accuracy"],
+        )
     mean_acc = round(float(np.mean([v["model"]["accuracy"] for v in per_country.values()])), 3)
-    new_place_mean = round(float(np.mean([v["new_place_same_country"]["accuracy"] for v in per_country.values()])), 3)
+    new_place_mean = round(
+        float(np.mean([v["new_place_same_country"]["accuracy"] for v in per_country.values()])), 3
+    )
     orig = [c for c in ORIGINAL if c in per_country]
     original_8 = {
         "countries": orig,
-        "country_never_seen_accuracy": round(float(np.mean([per_country[c]["model"]["accuracy"] for c in orig])), 3),
-        "new_area_accuracy": round(float(np.mean([per_country[c]["new_place_same_country"]["accuracy"] for c in orig])), 3),
-        "new_area_answered_share": round(float(np.mean([per_country[c]["new_place_same_country"]["answered_share"] for c in orig])), 3),
-        "new_area_answered_accuracy": round(float(np.mean([per_country[c]["new_place_same_country"]["answered_accuracy"] or 0 for c in orig])), 3),
-        "country_never_seen_answered_share": round(float(np.mean([per_country[c]["model"]["answered_share"] for c in orig])), 3),
+        "country_never_seen_accuracy": round(
+            float(np.mean([per_country[c]["model"]["accuracy"] for c in orig])), 3
+        ),
+        "new_area_accuracy": round(
+            float(np.mean([per_country[c]["new_place_same_country"]["accuracy"] for c in orig])), 3
+        ),
+        "new_area_answered_share": round(
+            float(np.mean([per_country[c]["new_place_same_country"]["answered_share"] for c in orig])), 3
+        ),
+        "new_area_answered_accuracy": round(
+            float(
+                np.mean([per_country[c]["new_place_same_country"]["answered_accuracy"] or 0 for c in orig])
+            ),
+            3,
+        ),
+        "country_never_seen_answered_share": round(
+            float(np.mean([per_country[c]["model"]["answered_share"] for c in orig])), 3
+        ),
     }
     print("original 8 countries", original_8)
     pooled = scores(y, prob_c.argmax(axis=1))
@@ -311,8 +418,16 @@ def main() -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
     text = final.model_to_string()
     (out_dir / "model.txt").write_text(text)
-    centres = sorted({(round(float(lon[box == b].mean()), 3), round(float(lat[box == b].mean()), 3), str(country[box == b][0]))
-                      for b in boxes})
+    centres = sorted(
+        {
+            (
+                round(float(lon[box == b].mean()), 3),
+                round(float(lat[box == b].mean()), 3),
+                str(country[box == b][0]),
+            )
+            for b in boxes
+        }
+    )
     card = {
         "name": "SatQuery worldwide crop-type model",
         "version": "3.0.0",
@@ -341,14 +456,18 @@ def main() -> None:
         "before_v1": {
             "country_mean_accuracy": previous.get("country_mean_accuracy"),
             "new_place_mean_accuracy": previous.get("new_place_mean_accuracy"),
-        } if previous.get("version") == "1.0.0" else previous.get("before_v1"),
+        }
+        if previous.get("version") == "1.0.0"
+        else previous.get("before_v1"),
         "before_v2": {
             "country_mean_accuracy": previous.get("country_mean_accuracy"),
             "new_place_mean_accuracy": previous.get("new_place_mean_accuracy"),
             "near": (previous.get("calibration") or {}).get("near", {}).get("summary"),
             "far": (previous.get("calibration") or {}).get("far", {}).get("summary"),
             "training_fields": previous.get("training_fields"),
-        } if previous.get("version") == "2.0.0" else previous.get("before_v2"),
+        }
+        if previous.get("version") == "2.0.0"
+        else previous.get("before_v2"),
         "sources": [
             "USDA NASS Cropland Data Layer 2023 (public domain)",
             "France RPG 2023 parcel declarations (IGN, Licence Ouverte 2.0)",
@@ -362,7 +481,9 @@ def main() -> None:
         ],
     }
     (out_dir / "model_card.json").write_text(json.dumps(card, indent=1))
-    (HERE / "metrics.json").write_text(json.dumps({k: v for k, v in card.items() if k not in {"class_labels", "training_boxes"}}, indent=1))
+    (HERE / "metrics.json").write_text(
+        json.dumps({k: v for k, v in card.items() if k not in {"class_labels", "training_boxes"}}, indent=1)
+    )
     print("saved", out_dir)
 
 
