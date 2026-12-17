@@ -52,8 +52,8 @@ export default function TurnstileBox({
   useEffect(() => {
     let active = true;
     apiFetch(`${API_URL}/api/auth/captcha`)
-      .then((response) => (response.ok ? response.json() : null))
-      .then((payload: { site_key?: string | null } | null) => {
+      .then((response) => (response.ok ? (response.json() as Promise<{ site_key?: string | null }>) : null))
+      .then((payload) => {
         if (!active) return;
         const key = typeof payload?.site_key === "string" && payload.site_key ? payload.site_key : null;
         setSiteKey(key);

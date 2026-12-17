@@ -128,7 +128,10 @@ export default function CropAtlasMap({
             const tip = document.createElement("span");
             const name = document.createElement("b");
             name.textContent = r.name;
-            tip.append(name, r.state ? `, ${r.state}` : "", document.createElement("br"), what);
+            tip.appendChild(name);
+            if (r.state) tip.appendChild(document.createTextNode(`, ${r.state}`));
+            tip.appendChild(document.createElement("br"));
+            tip.appendChild(document.createTextNode(what));
             layer.bindTooltip(tip, { sticky: true });
           }}
         />
