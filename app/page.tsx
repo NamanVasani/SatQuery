@@ -14,14 +14,12 @@ export default function EarthHome() {
         <aside className="module-card explorer-controls">
           <p className="panel-eyebrow">Start with a place</p>
           <h2>Where are we looking?</h2>
-          <PlacePicker />
-          <p className="module-note">
-            Drag the Earth to rotate it. Select a country or search a place above.
-          </p>
-          <p className="module-note">
-            At street zoom, open gold building outlines and pink hospitals to see their mapped
-            details. Enable map details to use public street maps.
-          </p>
+          <PlacePicker hint={false} />
+          <ol className="explorer-steps">
+            <li>Search a country, or click it on the Earth.</li>
+            <li>Pick a state or city from the list.</li>
+            <li>Zoom in and click the map to choose an area.</li>
+          </ol>
           <Link className="module-link" href="/ask">
             Ask about this area →
           </Link>

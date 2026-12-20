@@ -252,7 +252,7 @@ export default function FieldMap({
           : undefined
       }
       maxBoundsViscosity={countryBounds ? 1 : undefined}
-      className="leaflet-root field-map"
+      className={`leaflet-root field-map${satellite ? " field-map-satellite" : ""}`}
       style={{ cursor: drawing ? "crosshair" : undefined }}
     >
       {satellite ? (
