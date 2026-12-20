@@ -1088,7 +1088,7 @@ def growth_notes(city: str, land: dict, codes_a, codes_b, valid, area_km2: float
             f"{CLASS_WORDS[name]} ({round(n / total * 100)}%)" for name, n in top if n / total >= 0.1
         )
         notes.append(
-            f"{city} grew {'all around' if where == 'all around' else 'mostly towards the ' + where}: built-up land went "
+            f"The area grew {'all around' if where == 'all around' else 'mostly towards the ' + where}: built-up land went "
             f"from {_km2(a['built_km2'])} to {_km2(b['built_km2'])} ({d_built:+.1f} points) between {ya} and {yb}"
             + (f". The new building went up mostly on former {was}." if was else ".")
         )
@@ -1169,12 +1169,18 @@ def meaning(report: dict) -> str:
         per_year = built / max(1, land["year_b"] - land["year_a"])
         if built >= 3 or per_year >= 0.8:
             parts.append(
-                f"{report['city']} is growing fast: about {per_year:.1f} points of the area turned into buildings and roads each year."
+                f"This area is growing fast: about {per_year:.1f} points of it turned into buildings and roads each year."
             )
         elif built >= 0.5:
-            parts.append(f"{report['city']} is growing slowly ({built:+.1f} points of built-up land).")
+            parts.append(f"This area is growing slowly ({built:+.1f} points of built-up land).")
         else:
-            parts.append(f"{report['city']} is a settled city: its built-up area barely changed.")
+            built_now = (report["metrics"].get("b") or {}).get("built_pct")
+            if built_now is not None and built_now < 5:
+                parts.append(
+                    f"This area has almost no buildings or roads ({built_now:.0f}% built-up), and that did not change."
+                )
+            else:
+                parts.append("This area is already built up, and its built-up land barely changed.")
     trees, heat = change.get("trees_pp"), change.get("heat_c")
     if trees is not None and trees <= -1:
         parts.append(
