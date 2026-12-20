@@ -39,9 +39,12 @@ const SIZES = [
  */
 export default function AreaMap({
   before,
+  top,
   wholeCountry = false,
 }: {
   before?: ReactNode;
+  /** Phone only: the country search, shown right above the map. */
+  top?: ReactNode;
   wholeCountry?: boolean;
 }) {
   const {
@@ -228,5 +231,5 @@ export default function AreaMap({
       />
     </div>
   );
-  return <MapRow side={side} map={map} />;
+  return <MapRow side={side} map={map} top={top} />;
 }

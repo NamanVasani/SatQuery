@@ -3718,3 +3718,21 @@ html[data-theme="graphite"] .leaflet-root.field-map:not(.field-map-satellite) { 
 /* Zoom buttons stay solid and readable; a button at its limit is only shown in the muted text colour. */
 :root .leaflet-bar a { opacity: 1; }
 :root .leaflet-bar a.leaflet-disabled { background: var(--sq-surface); color: var(--sq-muted); cursor: default; }
+/* Audit fix: country search box — only the site's own arrow (no browser list arrow), and the focus
+   ring goes around the whole box instead of inside it. */
+.search-box input::-webkit-calendar-picker-indicator { display: none !important; opacity: 0; }
+.search-box input::-webkit-list-button { display: none !important; }
+:root .search-box input:focus-visible,
+:root .box-country-input input:focus-visible { outline: none; }
+:root .search-box:focus-within,
+:root .box-country-input:focus-within { outline: 2px solid var(--sq-primary); outline-offset: 2px; }
+/* Audit fix: on a phone the country search sits right above the map (step 1 next to the map);
+   on wider screens it stays in the left box. */
+.map-row-top { display: none; }
+@media (max-width: 768px) {
+  :root:root .map-row-top { display: block; order: -2; margin: 0; }
+  :root:root .map-row-has-top .map-row-side :is(.search-box-desktop, .box-country-desktop) { display: none; }
+  :root .map-row-top .search-box { height: 48px; border-radius: 10px; }
+  :root .map-row-top .search-box input { font-size: 16px; min-width: 0; }
+  :root .map-row-top .box-country > span:first-child { font-weight: 600; }
+}

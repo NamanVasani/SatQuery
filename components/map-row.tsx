@@ -8,9 +8,21 @@ import type { FieldBox } from "@/components/field-map";
  * Row 1 of every map module: a smaller box on the left (country, place, coordinates, box size,
  * draw, selected area) and a bigger, tall map on the right. On a phone they stack: left box, then map.
  */
-export default function MapRow({ side, map, label = "Choose the area" }: { side: ReactNode; map: ReactNode; label?: string }) {
+export default function MapRow({
+  side,
+  map,
+  top,
+  label = "Choose the area",
+}: {
+  side: ReactNode;
+  map: ReactNode;
+  /** Phone only: shown right above the map (e.g. the country search), so step 1 sits next to the map. */
+  top?: ReactNode;
+  label?: string;
+}) {
   return (
-    <div className="map-row">
+    <div className={top ? "map-row map-row-has-top" : "map-row"}>
+      {top && <div className="map-row-top">{top}</div>}
       <section className="module-card map-row-side" aria-label={label}>
         {side}
       </section>
