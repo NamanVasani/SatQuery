@@ -3655,3 +3655,43 @@ html[data-theme="graphite"] .leaflet-container {
   color: var(--sq-muted);
   font-size: 1rem;
 }
+
+/* ---- Front-end review fixes (Dec 2026) ---- */
+/* Home: the three short steps under the country search. */
+.explorer-steps { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 6px; font-size: 16px; line-height: 1.5; color: var(--sq-text); }
+
+/* Absolutely positioned helpers inside a page (screen-reader text, map parts) stay inside the scrolling
+   main column. Without this they made the whole document taller than the window, leaving an empty
+   grey strip under the app (Night lights). */
+.module-main { position: relative; }
+
+/* Fractional map zoom left 1-pixel gaps between tiles (a thin line across the world map). Tiles overlap
+   by one pixel instead; all our tile layers use the standard 256 px tiles. */
+.leaflet-container img.leaflet-tile { width: 257px !important; height: 257px !important; }
+
+/* Zoomed-out world view: the space above and below the world is filled with the sea colour, not a grey bar. */
+.leaflet-root.field-map { background: #aad3df; }
+.leaflet-root.field-map.field-map-satellite { background: #0b1f33; }
+
+/* The left box keeps its own height instead of stretching to the map with an empty area below. */
+:root:root .map-row { align-items: start; }
+
+/* Backup satellite source: a small status chip in the header, not a banner on every page. */
+.backup-chip { position: relative; font-size: 16px; }
+.backup-chip > summary { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 4px 12px; border-radius: 999px; border: 1px solid var(--sq-border); background: var(--sq-soft); color: var(--sq-text); cursor: pointer; list-style: none; white-space: nowrap; }
+.backup-chip > summary::-webkit-details-marker { display: none; }
+.backup-chip > summary svg { color: var(--sq-primary); flex: none; }
+.backup-chip > p { position: absolute; right: 0; top: calc(100% + 8px); z-index: 1200; width: min(340px, calc(100vw - 24px)); margin: 0; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--sq-border); background: var(--sq-surface); color: var(--sq-text); line-height: 1.5; box-shadow: 0 8px 24px rgb(0 0 0 / 0.12); }
+@media (max-width: 768px) {
+  .backup-chip > summary .backup-chip-text { display: none; }
+  .backup-chip > summary { padding: 4px 10px; min-height: 40px; }
+  .backup-chip > p { position: fixed; left: 12px; right: 12px; top: 70px; width: auto; }
+
+  /* Phone: the map comes first, so it is on the first screen; the search and settings follow it. */
+  :root:root .map-row-map { order: -1; }
+  :root:root .map-row-mapbox .leaflet-root.field-map,
+  :root:root .map-row-mapbox .field-map.map-loading,
+  :root:root .map-row-mapbox .crop-map,
+  :root:root .map-row-mapbox .box-map,
+  :root:root .leaflet-root.field-map { height: min(46svh, 400px); min-height: 280px; }
+}

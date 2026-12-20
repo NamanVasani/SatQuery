@@ -7,7 +7,7 @@ import AreaMap from '@/components/area-map';
 import { placeName } from '@/lib/square-area';
 /** `map`: show the country-only area map under the picker (every module except Home, which has its globe). */
 /** wholeCountry: this page treats a country on its own as the whole country (Night lights). */
-export default function PlacePicker({ map = false, wholeCountry = false }: { map?: boolean; wholeCountry?: boolean }) {
+export default function PlacePicker({ map = false, wholeCountry = false, hint = true }: { map?: boolean; wholeCountry?: boolean; hint?: boolean }) {
   const listId = useId();
   const {
     place,
@@ -121,7 +121,7 @@ export default function PlacePicker({ map = false, wholeCountry = false }: { map
             : ` inside ${place}`}.
         </p>
       )}
-      <small className="module-note">Search a country, then pick a state or city from the list, or click the map to put a square there.</small>
+      {hint && <small className="module-note">Search a country, then pick a state or city from the list, or click the map to put a square there.</small>}
       {locationError && (
         <p className="api-error" role="alert">
           {locationError}

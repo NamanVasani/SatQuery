@@ -92,6 +92,20 @@ export default function ModuleShell({ children }: { children: ReactNode }) {
           )}
         </output>
         <div className="header-tools">
+        {backupProvider && (
+          // Analyses work normally on the backup source, so this is a small status chip, not a page banner.
+          <details className="backup-chip">
+            <summary title="Backup satellite source in use">
+              <Info size={16} aria-hidden="true" />
+              <span className="backup-chip-text">Backup source</span>
+              <span className="sr-only">Backup satellite source in use: analyses work normally</span>
+            </summary>
+            <p>
+              The main satellite service is not available right now, so the same Sentinel pictures come from a
+              backup source. Analyses work normally; some pictures may load a little slower.
+            </p>
+          </details>
+        )}
         <ThemeSwitch userId={user?.id} />
         <button
           type="button"
@@ -114,15 +128,13 @@ export default function ModuleShell({ children }: { children: ReactNode }) {
         )}
         </div>
       </header>
-      {serviceProblem && (
+      {serviceProblem && !backupProvider && (
         <div className={`service-banner${serviceWarningOnly ? " service-banner-info" : ""}`} role={serviceWarningOnly ? "status" : "alert"}>
           <details>
             <summary>
               {serviceWarningOnly ? <Info size={18} aria-hidden="true" /> : <AlertTriangle size={18} aria-hidden="true" />}
               <span>
-                {backupProvider ? (
-                  <><b>Running on the backup satellite source: analyses work normally.</b></>
-                ) : serviceWarningOnly ? (
+                {serviceWarningOnly ? (
                   <><b>Satellite key reminder.</b> Everything works today.</>
                 ) : (
                   <><b>Satellite analyses are paused.</b> Saved reports, uploads and the map still work.</>
@@ -130,7 +142,7 @@ export default function ModuleShell({ children }: { children: ReactNode }) {
               </span>
               <span className="service-banner-toggle">Details</span>
             </summary>
-            <p>{backupProvider ? "The main satellite service is not available right now, so the same Sentinel pictures come from a backup source. Results are the same; some pictures may load a little slower." : serviceProblem}</p>
+            <p>{serviceProblem}</p>
           </details>
         </div>
       )}
