@@ -78,3 +78,11 @@
   .chart { min-width: 640px; }
   .chart text { font-size: 18px; }
 }
+/* Audit fix: "Check every month of" tick box grouped with its year picker. */
+.monthField .check { min-height: 24px; }
+.monthField .check input { width: 18px; height: 18px; margin: 0; accent-color: var(--primary); }
+/* Audit fix: breathing room between the summary text, the number cards and the Data line; equal card heights. */
+.summary { margin: 0 0 18px; }
+.stats { margin-bottom: 18px; align-items: stretch; }
+.stat { display: flex; flex-direction: column; gap: 6px; height: 100%; box-sizing: border-box; }
+.stats + .note { margin-top: 0; }
