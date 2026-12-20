@@ -3736,3 +3736,9 @@ html[data-theme="graphite"] .leaflet-root.field-map:not(.field-map-satellite) { 
   :root .map-row-top .search-box input { font-size: 16px; min-width: 0; }
   :root .map-row-top .box-country > span:first-child { font-weight: 600; }
 }
+/* Audit fix: sign-in / sign-up. Fields sit close together (the form gap alone, no extra field margin),
+   and "Create an account" / "Sign in" look like links. */
+:root .auth-card form .module-field { margin: 0; display: grid; gap: 6px; }
+:root .auth-card form { gap: 18px; }
+:root .auth-card > .module-note a { color: var(--sq-primary); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+:root .auth-card > .module-note a:hover { text-decoration-thickness: 2px; }
