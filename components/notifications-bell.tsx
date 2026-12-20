@@ -5,6 +5,8 @@ import { Bell } from 'lucide-react';
 import { ALERTS_CHANGED, listAlerts, markAlertsRead, type WatchAlert } from '@/lib/watch';
 
 const REFRESH_MS = 5 * 60_000;
+/** Fired when the alerts panel opens, so other top-bar popovers can close. */
+export const BELL_OPENED = 'sq-bell-opened';
 
 /** Top-bar bell: alerts from watched places (new water, vegetation drop, new built-up…). */
 export default function NotificationsBell() {
@@ -60,7 +62,10 @@ export default function NotificationsBell() {
         aria-expanded={open}
         onClick={() => {
           setOpen((value) => !value);
-          if (!open) refresh();
+          if (!open) {
+            refresh();
+            window.dispatchEvent(new Event(BELL_OPENED));
+          }
         }}
       >
         <Bell size={20} aria-hidden="true" />
