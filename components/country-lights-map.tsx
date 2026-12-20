@@ -18,6 +18,11 @@ function FitCountry({ box }: { box: Box }) {
   useEffect(() => {
     const bounds = L.latLngBounds([south, west], [north, east]);
     map.setMinZoom(-4);
+    // Small countries (Singapore, Bahrain…) need more zoom than large ones to fill the box, so the
+    // zoom-in limit follows the country's own fitted zoom instead of one fixed number.
+    map.setMaxZoom(18);
+    const fitZoom = map.getBoundsZoom(bounds, false, L.point(24, 24));
+    map.setMaxZoom(Math.max(9, fitZoom + 4));
     map.fitBounds(bounds, { padding: [12, 12] });
     // Zooming out never goes past the whole country; panning stays near it.
     map.setMinZoom(map.getZoom());
@@ -45,7 +50,7 @@ export default function CountryLightsMap({
       crs={L.CRS.EPSG4326}
       bounds={[[south, west], [north, east]]}
       zoomSnap={0.25}
-      maxZoom={9}
+      maxZoom={18}
       maxBoundsViscosity={1}
       scrollWheelZoom
       attributionControl={false}

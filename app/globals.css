@@ -3715,3 +3715,6 @@ html[data-theme="graphite"] .leaflet-root.field-map:not(.field-map-satellite) { 
   .sidebar-account { display: block; margin: 0 0 12px; padding: 10px 12px; border-radius: 10px; background: var(--sq-soft); color: var(--sq-muted, var(--sq-text)); font-size: 16px; line-height: 1.4; overflow-wrap: anywhere; }
   .sidebar-account b { display: block; color: var(--sq-text); font-weight: 600; }
 }
+/* Zoom buttons stay solid and readable; a button at its limit is only shown in the muted text colour. */
+:root .leaflet-bar a { opacity: 1; }
+:root .leaflet-bar a.leaflet-disabled { background: var(--sq-surface); color: var(--sq-muted); cursor: default; }
