@@ -1826,7 +1826,7 @@ button {
   border: 0;
   border-radius: 5px;
   background: var(--sq-primary);
-  color: #f4f8fd;
+  color: var(--sq-onprimary);
   cursor: pointer;
 }
 .reports-page {
@@ -2503,7 +2503,7 @@ button {
 .draw-area-toggle.active {
   background: #f59e0b;
   border-color: #f59e0b;
-  color: #ffffff;
+  color: #1f1a10;
 }
 
 /* Demo-mode notice (only rendered when the backend runs with SATQUERY_DEMO=1) */

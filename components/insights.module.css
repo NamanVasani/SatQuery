@@ -7,7 +7,7 @@
 .field { display: flex; flex-direction: column; gap: 4px; font-size: 16px; }
 .field select, .field input[type="number"] { font-size: 16px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--sq-surface); min-width: 120px; }
 .check { display: flex; gap: 8px; align-items: center; font-size: 16px; }
-.button { font-size: 16px; font-weight: 600; padding: 10px 18px; border-radius: 8px; border: 0; background: var(--primary); color: #fff; cursor: pointer; }
+.button { font-size: 16px; font-weight: 600; padding: 10px 18px; border-radius: 8px; border: 0; background: var(--primary); color: var(--sq-onprimary); cursor: pointer; }
 .button:disabled { opacity: 0.55; cursor: not-allowed; }
 .secondary { composes: button; background: var(--sq-surface); color: var(--primary); border: 1px solid var(--primary); }
 .note { color: var(--sq-muted); font-size: 16px; }
