@@ -168,6 +168,11 @@ export default function ModuleShell({ children }: { children: ReactNode }) {
               ...(user?.is_admin && !demoMode ? [{ href: "/admin", title: "Admin", icon: ShieldCheck }] : []),
             ].map(navLink)}
           </nav>
+          {backupProvider && (
+            <p className="sidebar-backup-note">
+              <Info size={16} aria-hidden="true" /> Backup satellite source in use: analyses work normally.
+            </p>
+          )}
           <div className="sidebar-theme">
             <ThemeSwitch userId={user?.id} />
           </div>
