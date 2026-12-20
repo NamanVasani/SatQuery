@@ -240,16 +240,21 @@ export default function NightLightsView() {
               {range.map((y) => <option key={y}>{y}</option>)}
             </select>
           </label>
-          <label className={styles.check}>
-            <input type="checkbox" checked={monthly} onChange={(e) => setMonthly(e.target.checked)} disabled={busy} />
-            Check every month of
-          </label>
-          <label className={styles.field}>
-            <span className="sr-only">Month year</span>
-            <select value={monthlyYear} onChange={(e) => setMonthlyYear(Number(e.target.value))} disabled={busy || !monthly}>
+          {/* One field: the tick box is the label line, the year picker sits right under it like the other years. */}
+          <div className={`${styles.field} ${styles.monthField}`}>
+            <label className={styles.check}>
+              <input type="checkbox" checked={monthly} onChange={(e) => setMonthly(e.target.checked)} disabled={busy} />
+              Check every month of
+            </label>
+            <select
+              aria-label="Year to check month by month"
+              value={monthlyYear}
+              onChange={(e) => setMonthlyYear(Number(e.target.value))}
+              disabled={busy || !monthly}
+            >
               {range.map((y) => <option key={y}>{y}</option>)}
             </select>
-          </label>
+          </div>
           <button className={styles.button} type="button" onClick={() => void run()} disabled={busy || !status}>
             {busy ? "Measuring night lights…" : "Show night lights"}
           </button>

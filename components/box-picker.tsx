@@ -204,38 +204,41 @@ export default function BoxPicker({
       </select>
     </label>
   );
+  const countryBox = (extra = "") => (
+    <label className={`box-country${extra}`}>
+      <span>Country</span>
+      <span className="box-country-input">
+        <Search size={18} aria-hidden="true" />
+        <input
+          list={listId}
+          value={countryText}
+          onChange={(event) => {
+            setCountryDraft(event.target.value);
+            if (countries.some((option) => clean(option.label) === event.target.value)) chooseCountry(event.target.value);
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") {
+              event.preventDefault();
+              chooseCountry(event.currentTarget.value);
+            }
+          }}
+          placeholder={countries.length ? "Search a country" : "Loading countries…"}
+          aria-label={`Country for this ${noun} check`}
+          disabled={disabled}
+        />
+      </span>
+    </label>
+  );
   const side = (
     <div className="box-picker map-row-controls">
-      <label className="box-country">
-        <span>Country</span>
-        <span className="box-country-input">
-          <Search size={18} aria-hidden="true" />
-          <input
-            list={listId}
-            value={countryText}
-            onChange={(event) => {
-              setCountryDraft(event.target.value);
-              if (countries.some((option) => clean(option.label) === event.target.value)) chooseCountry(event.target.value);
-            }}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") {
-                event.preventDefault();
-                chooseCountry(event.currentTarget.value);
-              }
-            }}
-            placeholder={countries.length ? "Search a country" : "Loading countries…"}
-            aria-label={`Country for this ${noun} check`}
-            disabled={disabled}
-          />
-        </span>
-        <datalist id={listId}>
+      {countryBox(" box-country-desktop")}
+      <datalist id={listId}>
           {countries.map((option) => (
             <option key={option.label} value={clean(option.label)}>
               {clean(option.label)}
             </option>
           ))}
-        </datalist>
-      </label>
+      </datalist>
       {countryCode && extraRegions.length > 0 && (
         <label className="box-state">
           <span>State / province (optional)</span>
@@ -340,5 +343,5 @@ export default function BoxPicker({
       {mapExtra}
     </div>
   );
-  return <MapRow side={side} map={map} label={`Choose your ${noun}`} />;
+  return <MapRow side={side} map={map} top={countryBox(" box-country-phone")} label={`Choose your ${noun}`} />;
 }

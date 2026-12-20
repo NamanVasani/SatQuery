@@ -4,13 +4,13 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { AlertTriangle, Home, Info, LogOut, Menu, Satellite, ShieldCheck, X } from "lucide-react";
 import ThemeSwitch from "@/components/theme-switch";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { API_URL, apiFetch } from "@/lib/api";
 import { ACCOUNT_PAGES, MODULES } from "@/lib/modules";
 import { findTab } from "@/lib/routes";
 import { useOpenPageWorkspace } from "@/components/satquery-provider";
 import { useAuth } from "@/components/auth-provider";
-import NotificationsBell from "@/components/notifications-bell";
+import NotificationsBell, { BELL_OPENED } from "@/components/notifications-bell";
 
 export default function ModuleShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
@@ -28,10 +28,34 @@ export default function ModuleShell({ children }: { children: ReactNode }) {
   // Phone: the sidebar becomes a menu opened from the header.
   const [menuOpen, setMenuOpen] = useState(false);
   const [menuPath, setMenuPath] = useState(pathname);
+  // Backup-source chip popover: closes on outside click, Escape, page change and when the alerts open.
+  const [chipOpen, setChipOpen] = useState(false);
+  const chipRef = useRef<HTMLDetailsElement>(null);
   if (menuPath !== pathname) {
     setMenuPath(pathname);
     setMenuOpen(false);
+    setChipOpen(false);
   }
+  useEffect(() => {
+    if (!chipOpen && !menuOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setChipOpen(false);
+      setMenuOpen(false);
+    };
+    const onDown = (event: PointerEvent) => {
+      if (chipOpen && !chipRef.current?.contains(event.target as Node)) setChipOpen(false);
+    };
+    const onBell = () => setChipOpen(false);
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("pointerdown", onDown);
+    window.addEventListener(BELL_OPENED, onBell);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("pointerdown", onDown);
+      window.removeEventListener(BELL_OPENED, onBell);
+    };
+  }, [chipOpen, menuOpen]);
   useEffect(() => {
     // Only once signed in: before that the API answers "Please sign in" (a console error for nothing).
     if (!signedIn) return;
@@ -94,7 +118,12 @@ export default function ModuleShell({ children }: { children: ReactNode }) {
         <div className="header-tools">
         {backupProvider && (
           // Analyses work normally on the backup source, so this is a small status chip, not a page banner.
-          <details className="backup-chip">
+          <details
+            className="backup-chip"
+            ref={chipRef}
+            open={chipOpen}
+            onToggle={(event) => setChipOpen(event.currentTarget.open)}
+          >
             <summary title="Backup satellite source in use">
               <Info size={16} aria-hidden="true" />
               <span className="backup-chip-text">Backup source</span>
@@ -157,6 +186,11 @@ export default function ModuleShell({ children }: { children: ReactNode }) {
           <button type="button" className="menu-backdrop" aria-label="Close menu" onClick={() => setMenuOpen(false)} />
         )}
         <aside id="module-sidebar" className="module-sidebar" data-open={menuOpen || undefined}>
+          {user && !demoMode && (
+            <p className="sidebar-account" title={user.email}>
+              Signed in as <b>{user.email}</b>
+            </p>
+          )}
           <p className="nav-caption">Analysis tools</p>
           <nav className="module-nav" aria-label="Project modules">
             {[{ href: "/", title: "Home", icon: Home }, ...MODULES].map(navLink)}

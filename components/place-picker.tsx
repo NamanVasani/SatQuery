@@ -38,31 +38,36 @@ export default function PlacePicker({ map = false, wholeCountry = false, hint = 
     [placeOptions, country, refineKind],
   );
   const countryLabel = placeOptions.find((option) => option.kind === 'country' && option.country === country)?.label;
+  const searchBox = (extra = '') => (
+    <label className={`search-box${extra}`}>
+      <Search size={16} />
+      <input
+        list={listId}
+        value={place}
+        onChange={(event) => {
+          setPlace(event.target.value);
+          if (
+            placeOptions.some((option) => option.kind === 'country' && option.label === event.target.value)
+          )
+            resolvePlace(event.target.value, true);
+        }}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter') {
+            event.preventDefault();
+            resolvePlace(event.currentTarget.value, true);
+          }
+        }}
+        placeholder="Search a country"
+        aria-label="Search a country"
+        disabled={status === 'searching'}
+      />
+      <ChevronDown size={15} />
+    </label>
+  );
   const controls = (
     <div className="place-picker">
-      <label className="search-box">
-        <Search size={16} />
-        <input
-          list={listId}
-          value={place}
-          onChange={(event) => {
-            setPlace(event.target.value);
-            if (
-              placeOptions.some((option) => option.kind === 'country' && option.label === event.target.value)
-            )
-              resolvePlace(event.target.value, true);
-          }}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter') {
-              event.preventDefault();
-              resolvePlace(event.currentTarget.value, true);
-            }
-          }}
-          placeholder="Search a country"
-          aria-label="Search a country"
-          disabled={status === 'searching'}
-        />
-        <datalist id={listId}>
+      {searchBox(map ? ' search-box-desktop' : '')}
+      <datalist id={listId}>
           {placeOptions.filter((option) => option.kind === 'country').map((option, index) => (
             <option
               key={`${option.kind}-${option.label}-${index}`}
@@ -72,8 +77,6 @@ export default function PlacePicker({ map = false, wholeCountry = false, hint = 
             </option>
           ))}
         </datalist>
-        <ChevronDown size={15} />
-      </label>
       <UseMyLocation />
       {selectedOption && (
         <label className="refine-place">
@@ -131,5 +134,5 @@ export default function PlacePicker({ map = false, wholeCountry = false, hint = 
     </div>
   );
   // Map modules: these controls go in the left box of row 1, the map on the right.
-  return map ? <AreaMap before={controls} wholeCountry={wholeCountry} /> : controls;
+  return map ? <AreaMap before={controls} top={searchBox(' search-box-phone')} wholeCountry={wholeCountry} /> : controls;
 }

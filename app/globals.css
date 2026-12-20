@@ -1826,7 +1826,7 @@ button {
   border: 0;
   border-radius: 5px;
   background: var(--sq-primary);
-  color: #f4f8fd;
+  color: var(--sq-onprimary);
   cursor: pointer;
 }
 .reports-page {
@@ -2503,7 +2503,7 @@ button {
 .draw-area-toggle.active {
   background: #f59e0b;
   border-color: #f59e0b;
-  color: #ffffff;
+  color: #1f1a10;
 }
 
 /* Demo-mode notice (only rendered when the backend runs with SATQUERY_DEMO=1) */
@@ -3706,3 +3706,39 @@ html[data-theme="graphite"] .leaflet-root.field-map:not(.field-map-satellite) { 
   :root:root .map-row-mapbox .box-map,
   :root:root .leaflet-root.field-map { height: min(46svh, 400px); min-height: 280px; }
 }
+
+/* Audit fix: the backup-chip popover must sit above the module tab bar (1050); the top bar is its stacking context. */
+.modules-app .topbar:has(.backup-chip[open]) { z-index: 1100; }
+/* Phone menu: who is signed in, at the top of the menu. Hidden on wide screens (the top bar shows it). */
+.sidebar-account { display: none; }
+@media (max-width: 768px) {
+  .sidebar-account { display: block; margin: 0 0 12px; padding: 10px 12px; border-radius: 10px; background: var(--sq-soft); color: var(--sq-muted, var(--sq-text)); font-size: 16px; line-height: 1.4; overflow-wrap: anywhere; }
+  .sidebar-account b { display: block; color: var(--sq-text); font-weight: 600; }
+}
+/* Zoom buttons stay solid and readable; a button at its limit is only shown in the muted text colour. */
+:root .leaflet-bar a { opacity: 1; }
+:root .leaflet-bar a.leaflet-disabled { background: var(--sq-surface); color: var(--sq-muted); cursor: default; }
+/* Audit fix: country search box — only the site's own arrow (no browser list arrow), and the focus
+   ring goes around the whole box instead of inside it. */
+.search-box input::-webkit-calendar-picker-indicator { display: none !important; opacity: 0; }
+.search-box input::-webkit-list-button { display: none !important; }
+:root .search-box input:focus-visible,
+:root .box-country-input input:focus-visible { outline: none; }
+:root .search-box:focus-within,
+:root .box-country-input:focus-within { outline: 2px solid var(--sq-primary); outline-offset: 2px; }
+/* Audit fix: on a phone the country search sits right above the map (step 1 next to the map);
+   on wider screens it stays in the left box. */
+.map-row-top { display: none; }
+@media (max-width: 768px) {
+  :root:root .map-row-top { display: block; order: -2; margin: 0; }
+  :root:root .map-row-has-top .map-row-side :is(.search-box-desktop, .box-country-desktop) { display: none; }
+  :root .map-row-top .search-box { height: 48px; border-radius: 10px; }
+  :root .map-row-top .search-box input { font-size: 16px; min-width: 0; }
+  :root .map-row-top .box-country > span:first-child { font-weight: 600; }
+}
+/* Audit fix: sign-in / sign-up. Fields sit close together (the form gap alone, no extra field margin),
+   and "Create an account" / "Sign in" look like links. */
+:root .auth-card form .module-field { margin: 0; display: grid; gap: 6px; }
+:root .auth-card form { gap: 18px; }
+:root .auth-card > .module-note a { color: var(--sq-primary); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+:root .auth-card > .module-note a:hover { text-decoration-thickness: 2px; }

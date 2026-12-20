@@ -114,3 +114,10 @@
   :root .module-tabs-row::-webkit-scrollbar { display: none; }
   :root .module-tabs-row a { flex: none; min-height: 44px; }
 }
+
+/* Audit fix: phone tab rows fade at the edge that has more tabs, a hint that the row scrolls. */
+@media (max-width: 760px) {
+  :root .module-tabs-row[data-more-right] { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent); }
+  :root .module-tabs-row[data-more-left] { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 48px), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 48px), transparent); }
+  :root .module-tabs-row[data-more-left][data-more-right] { -webkit-mask-image: linear-gradient(to right, transparent, #000 48px, #000 calc(100% - 48px), transparent); mask-image: linear-gradient(to right, transparent, #000 48px, #000 calc(100% - 48px), transparent); }
+}

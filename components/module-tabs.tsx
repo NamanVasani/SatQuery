@@ -2,11 +2,29 @@
 // The tab bar of a module (e.g. Floods: Flooded now · Flood risk · Rainy season · Radar).
 // Each tab is a real address (/floods/risk), so links, reloads and the Back button work.
 import Link from "next/link";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { tabUrl, type ModuleSection } from "@/lib/routes";
 
 export default function ModuleTabs({ section, active }: { section: ModuleSection; active: string }) {
   const row = useRef<HTMLDivElement>(null);
+  // Phone: fade the edge that has more tabs past it, so people can see the row scrolls.
+  const [more, setMore] = useState({ left: false, right: false });
+  useEffect(() => {
+    const box = row.current;
+    if (!box) return;
+    const update = () => {
+      const left = box.scrollLeft > 4;
+      const right = box.scrollLeft + box.clientWidth < box.scrollWidth - 4;
+      setMore((old) => (old.left === left && old.right === right ? old : { left, right }));
+    };
+    update();
+    box.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("resize", update);
+    return () => {
+      box.removeEventListener("scroll", update);
+      window.removeEventListener("resize", update);
+    };
+  }, [active, section]);
   // Phone: the tab row scrolls sideways; keep the open tab in view (only the row moves, never the page).
   useEffect(() => {
     const box = row.current;
@@ -18,7 +36,12 @@ export default function ModuleTabs({ section, active }: { section: ModuleSection
   return (
     <nav className="module-tabs" aria-label={`${section.title} tabs`}>
       <span className="module-tabs-title">{section.title}</span>
-      <div className="module-tabs-row" ref={row}>
+      <div
+        className="module-tabs-row"
+        ref={row}
+        data-more-left={more.left || undefined}
+        data-more-right={more.right || undefined}
+      >
         {section.tabs.map((tab) => (
           <Link
             key={tab.key}
