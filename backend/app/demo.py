@@ -25,9 +25,7 @@ NOT_RECORDED = (
     "This question is not in the recorded demo sample. Demo mode replays vegetation, surface water and "
     "built-up (optical) and water/flood or rough surfaces (radar); run the live app with keys for the others."
 )
-NOT_IN_DEMO = (
-    "Demo mode replays a cached Ahmedabad sample. This feature needs a live backend with keys (see README)."
-)
+NOT_IN_DEMO = "Demo mode replays a cached Ahmedabad sample. This feature needs the full version with live satellite access."
 INDEXES = ("ndvi", "ndwi", "ndbi")
 REPLAYED = frozenset(
     {

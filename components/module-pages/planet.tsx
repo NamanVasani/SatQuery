@@ -49,7 +49,7 @@ type Budget = { your_places_left_today: number; your_daily_places: number; max_p
 const EXAMPLES = [
   "Which of India's 10 biggest cities lost the most greenery since 2020?",
   "Which of the world's 10 biggest cities gained the most built-up land since 2018?",
-  "Compare surface water loss in Chennai, Bengaluru and Hyderabad between 2019 and 2024",
+  "Compare surface water loss in Cairo, Lagos and Jakarta between 2019 and 2024",
 ];
 const LOSS_COLORS = ["#fef3c7", "#fcd34d", "#f59e0b", "#d97706", "#92400e"];
 const GAIN_COLORS = ["#dcfce7", "#86efac", "#22c55e", "#15803d", "#14532d"];

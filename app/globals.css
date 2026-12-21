@@ -3742,3 +3742,31 @@ html[data-theme="graphite"] .leaflet-root.field-map:not(.field-map-satellite) { 
 :root .auth-card form { gap: 18px; }
 :root .auth-card > .module-note a { color: var(--sq-primary); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 :root .auth-card > .module-note a:hover { text-decoration-thickness: 2px; }
+
+/* ---- Front-end review (21 Dec) ---- */
+/* Laptop / tablet widths (769-1180 px): the left settings box was only ~220 px wide, so the country
+   search was cut ("Search a countr") and "Use my location" wrapped. Put the settings above the map,
+   side by side, and give the map the full width. */
+@media (min-width: 769px) and (max-width: 1180px) {
+  :root:root .map-row { grid-template-columns: minmax(0, 1fr); }
+  :root:root .map-row-controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); align-items: start; gap: 14px 20px; }
+  :root:root .map-row-controls .place-picker { gap: 8px; }
+}
+/* Dark theme: the sea colour around a zoomed-out world now matches the dark map tiles (no light band). */
+html[data-theme="graphite"] .leaflet-root.field-map:not(.field-map-satellite) { background: #203b44 !important; }
+/* "How accurate is this?" lines up with the cards above it and has a real heading. */
+:root .module-page .accuracy-note { width: 100%; max-width: none; margin: 0; }
+:root .accuracy-note h2 { font-size: 20px; font-weight: 700; }
+/* The hint under the Ask button needs breathing room. */
+:root .query-submit + .module-note { margin-top: 12px; }
+/* 404 page. */
+.not-found-page { display: grid; place-items: center; min-height: 60vh; }
+.not-found-card { max-width: 560px; text-align: center; display: grid; justify-items: center; gap: 12px; padding: 40px 32px; }
+.not-found-card > svg { color: var(--sq-primary); }
+.not-found-card h1 { margin: 0; font-size: 28px; line-height: 1.25; font-weight: 700; }
+.not-found-card .eyebrow { margin: 0; color: var(--sq-primary); font-weight: 600; font-size: 16px; }
+.not-found-actions { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; margin-top: 8px; }
+.not-found-actions a { text-decoration: none; display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 22px; }
+.not-found-actions .secondary-button { border: 1px solid var(--sq-border); border-radius: 10px; color: var(--sq-text); background: var(--sq-surface); font-weight: 600; }
+/* Error messages read like a message box: left-aligned, padded, rounded (was a centred thin red band). */
+:root .module-page .api-error { text-align: left; padding: 12px 14px; border-radius: 10px; border: 1px solid color-mix(in srgb, var(--sq-danger) 35%, transparent); }
