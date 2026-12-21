@@ -49,10 +49,10 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" data-theme="terra" suppressHydrationWarning>
-      <head>
-        <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
-      </head>
       <body className={`${geistSans.variable} ${geistMono.variable} antialiased`}>
+        {/* First thing in <body>, so it still runs before anything paints. Inside <head> it broke
+            hydration in the production build (the server adds its own head tags next to it). */}
+        <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
         <AuthProvider>
           <AppFrame>{children}</AppFrame>
         </AuthProvider>
