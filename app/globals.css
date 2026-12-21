@@ -3768,3 +3768,5 @@ html[data-theme="graphite"] .leaflet-root.field-map:not(.field-map-satellite) { 
 .not-found-actions { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; margin-top: 8px; }
 .not-found-actions a { text-decoration: none; display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 22px; }
 .not-found-actions .secondary-button { border: 1px solid var(--sq-border); border-radius: 10px; color: var(--sq-text); background: var(--sq-surface); font-weight: 600; }
+/* Error messages read like a message box: left-aligned, padded, rounded (was a centred thin red band). */
+:root .module-page .api-error { text-align: left; padding: 12px 14px; border-radius: 10px; border: 1px solid color-mix(in srgb, var(--sq-danger) 35%, transparent); }
