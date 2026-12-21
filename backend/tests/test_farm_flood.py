@@ -106,7 +106,11 @@ def test_field_grid_is_native_10m():
 
 def test_month_windows_cross_year():
     windows = fh.month_windows(date(2026, 2, 10), 3)
-    assert windows == [(date(2025, 12, 1), date(2025, 12, 31)), (date(2026, 1, 1), date(2026, 1, 31)), (date(2026, 2, 1), date(2026, 2, 10))]
+    assert windows == [
+        (date(2025, 12, 1), date(2025, 12, 31)),
+        (date(2026, 1, 1), date(2026, 1, 31)),
+        (date(2026, 2, 1), date(2026, 2, 10)),
+    ]
 
 
 def test_health_score_bands():
@@ -140,15 +144,30 @@ def test_farm_health_season_curve_patches_and_notes():
     assert tuple(pixels[-20, 20][:3]) == (34, 160, 80)
 
 
+def test_source_switch_mid_run_does_not_mix_result_shapes(monkeypatch):
+    # Live bug (Brazil, 22 Dec): Copernicus became unusable during a run (quota -> backup source).
+    # The path was chosen twice, so the processing rows were never unwrapped: a 500.
+    answers = iter([False, True, True, True])
+    monkeypatch.setattr(fh, "use_direct_reads", lambda client: next(answers))
+    result = run_farm(FakeFarmClient(SEASON))
+    assert [p["status"] for p in result["timeline"]][-1] == "ok"
+
+
 def test_even_field_gets_even_growth_note():
-    season = {"2026-11": ("2026-11-13", 0.6, 0.2, 0.0, 0.0, 1.0), "2026-12": ("2026-12-03", 0.75, 0.25, 0.0, 0.0, 1.0)}
+    season = {
+        "2026-11": ("2026-11-13", 0.6, 0.2, 0.0, 0.0, 1.0),
+        "2026-12": ("2026-12-03", 0.75, 0.25, 0.0, 0.0, 1.0),
+    }
     result = run_farm(FakeFarmClient(season), months=2)
     notes = " ".join(result["notes"])
     assert "growth looks even" in notes and "the crop is growing" in notes
 
 
 def test_bare_field_skips_patch_checks():
-    season = {"2026-11": ("2026-11-13", 0.7, 0.2, 0.0, 0.0, 1.0), "2026-12": ("2026-12-03", 0.16, -0.08, 0.3, 0.0, 1.0)}
+    season = {
+        "2026-11": ("2026-11-13", 0.7, 0.2, 0.0, 0.0, 1.0),
+        "2026-12": ("2026-12-03", 0.16, -0.08, 0.3, 0.0, 1.0),
+    }
     result = run_farm(FakeFarmClient(season), months=2)
     assert result["patch_shares"]["weak"] == 0
     # Regression (Ludhiana): score 6/100 "mostly bare" must not also say "Healthy 100% of the field".
@@ -177,10 +196,13 @@ def test_all_cloudy_is_404_with_worldwide_hint():
     assert "monsoon" not in caught.value.detail
 
 
-@pytest.mark.parametrize("box", [
-    dict(west=72.5, south=23.0, east=72.9, north=23.01),  # too wide (over 30 km)
-    dict(west=72.5, south=23.0, east=72.5005, north=23.01),  # too narrow
-])
+@pytest.mark.parametrize(
+    "box",
+    [
+        dict(west=72.5, south=23.0, east=72.9, north=23.01),  # too wide (over 30 km)
+        dict(west=72.5, south=23.0, east=72.5005, north=23.01),  # too narrow
+    ],
+)
 def test_field_size_limits(box):
     with pytest.raises(ValueError):
         fh.FarmHealthRequest(**box)
@@ -227,10 +249,18 @@ class FakeRadarClient:
         shape = (fc.GRID, fc.GRID)
         ones = np.ones(shape, dtype="float32")
         # Bare dry soil where the "flood" patch is: MNDWI < 0, BSI > 0.1.
-        bands = {"B02": ones * 0.08, "B03": ones * 0.10, "B04": ones * 0.20, "B08": ones * 0.22, "B11": ones * 0.35}
+        bands = {
+            "B02": ones * 0.08,
+            "B03": ones * 0.10,
+            "B04": ones * 0.20,
+            "B08": ones * 0.22,
+            "B11": ones * 0.35,
+        }
         clear = np.ones(shape, dtype=bool)
         for name in bands:
-            bands[name][:100, :] = {"B02": 0.04, "B03": 0.06, "B04": 0.05, "B08": 0.30, "B11": 0.15}[name]  # crops
+            bands[name][:100, :] = {"B02": 0.04, "B03": 0.06, "B04": 0.05, "B08": 0.30, "B11": 0.15}[
+                name
+            ]  # crops
         return bands, clear, None
 
     async def sar_data(self, request, scene_):
@@ -267,7 +297,9 @@ def test_flood_detected_with_area_and_dates(no_dem):
     total = fc.area_km2(result["bbox"])
     assert result["flooded_km2"] == pytest.approx(total / 8, rel=0.08)
     assert result["permanent_water_km2"] > 0  # river is shown but not counted
-    assert result["latest_scene"]["date"] == "2026-12-05" and result["reference_scene"]["date"] == "2026-04-12"
+    assert (
+        result["latest_scene"]["date"] == "2026-12-05" and result["reference_scene"]["date"] == "2026-04-12"
+    )
     assert not result["terrain_masked"] and any("DEM" in note for note in result["notes"])
     image = np.array(Image.open(io.BytesIO(base64.b64decode(result["flood_map_png"]))))
     assert tuple(image[160, 200][:3]) == (6, 182, 212)  # new water
@@ -335,7 +367,9 @@ def test_routes_wired(no_dem):
         assert response.status_code == 200, response.text
         assert response.json()["flooded"]
         app.dependency_overrides[shared_client] = lambda: FakeFarmClient(SEASON)
-        too_big = api.post("/api/analysis/farm-health", json=dict(west=72.0, south=23.0, east=72.4, north=23.4))
+        too_big = api.post(
+            "/api/analysis/farm-health", json=dict(west=72.0, south=23.0, east=72.4, north=23.4)
+        )
         assert too_big.status_code == 422
     finally:
         app.dependency_overrides.pop(shared_client, None)

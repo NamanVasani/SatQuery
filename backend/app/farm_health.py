@@ -485,14 +485,13 @@ async def run_farm_health(client, request: FarmHealthRequest, today: date | None
         return None
 
     # The farmland map is read at the same time as the months (one after the other added ~8 s).
-    months_job = (
-        _months_direct(request, end)
-        if use_direct_reads(client)
-        else _months_via_processing(client, request, end)
-    )
+    # Decide once: Copernicus can become unusable mid-run (quota spent -> backup source), and
+    # asking twice then mixed the two result shapes (a 500 "too many values to unpack").
+    direct = use_direct_reads(client)
+    months_job = _months_direct(request, end) if direct else _months_via_processing(client, request, end)
     mask_job = asyncio.to_thread(cropland_mask, request.bbox, width, height) if area_mode else no_mask()
     months, farmland = await asyncio.gather(months_job, mask_job)
-    if not use_direct_reads(client):
+    if not direct:
         months = months[0]
     if area_mode:
         if farmland is not None and farmland.mean() < MIN_CROPLAND_SHARE:
