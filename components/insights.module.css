@@ -1,7 +1,7 @@
 /* Styles for the Night lights and City report pages. All text is 16px or larger. */
 .page { font-size: 16px; line-height: 1.6; }
 .card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; margin-bottom: 18px; }
-.card h2 { font-size: 21px; margin: 0 0 12px; }
+.card h2 { font-size: 20px; font-weight: 700; margin: 0 0 12px; }
 .card h3 { font-size: 18px; margin: 14px 0 8px; }
 .row { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; margin-top: 12px; }
 .field { display: flex; flex-direction: column; gap: 4px; font-size: 16px; }

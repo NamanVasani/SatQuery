@@ -13,7 +13,7 @@ export default function AccuracyNote({ models }: { models: (keyof typeof MODEL_A
           <p>{note.detail}</p>
         </div>
       ))}
-      <p>Full method and numbers: docs/MODEL_ACCURACY.md in the project.</p>
+      <p>All numbers come from tests on places and questions the models never saw while learning.</p>
     </section>
   );
 }
