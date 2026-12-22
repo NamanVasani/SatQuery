@@ -17,8 +17,12 @@ export function cropHeadline(shares: CropShare[], unsureShare: number, areaMode:
   if (first.class === "grass_fallow" && first.share >= 0.5) {
     return `Mostly no field crop: ${pct(first.share)} ${where} looks like grass, pasture or fallow land.`;
   }
-  const main = `Mostly ${first.short.toLowerCase()} (${pct(first.share)} ${where})`;
   const next = second && second.share >= 0.1 ? `, then ${second.short.toLowerCase()} (${pct(second.share)})` : "";
+  // "Mostly wheat (1%)" was shown when 99% was unsure (Punjab, 22 Dec): lead with the unsure part then.
+  if (unsureShare > first.share) {
+    return `Not sure which crop grows on ${pct(unsureShare)} ${where}. Where a crop was clear: ${first.short.toLowerCase()} (${pct(first.share)})${next}.`;
+  }
+  const main = `Mostly ${first.short.toLowerCase()} (${pct(first.share)} ${where})`;
   const unsure = unsureShare >= 0.2 ? `. Not sure for ${pct(unsureShare)}` : "";
   return `${main}${next}${unsure}.`;
 }
