@@ -29,6 +29,10 @@ fi
 export SATQUERY_DEMO
 echo "SatQuery mode: $([ "$SATQUERY_DEMO" = 1 ] && echo 'demo (no database)' || echo 'full app (Postgres)')"
 
+# Many reader threads: without a cap glibc keeps a memory arena per thread and the API grew
+# until the small live machine ran out of memory (22 Dec).
+export MALLOC_ARENA_MAX="${MALLOC_ARENA_MAX:-2}"
+
 cd /app/backend
 "$PY" -m uvicorn app.main:app --host 127.0.0.1 --port 8004 --no-proxy-headers --timeout-graceful-shutdown 15 &
 

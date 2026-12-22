@@ -377,7 +377,8 @@ def label_provenance(
 # ----------------------------------------------------------------------------------- token + cache
 # A Full HD picture built from the archives needs 400-600 MB of arrays while it is made. More
 # than one at a time ran the live server out of memory (Germany and Australia before/after,
-# 22 Dec; two slots were still too many), which killed every running analysis. Extra pictures
+# 22 Dec; two slots were still too many), which killed every running analysis. Analysis reads
+# (index, bands, multispectral) build the same 1920 px arrays, so they share the slot (Ask, 22 Dec). Extra pictures
 # wait for a slot; quick 512 px previews never wait.
 PICTURE_SLOTS = 1
 PICTURE_SLOT_WAIT_SECONDS = 90
@@ -392,16 +393,27 @@ def release_free_memory() -> None:
         pass
 
 
+_slot_held = threading.local()
+
+
 @contextlib.contextmanager
 def picture_slot(preview: bool = False):
-    if preview:
-        yield
+    """One full-size optical build (picture or analysis read) at a time; re-entrant in one thread."""
+    if preview or getattr(_slot_held, "depth", 0):
+        _slot_held.depth = getattr(_slot_held, "depth", 0) + (0 if preview else 1)
+        try:
+            yield
+        finally:
+            if not preview:
+                _slot_held.depth -= 1
         return
     if not _picture_slots.acquire(timeout=PICTURE_SLOT_WAIT_SECONDS):
         raise SlowReadError(SLOW_SERVER)
+    _slot_held.depth = 1
     try:
         yield
     finally:
+        _slot_held.depth = 0
         _picture_slots.release()
         release_free_memory()
 
@@ -1616,6 +1628,10 @@ class ProviderClient(CDSEClient):
             raise HTTPException(422, "Unsupported spectral index")
 
         def backup(provider):
+            with picture_slot(preview=getattr(request, "preview", False)):
+                return build(provider)
+
+        def build(provider):
             a, b = pairs[index]
             with overview_tolerance(ANALYSIS_OVERVIEW_TOLERANCE):
                 values, mask, sources, start, end = self._optical_backup(
@@ -1641,6 +1657,10 @@ class ProviderClient(CDSEClient):
 
     async def band_data(self, request: ImageRequest, scene: Scene):
         def backup(provider):
+            with picture_slot(preview=getattr(request, "preview", False)):
+                return build(provider)
+
+        def build(provider):
             with overview_tolerance(ANALYSIS_OVERVIEW_TOLERANCE):
                 values, mask, sources, start, end = self._optical_backup(
                     provider, request, scene, OPTICAL_BANDS, request.width, request.height
@@ -1667,6 +1687,10 @@ class ProviderClient(CDSEClient):
         names = ("B02", "B03", "B04", "B08", "B11", "B12")
 
         def backup(provider):
+            with picture_slot(preview=getattr(request, "preview", False)):
+                return build(provider)
+
+        def build(provider):
             values, mask, sources, start, end = self._optical_backup(
                 provider, request, scene, names, request.width, request.height
             )
