@@ -888,6 +888,26 @@ def _place_word(w: str) -> bool:
 
 
 def place_phrase(raw: str) -> str:
+    """The place words of a question, keeping "City in Country" together ("Brasília in Brazil")."""
+    phrase = _place_phrase(raw)
+    if not phrase:
+        return phrase
+    text = " ".join(raw.replace("’", "'").split())
+    # "How green is Brasília in Brazil?" took only the last "in X" (Brazil) and measured a sample box
+    # in the middle of the country (live, 22 Dec). A capitalised place right before "in <phrase>" is the real place.
+    m = re.search(
+        r"((?:[A-Z][\w'.-]*)(?:[ -][A-Z][\w'.-]*)*),?\s+in\s+(?:the\s+)?" + re.escape(phrase) + r"\b", text
+    )
+    if m:
+        words = m.group(1).split()
+        while words and not _place_word(words[0]):
+            words = words[1:]  # "Is Lagos in Nigeria": drop the question word
+        if words and all(_place_word(w) or w.casefold() in NAME_PARTS for w in words):
+            return f"{' '.join(words)}, {phrase}"
+    return phrase
+
+
+def _place_phrase(raw: str) -> str:
     """The place words of a question: after in/near/around/of/at, or the capitalised words (English or Hinglish)."""
     text = " ".join(raw.replace("’", "'").split())
     m = re.search(r"\b(?:in|near|around|of|at|for|across|over|outside|inside|within)\s+(.+)", text, re.I)
