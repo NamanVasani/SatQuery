@@ -1775,8 +1775,9 @@ button {
   line-height: 1.7;
 }
 .module-page .history-year-grid :is(b, span),
-.module-page .infrastructure-history small {
-  font-size: 14px;
+.module-page .infrastructure-history small,
+.module-page .infrastructure-history > p {
+  font-size: 16px;
 }
 .module-page .tool-chain {
   margin-top: 24px;

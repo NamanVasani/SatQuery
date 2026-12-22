@@ -375,11 +375,11 @@ def label_provenance(
 
 
 # ----------------------------------------------------------------------------------- token + cache
-# A Full HD picture built from the archives needs about 400 MB of arrays while it is made. Two
-# at once (one user's natural colour + highlight) is fine; more at the same time ran the live
-# server out of memory (Germany, 22 Dec), which killed every running analysis. Extra pictures
+# A Full HD picture built from the archives needs 400-600 MB of arrays while it is made. More
+# than one at a time ran the live server out of memory (Germany and Australia before/after,
+# 22 Dec; two slots were still too many), which killed every running analysis. Extra pictures
 # wait for a slot; quick 512 px previews never wait.
-PICTURE_SLOTS = 2
+PICTURE_SLOTS = 1
 PICTURE_SLOT_WAIT_SECONDS = 90
 _picture_slots = threading.BoundedSemaphore(PICTURE_SLOTS)
 

@@ -84,8 +84,15 @@ async def _no_place(phrase):
 
 
 async def _fake_place(phrase):
-    return ask_route.PlaceOut(label=f"{phrase}, Kenya", name=phrase, kind="city", center=[-1.29, 36.82],
-                              bbox=[36.6, -1.5, 37.0, -1.1], country="KEN", country_name="Kenya")
+    return ask_route.PlaceOut(
+        label=f"{phrase}, Kenya",
+        name=phrase,
+        kind="city",
+        center=[-1.29, 36.82],
+        bbox=[36.6, -1.5, 37.0, -1.1],
+        country="KEN",
+        country_name="Kenya",
+    )
 
 
 def test_plan_uses_question_place_and_years(monkeypatch):
@@ -113,3 +120,12 @@ def test_unknown_place_is_honest(monkeypatch):
     with pytest.raises(HTTPException) as err:
         asyncio.run(plan_question(AskIn(question="How green is Xyzzyville?")))
     assert "No place called" in err.value.detail
+
+
+def test_city_in_country_keeps_the_city():
+    # Live, 22 Dec: "Brasília in Brazil" measured a sample box in the middle of Brazil (99.8% forest).
+    from app.ask_route import place_phrase
+
+    assert place_phrase("How green is Brasília in Brazil right now?") == "Brasília, Brazil"
+    assert place_phrase("Where is rice grown in fields in Vietnam?") == "Vietnam"
+    assert place_phrase("Is Dhaka flooded right now?") == "Dhaka"
