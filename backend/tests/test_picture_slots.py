@@ -3,7 +3,6 @@
 import threading
 import time
 
-import pytest
 
 from app import providers
 
@@ -35,9 +34,19 @@ def test_previews_never_wait_and_a_full_queue_says_slow(monkeypatch):
     with providers.picture_slot():
         with providers.picture_slot(preview=True):
             pass  # a 512 px preview runs even when every slot is busy
-        with pytest.raises(providers.SlowReadError):
-            with providers.picture_slot():
-                pass
+        failed = []
+
+        def other_thread():
+            try:
+                with providers.picture_slot():
+                    pass
+            except providers.SlowReadError:
+                failed.append(True)
+
+        t = threading.Thread(target=other_thread)
+        t.start()
+        t.join()
+        assert failed == [True]
     with providers.picture_slot():  # the slot was given back
         pass
 
@@ -48,3 +57,26 @@ def test_memory_cache_is_small():
 
 def test_live_builds_one_full_picture_at_a_time():
     assert providers.PICTURE_SLOTS == 1
+
+
+def test_slot_is_reentrant_and_analysis_reads_share_it(monkeypatch):
+    monkeypatch.setattr(providers, "_picture_slots", threading.BoundedSemaphore(1))
+    monkeypatch.setattr(providers, "PICTURE_SLOT_WAIT_SECONDS", 0.01)
+    with providers.picture_slot():
+        with providers.picture_slot():  # nested build in the same thread: no deadlock
+            pass
+        other = []
+
+        def analysis_read():
+            try:
+                with providers.picture_slot():
+                    other.append("ran")
+            except providers.SlowReadError:
+                other.append("waited")
+
+        t = threading.Thread(target=analysis_read)
+        t.start()
+        t.join()
+        assert other == ["waited"]  # another thread's full-size read waits for the slot
+    with providers.picture_slot():
+        pass
