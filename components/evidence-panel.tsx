@@ -1018,7 +1018,7 @@ export default function EvidencePanel({
                 <span>{infrastructureBefore.building_area_km2.toFixed(2)} km² of roofs</span>
               )}
               <span>
-                {infrastructureBefore.road_length_km.toLocaleString()} km roads
+                {infrastructureBefore.road_length_km.toLocaleString(undefined, { maximumFractionDigits: 0 })} km roads
               </span>
               <span>
                 {infrastructureBefore.shop_count.toLocaleString()} shops
@@ -1036,7 +1036,7 @@ export default function EvidencePanel({
                 <span>{infrastructureAfter.building_area_km2.toFixed(2)} km² of roofs</span>
               )}
               <span>
-                {infrastructureAfter.road_length_km.toLocaleString()} km roads
+                {infrastructureAfter.road_length_km.toLocaleString(undefined, { maximumFractionDigits: 0 })} km roads
               </span>
               <span>
                 {infrastructureAfter.shop_count.toLocaleString()} shops

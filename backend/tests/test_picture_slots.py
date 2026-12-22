@@ -1,4 +1,4 @@
-"""Full HD archive pictures are limited to a few at a time (live out-of-memory, 22 Dec)."""
+"""Full HD archive pictures are limited (one at a time on live) (live out-of-memory, 22 Dec)."""
 
 import threading
 import time
@@ -8,7 +8,7 @@ import pytest
 from app import providers
 
 
-def test_at_most_two_full_pictures_at_once(monkeypatch):
+def test_full_pictures_are_limited_by_the_slots(monkeypatch):
     monkeypatch.setattr(providers, "_picture_slots", threading.BoundedSemaphore(2))
     running, peak, lock = [0], [0], threading.Lock()
 
@@ -44,3 +44,7 @@ def test_previews_never_wait_and_a_full_queue_says_slow(monkeypatch):
 
 def test_memory_cache_is_small():
     assert providers.WINDOWS.limit <= 256 * 1024 * 1024
+
+
+def test_live_builds_one_full_picture_at_a_time():
+    assert providers.PICTURE_SLOTS == 1
