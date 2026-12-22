@@ -1,0 +1,46 @@
+"""Full HD archive pictures are limited to a few at a time (live out-of-memory, 22 Dec)."""
+
+import threading
+import time
+
+import pytest
+
+from app import providers
+
+
+def test_at_most_two_full_pictures_at_once(monkeypatch):
+    monkeypatch.setattr(providers, "_picture_slots", threading.BoundedSemaphore(2))
+    running, peak, lock = [0], [0], threading.Lock()
+
+    def picture():
+        with providers.picture_slot():
+            with lock:
+                running[0] += 1
+                peak[0] = max(peak[0], running[0])
+            time.sleep(0.05)
+            with lock:
+                running[0] -= 1
+
+    threads = [threading.Thread(target=picture) for _ in range(6)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert peak[0] == 2
+
+
+def test_previews_never_wait_and_a_full_queue_says_slow(monkeypatch):
+    monkeypatch.setattr(providers, "_picture_slots", threading.BoundedSemaphore(1))
+    monkeypatch.setattr(providers, "PICTURE_SLOT_WAIT_SECONDS", 0.01)
+    with providers.picture_slot():
+        with providers.picture_slot(preview=True):
+            pass  # a 512 px preview runs even when every slot is busy
+        with pytest.raises(providers.SlowReadError):
+            with providers.picture_slot():
+                pass
+    with providers.picture_slot():  # the slot was given back
+        pass
+
+
+def test_memory_cache_is_small():
+    assert providers.WINDOWS.limit <= 256 * 1024 * 1024

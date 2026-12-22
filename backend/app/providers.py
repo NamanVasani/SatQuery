@@ -26,6 +26,7 @@ import time
 from collections import OrderedDict
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 import contextlib
+import ctypes
 import contextvars
 from datetime import datetime, timedelta, timezone
 
@@ -374,6 +375,37 @@ def label_provenance(
 
 
 # ----------------------------------------------------------------------------------- token + cache
+# A Full HD picture built from the archives needs about 400 MB of arrays while it is made. Two
+# at once (one user's natural colour + highlight) is fine; more at the same time ran the live
+# server out of memory (Germany, 22 Dec), which killed every running analysis. Extra pictures
+# wait for a slot; quick 512 px previews never wait.
+PICTURE_SLOTS = 2
+PICTURE_SLOT_WAIT_SECONDS = 90
+_picture_slots = threading.BoundedSemaphore(PICTURE_SLOTS)
+
+
+def release_free_memory() -> None:
+    """Hand freed picture memory back to the system (Linux glibc keeps it per thread otherwise)."""
+    try:
+        ctypes.CDLL("libc.so.6").malloc_trim(0)
+    except (OSError, AttributeError):  # macOS / no glibc: nothing to do
+        pass
+
+
+@contextlib.contextmanager
+def picture_slot(preview: bool = False):
+    if preview:
+        yield
+        return
+    if not _picture_slots.acquire(timeout=PICTURE_SLOT_WAIT_SECONDS):
+        raise SlowReadError(SLOW_SERVER)
+    try:
+        yield
+    finally:
+        _picture_slots.release()
+        release_free_memory()
+
+
 class _SasTokens:
     def __init__(self):
         self._tokens: dict[str, tuple[str, float]] = {}
@@ -408,7 +440,9 @@ SAS = _SasTokens()
 class _WindowCache:
     """Small in-memory LRU of already-read windows (same box + size + asset), bounded by bytes."""
 
-    def __init__(self, limit_bytes: int = 600 * 1024 * 1024):
+    # 256 MB (was 600): the live server shares a small machine, and every window is also kept in
+    # the disk cache, so a memory miss costs a local file read, not a download.
+    def __init__(self, limit_bytes: int = 256 * 1024 * 1024):
         self.limit = limit_bytes
         self.size = 0
         self.items: OrderedDict[tuple, np.ndarray] = OrderedDict()
@@ -1539,6 +1573,10 @@ class ProviderClient(CDSEClient):
     # ---- optical
     async def image(self, request: ImageRequest, scene: Scene, native: bool = False):
         def backup(provider):
+            with picture_slot(preview=getattr(request, "preview", False)):
+                return build(provider)
+
+        def build(provider):
             width, height = native_size(request.bbox) if native else (request.width, request.height)
             values, mask, sources, start, end = self._optical_backup(
                 provider, request, scene, PICTURE_BANDS[request.render], width, height, "cubic"
