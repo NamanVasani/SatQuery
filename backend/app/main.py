@@ -395,7 +395,7 @@ async def unexpected_error(request: Request, exc: Exception):
     # Do not return provider URLs, credentials or native raster/runtime errors.
     """Return a generic error instead of leaking internal details."""
     return JSONResponse(
-        {"detail": "The local service could not complete this request. Check the server log and retry."},
+        {"detail": "Something went wrong on our side while running this. Please try again in a minute."},
         status_code=500,
         headers=SECURITY_HEADERS,
     )
