@@ -2,8 +2,9 @@
 import { AreaPrompt } from "@/components/area-prompt";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { AlertTriangle, Home, Info, LogOut, Menu, Satellite, ShieldCheck, X } from "lucide-react";
+import { AlertTriangle, Home, Info, LogOut, Menu, ShieldCheck, X } from "lucide-react";
 import ThemeSwitch from "@/components/theme-switch";
+import SatQueryLogo from "@/components/satquery-logo";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { API_URL, apiFetch } from "@/lib/api";
 import { ACCOUNT_PAGES, MODULES } from "@/lib/modules";
@@ -107,9 +108,7 @@ export default function ModuleShell({ children }: { children: ReactNode }) {
           href="/"
           aria-label="SatQuery home"
         >
-          <div className="brand-mark">
-            <Satellite size={21} />
-          </div>
+          <SatQueryLogo size={34} />
           <div>
             <strong>SatQuery</strong>
             <span>AI</span>
