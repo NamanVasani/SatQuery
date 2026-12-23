@@ -175,10 +175,19 @@ html[data-theme="graphite"] .modules-app[data-backdrop="night"] .module-main .mo
 :root .auth-glass .auth-input input { min-height: 38px; font-size: 16px; }
 :root .auth-glass .auth-submit { min-height: 42px; font-size: 16px; }
 :root .auth-glass .auth-sub { margin: 4px 0 18px; }
-@media (min-width: 761px) {
-  :root .modules-app:not([data-backdrop="night"]) .module-main .page-heading {
-    background: radial-gradient(ellipse 72% 100% at 42% 50%, var(--im-glow) 0%, var(--im-glow) 55%, transparent 92%);
-  }
+/* Soft glow that fades past the text edges (no hard box). Dark mode: a dark glow instead. */
+html[data-theme="graphite"] .modules-app:not([data-backdrop="night"]) .module-main .page-heading::before {
+  background: radial-gradient(closest-side, rgba(20, 22, 26, 0.8) 70%, transparent 100%) !important;
+}
+:root .modules-app .module-main .page-heading { background: none; position: relative; isolation: isolate; }
+:root .modules-app:not([data-backdrop="night"]) .module-main .page-heading::before {
+  content: "";
+  position: absolute;
+  inset: -18px -30px -14px -40px;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(closest-side, rgba(255, 255, 255, 0.86) 70%, transparent 100%);
+  filter: blur(8px);
 }
 :root .module-main .box-country-input input,
 :root .module-main .search-box input { background: transparent !important; }
