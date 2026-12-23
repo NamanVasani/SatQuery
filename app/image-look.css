@@ -164,14 +164,23 @@ html[data-theme="graphite"] {
 }
 .home-chips button:hover { border-color: var(--sq-primary); }
 .home-search-note { margin: 12px 0 0; }
-.home-section > h2 {
-  margin: 0 0 4px;
-  font-size: 22px;
-  color: #fff;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.75), 0 0 12px rgba(0, 0, 0, 0.45);
+.home-section > h2,
+.home-section-sub,
+.home-progress {
+  width: fit-content;
+  max-width: 100%;
+  background: var(--sq-glass);
+  -webkit-backdrop-filter: blur(16px) saturate(1.1);
+  backdrop-filter: blur(16px) saturate(1.1);
+  border: 1px solid var(--sq-glass-border);
+  box-shadow: var(--sq-glass-shadow);
+  color: var(--sq-text);
+  text-shadow: none;
+  border-radius: 12px;
 }
-.home-section-sub { margin: 0 0 12px; color: #fff; font-size: 16px; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85); }
-.home-progress { display: flex; align-items: center; gap: 12px; margin: 0 0 12px; color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85); }
+.home-section > h2 { margin: 0 0 8px; padding: 8px 16px; font-size: 22px; }
+.home-section-sub { margin: 0 0 12px; padding: 6px 16px; font-size: 16px; }
+.home-progress { display: flex; align-items: center; gap: 12px; margin: 0 0 12px; padding: 6px 16px; }
 .home-progress progress { width: 160px; height: 8px; accent-color: var(--sq-primary); }
 .home-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
 .home-steps li { display: flex; align-items: center; gap: 14px; padding: 16px 18px; }
