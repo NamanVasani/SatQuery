@@ -1,8 +1,7 @@
-import { Bot, Building2, FileDown, Layers3, MapPinned, Moon, Sprout, Waves } from "lucide-react";
+import { Bot, Building2, FileDown, Layers3, Moon, Sprout, Waves } from "lucide-react";
 import { SECTIONS } from "@/lib/routes";
 
 const ICONS: Record<string, typeof Bot> = {
-  "/ask": Bot,
   "/floods": Waves,
   "/farms": Sprout,
   "/land": Layers3,
@@ -11,7 +10,6 @@ const ICONS: Record<string, typeof Bot> = {
 };
 
 const DESCRIPTIONS: Record<string, string> = {
-  "/ask": "Ask a question in your own words, about one area or many places at once.",
   "/floods": "Is it flooded now, how likely is it to flood, floods in the rainy season and radar measurements. Any country.",
   "/farms": "Field health over the season, which crop a field grows, and where a crop grows.",
   "/land": "Greenness today, before / after two years, and how much land is water, trees or built-up.",
@@ -19,7 +17,7 @@ const DESCRIPTIONS: Record<string, string> = {
   "/city-report": "Compare any city across two years: built-up land, trees, water, heat, night lights, flood risk and a score.",
 };
 
-/** The 6 analysis modules, in sidebar order. */
+/** The 5 analysis modules, in sidebar order. */
 export const MODULES = SECTIONS.map((section) => ({
   href: section.base,
   title: section.title,
@@ -34,12 +32,6 @@ export const ACCOUNT_PAGES = [
     title: "Reports",
     description: "Every analysis you ran: open it again, download a PDF or delete it.",
     icon: FileDown,
-  },
-  {
-    href: "/places",
-    title: "My places",
-    description: "Watch up to 5 places and get an alert when a new satellite image shows a change.",
-    icon: MapPinned,
   },
 ];
 
