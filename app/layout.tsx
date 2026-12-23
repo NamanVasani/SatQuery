@@ -4,6 +4,7 @@ import "./globals.css";
 import "./wireframe-theme.css";
 import "./phone.css";
 import "./image-look.css";
+import "./image-match.css";
 import { THEME_BOOT_SCRIPT } from "@/components/theme-switch";
 import { AuthProvider } from "@/components/auth-provider";
 import AppFrame from "@/components/app-frame";
