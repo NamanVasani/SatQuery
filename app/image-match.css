@@ -161,6 +161,20 @@ html[data-theme="graphite"] .topbar-tabs .module-tabs-row a { background: transp
   :root:root .module-main .map-row-mapbox .field-map.map-loading { height: 260px; min-height: 260px; }
 }
 :root .module-main .map-row > .module-card { padding: 20px; }
+/* Night lights picture: white title straight on the night Earth, no glow. */
+:root .modules-app[data-backdrop="night"] .module-main .page-heading { background: none; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8); }
+:root .modules-app[data-backdrop="night"] .module-main .page-heading :is(h1, p, span) { color: #fff; }
+:root .modules-app[data-backdrop="night"] .module-main .page-heading > p { color: #b9d8c4; }
+:root .modules-app[data-backdrop="night"] .module-main .module-card { background: rgba(238, 238, 242, 0.84); }
+html[data-theme="graphite"] .modules-app[data-backdrop="night"] .module-main .module-card { background: var(--im-card); }
+/* Sign-in card: the picture's smaller type and tighter spacing. */
+:root .auth-glass { padding: 28px 30px; }
+:root .auth-glass h1 { font-size: 26px; }
+:root .auth-glass :is(.auth-sub, .auth-field, .auth-options, .auth-link-button, .auth-footer, .auth-field-help, .auth-field-error) { font-size: 15px; }
+:root .auth-glass .auth-input { min-height: 40px; margin-bottom: 12px; }
+:root .auth-glass .auth-input input { min-height: 38px; font-size: 16px; }
+:root .auth-glass .auth-submit { min-height: 42px; font-size: 16px; }
+:root .auth-glass .auth-sub { margin: 4px 0 18px; }
 /* Type a step smaller, closer to the pictures (15px floor; the pictures use about 13px). */
 @media (min-width: 761px) {
   :root .module-main { font-size: 15px; }
