@@ -198,3 +198,11 @@ html[data-theme="graphite"] .modules-app:not([data-backdrop="night"]) .module-ma
 :root .auth-credit { font-size: 16px !important; }
 /* Type stays 16px minimum (owner rule); the lighter look comes from weight, colour and spacing. */
 :root .module-main .module-card > h2 { font-size: 18px; font-weight: 600; }
+/* sidebar: fuller, less empty (owner 24 Dec) */
+@media (min-width: 761px) {
+  :root .module-sidebar { display: flex; flex-direction: column; padding: 22px 14px 24px; }
+  :root .module-sidebar .module-nav { gap: 14px; }
+  :root .module-sidebar .module-nav a { min-height: 56px; padding: 14px 16px; gap: 14px; font-size: 17px; border-radius: 12px; }
+  :root .module-sidebar .module-nav a svg { width: 22px; height: 22px; }
+  :root .module-sidebar .nav-caption-account { margin: 34px 16px 10px; padding-top: 22px; border-top: 1px solid var(--sq-border); }
+}
