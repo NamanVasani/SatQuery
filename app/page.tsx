@@ -1,11 +1,8 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { Check, Search } from "lucide-react";
-import ExploreMap from "@/components/explore-map";
-import PlacePicker from "@/components/place-picker";
+import { Search } from "lucide-react";
 import { useSatQuery } from "@/components/satquery-provider";
-import { listReports } from "@/lib/reports";
 import { MODULES } from "@/lib/modules";
 
 /** The example questions the old Ask SatQuery page had (each opens the right module). */
@@ -29,16 +26,10 @@ const PICTURES: Record<string, string> = {
 };
 
 export default function EarthHome() {
-  const { question, setQuestion, runSmartQuery, status, error, selectedOption } = useSatQuery();
+  const { question, setQuestion, runSmartQuery, status, error } = useSatQuery();
   const [text, setText] = useState("");
   // Set when the person asks; the question is asked once the page workspace holds it.
   const pending = useRef("");
-  const [reportCount, setReportCount] = useState(0);
-  useEffect(() => {
-    listReports()
-      .then((reports) => setReportCount(reports.length))
-      .catch(() => undefined);
-  }, []);
   useEffect(() => {
     if (!pending.current || question !== pending.current) return;
     pending.current = "";
@@ -52,12 +43,6 @@ export default function EarthHome() {
     setQuestion(clean);
   };
   const busy = status === "searching";
-  const steps = [
-    { title: "Search a country, or click it on the Earth.", done: Boolean(selectedOption) },
-    { title: "Pick a state or city from the list.", done: Boolean(selectedOption && selectedOption.kind !== "country") },
-    { title: "Zoom in and click the map to choose an area.", done: reportCount > 0 },
-  ];
-  const doneCount = steps.filter((step) => step.done).length;
   const cards = [
     ...MODULES.map((m) => ({ href: m.href, title: m.title, text: m.description })),
     { href: "/reports", title: "Reports", text: "Every analysis you ran: open it again, download a PDF or delete it." },
@@ -101,38 +86,13 @@ export default function EarthHome() {
           ))}
         </div>
         <p className="module-note home-search-note">
-          Name the place in your question, or choose an area on the map below and ask about “this area”.
+          Name the place in your question, for example a city, a farm area or a country.
         </p>
         {status === "error" && error && (
           <p className="api-error" role="alert">
             {error}
           </p>
         )}
-      </section>
-
-      <section className="home-section" aria-labelledby="start-title">
-        <h2 id="start-title">Start with a place</h2>
-        <div className="home-progress">
-          <span>
-            {doneCount} of {steps.length} done
-          </span>
-          <progress max={steps.length} value={doneCount} aria-label="Get started progress" />
-        </div>
-        <ol className="home-steps">
-          {steps.map((step, index) => (
-            <li key={step.title} className="module-card" data-done={step.done || undefined}>
-              <span className="home-step-mark" aria-hidden="true">
-                {step.done ? <Check size={18} /> : index + 1}
-              </span>
-              <div>
-                <strong>
-                  {step.title}
-                  {step.done && <span className="sr-only"> (done)</span>}
-                </strong>
-              </div>
-            </li>
-          ))}
-        </ol>
       </section>
 
       <section className="home-section" aria-labelledby="explore-title">
@@ -149,30 +109,6 @@ export default function EarthHome() {
               </div>
             </Link>
           ))}
-        </div>
-      </section>
-
-      <section className="home-section" aria-labelledby="earth-title">
-        <h2 id="earth-title">Where are we looking?</h2>
-        <p className="home-section-sub">Choose a country, find a city, and zoom into the places that matter.</p>
-        <div className="explore-workspace">
-          <ExploreMap />
-          <aside className="module-card explorer-controls">
-            <p className="panel-eyebrow">Start with a place</p>
-            <h2>Where are we looking?</h2>
-            <PlacePicker hint={false} />
-            <ol className="explorer-steps">
-              <li>Search a country, or click it on the Earth.</li>
-              <li>Pick a state or city from the list.</li>
-              <li>Zoom in and click the map to choose an area.</li>
-            </ol>
-            <Link className="module-link" href="/land">
-              Run satellite analysis →
-            </Link>
-            <Link className="module-link" href="/reports">
-              View your reports →
-            </Link>
-          </aside>
         </div>
       </section>
 
