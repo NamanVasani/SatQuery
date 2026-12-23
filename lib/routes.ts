@@ -1,4 +1,4 @@
-// The 6 modules and their tabs (Naman, 15 Dec: "fewer modules, bigger impact").
+// The 5 modules (Ask SatQuery removed 23 Dec; Home search asks instead) and their tabs (Naman, 15 Dec: "fewer modules, bigger impact").
 // Every tab keeps its own page "key" (the old page path, e.g. "/flood"): the kept-alive page,
 // its workspace, its saved place and its pop-ups all use that key, so nothing inside the old
 // pages had to change. The browser shows the new address (e.g. /floods/risk).
@@ -8,14 +8,6 @@ export type ModuleTab = { slug: string; key: string; label: string };
 export type ModuleSection = { base: string; title: string; tabs: ModuleTab[] };
 
 export const SECTIONS: ModuleSection[] = [
-  {
-    base: "/ask",
-    title: "Ask SatQuery",
-    tabs: [
-      { slug: "", key: "/query", label: "One area" },
-      { slug: "places", key: "/planet", label: "Many places" },
-    ],
-  },
   {
     base: "/floods",
     title: "Floods",
@@ -50,8 +42,11 @@ export const SECTIONS: ModuleSection[] = [
 
 /** Old addresses (before the 6 modules) and where they open now. */
 export const LEGACY_REDIRECTS: Record<string, string> = {
-  "/query": "/ask",
-  "/planet": "/ask/places",
+  // Ask SatQuery was removed as a module (Naman, 23 Dec): the Home search box does its job now.
+  "/ask": "/",
+  "/ask/places": "/",
+  "/query": "/",
+  "/planet": "/",
   "/flood": "/floods",
   "/flood-risk": "/floods/risk",
   "/monsoon": "/floods/monsoon",

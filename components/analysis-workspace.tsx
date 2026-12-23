@@ -167,8 +167,8 @@ export default function AnalysisWorkspace({ mode }: { mode: AnalysisMode }) {
           )}
           </div>
           {mode !== 'current' && mode !== 'sar' && (
-            <Link className="module-link" href="/ask">
-              Ask in your own words instead →
+            <Link className="module-link" href="/">
+              Ask in your own words on Home →
             </Link>
           )}
         </section>

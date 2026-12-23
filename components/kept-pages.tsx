@@ -11,8 +11,6 @@ import ModuleTabs from "@/components/module-tabs";
 import { PagePathContext, SatQueryProvider } from "@/components/satquery-provider";
 
 // Loaded in the browser only, when first opened (some pages use browser-only map code).
-const QueryPage = dynamic(() => import("@/components/module-pages/query"), { ssr: false });
-const PlanetPage = dynamic(() => import("@/components/module-pages/planet"), { ssr: false });
 const MonsoonPage = dynamic(() => import("@/components/module-pages/monsoon"), { ssr: false });
 const OpticalPage = dynamic(() => import("@/components/module-pages/analysis"), { ssr: false });
 const ChangePage = dynamic(() => import("@/components/module-pages/change"), { ssr: false });
@@ -28,8 +26,6 @@ const FloodRiskPage = dynamic(() => import("@/components/module-pages/flood-risk
 
 /** Page key (lib/routes.ts) -> the tab's page. */
 const KEPT: Record<string, ComponentType> = {
-  "/query": QueryPage,
-  "/planet": PlanetPage,
   "/monsoon": MonsoonPage,
   "/analysis": OpticalPage,
   "/change": ChangePage,

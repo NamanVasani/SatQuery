@@ -12,7 +12,7 @@ export default function NotFound() {
         <p className="module-note">The link may be old or mistyped. Pick a tool from the menu, or start again from the home page.</p>
         <div className="not-found-actions">
           <Link className="run-button" href="/">Go to home</Link>
-          <Link className="secondary-button" href="/ask">Ask SatQuery</Link>
+          <Link className="secondary-button" href="/reports">Your reports</Link>
         </div>
       </div>
     </section>

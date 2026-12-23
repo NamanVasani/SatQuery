@@ -1,4 +1,5 @@
-// The module tab itself is drawn (and kept alive) by components/kept-pages.tsx.
-export default function ModuleTabRoute() {
-  return null;
+import { redirect } from "next/navigation";
+// Ask SatQuery was removed as a module (23 Dec): the Home search box asks instead.
+export default function AskRedirect() {
+  redirect("/");
 }
