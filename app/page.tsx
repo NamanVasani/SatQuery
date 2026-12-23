@@ -175,6 +175,25 @@ export default function EarthHome() {
           </aside>
         </div>
       </section>
+
+      <details className="module-card image-credits">
+        <summary>Image credits</summary>
+        <ul>
+          <li>
+            Sign-in photo: “Coastal aerial view of Caramujeira in the Algarve” by Rcuri17,{" "}
+            <a href="https://commons.wikimedia.org/wiki/File:Coastal_aerial_view_of_Caramujeira_in_the_Algarve.jpg" target="_blank" rel="noreferrer">
+              Wikimedia Commons
+            </a>
+            ,{" "}
+            <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer">
+              CC BY-SA 4.0
+            </a>{" "}
+            (cropped, mirrored, resized).
+          </li>
+          <li>Earth backgrounds and card pictures: NASA Visible Earth Blue Marble, Blue Marble Next Generation (topography and bathymetry), Earth&apos;s City Lights and Black Marble 2016. Public domain.</li>
+          <li>Country borders on the backgrounds: Natural Earth. Public domain.</li>
+        </ul>
+      </details>
     </section>
   );
 }

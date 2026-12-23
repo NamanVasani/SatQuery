@@ -2,18 +2,37 @@
 // The tab bar of a module (e.g. Floods: Flooded now · Flood risk · Rainy season · Radar).
 // Each tab is a real address (/floods/risk), so links, reloads and the Back button work.
 import Link from "next/link";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { tabUrl, type ModuleSection } from "@/lib/routes";
 
 export default function ModuleTabs({ section, active }: { section: ModuleSection; active: string }) {
   const row = useRef<HTMLDivElement>(null);
-  // Wide screens: the tabs sit as pills in the top bar (owner's pictures, 23 Dec).
-  const slot = useSyncExternalStore(
-    () => () => {},
-    () => document.getElementById("topbar-tabs"),
-    () => null,
-  );
+  // The tabs sit in one centred pill box right under the open page's title (owner, 24 Dec).
+  // The page is loaded on demand, so watch for its title, then put a slot right after it.
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    const place = () => {
+      const page = document.querySelector<HTMLElement>(`.kept-page[data-key="${CSS.escape(active)}"]`);
+      const heading = page?.querySelector<HTMLElement>(".page-heading");
+      if (!heading) return false;
+      let box = heading.nextElementSibling as HTMLElement | null;
+      if (!box?.classList.contains("module-tabs-slot")) {
+        box = document.createElement("div");
+        box.className = "module-tabs-slot";
+        heading.insertAdjacentElement("afterend", box);
+      }
+      const found = box;
+      window.requestAnimationFrame(() => setSlot(found));
+      return true;
+    };
+    if (place()) return;
+    const watch = new MutationObserver(() => {
+      if (place()) watch.disconnect();
+    });
+    watch.observe(document.body, { childList: true, subtree: true });
+    return () => watch.disconnect();
+  }, [active]);
   // Phone: fade the edge that has more tabs past it, so people can see the row scrolls.
   const [more, setMore] = useState({ left: false, right: false });
   useEffect(() => {
@@ -62,5 +81,5 @@ export default function ModuleTabs({ section, active }: { section: ModuleSection
       </div>
     </nav>
   );
-  return slot ? createPortal(bar, slot) : bar;
+  return slot ? createPortal(bar, slot) : null;
 }

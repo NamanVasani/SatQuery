@@ -1,0 +1,105 @@
+/* Nav centre (24 Dec, owner): sidebar lists only the main modules and can be hidden on laptops too;
+   a module's sub-pages sit in one centred frosted pill box under the page title. Loaded last. */
+
+/* menu button: first thing in the top bar, on every screen size */
+:root .modules-app .topbar .sidebar-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  order: -1;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  min-height: 40px;
+  margin: 0 6px 0 -6px;
+  padding: 0;
+  border: 1px solid rgba(0, 0, 0, 0.1);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.7);
+  color: var(--sq-text);
+  cursor: pointer;
+}
+html[data-theme="graphite"] .modules-app .topbar .sidebar-toggle { background: transparent; border-color: var(--sq-border); }
+:root .modules-app .topbar .sidebar-toggle:focus-visible { outline: 3px solid var(--sq-primary); outline-offset: 2px; }
+@media (max-width: 760px) {
+  :root .modules-app .topbar .sidebar-toggle { width: 44px; height: 44px; margin: 0 4px 0 0; }
+}
+
+/* laptop: hidden sidebar gives the page the full width; opening slides it in */
+@media (min-width: 761px) {
+  :root .modules-app[data-sidebar="closed"] .module-shell { grid-template-columns: minmax(0, 1fr); }
+  :root .modules-app[data-sidebar="closed"] .module-sidebar { display: none; }
+  :root .modules-app[data-sidebar="open"] .module-sidebar { animation: sq-side-in 0.22s ease-out; }
+}
+@keyframes sq-side-in {
+  from { transform: translateX(-24px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root .modules-app .module-sidebar { animation: none !important; }
+}
+
+/* sub-page tabs: one frosted pill box, centred under the page title, equal gaps */
+.module-tabs-slot { display: flex; justify-content: center; min-width: 0; margin: 0 0 4px; }
+:root .module-tabs-slot .module-tabs {
+  position: static;
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto;
+  padding: 6px;
+  border: 1px solid var(--im-card-border, rgba(255, 255, 255, 0.55));
+  border-radius: 999px;
+  background: var(--im-card, rgba(246, 248, 245, 0.66));
+  -webkit-backdrop-filter: blur(22px) saturate(1.05);
+  backdrop-filter: blur(22px) saturate(1.05);
+  box-shadow: 0 4px 18px rgba(10, 30, 40, 0.12);
+}
+:root .module-tabs-slot .module-tabs-title { display: none; }
+:root .module-tabs-slot .module-tabs-row {
+  display: flex;
+  flex-wrap: nowrap;
+  justify-content: center;
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+:root .module-tabs-slot .module-tabs-row::-webkit-scrollbar { display: none; }
+:root .module-tabs-slot .module-tabs-row a {
+  flex: 0 0 auto;
+  min-height: 40px;
+  padding: 8px 20px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--sq-text);
+  font-size: 16px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+:root .module-tabs-slot .module-tabs-row a:hover:not(.active) { background: rgba(28, 61, 52, 0.08); }
+:root .module-tabs-slot .module-tabs-row a.active {
+  background: #1c3d34;
+  color: #fff;
+  font-weight: 600;
+}
+html[data-theme="graphite"] .module-tabs-slot .module-tabs-row a.active { background: var(--sq-primary); color: var(--sq-onprimary); }
+html[data-theme="graphite"] .module-tabs-slot .module-tabs-row a:hover:not(.active) { background: rgba(255, 255, 255, 0.08); }
+@media (max-width: 760px) {
+  /* scrolls sideways when it does not fit; start-aligned then, so the first tab is not cut off */
+  :root .module-tabs-slot .module-tabs-row { justify-content: flex-start; }
+  :root .module-tabs-slot .module-tabs-row a { padding: 8px 16px; min-height: 44px; }
+}
+
+/* Image credits: one place only, at the bottom of Home (owner, 24 Dec). */
+:root .home-dashboard .image-credits { padding: 14px 20px; }
+:root .home-dashboard .image-credits summary { cursor: pointer; font-weight: 600; font-size: 16px; }
+:root .home-dashboard .image-credits ul { margin: 10px 0 0; padding-left: 20px; font-size: 16px; line-height: 1.55; }
+:root .home-dashboard .image-credits a { color: var(--sq-primary); }
+
+/* brand stays next to the menu button */
+:root .modules-app .topbar .brand-lockup { margin-right: auto; }
+
+/* module pages stay centred when the sidebar is hidden */
+:root .module-main .kept-page > .module-page,
+:root .module-main > .module-page { width: 100%; margin-left: auto; margin-right: auto; }

@@ -37,7 +37,6 @@ export default function AuthForm({ mode }: { mode: "login" | "signup" }) {
   );
   const [chosen, setChosen] = useState<boolean | null>(null);
   const open = chosen ?? (!login || linkOpens);
-  const touched = chosen !== null || open;
   const setOpen = (value: boolean | ((old: boolean) => boolean)) =>
     setChosen(typeof value === "function" ? value(open) : value);
   const emailRef = useRef<HTMLInputElement>(null);
@@ -90,9 +89,6 @@ export default function AuthForm({ mode }: { mode: "login" | "signup" }) {
       >
         {login ? "Sign in" : "Create account"}
       </button>
-      <p className="auth-hint" data-gone={touched || undefined} aria-hidden="true">
-        Click anywhere to {login ? "sign in" : "create your account"}
-      </p>
       {/* oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions -- only stops the click reaching the background */}
       <section
         className="auth-card auth-glass"
@@ -212,18 +208,6 @@ export default function AuthForm({ mode }: { mode: "login" | "signup" }) {
           <Link href={login ? "/signup" : "/login?open"}>{login ? "Create a free account" : "Sign in"}</Link>
         </p>
       </section>
-      {/* oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions -- only stops the click reaching the background */}
-      <p className="auth-credit" onClick={(event) => event.stopPropagation()}>
-        Photo: “Coastal aerial view of Caramujeira in the Algarve” by Rcuri17,{" "}
-        <a href="https://commons.wikimedia.org/wiki/File:Coastal_aerial_view_of_Caramujeira_in_the_Algarve.jpg" target="_blank" rel="noreferrer">
-          Wikimedia Commons
-        </a>
-        ,{" "}
-        <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer">
-          CC BY-SA 4.0
-        </a>{" "}
-        (cropped, mirrored, resized).
-      </p>
     </div>
   );
 }
