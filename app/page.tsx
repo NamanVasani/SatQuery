@@ -1,10 +1,9 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Check, Search } from "lucide-react";
 import ExploreMap from "@/components/explore-map";
 import PlacePicker from "@/components/place-picker";
-import { useAuth } from "@/components/auth-provider";
 import { useSatQuery } from "@/components/satquery-provider";
 import { listReports } from "@/lib/reports";
 import { MODULES } from "@/lib/modules";
@@ -29,51 +28,36 @@ const PICTURES: Record<string, string> = {
   "/reports": "/backgrounds/thumb-reports.webp",
 };
 
-function greeting(hour: number) {
-  if (hour < 12) return "Good morning";
-  if (hour < 17) return "Good afternoon";
-  return "Good evening";
-}
-
-function firstName(email: string | undefined) {
-  const local = (email ?? "").split("@")[0].split(/[+._-]/)[0].replace(/\d+/g, "");
-  return local ? local[0].toUpperCase() + local.slice(1) : "";
-}
-
 export default function EarthHome() {
-  const { user } = useAuth();
   const { question, setQuestion, runSmartQuery, status, error, selectedOption } = useSatQuery();
   const [text, setText] = useState("");
-  const [pending, setPending] = useState(false);
-  const [hour, setHour] = useState<number | null>(null);
+  // Set when the person asks; the question is asked once the page workspace holds it.
+  const pending = useRef("");
   const [reportCount, setReportCount] = useState(0);
   useEffect(() => {
-    setHour(new Date().getHours());
     listReports()
       .then((reports) => setReportCount(reports.length))
       .catch(() => undefined);
   }, []);
-  // The question is stored in the page workspace first; ask once it is there.
   useEffect(() => {
-    if (!pending || question !== text.trim()) return;
-    setPending(false);
+    if (!pending.current || question !== pending.current) return;
+    pending.current = "";
     void runSmartQuery();
-  }, [pending, question, text, runSmartQuery]);
+  }, [question, runSmartQuery]);
   const ask = (value: string) => {
     const clean = value.trim();
     if (clean.length < 3 || status === "searching") return;
     setText(clean);
+    pending.current = clean;
     setQuestion(clean);
-    setPending(true);
   };
-  const busy = status === "searching" || pending;
+  const busy = status === "searching";
   const steps = [
     { title: "Search a country, or click it on the Earth.", done: Boolean(selectedOption) },
     { title: "Pick a state or city from the list.", done: Boolean(selectedOption && selectedOption.kind !== "country") },
     { title: "Zoom in and click the map to choose an area.", done: reportCount > 0 },
   ];
   const doneCount = steps.filter((step) => step.done).length;
-  const name = firstName(user?.email);
   const cards = [
     ...MODULES.map((m) => ({ href: m.href, title: m.title, text: m.description })),
     { href: "/reports", title: "Reports", text: "Every analysis you ran: open it again, download a PDF or delete it." },
@@ -156,6 +140,7 @@ export default function EarthHome() {
                 <div className="home-cards">
           {cards.map((card) => (
             <Link key={card.href} href={card.href} className="module-card home-card">
+              {/* eslint-disable-next-line @next/next/no-img-element -- small static NASA picture */}
               <img src={PICTURES[card.href]} alt="" loading="lazy" width={640} height={260} />
               <div>
                 <strong>{card.title}</strong>

@@ -30,19 +30,22 @@ export default function AuthForm({ mode }: { mode: "login" | "signup" }) {
   );
   const login = mode === "login";
   // Sign-up, or a link that asks for the card (?open, ?error, ?next), opens it straight away.
-  const [open, setOpen] = useState(!login);
-  const [touched, setTouched] = useState(false);
+  const linkOpens = useSyncExternalStore(
+    () => () => {},
+    () => ["open", "error", "next", "redirect"].some((key) => new URLSearchParams(window.location.search).has(key)),
+    () => false,
+  );
+  const [chosen, setChosen] = useState<boolean | null>(null);
+  const open = chosen ?? (!login || linkOpens);
+  const touched = chosen !== null || open;
+  const setOpen = (value: boolean | ((old: boolean) => boolean)) =>
+    setChosen(typeof value === "function" ? value(open) : value);
   const emailRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    if (["open", "error", "next", "redirect"].some((key) => params.has(key))) setOpen(true);
-  }, []);
-  useEffect(() => {
     if (!open) return;
-    setTouched(true);
     const focus = window.setTimeout(() => emailRef.current?.focus(), 80);
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !busy) setOpen(false);
+      if (event.key === "Escape" && !busy) setChosen(false);
     };
     document.addEventListener("keydown", onKey);
     return () => {
@@ -58,14 +61,16 @@ export default function AuthForm({ mode }: { mode: "login" | "signup" }) {
       const target = event.target as HTMLElement;
       if (target.closest("a, button:not(.auth-scene-open), input, select, textarea")) return;
       event.preventDefault();
-      setOpen(true);
+      setChosen(true);
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [open]);
   const emailBad = email.length > 0 && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
   const passwordShort = !login && password.length > 0 && password.length < 8;
+  // Mouse users click anywhere; keyboard users press Enter/Space (handled above) or the focusable "Sign in" button.
   return (
+    // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
     <div
       className="auth-scene"
       data-open={open || undefined}
@@ -88,6 +93,7 @@ export default function AuthForm({ mode }: { mode: "login" | "signup" }) {
       <p className="auth-hint" data-gone={touched || undefined} aria-hidden="true">
         Click anywhere to {login ? "sign in" : "create your account"}
       </p>
+      {/* oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions -- only stops the click reaching the background */}
       <section
         className="auth-card auth-glass"
         aria-labelledby="auth-title"
@@ -187,9 +193,9 @@ export default function AuthForm({ mode }: { mode: "login" | "signup" }) {
             </div>
           )}
           {forgot && (
-            <p className="auth-field-help" role="status">
+            <output className="auth-field-help">
               Password reset by email is not available yet. Please ask the SatQuery admin to reset it for you.
-            </p>
+            </output>
           )}
           <TurnstileBox onToken={setCaptcha} onRequired={setCaptchaNeeded} resetKey={captchaReset} />
           <button className="auth-submit" type="submit" disabled={busy || !ready || (captchaNeeded && !captcha)}>
@@ -206,6 +212,7 @@ export default function AuthForm({ mode }: { mode: "login" | "signup" }) {
           <Link href={login ? "/signup" : "/login?open"}>{login ? "Create a free account" : "Sign in"}</Link>
         </p>
       </section>
+      {/* oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions -- only stops the click reaching the background */}
       <p className="auth-credit" onClick={(event) => event.stopPropagation()}>
         Photo: “Coastal aerial view of Caramujeira in the Algarve” by Rcuri17,{" "}
         <a href="https://commons.wikimedia.org/wiki/File:Coastal_aerial_view_of_Caramujeira_in_the_Algarve.jpg" target="_blank" rel="noreferrer">
