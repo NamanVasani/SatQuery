@@ -27,7 +27,7 @@ html[data-theme="graphite"] .modules-app .topbar .sidebar-toggle { background: t
 
 /* laptop: hidden sidebar gives the page the full width; opening slides it in */
 @media (min-width: 761px) {
-  :root .modules-app[data-sidebar="closed"] .module-shell { grid-template-columns: 0 minmax(0, 1fr); }
+  :root .modules-app[data-sidebar="closed"] .module-shell { grid-template-columns: minmax(0, 1fr); }
   :root .modules-app[data-sidebar="closed"] .module-sidebar { display: none; }
   :root .modules-app[data-sidebar="open"] .module-sidebar { animation: sq-side-in 0.22s ease-out; }
 }
@@ -96,3 +96,10 @@ html[data-theme="graphite"] .module-tabs-slot .module-tabs-row a:hover:not(.acti
 :root .home-dashboard .image-credits summary { cursor: pointer; font-weight: 600; font-size: 16px; }
 :root .home-dashboard .image-credits ul { margin: 10px 0 0; padding-left: 20px; font-size: 16px; line-height: 1.55; }
 :root .home-dashboard .image-credits a { color: var(--sq-primary); }
+
+/* brand stays next to the menu button */
+:root .modules-app .topbar .brand-lockup { margin-right: auto; }
+
+/* module pages stay centred when the sidebar is hidden */
+:root .module-main .kept-page > .module-page,
+:root .module-main > .module-page { width: 100%; margin-left: auto; margin-right: auto; }
