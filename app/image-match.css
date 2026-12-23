@@ -175,6 +175,17 @@ html[data-theme="graphite"] .modules-app[data-backdrop="night"] .module-main .mo
 :root .auth-glass .auth-input input { min-height: 38px; font-size: 16px; }
 :root .auth-glass .auth-submit { min-height: 42px; font-size: 16px; }
 :root .auth-glass .auth-sub { margin: 4px 0 18px; }
+@media (min-width: 761px) {
+  :root .modules-app:not([data-backdrop="night"]) .module-main .page-heading {
+    background: radial-gradient(ellipse 72% 100% at 42% 50%, var(--im-glow) 0%, var(--im-glow) 55%, transparent 92%);
+  }
+}
+:root .module-main .box-country-input input,
+:root .module-main .search-box input { background: transparent !important; }
+/* Reports picture: two equal boxes, same height (until a report is opened and needs the room). */
+@media (min-width: 761px) {
+  :root:root .module-main .reports-layout:not(:has(.report-view)) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: stretch; gap: 16px; }
+}
 /* Type a step smaller, closer to the pictures (15px floor; the pictures use about 13px). */
 @media (min-width: 761px) {
   :root .module-main { font-size: 15px; }
