@@ -147,3 +147,26 @@ html[data-theme="graphite"] .topbar-tabs .module-tabs-row a { background: transp
   }
   :root .module-main .page-heading h1 { font-size: 26px; }
 }
+
+/* Round 2 after side-by-side check */
+@media (min-width: 761px) {
+  :root .module-shell { grid-template-columns: 216px minmax(0, 1fr); }
+}
+:root .module-main .module-page { background-position: center 25%; }
+:root .module-main { background-position: center 22%; }
+/* Pictures: settings and map boxes are the same width, map box is short. */
+@media (min-width: 1181px) {
+  :root:root .module-main .map-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+  :root:root .module-main .map-row-mapbox .leaflet-root.field-map,
+  :root:root .module-main .map-row-mapbox .field-map.map-loading { height: 260px; min-height: 260px; }
+}
+:root .module-main .map-row > .module-card { padding: 20px; }
+/* Type a step smaller, closer to the pictures (15px floor; the pictures use about 13px). */
+@media (min-width: 761px) {
+  :root .module-main { font-size: 15px; }
+  :root .module-main :is(p, li, label, span, .module-note, select, input, button, td, th) { font-size: 15px; }
+  :root .module-main .module-card > h2 { font-size: 17px; }
+  :root .module-sidebar .module-nav a,
+  :root .module-sidebar .nav-caption { font-size: 15px; }
+  :root .modules-app .topbar :is(button, span, a, summary) { font-size: 15px; }
+}

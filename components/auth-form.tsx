@@ -222,7 +222,7 @@ export default function AuthForm({ mode }: { mode: "login" | "signup" }) {
         <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer">
           CC BY-SA 4.0
         </a>{" "}
-        (resized).
+        (cropped, mirrored, resized).
       </p>
     </div>
   );
