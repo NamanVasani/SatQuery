@@ -380,3 +380,10 @@ html[data-theme="graphite"] {
 @media (max-width: 760px) {
   :root .module-sidebar[data-open] .nav-caption { display: block; margin: 14px 12px 4px; }
 }
+:root .home-dashboard .home-search { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; }
+:root .home-dashboard .home-search > .run-button { width: auto; min-width: 110px; }
+@media (max-width: 760px) { :root .home-dashboard .home-search { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 760px) {
+  :root .module-main { min-height: calc(100dvh - 100px); }
+  .auth-hint { bottom: 96px; }
+}
