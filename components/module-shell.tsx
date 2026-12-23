@@ -7,10 +7,18 @@ import ThemeSwitch from "@/components/theme-switch";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { API_URL, apiFetch } from "@/lib/api";
 import { ACCOUNT_PAGES, MODULES } from "@/lib/modules";
-import { findTab } from "@/lib/routes";
+import { SECTIONS, findTab, tabUrl } from "@/lib/routes";
 import { useOpenPageWorkspace } from "@/components/satquery-provider";
 import { useAuth } from "@/components/auth-provider";
-import NotificationsBell, { BELL_OPENED } from "@/components/notifications-bell";
+import { BELL_OPENED } from "@/components/notifications-bell";
+
+/** Sidebar groups: each module with its tabs listed under it (owner's Home picture, 23 Dec). */
+const NAV_GROUPS = [
+  { title: "Floods", bases: ["/floods"] },
+  { title: "Farms & crops", bases: ["/farms"] },
+  { title: "Land & change", bases: ["/land"] },
+  { title: "Night lights & cities", bases: ["/night-lights", "/city-report"] },
+].map((group) => ({ title: group.title, sections: SECTIONS.filter((section) => group.bases.includes(section.base)) }));
 
 export default function ModuleShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
@@ -92,7 +100,7 @@ export default function ModuleShell({ children }: { children: ReactNode }) {
     </Link>
   );
   return (
-    <div className="modules-app">
+    <div className="modules-app" data-backdrop={pathname.startsWith("/night-lights") ? "night" : "day"}>
       <header className="topbar">
         <Link
           className="brand-lockup"
@@ -107,6 +115,7 @@ export default function ModuleShell({ children }: { children: ReactNode }) {
             <span>AI</span>
           </div>
         </Link>
+        <div id="topbar-tabs" className="topbar-tabs" />
         <output className="workspace-status">
           {busy && (
             <>
@@ -148,7 +157,6 @@ export default function ModuleShell({ children }: { children: ReactNode }) {
         </button>
         {user && !demoMode && (
           <div className="account-menu">
-            <NotificationsBell />
             <span title={user.email}>{user.email}</span>
             <button type="button" onClick={() => void signOut()} disabled={busy}>
               <LogOut size={16} /> Sign out
@@ -191,12 +199,35 @@ export default function ModuleShell({ children }: { children: ReactNode }) {
               Signed in as <b>{user.email}</b>
             </p>
           )}
-          <p className="nav-caption">Analysis tools</p>
-          <nav className="module-nav" aria-label="Project modules">
-            {[{ href: "/", title: "Home", icon: Home }, ...MODULES].map(navLink)}
+          <nav className="module-nav" aria-label="Home">
+            {navLink({ href: "/", title: "Home", icon: Home })}
           </nav>
-          <p className="nav-caption nav-caption-account">Your account</p>
-          <nav className="module-nav" aria-label="Your account">
+          {NAV_GROUPS.map((group) => (
+            <div className="nav-group" key={group.title}>
+              <p className="nav-caption">{group.title}</p>
+              <nav className="module-nav module-nav-tabs" aria-label={group.title}>
+                {group.sections.flatMap((section) => {
+                  const Icon = MODULES.find((m) => m.href === section.base)?.icon ?? Home;
+                  return section.tabs.map((tab, index) => {
+                    const href = tabUrl(section, tab);
+                    return (
+                      <Link
+                        key={href}
+                        href={href}
+                        aria-current={findTab(pathname)?.tab.key === tab.key ? "page" : undefined}
+                        data-sub={index > 0 || undefined}
+                      >
+                        {index === 0 ? <Icon size={20} aria-hidden="true" /> : <span className="nav-icon-space" aria-hidden="true" />}
+                        <span>{section.tabs.length > 1 ? tab.label : section.title}</span>
+                      </Link>
+                    );
+                  });
+                })}
+              </nav>
+            </div>
+          ))}
+          <p className="nav-caption nav-caption-account">Your work</p>
+          <nav className="module-nav" aria-label="Your work">
             {[
               ...ACCOUNT_PAGES,
               ...(user?.is_admin && !demoMode ? [{ href: "/admin", title: "Admin", icon: ShieldCheck }] : []),
@@ -211,7 +242,13 @@ export default function ModuleShell({ children }: { children: ReactNode }) {
             <ThemeSwitch userId={user?.id} />
           </div>
         </aside>
-        <main className="module-main">{children}</main>
+        <main className="module-main">
+          {children}
+          <p className="image-credit">
+            Background pictures: NASA Visible Earth, Blue Marble (land surface) and Earth&apos;s City Lights (DMSP),
+            public domain.
+          </p>
+        </main>
         <AreaPrompt />
       </div>
     </div>

@@ -47,6 +47,8 @@ export const LEGACY_REDIRECTS: Record<string, string> = {
   "/ask/places": "/",
   "/query": "/",
   "/planet": "/",
+  // My places (watched places + bell alerts) removed from the app (Naman, 23 Dec); backend kept.
+  "/places": "/",
   "/flood": "/floods",
   "/flood-risk": "/floods/risk",
   "/monsoon": "/floods/monsoon",

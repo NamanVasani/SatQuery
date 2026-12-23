@@ -1,4 +1,4 @@
-import { Bot, Building2, FileDown, Layers3, MapPinned, Moon, Sprout, Waves } from "lucide-react";
+import { Bot, Building2, FileDown, Layers3, Moon, Sprout, Waves } from "lucide-react";
 import { SECTIONS } from "@/lib/routes";
 
 const ICONS: Record<string, typeof Bot> = {
@@ -32,12 +32,6 @@ export const ACCOUNT_PAGES = [
     title: "Reports",
     description: "Every analysis you ran: open it again, download a PDF or delete it.",
     icon: FileDown,
-  },
-  {
-    href: "/places",
-    title: "My places",
-    description: "Watch up to 5 places and get an alert when a new satellite image shows a change.",
-    icon: MapPinned,
   },
 ];
 

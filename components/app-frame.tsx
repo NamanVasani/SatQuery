@@ -30,7 +30,7 @@ function Centered({ children }: { children: ReactNode }) {
 export default function AppFrame({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const { user, checking, offline, retry } = useAuth();
-  if (PUBLIC_PAGES.includes(pathname)) return <Centered>{children}</Centered>;
+  if (PUBLIC_PAGES.includes(pathname)) return <main className="auth-full">{children}</main>;
   if (offline)
     return (
       <Centered>
