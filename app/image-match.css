@@ -1,0 +1,200 @@
+/* ===================================================================================
+   Image match (24 Dec): measured from the owner's full-size pictures (2688x1512 = 1344x756 at 2x).
+   Sidebar #f2f1ec, 200px (grouped Home picture); top bar 50px; content column ~1000px centred;
+   page title on the picture with a soft white glow (no box); lighter, see-through cards;
+   dark green #1c3d34 buttons and active items; bright topo + bathymetry Earth behind.
+   Loaded after image-look.css.
+   =================================================================================== */
+:root {
+  --im-green: #1c3d34;
+  --im-green-hover: #15302a;
+  --im-side: #f2f1ec;
+  --im-card: rgba(246, 248, 245, 0.66);
+  --im-card-border: rgba(255, 255, 255, 0.55);
+  --im-card-inner: rgba(250, 248, 242, 0.86);
+  --im-input: rgba(255, 255, 255, 0.78);
+  --im-text: #1f2a24;
+  --im-muted: #4a544d;
+  --im-glow: rgba(255, 255, 255, 0.78);
+  --sq-backdrop: url("/backgrounds/earth-day.webp");
+}
+html[data-theme="graphite"] {
+  --im-side: var(--sq-sidebar);
+  --im-card: rgba(36, 38, 42, 0.72);
+  --im-card-border: rgba(255, 255, 255, 0.1);
+  --im-card-inner: rgba(46, 48, 52, 0.88);
+  --im-input: rgba(30, 32, 35, 0.8);
+  --im-text: var(--sq-text);
+  --im-muted: var(--sq-muted);
+  --im-glow: rgba(20, 22, 26, 0.7);
+}
+html:not([data-theme="graphite"]) .modules-app { --sq-primary: var(--im-green); }
+.modules-app[data-backdrop="night"] { --sq-backdrop: url("/backgrounds/earth-night.webp"); }
+@media (max-width: 1280px) {
+  :root { --sq-backdrop: url("/backgrounds/earth-day-phone.webp"); }
+  .modules-app[data-backdrop="night"] { --sq-backdrop: url("/backgrounds/earth-night-phone.webp"); }
+}
+
+/* frame */
+:root .modules-app .topbar {
+  flex: 0 0 50px;
+  height: 50px;
+  background: var(--im-side);
+  border-bottom: 1px solid rgba(0, 0, 0, 0.07);
+  padding: 0 20px;
+}
+@media (min-width: 761px) {
+  :root .module-shell { grid-template-columns: 200px minmax(0, 1fr); }
+}
+:root .module-sidebar { background: var(--im-side); border-right: 1px solid rgba(0, 0, 0, 0.07); padding: 14px 12px 24px; }
+:root .module-sidebar .nav-caption { margin: 14px 8px 4px; font-size: 16px; font-weight: 500; color: var(--im-muted); }
+:root .module-sidebar .module-nav a { min-height: 36px; padding: 7px 10px; border-radius: 8px; font-size: 16px; gap: 10px; }
+:root .module-sidebar .module-nav a[aria-current="page"] { background: var(--sq-primary); color: var(--sq-onprimary); font-weight: 500; }
+:root .module-sidebar .module-nav a:not([aria-current="page"]):hover { background: rgba(28, 61, 52, 0.07); }
+:root .module-main {
+  background: var(--sq-backdrop) center top / cover no-repeat fixed;
+  background-color: #164560;
+}
+html[data-theme="graphite"] .module-main {
+  background-image: linear-gradient(rgba(10, 12, 16, 0.35), rgba(10, 12, 16, 0.35)), var(--sq-backdrop);
+}
+
+/* content column */
+:root .module-main .module-page:not(.home-dashboard) { max-width: 1048px; padding: 28px 24px 32px; gap: 16px; }
+
+/* page title sits on the picture with a soft glow, no box */
+:root .module-main .page-heading {
+  background: radial-gradient(ellipse 60% 85% at 32% 50%, var(--im-glow) 0%, var(--im-glow) 35%, transparent 75%);
+  border: 0;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  border-radius: 0;
+  padding: 10px 4px 14px;
+  margin: 0 0 4px;
+}
+:root .module-main .page-heading > p { color: var(--im-text); font-size: 16px; font-weight: 400; margin: 0 0 2px; }
+:root .module-main .page-heading h1 { color: var(--sq-primary); font-size: 30px; font-weight: 700; letter-spacing: -0.01em; margin: 0 0 4px; }
+html[data-theme="graphite"] .module-main .page-heading h1 { color: var(--sq-text); }
+:root .module-main .page-heading > span { color: var(--im-text); font-size: 16px; line-height: 1.5; }
+
+/* cards: lighter and more see-through */
+:root .module-main .module-card,
+:root .module-main .layout-a-grid > [class*="card"],
+:root .module-main .layout-a-result > [class*="card"],
+:root .module-main .report-history > section,
+:root .module-main .map-row-top,
+:root .module-main .not-found-card {
+  background: var(--im-card);
+  -webkit-backdrop-filter: blur(22px) saturate(1.05);
+  backdrop-filter: blur(22px) saturate(1.05);
+  border: 1px solid var(--im-card-border);
+  border-radius: 12px;
+  box-shadow: 0 4px 18px rgba(10, 30, 40, 0.12);
+}
+:root .module-main .module-card .module-card {
+  background: var(--im-card-inner);
+  border-color: rgba(0, 0, 0, 0.06);
+  border-radius: 8px;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+:root .module-main .module-card > h2 { font-size: 18px; font-weight: 600; color: var(--im-text); }
+:root .module-main :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select) {
+  background-color: var(--im-input);
+  border-radius: 8px;
+}
+:root .module-main .box-country-input { background-color: var(--im-input); border-radius: 8px; }
+:root .module-main :is(.run-button, .query-submit) {
+  background: var(--sq-primary);
+  border-color: var(--sq-primary);
+  color: var(--sq-onprimary);
+  border-radius: 8px;
+  min-height: 40px;
+}
+html:not([data-theme="graphite"]) .module-main :is(.run-button, .query-submit):hover:not(:disabled) { background: var(--im-green-hover); }
+
+/* tabs as pills in the top bar */
+:root .topbar-tabs .module-tabs-row a {
+  min-height: 32px;
+  padding: 4px 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.6);
+  border: 1px solid rgba(0, 0, 0, 0.1);
+  font-size: 16px;
+}
+html[data-theme="graphite"] .topbar-tabs .module-tabs-row a { background: transparent; border-color: var(--sq-border); }
+:root .topbar-tabs .module-tabs-row a.active { background: var(--sq-primary); border-color: var(--sq-primary); color: var(--sq-onprimary); }
+:root .topbar-tabs .module-tabs-title { font-size: 17px; font-weight: 600; }
+
+/* credit line */
+:root .image-credit { background: rgba(255, 255, 255, 0.55); font-size: 16px; }
+
+/* Home */
+:root .home-dashboard { max-width: 1048px; }
+
+/* login: sharp photo, only a light tint when the card is open */
+.auth-scene::before { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(10, 20, 24, 0.12); }
+:root .auth-glass { background: rgba(255, 255, 255, 0.82); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+
+@media (max-width: 760px) {
+  :root .modules-app .topbar { flex: 0 0 auto; height: auto; }
+  :root .module-main { background-attachment: scroll; background-size: cover; }
+  :root .module-main .module-page:not(.home-dashboard) { padding: 16px 12px 28px; }
+  :root .module-main .page-heading {
+    background: radial-gradient(ellipse 90% 90% at 40% 50%, var(--im-glow) 0%, var(--im-glow) 45%, transparent 85%);
+  }
+  :root .module-main .page-heading h1 { font-size: 26px; }
+}
+
+/* Round 2 after side-by-side check */
+@media (min-width: 761px) {
+  :root .module-shell { grid-template-columns: 216px minmax(0, 1fr); }
+}
+:root .module-main .module-page { background-position: center 25%; }
+:root .module-main { background-position: center 22%; }
+/* Pictures: settings and map boxes are the same width, map box is short. */
+@media (min-width: 1181px) {
+  :root:root .module-main .map-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+  :root:root .module-main .map-row-mapbox .leaflet-root.field-map,
+  :root:root .module-main .map-row-mapbox .field-map.map-loading { height: 260px; min-height: 260px; }
+}
+:root .module-main .map-row > .module-card { padding: 20px; }
+/* Night lights picture: white title straight on the night Earth, no glow. */
+:root .modules-app[data-backdrop="night"] .module-main .page-heading { background: none; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8); }
+:root .modules-app[data-backdrop="night"] .module-main .page-heading :is(h1, p, span) { color: #fff; }
+:root .modules-app[data-backdrop="night"] .module-main .page-heading > p { color: #b9d8c4; }
+:root .modules-app[data-backdrop="night"] .module-main .module-card { background: rgba(238, 238, 242, 0.84); }
+html[data-theme="graphite"] .modules-app[data-backdrop="night"] .module-main .module-card { background: var(--im-card); }
+/* Sign-in card: the picture's smaller type and tighter spacing. */
+:root .auth-glass { padding: 28px 30px; }
+:root .auth-glass h1 { font-size: 26px; }
+:root .auth-glass :is(.auth-sub, .auth-field, .auth-options, .auth-link-button, .auth-footer, .auth-field-help, .auth-field-error) { font-size: 16px; }
+:root .auth-glass .auth-input { min-height: 40px; margin-bottom: 12px; }
+:root .auth-glass .auth-input input { min-height: 38px; font-size: 16px; }
+:root .auth-glass .auth-submit { min-height: 42px; font-size: 16px; }
+:root .auth-glass .auth-sub { margin: 4px 0 18px; }
+/* Soft glow that fades past the text edges (no hard box). Dark mode: a dark glow instead. */
+html[data-theme="graphite"] .modules-app:not([data-backdrop="night"]) .module-main .page-heading::before {
+  background: radial-gradient(closest-side, rgba(20, 22, 26, 0.8) 70%, transparent 100%) !important;
+}
+:root .modules-app .module-main .page-heading { background: none; position: relative; isolation: isolate; }
+:root .modules-app:not([data-backdrop="night"]) .module-main .page-heading::before {
+  content: "";
+  position: absolute;
+  inset: -18px -30px -14px -40px;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(closest-side, rgba(255, 255, 255, 0.86) 70%, transparent 100%);
+  filter: blur(8px);
+}
+:root .module-main .box-country-input input,
+:root .module-main .search-box input { background: transparent !important; }
+/* Reports picture: two equal boxes, same height (until a report is opened and needs the room). */
+@media (min-width: 761px) {
+  :root:root .module-main .reports-layout:not(:has(.report-view)) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: stretch; gap: 16px; }
+}
+:root .auth-credit { font-size: 16px !important; }
+/* Type stays 16px minimum (owner rule); the lighter look comes from weight, colour and spacing. */
+:root .module-main .module-card > h2 { font-size: 18px; font-weight: 600; }
