@@ -64,7 +64,7 @@ export default function KeptPages({ children }: { children: ReactNode }) {
       {opened.map((p) => {
         const Page = KEPT[p];
         return (
-          <div key={p} hidden={p !== key} className="kept-page">
+          <div key={p} hidden={p !== key} className="kept-page" data-key={p}>
             <PagePathContext.Provider value={p}>
               <SatQueryProvider pagePath={p}>
                 <Page />

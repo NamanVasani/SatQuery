@@ -5,21 +5,45 @@ import { usePathname } from "next/navigation";
 import { AlertTriangle, Home, Info, LogOut, Menu, ShieldCheck, X } from "lucide-react";
 import ThemeSwitch from "@/components/theme-switch";
 import SatQueryLogo from "@/components/satquery-logo";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { API_URL, apiFetch } from "@/lib/api";
 import { ACCOUNT_PAGES, MODULES } from "@/lib/modules";
-import { SECTIONS, findTab, tabUrl } from "@/lib/routes";
+import { findTab } from "@/lib/routes";
 import { useOpenPageWorkspace } from "@/components/satquery-provider";
 import { useAuth } from "@/components/auth-provider";
 import { BELL_OPENED } from "@/components/notifications-bell";
 
-/** Sidebar groups: each module with its tabs listed under it (owner's Home picture, 23 Dec). */
-const NAV_GROUPS = [
-  { title: "Floods", bases: ["/floods"] },
-  { title: "Farms & crops", bases: ["/farms"] },
-  { title: "Land & change", bases: ["/land"] },
-  { title: "Night lights & cities", bases: ["/night-lights", "/city-report"] },
-].map((group) => ({ title: group.title, sections: SECTIONS.filter((section) => group.bases.includes(section.base)) }));
+const SIDEBAR_KEY = "sq-sidebar-open";
+const SIDEBAR_EVENT = "sq-sidebar";
+const PHONE = "(max-width: 760px)";
+function readSidebar() {
+  try {
+    return window.localStorage.getItem(SIDEBAR_KEY) !== "0";
+  } catch {
+    return true;
+  }
+}
+function subscribeSidebar(onChange: () => void) {
+  window.addEventListener(SIDEBAR_EVENT, onChange);
+  window.addEventListener("storage", onChange);
+  return () => {
+    window.removeEventListener(SIDEBAR_EVENT, onChange);
+    window.removeEventListener("storage", onChange);
+  };
+}
+function subscribePhone(onChange: () => void) {
+  const query = window.matchMedia(PHONE);
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
+}
+function saveSidebar(open: boolean) {
+  try {
+    window.localStorage.setItem(SIDEBAR_KEY, open ? "1" : "0");
+  } catch {
+    /* private mode: just this page */
+  }
+  window.dispatchEvent(new Event(SIDEBAR_EVENT));
+}
 
 export default function ModuleShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
@@ -36,6 +60,10 @@ export default function ModuleShell({ children }: { children: ReactNode }) {
   const signedIn = Boolean(user);
   // Phone: the sidebar becomes a menu opened from the header.
   const [menuOpen, setMenuOpen] = useState(false);
+  // Laptop: the sidebar can be hidden with the same menu button; the choice is remembered.
+  const sideOpen = useSyncExternalStore(subscribeSidebar, readSidebar, () => true);
+  const phone = useSyncExternalStore(subscribePhone, () => window.matchMedia(PHONE).matches, () => false);
+  const expanded = phone ? menuOpen : sideOpen;
   const [menuPath, setMenuPath] = useState(pathname);
   // Backup-source chip popover: closes on outside click, Escape, page change and when the alerts open.
   const [chipOpen, setChipOpen] = useState(false);
@@ -101,8 +129,21 @@ export default function ModuleShell({ children }: { children: ReactNode }) {
     </Link>
   );
   return (
-    <div className="modules-app" data-backdrop={pathname.startsWith("/night-lights") ? "night" : "day"}>
+    <div className="modules-app" data-sidebar={sideOpen ? "open" : "closed"} data-backdrop={pathname.startsWith("/night-lights") ? "night" : "day"}>
       <header className="topbar">
+        <button
+          type="button"
+          className="menu-toggle sidebar-toggle"
+          aria-expanded={expanded}
+          aria-label={expanded ? "Hide menu" : "Show menu"}
+          aria-controls="module-sidebar"
+          onClick={() => {
+            if (phone) setMenuOpen((open) => !open);
+            else saveSidebar(!sideOpen);
+          }}
+        >
+          {phone && menuOpen ? <X size={20} aria-hidden="true" /> : <Menu size={20} aria-hidden="true" />}
+        </button>
         <Link
           className="brand-lockup"
           href="/"
@@ -114,7 +155,6 @@ export default function ModuleShell({ children }: { children: ReactNode }) {
             <span>AI</span>
           </div>
         </Link>
-        <div id="topbar-tabs" className="topbar-tabs" />
         <output className="workspace-status">
           {busy && (
             <>
@@ -144,16 +184,6 @@ export default function ModuleShell({ children }: { children: ReactNode }) {
           </details>
         )}
         <ThemeSwitch userId={user?.id} />
-        <button
-          type="button"
-          className="menu-toggle"
-          aria-expanded={menuOpen}
-          aria-controls="module-sidebar"
-          onClick={() => setMenuOpen((open) => !open)}
-        >
-          {menuOpen ? <X size={20} aria-hidden="true" /> : <Menu size={20} aria-hidden="true" />}
-          <span className="sr-only">Menu</span>
-        </button>
         {user && !demoMode && (
           <div className="account-menu">
             <span title={user.email}>{user.email}</span>
@@ -198,33 +228,9 @@ export default function ModuleShell({ children }: { children: ReactNode }) {
               Signed in as <b>{user.email}</b>
             </p>
           )}
-          <nav className="module-nav" aria-label="Home">
-            {navLink({ href: "/", title: "Home", icon: Home })}
+          <nav className="module-nav" aria-label="Project modules">
+            {[{ href: "/", title: "Home", icon: Home }, ...MODULES].map(navLink)}
           </nav>
-          {NAV_GROUPS.map((group) => (
-            <div className="nav-group" key={group.title}>
-              <p className="nav-caption">{group.title}</p>
-              <nav className="module-nav module-nav-tabs" aria-label={group.title}>
-                {group.sections.flatMap((section) => {
-                  const Icon = MODULES.find((m) => m.href === section.base)?.icon ?? Home;
-                  return section.tabs.map((tab, index) => {
-                    const href = tabUrl(section, tab);
-                    return (
-                      <Link
-                        key={href}
-                        href={href}
-                        aria-current={findTab(pathname)?.tab.key === tab.key ? "page" : undefined}
-                        data-sub={index > 0 || undefined}
-                      >
-                        {index === 0 ? <Icon size={20} aria-hidden="true" /> : <span className="nav-icon-space" aria-hidden="true" />}
-                        <span>{section.tabs.length > 1 ? tab.label : section.title}</span>
-                      </Link>
-                    );
-                  });
-                })}
-              </nav>
-            </div>
-          ))}
           <p className="nav-caption nav-caption-account">Your work</p>
           <nav className="module-nav" aria-label="Your work">
             {[
@@ -243,10 +249,6 @@ export default function ModuleShell({ children }: { children: ReactNode }) {
         </aside>
         <main className="module-main">
           {children}
-          <p className="image-credit">
-            Background pictures: NASA Visible Earth, Blue Marble (land surface) and Earth&apos;s City Lights (DMSP),
-            public domain.
-          </p>
         </main>
         <AreaPrompt />
       </div>
