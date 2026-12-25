@@ -1,6 +1,7 @@
 'use client';
-import { useId, useMemo } from 'react';
-import { ChevronDown, Globe } from 'lucide-react';
+import { useMemo } from 'react';
+import { Globe } from 'lucide-react';
+import CountryCombo from '@/components/country-combo';
 import { useSatQuery } from '@/components/satquery-provider';
 import UseMyLocation from '@/components/use-my-location';
 import AreaMap from '@/components/area-map';
@@ -8,7 +9,6 @@ import { placeName } from '@/lib/square-area';
 /** `map`: show the country-only area map under the picker (every module except Home, which has its globe). */
 /** wholeCountry: this page treats a country on its own as the whole country (Night lights). */
 export default function PlacePicker({ map = false, wholeCountry = false, hint = true }: { map?: boolean; wholeCountry?: boolean; hint?: boolean }) {
-  const listId = useId();
   const {
     place,
     setPlace,
@@ -37,62 +37,31 @@ export default function PlacePicker({ map = false, wholeCountry = false, hint = 
         : [],
     [placeOptions, country, refineKind],
   );
+  const countryLabels = useMemo(() => placeOptions.filter((option) => option.kind === 'country').map((option) => option.label), [placeOptions]);
   const countryLabel = placeOptions.find((option) => option.kind === 'country' && option.country === country)?.label;
   const searchBox = (extra = '') => (
     <div className={`search-card${extra}`}>
     <span className="search-card-title">Country</span>
-    <label className="search-box">
+    <div className="search-box">
       <Globe size={22} aria-hidden="true" />
-      <input
-        list={listId}
+      <CountryCombo
         value={place}
-        onChange={(event) => {
-          setPlace(event.target.value);
-          if (
-            placeOptions.some((option) => option.kind === 'country' && option.label === event.target.value)
-          )
-            resolvePlace(event.target.value, true);
+        options={countryLabels}
+        onType={(text) => {
+          setPlace(text);
+          if (placeOptions.some((option) => option.kind === 'country' && option.label === text)) resolvePlace(text, true);
         }}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter') {
-            event.preventDefault();
-            resolvePlace(event.currentTarget.value, true);
-          }
-        }}
+        onPick={(label) => { setPlace(label); resolvePlace(label, true); }}
         placeholder="Search a country"
-        aria-label="Search a country"
+        ariaLabel="Search a country"
         disabled={status === 'searching'}
       />
-      <button
-        type="button"
-        className="search-card-open"
-        aria-label="Show country list"
-        disabled={status === 'searching'}
-        onClick={(event) => {
-          const input = event.currentTarget.parentElement?.querySelector('input');
-          if (!input) return;
-          input.focus();
-          try { (input as HTMLInputElement & { showPicker?: () => void }).showPicker?.(); } catch { /* browser without list picker */ }
-        }}
-      >
-        <ChevronDown size={20} aria-hidden="true" />
-      </button>
-    </label>
+    </div>
     </div>
   );
   const controls = (
     <div className="place-picker">
       {searchBox(map ? ' search-box-desktop' : '')}
-      <datalist id={listId}>
-          {placeOptions.filter((option) => option.kind === 'country').map((option, index) => (
-            <option
-              key={`${option.kind}-${option.label}-${index}`}
-              value={option.label}
-            >
-              {option.label}
-            </option>
-          ))}
-        </datalist>
       <UseMyLocation />
       {selectedOption && (
         <label className="refine-place">
