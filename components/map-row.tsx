@@ -5,8 +5,9 @@ import { MapPin } from "lucide-react";
 import type { FieldBox } from "@/components/field-map";
 
 /**
- * Row 1 of every map module: a smaller box on the left (country, place, coordinates, box size,
- * draw, selected area) and a bigger, tall map on the right. On a phone they stack: left box, then map.
+ * Row 1 of every map module: one full-width place box on top (country, square size, selected area,
+ * and any location / state controls side by side), then the map, full width, below it.
+ * On a phone the place box stacks its controls, and the map follows.
  */
 export default function MapRow({
   side,

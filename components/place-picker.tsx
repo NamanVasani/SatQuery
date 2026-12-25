@@ -118,6 +118,6 @@ export default function PlacePicker({ map = false, wholeCountry = false, hint = 
       {locationDataError && <div className="api-error" role="alert">{locationDataError} <button type="button" onClick={retryLocations}>Retry location data</button></div>}
     </div>
   );
-  // Map modules: these controls go in the left box of row 1, the map on the right.
-  return map ? <AreaMap before={controls} top={searchBox(' search-box-phone')} wholeCountry={wholeCountry} /> : controls;
+  // Map modules: these controls go in the full-width place box, the map below it.
+  return map ? <AreaMap before={controls} wholeCountry={wholeCountry} /> : controls;
 }

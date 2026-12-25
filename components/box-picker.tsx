@@ -332,5 +332,5 @@ export default function BoxPicker({
       {mapExtra}
     </div>
   );
-  return <MapRow side={side} map={map} top={countryBox(" box-country-phone")} label={`Choose your ${noun}`} />;
+  return <MapRow side={side} map={map} label={`Choose your ${noun}`} />;
 }
