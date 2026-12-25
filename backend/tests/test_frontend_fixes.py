@@ -32,7 +32,8 @@ def test_admin_page_fixes():
     admin = read("app/admin/page.tsx")
     assert "<h1>Admin</h1>" in admin and '<h2 id="users-title">Users</h2>' in admin
     shell = read("components/module-shell.tsx")
-    assert "service-banner-info" in shell and "analyses work normally" in shell
+    # Owner removed the "Backup source" chip and sidebar note (25 Dec 2026).
+    assert "service-banner-info" in shell and "Backup source" not in shell and "sidebar-backup-note" not in shell
     providers = read("components/imagery-providers-card.tsx")
     assert providers.count('className="order-button"') == 2 and "ArrowUp" in providers
     key = read("components/satellite-key-card.tsx")
