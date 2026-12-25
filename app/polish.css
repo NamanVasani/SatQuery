@@ -82,6 +82,12 @@ html[data-theme="graphite"]:root .module-main select {
   outline: 2px solid var(--sq-primary);
   outline-offset: 1px;
 }
+/* A field that sits inside its own rounded box (country search) shows only the box's outer ring, no second inner line. */
+:root:root :is(.search-box, .box-country-input, .search-card) :is(input, textarea):is(:focus, :focus-visible) {
+  outline: none !important;
+  box-shadow: none !important;
+  border: 0 !important;
+}
 
 /* 8. Buttons: same feel when pressed and when not available. */
 :root:root :is(.run-button, .query-submit, .secondary-button, .use-my-location button):active:not(:disabled) { transform: translateY(1px); }
