@@ -149,7 +149,7 @@ export default function ReportHistory() {
         {reports === null ? (
           <p className="module-note">Loading your reports…</p>
         ) : reports.length === 0 ? (
-          <p className="module-note">No reports yet. Run any analysis and it will appear here.</p>
+          <p className="module-note report-empty">No reports yet. Run any analysis and it will appear here.</p>
         ) : (
           <ul>
             {reports.map((entry) => (
