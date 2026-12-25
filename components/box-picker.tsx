@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
-import { Crosshair, Search } from "lucide-react";
+import { ChevronDown, Crosshair, Globe } from "lucide-react";
 import MapRow, { SelectedAreaSummary } from "@/components/map-row";
 import { useSatQuery } from "@/components/satquery-provider";
 import type { FieldBox } from "@/components/field-map";
@@ -205,10 +205,10 @@ export default function BoxPicker({
     </label>
   );
   const countryBox = (extra = "") => (
-    <label className={`box-country${extra}`}>
-      <span>Country</span>
+    <label className={`box-country search-card${extra}`}>
+      <span className="search-card-title">Country</span>
       <span className="box-country-input">
-        <Search size={18} aria-hidden="true" />
+        <Globe size={22} aria-hidden="true" />
         <input
           list={listId}
           value={countryText}
@@ -226,6 +226,21 @@ export default function BoxPicker({
           aria-label={`Country for this ${noun} check`}
           disabled={disabled}
         />
+        <button
+          type="button"
+          className="search-card-open"
+          aria-label="Show country list"
+          disabled={disabled}
+          onClick={(event) => {
+            event.preventDefault();
+            const input = event.currentTarget.parentElement?.querySelector("input");
+            if (!input) return;
+            input.focus();
+            try { (input as HTMLInputElement & { showPicker?: () => void }).showPicker?.(); } catch { /* browser without list picker */ }
+          }}
+        >
+          <ChevronDown size={20} aria-hidden="true" />
+        </button>
       </span>
     </label>
   );

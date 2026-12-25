@@ -1,6 +1,6 @@
 'use client';
 import { useId, useMemo } from 'react';
-import { ChevronDown, Search } from 'lucide-react';
+import { ChevronDown, Globe } from 'lucide-react';
 import { useSatQuery } from '@/components/satquery-provider';
 import UseMyLocation from '@/components/use-my-location';
 import AreaMap from '@/components/area-map';
@@ -39,8 +39,10 @@ export default function PlacePicker({ map = false, wholeCountry = false, hint = 
   );
   const countryLabel = placeOptions.find((option) => option.kind === 'country' && option.country === country)?.label;
   const searchBox = (extra = '') => (
-    <label className={`search-box${extra}`}>
-      <Search size={16} />
+    <div className={`search-card${extra}`}>
+    <span className="search-card-title">Country</span>
+    <label className="search-box">
+      <Globe size={22} aria-hidden="true" />
       <input
         list={listId}
         value={place}
@@ -61,8 +63,22 @@ export default function PlacePicker({ map = false, wholeCountry = false, hint = 
         aria-label="Search a country"
         disabled={status === 'searching'}
       />
-      <ChevronDown size={15} />
+      <button
+        type="button"
+        className="search-card-open"
+        aria-label="Show country list"
+        disabled={status === 'searching'}
+        onClick={(event) => {
+          const input = event.currentTarget.parentElement?.querySelector('input');
+          if (!input) return;
+          input.focus();
+          try { (input as HTMLInputElement & { showPicker?: () => void }).showPicker?.(); } catch { /* browser without list picker */ }
+        }}
+      >
+        <ChevronDown size={20} aria-hidden="true" />
+      </button>
     </label>
+    </div>
   );
   const controls = (
     <div className="place-picker">
