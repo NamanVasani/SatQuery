@@ -1,0 +1,127 @@
+/* Polish pass (26 Dec): small consistency fixes on top of the approved design.
+   Loaded LAST. No layout or colour-theme changes, only alignment, spacing, states and legibility. */
+
+/* 1. Page titles line up with the left edge of the cards below them. */
+:root:root .module-main .page-heading { padding-left: 0; padding-right: 0; }
+
+/* 2. The soft glow behind the title covers the full text width (long descriptions used to fade
+      out over busy terrain at the right edge) and long lines stop at a comfortable reading width. */
+:root:root .module-main .page-heading { width: fit-content; max-width: 100%; }
+:root:root .module-main .page-heading > span { display: block; max-width: 80ch; }
+:root:root .modules-app:not([data-backdrop="night"]) .module-main .page-heading::before {
+  inset: -12px -28px -10px -28px;
+  border-radius: 48px;
+  background: rgba(255, 255, 255, 0.84);
+  filter: blur(14px);
+}
+html[data-theme="graphite"]:root .modules-app:not([data-backdrop="night"]) .module-main .page-heading::before {
+  background: rgba(20, 22, 26, 0.8) !important;
+}
+
+/* 3. Place box: "Square size" label and field sit on the same lines as the Country card's
+      title and search field; the label gets the same weight as the other box titles. */
+:root:root .module-main .map-row-controls .box-size > span:first-child {
+  min-height: 24px;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 24px;
+  color: var(--sq-text);
+}
+@media (min-width: 760px) {
+  :root:root .module-main .map-row-controls .box-size { padding-top: 16px; gap: 12px; }
+  /* 4. Selected area box: same height, corner radius and inner spacing as the Country card. */
+  :root:root .module-main .map-row-controls > .selected-area-summary {
+    align-self: stretch;
+    padding: 16px 18px;
+    border-radius: 18px;
+  }
+  :root:root .module-main .map-row-controls > .selected-area-summary > :first-child { font-size: 18px; font-weight: 600; line-height: 24px; }
+  /* 5. "Use my location" always starts a new line under the Country card (Night lights had it
+        floating in the middle column). */
+  :root:root .module-main .map-row-controls .use-my-location { grid-column: 1; align-self: end; }
+  :root:root .module-main .map-row-controls :is(.refine-place, .box-state) { align-self: end; }
+}
+/* Second-line drop-downs (City in …, State / province) use the same label style as Square size. */
+:root:root .module-main .map-row-controls :is(.refine-place, .box-state) > span:first-child {
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 24px;
+  color: var(--sq-text);
+}
+
+/* 5b. Night lights (light theme): result boxes a bit less see-through, so grey notes stay readable
+       over the dark night picture. */
+html:not([data-theme="graphite"]) .modules-app[data-backdrop="night"] .module-main :is(.module-card, .layout-a-grid > [class*="card"], .layout-a-result > [class*="card"]) { background: rgba(240, 240, 244, 0.94); }
+
+/* 6. Drop-downs: same inner spacing, normal weight and one chevron style everywhere
+      (text sat against the left edge and the browser arrow touched the right edge). */
+:root:root .module-main select {
+  -webkit-appearance: none;
+  appearance: none;
+  padding: 0 44px 0 16px;
+  font-weight: 400;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='%231c3d34' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 14px center;
+  background-size: 20px 20px;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+html[data-theme="graphite"]:root .module-main select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='%23e6ece7' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
+:root:root .module-main select:disabled { cursor: not-allowed; opacity: 0.6; }
+:root:root .module-main select[multiple] { background-image: none; padding: 8px 12px; }
+
+/* 7. One clear keyboard focus ring on every link, button, tab and field. */
+:root:root :is(a, button, select, summary, [role="tab"], [tabindex]):focus-visible {
+  outline: 2px solid var(--sq-primary);
+  outline-offset: 2px;
+}
+:root:root .module-main :is(input, textarea, select):focus-visible {
+  outline: 2px solid var(--sq-primary);
+  outline-offset: 1px;
+}
+
+/* 8. Buttons: same feel when pressed and when not available. */
+:root:root :is(.run-button, .query-submit, .secondary-button, .use-my-location button):active:not(:disabled) { transform: translateY(1px); }
+:root:root :is(.run-button, .query-submit, .secondary-button, .use-my-location button):disabled { cursor: not-allowed; }
+
+/* 9. Home: a little air between the example questions and the hint under them. */
+:root:root .home-search-note { margin-top: 16px; }
+
+/* 10. Page not found: both buttons the same size, side by side. */
+:root:root .not-found-actions > a { flex: 0 0 auto; width: auto; min-width: 180px; min-height: 48px; border-radius: 10px; }
+
+/* 11. Reports: the empty list looks like the "No report open" box next to it. */
+:root:root .report-history .report-empty {
+  display: grid;
+  place-items: center;
+  min-height: 160px;
+  margin-top: 16px;
+  padding: 24px;
+  border-radius: 12px;
+  background: var(--im-card-inner, var(--sq-soft));
+  text-align: center;
+  color: var(--sq-muted);
+}
+
+/* 12. Card titles: one size and weight in every module. */
+:root:root .module-main .module-card > h2 { line-height: 1.3; margin-top: 0; }
+
+/* 13. Phone: no sideways scrolling from wide content, and the map box keeps its inner spacing. */
+@media (max-width: 759px) {
+  /* The Earth picture stopped 40px above the bottom of the screen on short pages. */
+  :root:root .module-shell { grid-template-rows: minmax(0, 1fr); }
+  :root:root .module-main { overflow-x: hidden; min-height: 0; }
+  :root:root .module-main .page-heading::before { inset: -14px -16px -12px -16px; }
+  :root:root .not-found-actions > a { flex: 1 1 100%; }
+}
+
+/* 14. Smooth, short transitions; none for people who ask for less motion. */
+:root:root :is(.run-button, .secondary-button, .module-tabs-row a, .module-nav a, .home-chips button) {
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root:root * { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+}
