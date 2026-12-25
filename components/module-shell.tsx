@@ -164,25 +164,6 @@ export default function ModuleShell({ children }: { children: ReactNode }) {
           )}
         </output>
         <div className="header-tools">
-        {backupProvider && (
-          // Analyses work normally on the backup source, so this is a small status chip, not a page banner.
-          <details
-            className="backup-chip"
-            ref={chipRef}
-            open={chipOpen}
-            onToggle={(event) => setChipOpen(event.currentTarget.open)}
-          >
-            <summary title="Backup satellite source in use">
-              <Info size={16} aria-hidden="true" />
-              <span className="backup-chip-text">Backup source</span>
-              <span className="sr-only">Backup satellite source in use: analyses work normally</span>
-            </summary>
-            <p>
-              The main satellite service is not available right now, so the same Sentinel pictures come from a
-              backup source. Analyses work normally; some pictures may load a little slower.
-            </p>
-          </details>
-        )}
         <ThemeSwitch userId={user?.id} />
         {user && !demoMode && (
           <div className="account-menu">
@@ -238,11 +219,6 @@ export default function ModuleShell({ children }: { children: ReactNode }) {
               ...(user?.is_admin && !demoMode ? [{ href: "/admin", title: "Admin", icon: ShieldCheck }] : []),
             ].map(navLink)}
           </nav>
-          {backupProvider && (
-            <p className="sidebar-backup-note">
-              <Info size={16} aria-hidden="true" /> Backup satellite source in use: analyses work normally.
-            </p>
-          )}
           <div className="sidebar-theme">
             <ThemeSwitch userId={user?.id} />
           </div>

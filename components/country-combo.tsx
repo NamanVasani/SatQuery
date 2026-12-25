@@ -104,7 +104,7 @@ export default function CountryCombo({
               onMouseEnter={() => setActive(index)}
               onClick={(event) => { event.preventDefault(); event.stopPropagation(); pick(label); }}
             >
-              {label}
+              {label.replace(/ — country$/, '')}
             </button>
           )) : <p className="country-list-empty">No country matches “{query}”</p>}
         </div>
