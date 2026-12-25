@@ -1,8 +1,9 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
-import { ChevronDown, Crosshair, Globe } from "lucide-react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { Crosshair, Globe } from "lucide-react";
+import CountryCombo from "@/components/country-combo";
 import MapRow, { SelectedAreaSummary } from "@/components/map-row";
 import { useSatQuery } from "@/components/satquery-provider";
 import type { FieldBox } from "@/components/field-map";
@@ -80,7 +81,6 @@ export default function BoxPicker({
   focusBox?: FieldBox | null;
 }) {
   const { place, setPlace, placeOptions, resolvePlace, selectedOption, countryShapes, areaStates } = useSatQuery();
-  const listId = useId();
   const [size, setSize] = useState(defaultSize ?? sizes[0].metres);
   const [problem, setProblem] = useState("");
   // This page's own country (never shared with other modules).
@@ -93,6 +93,7 @@ export default function BoxPicker({
     () => placeOptions.filter((option) => option.kind === "country").sort((a, b) => a.label.localeCompare(b.label)),
     [placeOptions],
   );
+  const countryNames = useMemo(() => countries.map((option) => clean(option.label)), [countries]);
   const states = useMemo(
     () =>
       countryCode
@@ -205,55 +206,28 @@ export default function BoxPicker({
     </label>
   );
   const countryBox = (extra = "") => (
-    <label className={`box-country search-card${extra}`}>
+    <div className={`box-country search-card${extra}`}>
       <span className="search-card-title">Country</span>
       <span className="box-country-input">
         <Globe size={22} aria-hidden="true" />
-        <input
-          list={listId}
+        <CountryCombo
           value={countryText}
-          onChange={(event) => {
-            setCountryDraft(event.target.value);
-            if (countries.some((option) => clean(option.label) === event.target.value)) chooseCountry(event.target.value);
+          options={countryNames}
+          onType={(text) => {
+            setCountryDraft(text);
+            if (countries.some((option) => clean(option.label) === text)) chooseCountry(text);
           }}
-          onKeyDown={(event) => {
-            if (event.key === "Enter") {
-              event.preventDefault();
-              chooseCountry(event.currentTarget.value);
-            }
-          }}
+          onPick={(text) => chooseCountry(text)}
           placeholder={countries.length ? "Search a country" : "Loading countries…"}
-          aria-label={`Country for this ${noun} check`}
+          ariaLabel={`Country for this ${noun} check`}
           disabled={disabled}
         />
-        <button
-          type="button"
-          className="search-card-open"
-          aria-label="Show country list"
-          disabled={disabled}
-          onClick={(event) => {
-            event.preventDefault();
-            const input = event.currentTarget.parentElement?.querySelector("input");
-            if (!input) return;
-            input.focus();
-            try { (input as HTMLInputElement & { showPicker?: () => void }).showPicker?.(); } catch { /* browser without list picker */ }
-          }}
-        >
-          <ChevronDown size={20} aria-hidden="true" />
-        </button>
       </span>
-    </label>
+    </div>
   );
   const side = (
     <div className="box-picker map-row-controls">
       {countryBox(" box-country-desktop")}
-      <datalist id={listId}>
-          {countries.map((option) => (
-            <option key={option.label} value={clean(option.label)}>
-              {clean(option.label)}
-            </option>
-          ))}
-      </datalist>
       {countryCode && extraRegions.length > 0 && (
         <label className="box-state">
           <span>State / province (optional)</span>
