@@ -8,6 +8,7 @@ import "./image-match.css";
 import "./nav-center.css";
 import "./search-card.css";
 import "./map-row-stacked.css";
+import "./polish.css";
 import { THEME_BOOT_SCRIPT } from "@/components/theme-switch";
 import { AuthProvider } from "@/components/auth-provider";
 import AppFrame from "@/components/app-frame";
