@@ -1,0 +1,24 @@
+/* Same "Choose the place" box + map row on every map module (copied from Land & change):
+   two equal columns, same top line, and both boxes the same height (at least Land's 404px). */
+@media (min-width: 1181px) {
+  :root:root .module-main .map-row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 16px;
+    align-items: stretch;
+  }
+  :root:root .module-main .map-row > .map-row-side,
+  :root:root .module-main .map-row > .map-row-map {
+    min-height: 404px;
+    height: auto;
+    align-self: stretch;
+    box-sizing: border-box;
+  }
+  :root:root .module-main .map-row > .map-row-map { display: flex; flex-direction: column; }
+  :root:root .module-main .map-row > .map-row-map > * { flex: 1 1 auto; min-height: 0; }
+  :root:root .module-main .map-row > .map-row-map .map-row-mapbox { display: flex; flex-direction: column; height: auto; }
+  :root:root .module-main .map-row > .map-row-map :is(.leaflet-root.field-map, .field-map.map-loading, .crop-map, .box-map) {
+    flex: 1 1 auto;
+    height: auto;
+    min-height: 260px;
+  }
+}
