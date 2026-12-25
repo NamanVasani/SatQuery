@@ -38,8 +38,20 @@ html[data-theme="graphite"]:root .modules-app:not([data-backdrop="night"]) .modu
   :root:root .module-main .map-row-controls > .selected-area-summary > :first-child { font-size: 18px; font-weight: 600; line-height: 24px; }
   /* 5. "Use my location" always starts a new line under the Country card (Night lights had it
         floating in the middle column). */
-  :root:root .module-main .map-row-controls .use-my-location { grid-column: 1; align-self: start; }
+  :root:root .module-main .map-row-controls .use-my-location { grid-column: 1; align-self: end; }
+  :root:root .module-main .map-row-controls :is(.refine-place, .box-state) { align-self: end; }
 }
+/* Second-line drop-downs (City in …, State / province) use the same label style as Square size. */
+:root:root .module-main .map-row-controls :is(.refine-place, .box-state) > span:first-child {
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 24px;
+  color: var(--sq-text);
+}
+
+/* 5b. Night lights (light theme): result boxes a bit less see-through, so grey notes stay readable
+       over the dark night picture. */
+html:not([data-theme="graphite"]) .modules-app[data-backdrop="night"] .module-main :is(.module-card, .layout-a-grid > [class*="card"], .layout-a-result > [class*="card"]) { background: rgba(240, 240, 244, 0.94); }
 
 /* 6. Drop-downs: same inner spacing, normal weight and one chevron style everywhere
       (text sat against the left edge and the browser arrow touched the right edge). */
