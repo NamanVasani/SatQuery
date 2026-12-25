@@ -92,7 +92,7 @@ export default function AnalysisWorkspace({ mode }: { mode: AnalysisMode }) {
   return (
     <section className="module-page">
       <header className="page-heading">
-        <p>Satellite analysis</p>
+        <p>{mode === 'sar' ? 'Floods' : 'Land & change'}</p>
         <h1>{moduleInfo.title}</h1>
         <span>{moduleInfo.description}</span>
       </header>
