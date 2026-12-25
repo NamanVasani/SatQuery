@@ -9,7 +9,7 @@ export default function TrendChart({ points, unit, label }: { points: Point[]; u
   const [hover, setHover] = useState<number | null>(null);
   const valid = points.filter((p) => p.mean !== null) as { period: string; mean: number }[];
   if (valid.length < 2) return <p className={styles.note}>Not enough values to draw a trend.</p>;
-  const W = 720, H = 260, L = 60, R = 16, T = 16, B = 40;
+  const W = 720, H = 260, L = 60, R = 36, T = 16, B = 40; // R leaves room for the last year label
   const max = Math.max(...valid.map((p) => p.mean)) * 1.1 || 1;
   // Enough digits that small values (0.044 → 0.076) do not all print as "0.0".
   const digits = max < 0.2 ? 3 : max < 2 ? 2 : max < 10 ? 1 : 0;
