@@ -1,0 +1,66 @@
+/* Country search card: title, globe, dark-green list button (owner design, 25 Dec) */
+:root:root .search-card {
+  display: grid;
+  gap: 12px;
+  padding: 16px 18px 18px;
+  border-radius: 18px;
+  background: #d0d7ca;
+  color: #1c3d34;
+}
+:root:root .search-card .search-card-title {
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: #1c3d34;
+}
+:root:root .search-card :is(.search-box, .box-country-input) {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 56px;
+  min-height: 56px;
+  padding: 0 6px 0 14px;
+  border: 0;
+  border-radius: 14px;
+  background: #f7f8f4;
+  box-shadow: none;
+  color: #1c3d34;
+}
+:root:root .search-card :is(.search-box, .box-country-input) > svg { flex: none; color: #1c3d34; }
+:root:root .search-card :is(.search-box, .box-country-input) input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  outline: none;
+  padding: 0;
+  font-size: 17px;
+  color: #1f2a24;
+}
+:root:root .search-card :is(.search-box, .box-country-input) input::placeholder { color: #7b857e; opacity: 1; }
+:root:root .search-card .search-card-open {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 10px;
+  background: #1c3d34;
+  color: #fff;
+  cursor: pointer;
+}
+:root:root .search-card .search-card-open:hover { background: #15302a; }
+:root:root .search-card .search-card-open:disabled { opacity: .6; cursor: default; }
+:root:root .search-card .search-card-open:focus-visible { outline: 2px solid #1c3d34; outline-offset: 2px; }
+:root:root .search-card :is(.search-box, .box-country-input):focus-within { outline: 2px solid #1c3d34; outline-offset: 2px; }
+
+/* dark theme: same shape, theme colours */
+:root:root[data-theme="graphite"] .search-card, .dark .search-card { background: #2b302c; color: #e6ece7; }
+:root:root[data-theme="graphite"] .search-card .search-card-title, .dark .search-card .search-card-title { color: #e6ece7; }
+:root:root[data-theme="graphite"] .search-card :is(.search-box, .box-country-input), .dark .search-card :is(.search-box, .box-country-input) { background: #1d211e; color: #e6ece7; }
+:root:root[data-theme="graphite"] .search-card :is(.search-box, .box-country-input) > svg { color: #cfe0d6; }
+:root:root[data-theme="graphite"] .search-card :is(.search-box, .box-country-input) input { color: #e6ece7; }
+:root:root[data-theme="graphite"] .search-card .search-card-open { background: #2f6b58; }
