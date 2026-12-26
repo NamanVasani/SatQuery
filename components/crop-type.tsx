@@ -112,6 +112,8 @@ export default function CropType() {
       const crops = body as CropResult;
       setResult(crops);
       notifyOutput("/crop-type");
+      // Nothing mapped is not a finding ("no crop grows here"), so it is not kept as a report.
+      if (crops.shares.length === 0 && crops.unsure_share === 0) return;
       void saveExtraReport({
         module: "Crop type",
         box,

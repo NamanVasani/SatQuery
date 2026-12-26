@@ -19,7 +19,7 @@ export default function SceneQuestion() {
   return <section className="module-card specialist-panel"><h2>Ask about this scene</h2>
     <p>Ask for a description of the scene, how much of it is water, trees or built-up land, or say “Highlight water” to see where it is. Answers are estimates; counts are rough categories, not exact numbers.</p>
     <label>Scene question<input value={question} maxLength={500} onChange={event => setQuestion(event.target.value)} disabled={busy} /></label>
-    <button disabled={busy || question.trim().length < 3} onClick={async () => {
+    <button type="button" className="run-button" disabled={busy || question.trim().length < 3} onClick={async () => {
       if (!areaReady) return askForArea();
       setBusy(true); setError(""); setResult(null);
       const controller = new AbortController(); active.current = controller;
@@ -27,17 +27,17 @@ export default function SceneQuestion() {
         const response = await apiFetch(`${API_URL}/api/analysis/scene-question`, {method: "POST", headers: {"Content-Type": "application/json"},
           body: JSON.stringify({west:bbox[0], south:bbox[1], east:bbox[2], north:bbox[3], date_from:dateFrom, date_to:dateTo, max_cloud_cover:cloud[0], question}), signal:AbortSignal.any([controller.signal, AbortSignal.timeout(600_000)])});
         const payload = await response.json() as Result & {detail?:string};
-        if (!response.ok) throw new Error(typeof payload.detail === "string" ? payload.detail : "Scene question failed");
+        if (!response.ok) throw new Error(typeof payload.detail === "string" ? payload.detail : "The question could not be answered. Please try again.");
         setResult(payload); notify(true);
         void saveExtraReport({ module: "Land Cover · Scene question", question, answer: payload.answer,
           details: payload.caption ? [payload.caption] : [], limitations: plainLimitations([...payload.limitations, ...(payload.vqa_limitations ?? []), ...(payload.grounding_limitations ?? []), ...(payload.caption_limitations ?? [])]),
           images: { "Scene image": payload.preview_png, "Highlighted classes": payload.mask_png } }).catch(() => undefined);
-      } catch(cause) {setError(cause instanceof Error ? cause.message : "Scene question failed"); notify(false, cause instanceof Error ? cause.message : "");}
+      } catch(cause) {setError(cause instanceof Error ? cause.message : "The question could not be answered. Please try again."); notify(false, cause instanceof Error ? cause.message : "");}
       finally {active.current = null; setBusy(false);}
     }}>{busy ? "Analyzing scene…" : "Answer scene question"}</button>
-    {busy && <button onClick={() => active.current?.abort(new Error("Scene analysis cancelled"))}>Cancel scene analysis</button>}
-    {error && <p role="alert">{error}</p>}
-    {result && <div aria-live="polite"><p>{plainAnswer(result.answer)}</p><p>{result.caption}</p>
+    {busy && <button type="button" className="secondary-button" onClick={() => active.current?.abort(new Error("Scene analysis cancelled"))}>Cancel scene analysis</button>}
+    {error && <p className="api-error" role="alert">{error}</p>}
+    {result && <div aria-live="polite"><p>{plainAnswer(result.answer)}</p>{result.caption && <p>{plainAnswer(result.caption)}</p>}
       {result.caption_hypothesis && <p><strong>Possible description: </strong>{result.caption_hypothesis}</p>}
       {result.caption_error && <p role="alert">Description unavailable: {result.caption_error} Class estimates remain visible.</p>}
       {result.vqa_error && <p role="alert">Answer unavailable: {result.vqa_error} Class estimates remain visible.</p>}

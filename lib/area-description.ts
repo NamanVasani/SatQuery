@@ -58,7 +58,7 @@ export function boxSideKm([west, south, east, north]: BBox): [number, number] {
 
 /**
  * Plain-language description of the exact box the modules analyse.
- * `label` is a title for the place: "Ahmedabad (અમદાવાદ), Gujarat, India" when the box is inside a
+ * `label` is a title for the place (never coordinates): "Ahmedabad (અમદાવાદ), Gujarat, India" when the box is inside a
  * built-in city, else the picked place name, else "Area 12 km from Surat (સુરત), Gujarat, India".
  */
 export function describeArea(bbox: BBox, cities: AreaCity[], states: AreaState[] = [], place = "") {
@@ -76,20 +76,22 @@ export function describeArea(bbox: BBox, cities: AreaCity[], states: AreaState[]
     }
   }
   const size = sizeText(widthKm, heightKm);
-  const centre = `${Math.abs(lat).toFixed(2)}°${lat >= 0 ? "N" : "S"}, ${Math.abs(lon).toFixed(2)}°${lon >= 0 ? "E" : "W"}`;
   const named = isNamedPlace(place) ? place.trim() : "";
   if (!nearest) {
     const near = named ? `in ${named}` : "";
-    return { size, centre, near, label: named || `Area at ${centre}`, summary: named ? `${size} area centred at ${centre} (${near})` : `${size} area centred at ${centre}` };
+    return { size, near, label: named || "Selected area", summary: near ? `${size} area ${near}` : `${size} area` };
   }
   // Prefer the state outline containing the centre; the city list's admin-1 field is dated.
   const state = states.find((feature) => geoContains(feature, [lon, lat]));
   const region = [state?.properties.name ?? nearest.admin1, state?.properties.admin ?? nearest.country].filter((part, index, all) => part && all.indexOf(part) === index).join(", ");
   const city = withLocal(nearest.name, nearest.local);
+  const country = state?.properties.admin ?? nearest.country;
+  // "Germany" alone says little: a country name gives way to "Area 12 km from Leipzig, Saxony, Germany".
+  const specific = named === country ? "" : named;
   const inside = best <= cityRadiusKm(nearest.population);
   const nameOfPlace = `${city}${region ? `, ${region}` : ""}`;
   const fromCity = `${Math.round(best)} km from ${nameOfPlace}`;
-  const near = inside ? `in ${nameOfPlace}` : named ? `in ${named}` : fromCity;
-  const label = inside ? nameOfPlace : named || `Area ${fromCity}`;
-  return { size, centre, near, label, summary: `${size} area centred at ${centre} (${near})` };
+  const near = inside ? `in ${nameOfPlace}` : specific ? `in ${specific}` : fromCity;
+  const label = inside ? nameOfPlace : specific || `Area ${fromCity}`;
+  return { size, near, label, summary: `${size} area ${near}` };
 }

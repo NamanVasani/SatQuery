@@ -162,7 +162,7 @@ export function SelectedAreaSummary({
   const lat = (box[1] + box[3]) / 2;
   const w = (box[2] - box[0]) * 111_320 * Math.cos((lat * Math.PI) / 180);
   const h = (box[3] - box[1]) * 110_574;
-  const km = (m: number) => (m >= 1000 ? `${Number((m / 1000).toFixed(1))} km` : `${Math.round(m)} m`);
+  const km = (m: number) => (m >= 995 ? `${Number((m / 1000).toFixed(1))} km` : `${Math.round(m)} m`);
   const km2 = (w * h) / 1e6;
   return (
     <div className="selected-area-summary">
@@ -179,7 +179,7 @@ export function SelectedAreaSummary({
           </>
         )}
       </dl>
-      {smallBoxNote && (w < 2000 || h < 2000) && (
+      {smallBoxNote && (w < 1990 || h < 1990) && (
         <p className="small-box-note">
           Small square: the satellite sees 10 m per pixel, so pictures of an area this small look soft.
           Choose 2 km or bigger for sharper pictures.

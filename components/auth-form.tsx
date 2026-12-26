@@ -111,13 +111,15 @@ export default function AuthForm({ mode }: { mode: "login" | "signup" }) {
           onSubmit={async (event) => {
             event.preventDefault();
             if (!event.currentTarget.checkValidity()) {
+              // The field already says what is wrong with it: no second message for the same thing.
+              if (emailBad || passwordShort) return setError("");
               setError(login ? "Please enter your email and password." : "Please enter a valid email and a password of at least 8 characters.");
               return;
             }
             setBusy(true);
             setError("");
             try {
-              await signIn(mode, email, password, captcha);
+              await signIn(mode, email, password, captcha, !login || keep);
             } catch (cause) {
               setError(cause instanceof Error ? cause.message : "Please try again.");
               // A Turnstile token works once: get a fresh one for the next try.

@@ -1,6 +1,7 @@
 'use client';
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useId, useMemo, useRef, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
+import { exactCountry, searchCountries } from '@/lib/country-names';
 
 /** Country search with our own dropdown: A-Z list on click, filters while typing, 5 rows visible and scrolls. */
 export default function CountryCombo({
@@ -11,6 +12,7 @@ export default function CountryCombo({
   placeholder,
   ariaLabel,
   disabled,
+  loading = false,
 }: {
   value: string;
   options: string[];
@@ -19,6 +21,8 @@ export default function CountryCombo({
   placeholder: string;
   ariaLabel: string;
   disabled?: boolean;
+  /** The country list is still on its way: what is typed now is used as soon as it arrives. */
+  loading?: boolean;
 }) {
   const listId = useId();
   const [open, setOpen] = useState(false);
@@ -26,15 +30,7 @@ export default function CountryCombo({
   const [active, setActive] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
-  const sorted = useMemo(() => [...new Set(options)].sort((a, b) => a.localeCompare(b)), [options]);
-  const shown = useMemo(() => {
-    const q = (query ?? '').trim().toLowerCase();
-    if (!q) return sorted;
-    const starts = sorted.filter((o) => o.toLowerCase().startsWith(q));
-    const words = sorted.filter((o) => !starts.includes(o) && o.toLowerCase().split(/[\s,()-]+/).some((w) => w.startsWith(q)));
-    const inside = sorted.filter((o) => !starts.includes(o) && !words.includes(o) && o.toLowerCase().includes(q));
-    return [...starts, ...words, ...inside];
-  }, [sorted, query]);
+  const shown = useMemo(() => searchCountries(options, query ?? ''), [options, query]);
 
   useEffect(() => { if (listRef.current) listRef.current.scrollTop = 0; }, [query, open]);
   useEffect(() => {
@@ -46,6 +42,22 @@ export default function CountryCombo({
     setOpen(false);
     setQuery(null);
     onPick(label);
+  };
+
+  // Typed before the list arrived ("Kenya", then the list loads): choose it now.
+  const typedEarly = useRef('');
+  const pickLatest = useEffectEvent(pick);
+  useEffect(() => {
+    if (!options.length || !typedEarly.current) return;
+    const match = exactCountry(options, typedEarly.current);
+    typedEarly.current = '';
+    if (match) pickLatest(match);
+  }, [options]);
+  /** Leaving the box with a complete name typed ("usa") chooses it, like pressing Enter. */
+  const settle = () => {
+    setOpen(false);
+    const match = query === null ? null : exactCountry(options, query);
+    if (match) pick(match);
   };
 
   return (
@@ -61,8 +73,8 @@ export default function CountryCombo({
         autoComplete="off"
         onFocus={() => { setQuery(null); setActive(0); setOpen(true); }}
         onClick={() => setOpen(true)}
-        onBlur={() => setTimeout(() => setOpen(false), 120)}
-        onChange={(event) => { setQuery(event.target.value); setActive(0); setOpen(true); onType(event.target.value); }}
+        onBlur={settle}
+        onChange={(event) => { setQuery(event.target.value); setActive(0); setOpen(true); if (!options.length) typedEarly.current = event.target.value; onType(event.target.value); }}
         onKeyDown={(event) => {
           if (event.key === 'ArrowDown') { event.preventDefault(); setOpen(true); setActive((i) => Math.min(i + 1, shown.length - 1)); }
           else if (event.key === 'ArrowUp') { event.preventDefault(); setActive((i) => Math.max(i - 1, 0)); }
@@ -106,7 +118,7 @@ export default function CountryCombo({
             >
               {label.replace(/ — country$/, '')}
             </button>
-          )) : <p className="country-list-empty">No country matches “{query}”</p>}
+          )) : <p className="country-list-empty">{loading ? 'Loading countries…' : options.length ? `No country matches “${query}”` : 'The country list could not load.'}</p>}
         </div>
       )}
     </>

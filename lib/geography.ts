@@ -1,4 +1,7 @@
+import { countryAlias, placeKey } from "./country-names.ts";
 import { englishOnly } from "./local-names.ts";
+
+export { placeKey };
 
 export type BBox = [number, number, number, number];
 
@@ -52,34 +55,11 @@ export function visibleBBoxes([west, south, east, north]: BBox): BBox[] {
       ];
 }
 
-/** Search key for a place name: lower case, accents removed ("Reykjavík" and "reykjavik" match). */
-export function placeKey(text: string): string {
-  return text.normalize("NFD").replace(/\p{M}/gu, "").replace(/ø/gi, "o").replace(/æ/gi, "ae").replace(/ð/gi, "d").replace(/ł/gi, "l").trim().toLocaleLowerCase();
-}
-
 /** Built-in places whose label matches the typed text, ignoring case and accents ("reykjavik, iceland"). */
-/** Everyday short names people type for countries whose map name is longer or different. */
-const COUNTRY_ALIASES: Record<string, string> = {
-  usa: "united states of america",
-  us: "united states of america",
-  "united states": "united states of america",
-  america: "united states of america",
-  uk: "united kingdom",
-  britain: "united kingdom",
-  "great britain": "united kingdom",
-  uae: "united arab emirates",
-  "czech republic": "czechia",
-  "ivory coast": "cote d'ivoire",
-  drc: "dem. rep. congo",
-  "democratic republic of the congo": "dem. rep. congo",
-  "republic of korea": "south korea",
-  korea: "south korea",
-};
-
 export function matchPlaces<T extends { label: string }>(options: T[], typed: string, keep: (option: T) => boolean = () => true): T[] {
   const exact = matchPlacesExactly(options, typed, keep);
   if (exact.length) return exact;
-  const alias = COUNTRY_ALIASES[placeKey(typed)];
+  const alias = countryAlias(typed);
   if (alias) {
     const found = matchPlacesExactly(options, alias, keep);
     if (found.length) return found;

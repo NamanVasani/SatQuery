@@ -560,7 +560,7 @@ export default function AOIMap({
           className="sq-street-tiles"
           maxZoom={19}
           maxNativeZoom={18}
-          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, labels in English and local script by <a href="https://www.openstreetmap.de">openstreetmap.de</a>'
+          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, map style by <a href="https://www.openstreetmap.de">openstreetmap.de</a>'
         />
       ) : (
         <WorldLayers />

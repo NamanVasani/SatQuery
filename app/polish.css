@@ -161,7 +161,7 @@ html[data-theme="graphite"]:root .module-main select {
 :root:root .module-main .map-row-controls .box-size > span:first-child { font-size: 20px; font-weight: 700; color: #1c3d34; min-height: 28px; }
 :root:root[data-theme="graphite"] .module-main .map-row-controls :is(.search-card .search-card-title, .box-size > span:first-child) { color: #e6ede4; }
 :root:root .module-main .map-row-controls :is(.search-box, .box-country-input, .box-size select) {
-  height: 64px; min-height: 64px; border-radius: 16px; background: #f8f6ee; border: 0;
+  height: 64px; min-height: 64px; border-radius: 16px; background-color: #f8f6ee; border: 0;
 }
 :root:root .module-main .map-row-controls > .selected-area-summary {
   grid-column: 1 / -1; position: relative; display: grid; gap: 4px;
@@ -174,7 +174,11 @@ html[data-theme="graphite"]:root .module-main select {
           mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 :root:root .module-main .map-row-controls > .selected-area-summary b { font-size: 20px; color: #1c3d34; }
-:root:root[data-theme="graphite"] .module-main .map-row-controls :is(.search-box, .box-country-input, .box-size select, > .selected-area-summary) { background: #1f2724; }
+:root:root[data-theme="graphite"] .module-main .map-row-controls :is(.search-box, .box-country-input, .box-size select) { background-color: #1f2724; }
+:root:root[data-theme="graphite"] .module-main .map-row-controls > .selected-area-summary { background: #1f2724; color: #e6ede4; }
+:root:root[data-theme="graphite"] .module-main .map-row-controls > .selected-area-summary :is(dd, span, p) { color: #e6ede4; }
+:root:root[data-theme="graphite"] .module-main .map-row-controls > .selected-area-summary dt { color: #b9c4bb; }
+:root:root[data-theme="graphite"] .module-main .map-row-controls > .selected-area-summary::before { background: #e6ede4; }
 :root:root[data-theme="graphite"] .module-main .map-row-controls > .selected-area-summary b { color: #e6ede4; }
 :root:root .module-main .map-row-controls :is(.use-my-location, .refine-place, .box-state, > .secondary-button) { grid-column: auto; }
 @media (max-width: 759px) {
@@ -191,3 +195,83 @@ html[data-theme="graphite"]:root .module-main select {
 :root:root .module-main .map-row > .map-row-map { position: relative; z-index: 1; }
 :root:root:root .search-card .country-list { z-index: 2000; max-height: 260px; }
 :root:root:root .search-card .country-list :is(li, button, .country-list-empty) { height: 52px; min-height: 52px; max-height: 52px; padding-top: 0; padding-bottom: 0; line-height: 52px; }
+
+/* Module maps: everything outside the chosen country is covered; dark in the dark theme (it glared).
+   Ships and oil questions keep the sea visible. */
+.leaflet-container path.country-mask { fill: #eef2f7; fill-opacity: 0.92; }
+html[data-theme="graphite"] .leaflet-container path.country-mask { fill: #1b2422; fill-opacity: 0.9; }
+.leaflet-container path.country-mask.country-mask-sea,
+html[data-theme="graphite"] .leaflet-container path.country-mask.country-mask-sea { fill-opacity: 0.25; }
+
+/* Colour key: its own row with the map, never on top of the "Step 1" note. */
+:root:root .module-main .map-row-mapbox .map-legend {
+  position: static; display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 0; padding: 0;
+  border: 0; background: transparent; font-size: 16px; font-weight: 500; color: var(--sq-text);
+}
+
+/* Boxes for scene questions and the two-picture water check: fields and buttons like every other card. */
+:root:root .module-main .specialist-panel input {
+  min-height: 48px; padding: 0 16px; font-size: 16px; color: var(--sq-text);
+  border: 1px solid var(--sq-border); border-radius: 10px; background: var(--sq-surface);
+}
+:root:root .module-main .specialist-panel > button { width: fit-content; max-width: 100%; margin-top: 14px; padding: 0 22px; min-height: 48px; }
+
+/* ---- Front-end review (26 Dec), second part ---- */
+/* Boxes under a module page (scene question, water check, accuracy) line up with the cards above them. */
+:root:root .module-main .kept-page > :is(.accuracy-note, .specialist-panel) {
+  box-sizing: border-box; width: calc(100% - 48px); max-width: 1000px; margin: 0 auto 24px; padding: 24px 32px;
+}
+:root:root .module-main .kept-page > .module-page:has(+ :is(.accuracy-note, .specialist-panel)) { padding-bottom: 24px; }
+@media (max-width: 760px) {
+  :root:root .module-main .kept-page > :is(.accuracy-note, .specialist-panel) { width: calc(100% - 24px); margin-bottom: 16px; padding: 18px 16px; }
+  :root:root .module-main .kept-page > .module-page:has(+ :is(.accuracy-note, .specialist-panel)) { padding-bottom: 16px; }
+}
+
+/* Place box, last line: City or State first (under Country), "Use my location" beside it on the same line. */
+@media (min-width: 760px) {
+  :root:root .module-main .map-row-controls :is(.refine-place, .box-state) { grid-column: 1; order: 3; }
+  :root:root .module-main .map-row-controls:has(.refine-place, .box-state) .use-my-location { grid-column: 2; order: 4; }
+  :root:root .module-main .map-row-controls .use-my-location { align-self: end; padding-bottom: 6px; }
+}
+
+/* Box titles: the same small space under every title (margins and gaps were added together). */
+:root:root .module-main :is(.analysis-controls, .layout-a-controls) > h2 { margin-bottom: 0; }
+:root:root .module-main .layout-a-controls > h2 + div[class*="row"] { margin-top: 0; }
+/* "Advanced settings" sits level with its button. */
+:root:root .module-main .run-box .advanced-settings { border-top: 0; margin-top: 0; padding-top: 0; align-self: center; }
+@media (min-width: 761px) { :root:root .module-main .run-box { align-items: center; } }
+
+/* One green for every main button (Night lights and City report used another one). */
+:root:root .module-main .layout-a-controls [class*="_button_"]:not([class*="_secondary_"]) { background: var(--sq-primary); color: var(--sq-onprimary); }
+:root:root .module-main .layout-a-controls [class*="_button_"]:not([class*="_secondary_"]):hover:not(:disabled) { background: color-mix(in srgb, var(--sq-primary) 84%, #000); }
+
+/* Reports: breathing room between the page intro and the first box. */
+:root:root .module-main .reports-layout { margin-top: 16px; }
+
+/* Tablet: settings and their long buttons get a full line instead of squeezed words. */
+@media (min-width: 761px) and (max-width: 1000px) {
+  :root:root .module-main .farm-flood-run:has(> .box-picker-row) { grid-template-columns: minmax(0, 1fr); }
+  :root:root .module-main .farm-flood-run > * { grid-column: 1 / -1; }
+  :root:root .module-main .farm-flood-run .box-size, :root:root .module-main .farm-flood-run .box-size select { width: 100%; }
+  :root:root .module-main .run-box { grid-template-columns: minmax(0, 1fr) max-content; }
+  :root:root .module-main .run-box:has(.advanced-settings[open]) { grid-template-columns: minmax(0, 1fr); }
+}
+/* Signed-in address: in the top bar on tablets, at the top of the menu on phones, never both. */
+@media (min-width: 761px) { .sidebar-account { display: none; } }
+
+/* Sign-in card is light in both themes: hint text and tick box use the light-card colours. */
+:root:root .auth-glass input::placeholder { color: #5b6470; opacity: 1; }
+:root:root .auth-glass .auth-options input[type="checkbox"] { accent-color: #1c3d34; }
+:root:root .auth-glass .api-error { font-size: 16px; line-height: 1.45; text-align: left; }
+
+/* Night lights: a soft dark backing keeps the white title readable over bright cities. */
+:root:root .modules-app[data-backdrop="night"] .module-main .page-heading::before {
+  content: ""; position: absolute; z-index: -1; inset: -12px -28px -10px; border-radius: 48px;
+  background: rgba(6, 10, 20, 0.72); filter: blur(14px); pointer-events: none;
+}
+/* Space between the explanation and the question field. */
+:root:root .module-main .specialist-panel label { margin-top: 14px; }
+:root:root .auth-glass .api-error { padding: 10px 12px; border: 1px solid #e3b4ae; border-radius: 10px; background: #fdecea; color: #8c1d18; }
+/* Phone: the colour key under a result map is shown too (an old phone rule hid it). */
+:root:root .module-main .map-row-mapbox .map-legend > span { display: inline-flex; align-items: center; }
+:root:root .module-main .flood-check-result .stat-row { margin-top: 14px; }

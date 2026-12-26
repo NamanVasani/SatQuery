@@ -1,11 +1,11 @@
 "use client";
 import type { ReactNode } from "react";
 import { usePathname } from "next/navigation";
-import { Satellite } from "lucide-react";
 import { OPEN_PAGES, PUBLIC_PAGES, useAuth } from "@/components/auth-provider";
 import KeptPages from "@/components/kept-pages";
 import { OutputToasts } from "@/components/module-jobs";
 import ModuleShell from "@/components/module-shell";
+import SatQueryLogo from "@/components/satquery-logo";
 import ThemeSwitch from "@/components/theme-switch";
 
 function Centered({ children }: { children: ReactNode }) {
@@ -13,9 +13,7 @@ function Centered({ children }: { children: ReactNode }) {
     <div className="auth-page">
       <div className="auth-theme"><ThemeSwitch /></div>
       <div className="brand-lockup auth-brand">
-        <div className="brand-mark">
-          <Satellite size={18} />
-        </div>
+        <SatQueryLogo size={44} />
         <div>
           <strong>SatQuery</strong>
           <span>AI</span>
@@ -36,7 +34,7 @@ export default function AppFrame({ children }: { children: ReactNode }) {
       <Centered>
         <section className="module-card auth-card" role="alert">
           <h1>SatQuery is not reachable</h1>
-          <p className="module-note">The SatQuery server is not answering. Start it and try again.</p>
+          <p className="module-note">Check your internet connection, or try again in a minute.</p>
           <button className="run-button" type="button" onClick={retry}>
             Try again
           </button>

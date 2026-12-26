@@ -13,7 +13,7 @@ export default function BoxMap({ boxes, bounds }: { boxes: MapBox[]; bounds: Lat
         url="https://tile.openstreetmap.de/{z}/{x}/{y}.png"
         className="sq-street-tiles"
         maxZoom={12}
-        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, labels in English and local script by <a href="https://www.openstreetmap.de">openstreetmap.de</a>'
+        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, map style by <a href="https://www.openstreetmap.de">openstreetmap.de</a>'
       />
       {boxes.map((box) => (
         <Rectangle
