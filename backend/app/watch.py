@@ -850,7 +850,10 @@ async def run_due_for_user(client, user_id: int) -> dict:
         checked = 0
         for place in list_places(user_id):
             if is_due(place):
-                result = await check_place(client, user_id, place)
+                try:
+                    result = await check_place(client, user_id, place)
+                except HTTPException:  # this person already has their runs: the daily check comes later
+                    break
                 checked += 1
                 if result["state"] == "capped":
                     break

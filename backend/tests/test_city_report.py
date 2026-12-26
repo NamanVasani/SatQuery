@@ -421,3 +421,55 @@ def test_sharp_picture_masks_cloud_shadow_and_cloud():
 def test_sharp_grid_is_10_m_up_to_full_hd():
     assert 990 <= max(cr.sharp_shape((0.0, 0.0, 0.09, 0.09))) <= 1010  # 10 km box: about 1000 px at 10 m
     assert max(cr.sharp_shape((0.0, 0.0, 0.27, 0.27))) == 1920  # 30 km box: capped at Full HD
+
+
+def test_no_score_without_the_land_map_and_the_report_says_why():
+    """A report without built-up land, trees and water once still showed "52/100 (C)"."""
+
+    class NoMap(RecordedLandMap):
+        def read(self, bbox, year, shape):
+            raise RuntimeError("down")
+
+    report = cr.build_report(BOX, "Ahmedabad", 2018, 2023, RecordedLandsat(), nl.SampleSource(), NoMap(), flood_ok)
+    assert report["score"] is None and report["grade"] is None
+    assert "land map" in report["score_note"]
+    text = "".join(page.extract_text() for page in PdfReader(io.BytesIO(cr.render_pdf(report))).pages)
+    assert "No overall score" in text and "land map" in text and "/100  (grade" not in text
+    assert build()["score_note"] is None
+
+
+def test_green_month_follows_the_rain():
+    """Green plants were counted in the driest hot month (Delhi: May), when fields are brown everywhere."""
+    around = lambda lon, lat: (lon - 0.1, lat - 0.1, lon + 0.1, lat + 0.1)  # noqa: E731
+    assert cr.green_month(around(77.2, 28.6)) in (9, 10)  # Delhi: after the monsoon
+    assert cr.green_month(around(23.7, 38.0)) in (3, 4)  # Athens: spring
+    assert cr.green_month(around(13.4, 52.5)) in (6, 7, 8)  # Berlin: summer
+    assert cr.green_month(around(18.6, -33.9)) in (8, 9, 10)  # Cape Town: after the winter rain
+
+
+def _merged(dates, green=0.45):
+    ones = np.ones((4, 4), "float32")
+    return {"meta": {"dates": dates}, "clear": np.ones((4, 4), bool), "red": ones * 0.04, "nir": ones * green}
+
+
+def test_greenery_is_only_compared_in_the_same_weeks():
+    same = cr.compare_greenery(_merged(["2018-09-10"]), _merged(["2023-09-14"]))
+    assert same and same["dates_a"] == ["2018-09-10"]
+    assert cr.compare_greenery(_merged(["2018-05-10"]), _merged(["2023-09-14"])) is None
+    assert cr.compare_greenery(None, _merged(["2023-09-14"])) is None
+
+
+def test_heat_from_other_weeks_is_left_out_of_the_score():
+    class Shifted(RecordedLandsat):
+        def search(self, bbox, year, whole_year=False, month=None):
+            items = super().search(bbox, year, whole_year, month)
+            if year == 2023:
+                for item in items:
+                    item["properties"]["datetime"] = item["properties"]["datetime"].replace("-04-", "-06-")
+            return items
+
+    report = build(Shifted())
+    change = report["metrics"]["change"]
+    assert not report["greenery"]["like_for_like"] and report["greenery"]["note"] in report["notes"]
+    assert change["greenery_pp"] is None
+    assert report["score"] == cr.score({**change, "night_lights_pct": None, "heat_c": None})

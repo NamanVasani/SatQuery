@@ -75,11 +75,11 @@ def test_slot_comes_back_after_failure_cancel_and_waiting_too_long():
 
 def test_a_long_line_is_refused_at_once_but_background_work_may_join():
     queue = HeavyQueue(slots=1, max_waiting=1)
-    assert queue.try_start(queue.join())
-    queue.join()
+    assert queue.try_start(queue.join("a"))
+    queue.join("b")
     with pytest.raises(heavy_work.Busy):
-        queue.join()
-    queue.join(limited=False)
+        queue.join("c")
+    queue.join(background=True)
     assert len(queue.waiting) == 2
 
 
@@ -105,7 +105,7 @@ def test_threads_and_async_share_one_line():
     thread.start()
     time.sleep(0.1)
     assert states and states[-1] == 1  # one run ahead
-    heavy_work.QUEUE.finish()
+    heavy_work.QUEUE.leave(ticket)
     thread.join(2)
     assert states[-1] is None and not heavy_work.QUEUE.busy()
 
@@ -152,7 +152,7 @@ def test_page_can_ask_whether_its_run_waits(monkeypatch):
             time.sleep(0.02)
         assert state["state"] == "waiting" and state["ahead"] == 1 and "1 other check" in state["message"]
         assert client.get("/health").status_code == 200  # light requests never wait
-        heavy_work.QUEUE.finish()
+        heavy_work.QUEUE.leave(ticket)
         thread.join(5)
         assert replies[0].json() == {"ok": True}
         assert client.get("/api/runs/page-run-1").json()["state"] == "finished"
@@ -163,7 +163,8 @@ def test_city_report_job_says_it_waits(monkeypatch):
     monkeypatch.setattr(main.settings, "auth_required", False)
     monkeypatch.setattr(city_report, "build_report", lambda *a, **k: {"city": "Test"})
     city_report._REPORTS.clear()
-    heavy_work.QUEUE.try_start(heavy_work.QUEUE.join())
+    ticket = heavy_work.QUEUE.join()
+    assert heavy_work.QUEUE.try_start(ticket)
     body = {"bbox": [2.2, 48.8, 2.4, 48.9], "city": "Paris", "year_a": 2018, "year_b": 2024}
     with TestClient(main.app) as client:
         job = client.post("/api/cityreport/start", json=body).json()["job"]
@@ -173,7 +174,7 @@ def test_city_report_job_says_it_waits(monkeypatch):
                 break
             time.sleep(0.02)
         assert state["status"] == "running" and state["waiting"] and state["ahead"] == 1
-        heavy_work.QUEUE.finish()
+        heavy_work.QUEUE.leave(ticket)
         for _ in range(200):
             state = client.get(f"/api/cityreport/job/{job}").json()
             if state["status"] == "done":
@@ -200,3 +201,163 @@ def test_idle_clean_empties_picture_memory():
     assert providers.WINDOWS.size == 0 and not providers.WINDOWS.items
     heavy_work.QUEUE.join()
     assert not heavy_work.clean_if_idle()
+
+
+def test_one_person_cannot_fill_the_line():
+    queue = HeavyQueue(slots=1, max_waiting=10)
+    first = queue.join("user:1")
+    assert queue.try_start(first)
+    queue.join("user:1")
+    with pytest.raises(heavy_work.TooManyOfYours) as refused:
+        queue.join("user:1")
+    assert refused.value.status_code == 429 and "already have a check running" in refused.value.detail
+    queue.join("user:2")  # somebody else still gets in
+    queue.leave(first)  # and a place given back can be used again
+    queue.join("user:1")
+
+
+def as_user(monkeypatch, who):
+    """Every request belongs to the person named in the X-Test-User header."""
+    monkeypatch.setattr(heavy_work, "owner_of", lambda request: f"user:{request.headers.get('x-test-user', who)}")
+
+
+BOX = {"west": 90.3, "south": 23.7, "east": 90.5, "north": 23.9}
+
+
+def test_limit_covers_flood_check_and_night_lights_together(monkeypatch):
+    as_user(monkeypatch, "1")
+    blocker = heavy_work.QUEUE.join("user:1")
+    assert heavy_work.QUEUE.try_start(blocker)
+    second = heavy_work.QUEUE.join("user:1")
+
+    async def quick(*_args, **_kwargs):
+        return {"ok": True}
+
+    monkeypatch.setattr("app.farm_flood_routes.run_flood_check", quick)
+    monkeypatch.setattr("app.nightlights.analyse", lambda *a: {"ok": True})
+    from app import nightlights
+
+    nightlights._ANSWERS.clear()
+    with TestClient(main.app) as client:
+        flood = client.post("/api/analysis/flood-check", json=BOX)
+        lights_body = {"bbox": [90.3, 23.7, 90.5, 23.9], "start_year": 2016, "end_year": 2020}
+        lights = client.post("/api/nightlights/analyze", json=lights_body)
+        assert flood.status_code == lights.status_code == 429
+        assert "already have a check running" in lights.json()["detail"]
+        heavy_work.QUEUE.leave(second)
+        heavy_work.QUEUE.leave(blocker)
+        other = client.post("/api/analysis/flood-check", json=BOX, headers={"x-test-user": "2"})
+        assert other.json() == {"ok": True}
+        assert client.post("/api/nightlights/analyze", json=lights_body).json() == {"ok": True}
+    nightlights._ANSWERS.clear()
+
+
+def city_body(city):
+    return {"bbox": [2.2, 48.8, 2.4, 48.9], "city": city, "year_a": 2018, "year_b": 2024}
+
+
+def wait_done(client, job, who):
+    for _ in range(300):
+        state = client.get(f"/api/cityreport/job/{job}", headers={"x-test-user": who}).json()
+        if state["status"] != "running":
+            return state
+        time.sleep(0.02)
+    raise AssertionError("the job never ended")
+
+
+def test_city_reports_are_limited_per_person_and_failures_give_places_back(monkeypatch):
+    as_user(monkeypatch, "1")
+    city_report._JOBS.clear()
+    city_report._REPORTS.clear()
+    main.user_request_times.clear()
+
+    def broken(*_args, **_kwargs):
+        raise RuntimeError("broken report")
+
+    monkeypatch.setattr(city_report, "build_report", broken)
+    blocker = heavy_work.QUEUE.join()
+    assert heavy_work.QUEUE.try_start(blocker)
+    with TestClient(main.app) as client:
+        one = {"x-test-user": "1"}
+        jobs = [client.post("/api/cityreport/start", json=city_body(c), headers=one) for c in "ab"]
+        assert [j.status_code for j in jobs] == [200, 200]
+        assert client.post("/api/cityreport/start", json=city_body("c"), headers=one).status_code == 429
+        other = client.post("/api/cityreport/start", json=city_body("d"), headers={"x-test-user": "2"})
+        assert other.status_code == 200
+        heavy_work.QUEUE.leave(blocker)
+        for reply, who in ((jobs[0], "1"), (jobs[1], "1"), (other, "2")):
+            assert wait_done(client, reply.json()["job"], who)["status"] == "error"
+        assert not heavy_work.QUEUE.busy()  # every failed report gave its place back
+        monkeypatch.setattr(city_report, "build_report", lambda *a, **k: {"city": "ok"})
+        again = client.post("/api/cityreport/start", json=city_body("e"), headers=one)
+        assert wait_done(client, again.json()["job"], "1")["report"] == {"city": "ok"}
+    city_report._JOBS.clear()
+    city_report._REPORTS.clear()
+
+
+def test_city_reports_cannot_take_every_place_in_the_line():
+    assert city_report._POOL._max_workers == city_report.MAX_JOBS < heavy_work.MAX_WAITING
+
+
+def test_closed_page_leaves_the_line():
+    class Gone:
+        async def is_disconnected(self):
+            return True
+
+    async def scenario():
+        blocker = heavy_work.QUEUE.join()
+        assert heavy_work.QUEUE.try_start(blocker)
+        token = heavy_work._current.set({"state": "running", "ahead": 0, "request": Gone(), "owner": "user:1"})
+        with pytest.raises(HTTPException):
+            async with heavy_work.slot():
+                pass
+        heavy_work._current.reset(token)
+        assert not heavy_work.QUEUE.waiting
+
+    asyncio.run(scenario())
+
+
+def test_heavy_pages_outside_analysis_are_limited_per_minute_but_progress_is_not(monkeypatch):
+    main.user_request_times.clear()
+    main.user_daily_counts.clear()
+    monkeypatch.setattr(main.settings, "user_daily_analyses", 3)
+    with TestClient(main.app) as client:
+        wrong = {"bbox": [2.2, 48.8, 2.4, 48.9], "start_year": 2020, "end_year": 2015}
+        codes = [
+            client.post("/api/nightlights/analyze", json=wrong).status_code
+            for _ in range(main.USER_ANALYSIS_PER_MINUTE + 1)
+        ]
+        assert codes == [422] * main.USER_ANALYSIS_PER_MINUTE + [429]
+        assert not main.user_daily_counts  # never counts towards the daily number
+        assert all(client.get("/api/runs/some-run-id").status_code == 200 for _ in range(40))
+        assert client.get("/api/cityreport/job/nothing").status_code == 404
+    main.user_request_times.clear()
+
+
+def test_reversed_dates_and_a_refused_run_do_not_use_the_daily_limit(monkeypatch):
+    as_user(monkeypatch, "1")
+    main.user_request_times.clear()
+    main.user_daily_counts.clear()
+    monkeypatch.setattr(main.settings, "user_daily_analyses", 2)
+    reversed_years = {
+        **BOX, "before_from": "2024-03-01", "before_to": "2023-03-20",
+        "after_from": "2025-03-01", "after_to": "2025-03-20",
+    }  # fmt: skip
+    with TestClient(main.app) as client:
+        for _ in range(3):
+            assert client.post("/api/analysis/change", json=reversed_years).status_code == 422
+        assert set(used for _, used in main.user_daily_counts.values()) == {0}
+        tickets = [heavy_work.QUEUE.join("user:1") for _ in range(2)]
+        assert client.post("/api/analysis/flood-check", json=BOX).status_code == 429
+        assert set(used for _, used in main.user_daily_counts.values()) == {0}
+        for ticket in tickets:
+            heavy_work.QUEUE.leave(ticket)
+
+        async def quick(*_args, **_kwargs):
+            return {"ok": True}
+
+        monkeypatch.setattr("app.farm_flood_routes.run_flood_check", quick)
+        assert client.post("/api/analysis/flood-check", json=BOX).status_code == 200
+        assert set(used for _, used in main.user_daily_counts.values()) == {1}
+    main.user_request_times.clear()
+    main.user_daily_counts.clear()

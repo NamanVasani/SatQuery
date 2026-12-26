@@ -179,6 +179,19 @@ async def authorize(request: Request) -> JSONResponse | None:
 
 # Each signed-in person may start this many satellite analyses per minute (each one spends Copernicus quota).
 USER_ANALYSIS_PER_MINUTE = 10
+# Outside /analysis/ but just as heavy: same limit per minute. They do not count towards the daily number
+# (that number is about satellite analyses), and asking for progress is never counted.
+STARTS_HEAVY_WORK = frozenset(
+    {
+        "/api/cityreport/start",
+        "/api/cityreport/build",
+        "/api/cityreport/pdf",
+        "/api/nightlights/analyze",
+        "/api/nightlights/country",
+        "/api/crop-map/area",
+        "/api/flood-risk/area",
+    }
+)
 user_request_times: dict[str, deque[float]] = defaultdict(deque)
 # Per-person daily count (setting USER_DAILY_ANALYSES; 0 = off): key -> (UTC day, analyses started).
 user_daily_counts: dict[str, tuple[str, int]] = {}
@@ -187,7 +200,8 @@ user_daily_counts: dict[str, tuple[str, int]] = {}
 def user_rate_limit(request: Request, client: str) -> JSONResponse | None:
     """Per-user limit on analysis requests (falls back to the client address when nobody is signed in)."""
     path = request.url.path
-    if request.method != "POST" or "/analysis/" not in path or path.endswith("/plan"):
+    counted_daily = "/analysis/" in path and not path.endswith("/plan")
+    if request.method != "POST" or not (counted_daily or path in STARTS_HEAVY_WORK):
         return None
     user = getattr(request.state, "user", None)
     key = f"user:{user['id']}" if isinstance(user, dict) and "id" in user else f"client:{client}"
@@ -207,7 +221,7 @@ def user_rate_limit(request: Request, client: str) -> JSONResponse | None:
         )
     daily = get_settings().user_daily_analyses
     is_admin = isinstance(user, dict) and user.get("is_admin")
-    if daily > 0 and not is_admin:
+    if daily > 0 and not is_admin and counted_daily:
         today = time.strftime("%Y-%m-%d", time.gmtime())
         day, used = user_daily_counts.get(key, (today, 0))
         if day != today:
@@ -222,8 +236,17 @@ def user_rate_limit(request: Request, client: str) -> JSONResponse | None:
                 headers={"Retry-After": "3600"},
             )
         user_daily_counts[key] = (today, used + 1)
+        request.state.daily_key = key
     bucket.append(now)
     return None
+
+
+def refund_daily(request: Request) -> None:
+    """A request that never started satellite work (reversed dates, a full line) gives its count back."""
+    key = getattr(request.state, "daily_key", None)
+    if key in user_daily_counts:
+        day, used = user_daily_counts[key]
+        user_daily_counts[key] = (day, max(0, used - 1))
 
 
 @app.middleware("http")
@@ -317,7 +340,10 @@ async def local_security(request: Request, call_next):
         )
     token = heavy_work.begin_request(request)
     try:
-        return await call_next(request)
+        response = await call_next(request)
+        if heavy_work.was_refused():
+            refund_daily(request)
+        return response
     finally:
         heavy_work.end_request(token)
 
@@ -393,6 +419,7 @@ def friendly_validation(errors: list) -> list[dict]:
 @app.exception_handler(RequestValidationError)
 async def validation_error(request: Request, exc: RequestValidationError):
     """Return friendly validation messages without the raw input."""
+    heavy_work.mark_refused()
     return JSONResponse({"detail": friendly_validation(exc.errors())}, status_code=422)
 
 
@@ -1054,17 +1081,13 @@ async def analyze_change(request: ChangeRequest, client: CDSEClient = Depends(se
             loss_km2,
         )
     direction = "increase" if mean_delta > 0 else "decrease" if mean_delta < 0 else "no net change"
-    label = {"ndbi": "built-up indication", "ndvi": "vegetation", "ndwi": "surface-water indication"}[
-        request.index
-    ]
     noun = {"ndvi": "greenery", "ndwi": "water", "ndbi": "built-up"}[request.index]
     went = {"increase": "went up", "decrease": "went down", "no net change": "did not change overall"}[
         direction
     ]
     answer = (
         f"{noun.capitalize() if noun != 'water' else 'Surface water'} {went} here: {loss*100:.1f}% of the area lost "
-        f"{noun} and {gain*100:.1f}% gained it (mean {request.index.upper()} changed from {mean_before:.3f} to "
-        f"{mean_after:.3f}, {label}, beyond the {request.threshold:.2f} threshold)."
+        f"{noun} and {gain*100:.1f}% gained it."
     )
     return change_response(
         request,
@@ -1396,10 +1419,16 @@ async def analyze_optical_sar(request: ImageRequest, client: CDSEClient = Depend
     optical, radar = await asyncio.gather(client.search(request), client.search_sar(request))
     pairs = [(abs((o.datetime - r.datetime).total_seconds()), o, r) for o in optical for r in radar]
     if not pairs:
-        raise HTTPException(404, "Both optical and dual-polarization SAR observations are required.")
+        raise HTTPException(
+            404,
+            "This check needs a colour picture and a radar picture of the same place, and one of them was not found. Widen the dates.",
+        )
     gap, optical_scene, radar_scene = min(pairs, key=lambda pair: pair[0])
     if gap > 3 * 86400:
-        raise HTTPException(422, "No optical/SAR pair within three days. Choose another observation window.")
+        raise HTTPException(
+            422,
+            "No colour and radar pictures taken within three days of each other were found. Try other dates.",
+        )
     optical_data, radar_data = await asyncio.gather(
         client.index_data(request, optical_scene, "ndwi"), client.sar_data(request, radar_scene)
     )
@@ -1407,7 +1436,7 @@ async def analyze_optical_sar(request: ImageRequest, client: CDSEClient = Depend
     vv, vh, radar_mask, radar_source = radar_data
     statistics = joint_statistics(ndwi, optical_mask, vv, vh, radar_mask)
     return {
-        "answer": f"Joint optical-water and low-VV signals cover {statistics['joint_water_signal_fraction']:.1%} of jointly valid pixels.",
+        "answer": f"The colour picture and the radar picture both show water on {statistics['joint_water_signal_fraction']:.1%} of this area.",
         "statistics": statistics,
         "optical_scene": optical_scene,
         "radar_scene": radar_scene,
@@ -1417,8 +1446,8 @@ async def analyze_optical_sar(request: ImageRequest, client: CDSEClient = Depend
         "acquisition_gap_hours": gap / 3600,
         "thresholds": {"ndwi_above": 0.2, "vv_db_below": -17},
         "limitations": [
-            "Both provider grids are validated against the same requested CRS and transform; no subpixel registration accuracy is claimed.",
-            "Joint threshold evidence is experimental, not a validated flood classification. Acquisition differences, speckle and surface geometry can affect agreement.",
+            "Both pictures cover exactly the same square, but small shifts of less than one pixel are possible.",
+            "This shows where both pictures agree on water. It is not a flood map: the pictures are hours or days apart, and radar is grainy.",
         ],
     }
 
@@ -1470,13 +1499,11 @@ async def analyze_scene_question(request: SpectralAnalysisRequest, client: CDSEC
                 payload["vqa_error"] = (
                     exc.detail
                     if isinstance(exc, HTTPException)
-                    else "VQA inference failed; class estimates are still available."
+                    else "The picture question could not be answered this time. The land-cover shares are still right."
                 )
     payload["question"] = request.question
     payload["query"] = request.model_dump(mode="json")
-    payload["caption"] = (
-        f"Sentinel-2 model scene description. {result.answer} Reference observation: {result.scene.datetime.isoformat()}. Contributing acquisitions are listed in provenance."
-    )
+    payload["caption"] = f"{result.answer} Picture date: {result.scene.datetime.strftime('%d %b %Y')}."
     if not target and caption_question(request.question):
         data = base64.b64decode(result.preview_png.split(",", 1)[1])
         async with heavy_work.slot():

@@ -617,7 +617,11 @@ async def run_job(job: dict, plan: PlanetPlan, analyser: Analyser, user_key: str
                 return hit
         try:
             # A real measurement waits its turn in the server's line; the time limit starts afterwards.
-            turn = heavy_work.slot(wait=None) if analyser is live_analyser else contextlib.nullcontext()
+            turn = (
+                heavy_work.slot(wait=None, background=True)
+                if analyser is live_analyser
+                else contextlib.nullcontext()
+            )
             async with turn:
                 call = analyser(place, plan, size=size) if two_pass else analyser(place, plan)
                 measured = await asyncio.wait_for(call, timeout=limit)

@@ -44,6 +44,10 @@ BUSY = (
     "SatQuery is busy with other people's satellite checks right now, and yours waited too long for its turn. "
     "Nothing was used up. Please try again in a minute or two."
 )
+# One person: one run plus one waiting. Every page sends one heavy request per button press; the second place
+# is for a second tab, or for pressing Stop and starting again while the first run is still ending.
+PER_OWNER = 2
+YOURS_RUNNING = "You already have a check running and one waiting. Please wait for one of them to finish."
 RUN_HEADER = "X-SatQuery-Run"
 RUN_ID = re.compile(r"[A-Za-z0-9_-]{8,64}\Z")
 
@@ -57,43 +61,66 @@ class Busy(HTTPException):
         super().__init__(503, BUSY, headers={"Retry-After": "60"})
 
 
+class TooManyOfYours(HTTPException):
+    def __init__(self):
+        super().__init__(429, YOURS_RUNNING, headers={"Retry-After": "30"})
+
+
+class Ticket:
+    """One place in the line. owner: the person it belongs to (None = the server's own work)."""
+
+    __slots__ = ("owner", "background")
+
+    def __init__(self, owner: str | None, background: bool):
+        self.owner, self.background = owner, background
+
+
 class HeavyQueue:
-    def __init__(self, slots: int = SLOTS, max_waiting: int = MAX_WAITING):
-        self.slots, self.max_waiting = slots, max_waiting
-        self.running = 0
-        self.waiting: deque[object] = deque()
+    def __init__(self, slots: int = SLOTS, max_waiting: int = MAX_WAITING, per_owner: int = PER_OWNER):
+        self.slots, self.max_waiting, self.per_owner = slots, max_waiting, per_owner
+        self.running: list[Ticket] = []
+        self.waiting: deque[Ticket] = deque()
         self._lock = threading.Lock()
 
-    def join(self, limited: bool = True) -> object:
-        """Take a place at the end of the line (background work may always join)."""
+    def join(self, owner: str | None = None, background: bool = False) -> Ticket:
+        """Take a place at the end of the line.
+
+        One person holds at most per_owner places (running and waiting together), so nobody can fill the
+        line and lock everybody else out. The server's own work is not refused and does not use up the
+        places meant for visitors."""
         with self._lock:
-            if limited and self.running >= self.slots and len(self.waiting) >= self.max_waiting:
-                raise Busy()
-            ticket = object()
+            if not background:
+                if owner is not None:
+                    mine = sum(t.owner == owner for t in (*self.running, *self.waiting) if not t.background)
+                    if mine >= self.per_owner:
+                        raise TooManyOfYours()
+                visitors = sum(not t.background for t in self.waiting)
+                if len(self.running) >= self.slots and visitors >= self.max_waiting:
+                    raise Busy()
+            ticket = Ticket(owner, background)
             self.waiting.append(ticket)
             return ticket
 
-    def try_start(self, ticket: object) -> bool:
+    def try_start(self, ticket: Ticket) -> bool:
         with self._lock:
-            if self.running < self.slots and self.waiting and self.waiting[0] is ticket:
-                self.waiting.popleft()
-                self.running += 1
+            if len(self.running) < self.slots and self.waiting and self.waiting[0] is ticket:
+                self.running.append(self.waiting.popleft())
                 return True
             return False
 
-    def leave(self, ticket: object) -> None:
-        with self._lock, contextlib.suppress(ValueError):
-            self.waiting.remove(ticket)
-
-    def finish(self) -> None:
+    def leave(self, ticket: Ticket) -> None:
+        """Give the place back, whether it was still waiting or already running."""
         with self._lock:
-            self.running = max(0, self.running - 1)
+            with contextlib.suppress(ValueError):
+                self.waiting.remove(ticket)
+            with contextlib.suppress(ValueError):
+                self.running.remove(ticket)
 
-    def ahead(self, ticket: object) -> int:
+    def ahead(self, ticket: Ticket) -> int:
         """Runs that finish or start before this one (0 = next)."""
         with self._lock:
             try:
-                return self.waiting.index(ticket) + self.running
+                return self.waiting.index(ticket) + len(self.running)
             except ValueError:
                 return 0
 
@@ -112,13 +139,15 @@ _runs_lock = threading.Lock()
 
 def owner_of(request: Request) -> str:
     user = getattr(request.state, "user", None)
-    return f"user:{user['id']}" if isinstance(user, dict) and "id" in user else "local"
+    if isinstance(user, dict) and "id" in user:
+        return f"user:{user['id']}"
+    return f"client:{request.client.host if request.client else ''}"
 
 
 def begin_request(request: Request) -> contextvars.Token:
     """Called by the middleware for each request; remembers the page's own run id when it sent one."""
     run_id = request.headers.get(RUN_HEADER, "")
-    record = {"state": "running", "ahead": 0, "request": request}
+    record = {"state": "running", "ahead": 0, "request": request, "owner": owner_of(request)}
     if RUN_ID.match(run_id):
         with _runs_lock:
             _runs[(owner_of(request), run_id)] = record
@@ -132,6 +161,23 @@ def end_request(token: contextvars.Token) -> None:
     if record is not None:
         record.update(state="finished", ahead=0, request=None)
     _current.reset(token)
+
+
+def current_owner() -> str | None:
+    record = _current.get()
+    return record.get("owner") if record else None
+
+
+def mark_refused() -> None:
+    """No satellite work was done for this request, so it must not count towards the day's limit."""
+    record = _current.get()
+    if record is not None:
+        record["refused"] = True
+
+
+def was_refused() -> bool:
+    record = _current.get()
+    return bool(record and record.get("refused"))
 
 
 def note(state: str, ahead: int = 0) -> None:
@@ -173,15 +219,24 @@ async def run_state(run_id: str, request: Request):
 # ---------------------------------------------------------------- the slot
 
 
+def _join(owner: str | None, background: bool) -> Ticket:
+    try:
+        return QUEUE.join(owner, background)
+    except HTTPException:
+        mark_refused()
+        raise
+
+
 @contextlib.asynccontextmanager
-async def slot(wait: float | None = WAIT_SECONDS):
+async def slot(wait: float | None = WAIT_SECONDS, background: bool = False):
     """`async with slot():` around a heavy run. Inside a run that already has the slot it does nothing.
 
-    wait=None is for background work (place checks, batches): it waits as long as it takes."""
+    wait=None: waits as long as it takes. background=True: the server's own batches, outside the per-person
+    limit."""
     if _holding.get():
         yield
         return
-    ticket = QUEUE.join(limited=wait is not None)
+    ticket = _join(current_owner(), background)
     started = time.monotonic()
     got = False
     try:
@@ -199,19 +254,20 @@ async def slot(wait: float | None = WAIT_SECONDS):
         finally:
             _holding.reset(token)
     finally:
+        QUEUE.leave(ticket)
         if got:
             _finished()
         else:
-            QUEUE.leave(ticket)
+            mark_refused()
 
 
 @contextlib.contextmanager
-def slot_in_thread(wait: float | None = WAIT_SECONDS, on_wait=None):
+def slot_in_thread(wait: float | None = WAIT_SECONDS, on_wait=None, owner: str | None = None):
     """The same slot for code running in a plain thread. on_wait(ahead) is called while waiting."""
     if _holding.get():
         yield
         return
-    ticket = QUEUE.join(limited=wait is not None)
+    ticket = _join(owner or current_owner(), False)
     started = time.monotonic()
     got = False
     try:
@@ -232,10 +288,11 @@ def slot_in_thread(wait: float | None = WAIT_SECONDS, on_wait=None):
         finally:
             _holding.reset(token)
     finally:
+        QUEUE.leave(ticket)
         if got:
             _finished()
         else:
-            QUEUE.leave(ticket)
+            mark_refused()
 
 
 def queued(check=None):
@@ -246,7 +303,11 @@ def queued(check=None):
         @functools.wraps(run)
         async def inner(request, *args, **kwargs):
             if check:
-                check(request)
+                try:
+                    check(request)
+                except HTTPException:
+                    mark_refused()
+                    raise
             async with slot():
                 return await run(request, *args, **kwargs)
 
@@ -264,7 +325,6 @@ _cleaner_lock = threading.Lock()
 def _finished() -> None:
     from .providers import release_free_memory
 
-    QUEUE.finish()
     release_free_memory()
     _clean_later()
 

@@ -284,7 +284,9 @@ async def run_monsoon(
             run["checks_used"] += 1
             PROGRESS["current"].append(name)
             try:
-                async with heavy_work.slot(wait=None):  # waits its turn; the time limit starts afterwards
+                async with heavy_work.slot(
+                    wait=None, background=True
+                ):  # waits its turn; the time limit starts afterwards
                     values = await asyncio.wait_for(
                         checker(district["bbox"]), timeout=DISTRICT_TIMEOUT_SECONDS
                     )
