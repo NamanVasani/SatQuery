@@ -8,6 +8,7 @@ whole server for everybody (26 Dec 2026: four times in one evening). Now a run w
 * A waiting run says so honestly: GET /api/runs/{id} answers "waiting" and how many runs are ahead.
 * Waiting has a limit (WAIT_SECONDS) and ends with a plain message instead of a hanging page.
 * A run has a time limit (RUN_SECONDS), checked between its steps.
+* A run whose threads still work after it ended (given up, cancelled) keeps its place until they are done.
 * The place in the line and the slot are always given back: finished, failed, cancelled or timed out.
 
 Works for async code and for plain threads alike (the city report runs in threads).
@@ -27,7 +28,9 @@ import re
 import sys
 import threading
 import time
+import uuid
 from collections import OrderedDict, deque
+from pathlib import Path
 
 import anyio
 from fastapi import APIRouter, HTTPException, Request
@@ -89,12 +92,14 @@ class TooLong(HTTPException):
 
 
 class RunClock:
-    """The time limit of one run. cut: some step was already stopped by it, so the answer is not whole."""
+    """One run: its time limit and its place in the line, both shared with every thread it starts.
+    cut: some step was already stopped by the limit, so the answer is not whole."""
 
-    __slots__ = ("ends", "cut")
+    __slots__ = ("ends", "cut", "queue", "ticket")
 
-    def __init__(self):
+    def __init__(self, queue: "HeavyQueue", ticket: "Ticket"):
         self.ends, self.cut = _now() + RUN_SECONDS, False
+        self.queue, self.ticket = queue, ticket
 
 
 _clock: contextvars.ContextVar[RunClock | None] = contextvars.ContextVar("satquery_run_clock", default=None)
@@ -122,24 +127,50 @@ def time_left(limit: float) -> float:
 
 
 def carry(fn):
-    """fn for a thread pool, under the time limit of the run that starts it (pools do not pass it on)."""
+    """fn for another thread, as a part of the run that starts it: under its time limit, and the run keeps its
+    place in the line until this thread has really ended, even when nobody waits for the result any more."""
     clock = _clock.get()
 
     @functools.wraps(fn)
     def run(*args, **kwargs):
+        if clock is None:
+            return fn(*args, **kwargs)
+        clock.queue.thread_began(clock.ticket)
         token = _clock.set(clock)
         try:
             return fn(*args, **kwargs)
         finally:
             _clock.reset(token)
+            if clock.queue.thread_ended(clock.ticket):
+                _finished()
 
     return run
 
 
+async def in_thread(fn, *args, **kwargs):
+    """asyncio.to_thread for the steps of a run. A thread cannot be stopped: when a time limit or a cancel ends
+    the wait for it, the run still counts as running until the thread is done (see carry)."""
+    return await asyncio.to_thread(carry(fn), *args, **kwargs)
+
+
+def save_whole(path: Path, write) -> None:
+    """Keep a result on disk: write(file) goes to a temporary file that is renamed when complete, so a cut-off
+    write can never be read. A run that was cut off by its time limit saves nothing."""
+    check_whole()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    part = path.with_name(f"{path.name}.{uuid.uuid4().hex}.tmp")
+    try:
+        with open(part, "wb") as file:
+            write(file)
+        os.replace(part, path)
+    finally:
+        part.unlink(missing_ok=True)
+
+
 @contextlib.contextmanager
-def _limited():
+def _limited(queue: "HeavyQueue", ticket: "Ticket"):
     """The body of a run: holds the slot, has a time limit, and never passes on a half-finished answer."""
-    holding, clock = _holding.set(True), _clock.set(RunClock())
+    holding, clock = _holding.set(True), _clock.set(RunClock(queue, ticket))
     try:
         yield
         check_whole()
@@ -158,12 +189,14 @@ def _limited():
 class Ticket:
     """One place in the line. owner: the person it belongs to (None = the server's own work)."""
 
-    __slots__ = ("owner", "background", "started", "reported")
+    __slots__ = ("owner", "background", "started", "reported", "threads", "left")
 
     def __init__(self, owner: str | None, background: bool):
         self.owner, self.background = owner, background
         self.started = 0.0
         self.reported = False
+        self.threads = 0  # threads of this run that are working right now
+        self.left = False  # the run is over, but the place is kept until its last thread has ended
 
 
 class HeavyQueue:
@@ -227,12 +260,32 @@ class HeavyQueue:
                     "another heavy run (%s) is stuck; no new heavy run starts until one ends", ticket.owner
                 )
 
-    def leave(self, ticket: Ticket) -> None:
-        """Give this ticket's own place back: waiting, running, or evicted earlier as stuck."""
+    def leave(self, ticket: Ticket) -> bool:
+        """Give this ticket's own place back: waiting, running, or evicted earlier as stuck. While threads of
+        the run still work, they hold its memory: then the last of them gives the place back. True = given."""
         with self._lock:
-            for places in (self.waiting, self.running, self.evicted):
-                with contextlib.suppress(ValueError):
-                    places.remove(ticket)
+            ticket.left = True
+            return self._give_back(ticket)
+
+    def _give_back(self, ticket: Ticket) -> bool:
+        if ticket.threads:
+            return False
+        for places in (self.waiting, self.running, self.evicted):
+            with contextlib.suppress(ValueError):
+                places.remove(ticket)
+        return True
+
+    def thread_began(self, ticket: Ticket) -> None:
+        with self._lock:
+            if ticket.left and not ticket.threads:  # its place may be somebody else's by now
+                raise TooLong()
+            ticket.threads += 1
+
+    def thread_ended(self, ticket: Ticket) -> bool:
+        """True when this was the last thread of a run that is already over: its place is free now."""
+        with self._lock:
+            ticket.threads -= 1
+            return ticket.left and self._give_back(ticket)
 
     def ahead(self, ticket: Ticket) -> int:
         """Runs that finish or start before this one (0 = next)."""
@@ -403,14 +456,14 @@ async def slot(wait: float | None = WAIT_SECONDS, background: bool = False, queu
             await asyncio.sleep(CHECK_SECONDS)
         note("running")
         _mark_worked()
-        with _limited():
+        with _limited(queue, ticket):
             yield
     finally:
-        queue.leave(ticket)
-        if got:
-            _finished()
-        else:
+        freed = queue.leave(ticket)
+        if not got:
             mark_refused()
+        elif freed:
+            _finished()
 
 
 @contextlib.contextmanager
@@ -419,12 +472,13 @@ def slot_in_thread(wait: float | None = WAIT_SECONDS, on_wait=None, owner: str |
     if _holding.get():
         yield
         return
-    ticket = _join(QUEUE, owner or current_owner(), False)
+    queue = QUEUE
+    ticket = _join(queue, owner or current_owner(), False)
     started = time.monotonic()
     got = False
     try:
-        while not (got := QUEUE.try_start(ticket)):
-            ahead = QUEUE.ahead(ticket)
+        while not (got := queue.try_start(ticket)):
+            ahead = queue.ahead(ticket)
             note("waiting", ahead)
             if on_wait:
                 on_wait(ahead)
@@ -435,14 +489,14 @@ def slot_in_thread(wait: float | None = WAIT_SECONDS, on_wait=None, owner: str |
         _mark_worked()
         if on_wait:
             on_wait(None)
-        with _limited():
+        with _limited(queue, ticket):
             yield
     finally:
-        QUEUE.leave(ticket)
-        if got:
-            _finished()
-        else:
+        freed = queue.leave(ticket)
+        if not got:
             mark_refused()
+        elif freed:
+            _finished()
 
 
 def queued(check=None):

@@ -962,11 +962,11 @@ async def analyze_question(request: SpectralAnalysisRequest, client: CDSEClient 
         water_reference = None
         if question_id == "vegetation":
             water_reference = (
-                await asyncio.to_thread(worldcover.water_reference, request.bbox, request.width)
+                await heavy_work.in_thread(worldcover.water_reference, request.bbox, request.width)
                 if request.width == request.height
                 else None
             )
-        statistics, answer = await asyncio.to_thread(
+        statistics, answer = await heavy_work.in_thread(
             measure_bands, question_id, bands, mask, pixel_m, water_reference
         )
     return SpectralAnalysisResponse(
@@ -1020,7 +1020,7 @@ async def analyze_change(request: ChangeRequest, client: CDSEClient = Depends(se
             client.band_data(before_request, before_scene), client.band_data(after_request, after_scene)
         )
         pixel_m = math.sqrt(bbox_area_km2(request.bbox)) * 1000 / max(request.width, request.height)
-        before_built, after_built, gained, lost = await asyncio.to_thread(
+        before_built, after_built, gained, lost = await heavy_work.in_thread(
             built_change_masks, b_bands, a_bands, pixel_m
         )
         del b_bands, a_bands
@@ -1269,8 +1269,8 @@ async def analyze_sar(request: SarAnalysisRequest, client: CDSEClient = Depends(
     if target in ("surface_water", "open_water"):
         # Water is measured on speckle-filtered radar (see sar_questions.despeckle).
         pixel_m = math.sqrt(bbox_area_km2(request.bbox)) * 1000 / max(vv.shape)
-        vv = await asyncio.to_thread(despeckle, vv, pixel_m)
-        vh = await asyncio.to_thread(despeckle, vh, pixel_m)
+        vv = await heavy_work.in_thread(despeckle, vv, pixel_m)
+        vh = await heavy_work.in_thread(despeckle, vh, pixel_m)
     intent, answer, fractions = sar_measure(target, vv[mask], vh[mask])
     check = (
         await sar_dry_land(client, request, vv, vh, mask, vegetation=target == "vegetation")
@@ -1498,7 +1498,7 @@ async def analyze_scene_question(request: SpectralAnalysisRequest, client: CDSEC
         data = base64.b64decode(result.preview_png.split(",", 1)[1])
         try:
             async with heavy_work.slot():  # a refused turn keeps the finished land-cover answer
-                payload.update(await run_in_threadpool(answer_image, data, request.question))
+                payload.update(await heavy_work.in_thread(answer_image, data, request.question))
         except Exception as exc:
             payload["vqa_error"] = (
                 exc.detail
@@ -1512,7 +1512,7 @@ async def analyze_scene_question(request: SpectralAnalysisRequest, client: CDSEC
         data = base64.b64decode(result.preview_png.split(",", 1)[1])
         try:
             async with heavy_work.slot():  # a refused turn keeps the finished land-cover answer
-                payload.update(await run_in_threadpool(caption_image, data))
+                payload.update(await heavy_work.in_thread(caption_image, data))
         except Exception as exc:
             payload["caption_error"] = (
                 exc.detail
@@ -1610,10 +1610,10 @@ async def _measure_landcover(rgb_request, scene, client, cache_key) -> Landcover
         return hit
     box = tuple(rgb_request.bbox)
     # The official ESA WorldCover map is read at the same time as the Sentinel-2 bands (small, fast COG).
-    reference_task = asyncio.create_task(run_in_threadpool(worldcover.reference, box, 1920))
+    reference_task = asyncio.create_task(heavy_work.in_thread(worldcover.reference, box, 1920))
     try:
         data, provenance = await client.multispectral_data(rgb_request, scene)
-        result = await run_in_threadpool(analyze_multispectral, data, box, True)
+        result = await heavy_work.in_thread(analyze_multispectral, data, box, True)
     except BaseException:
         reference_task.cancel()
         raise
@@ -1741,7 +1741,7 @@ async def crop_map_area(request: CropMapRequest):
         return saved  # finished before: no turn needed
     try:
         async with heavy_work.slot(queue=heavy_work.LIGHT):
-            return await run_in_threadpool(crop_world.classify_box_cached, bbox, end, cropland_mask)
+            return await heavy_work.in_thread(crop_world.classify_box_cached, bbox, end, cropland_mask)
     except (crop_world.ModelMissing, crop_world.SlowArchive) as exc:
         raise HTTPException(503, str(exc)) from exc
     except RuntimeError as exc:
@@ -1771,7 +1771,7 @@ async def crop_type_classify(request: CropTypeRequest):
 
     try:
         async with heavy_work.slot(queue=heavy_work.LIGHT):
-            return await run_in_threadpool(run)
+            return await heavy_work.in_thread(run)
     except crop_type.ModelMissing as exc:
         raise HTTPException(503, str(exc)) from exc
     except ValueError as exc:

@@ -42,6 +42,7 @@ from PIL import Image
 from pydantic import Field, model_validator
 from rasterio.io import MemoryFile
 
+from . import heavy_work
 from .box_limits import too_big, too_small
 from .models import ImageRequest, SearchParams
 from .country_check import CountryChecked
@@ -489,7 +490,7 @@ async def _months_via_processing(client, request: FarmHealthRequest, end: date) 
 
 
 async def _months_direct(request: FarmHealthRequest, end: date) -> list[tuple]:
-    pictures, *_ = await asyncio.to_thread(
+    pictures, *_ = await heavy_work.in_thread(
         farm_series.monthly_pictures,
         request.bbox,
         end,
@@ -537,7 +538,7 @@ async def run_farm_health(client, request: FarmHealthRequest, today: date | None
     # asking twice then mixed the two result shapes (a 500 "too many values to unpack").
     direct = use_direct_reads(client)
     months_job = _months_direct(request, end) if direct else _months_via_processing(client, request, end)
-    mask_job = asyncio.to_thread(cropland_mask, request.bbox, width, height) if area_mode else no_mask()
+    mask_job = heavy_work.in_thread(cropland_mask, request.bbox, width, height) if area_mode else no_mask()
     months, farmland = await asyncio.gather(months_job, mask_job)
     if not direct:
         months = months[0]

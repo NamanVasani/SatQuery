@@ -40,6 +40,7 @@ from PIL import Image
 from pydantic import Field, model_validator
 from rasterio.io import MemoryFile
 
+from . import heavy_work
 from .box_limits import too_big
 from .farm_health import QUOTA_MESSAGE, is_quota_error
 from .models import ImageRequest, SearchParams
@@ -320,10 +321,10 @@ async def fetch_dem(client, bbox: list[float]) -> np.ndarray | None:
 
     if hasattr(client, "farm_indices"):  # ProviderClient: backups are configured
         if not providers.copernicus_usable():
-            return await asyncio.to_thread(providers.dem_heights, bbox, GRID, GRID)
+            return await heavy_work.in_thread(providers.dem_heights, bbox, GRID, GRID)
         heights = await _copernicus_dem(client, bbox)
         if heights is None and providers.backup_available():
-            heights = await asyncio.to_thread(providers.dem_heights, bbox, GRID, GRID)
+            heights = await heavy_work.in_thread(providers.dem_heights, bbox, GRID, GRID)
         return heights
     return await _copernicus_dem(client, bbox)
 
@@ -483,22 +484,22 @@ async def run_flood_check(client, request: FloodCheckRequest, today: date | None
             "The two radar pictures overlap over too little of this area (swath edge). Move or shrink the box.",
         )
     # Number work runs in a thread: other visitors' pages keep answering meanwhile.
-    smooth_now = await asyncio.to_thread(box_smooth, vv_now, mask_now)
-    smooth_ref = await asyncio.to_thread(box_smooth, vv_ref, mask_ref)
+    smooth_now = await heavy_work.in_thread(box_smooth, vv_now, mask_now)
+    smooth_ref = await heavy_work.in_thread(box_smooth, vv_ref, mask_ref)
     del vv_now, vv_ref, mask_now, mask_ref
     valid &= np.isfinite(smooth_now) & np.isfinite(smooth_ref)
     dem = await _optional(fetch_dem(client, request.bbox), "terrain (DEM)")
     steep = None
     if dem is not None:
-        steep = await asyncio.to_thread(steep_ground, dem, request.bbox)
+        steep = await heavy_work.in_thread(steep_ground, dem, request.bbox)
     dry, cover = await asyncio.gather(
         _optional(
             optical_dry_ground(client, request.bbox, recent_first, latest_day, now_scene.datetime.date()),
             "dry-ground check",
         ),
-        _optional(asyncio.to_thread(town_and_forest, request.bbox), "land cover (towns and forests)"),
+        _optional(heavy_work.in_thread(town_and_forest, request.bbox), "land cover (towns and forests)"),
     )
-    maps = await asyncio.to_thread(classify_flood, smooth_now, smooth_ref, valid, steep, dry)
+    maps = await heavy_work.in_thread(classify_flood, smooth_now, smooth_ref, valid, steep, dry)
     analysed = int(maps["analysed"].sum())
     if analysed == 0:
         raise HTTPException(
@@ -558,7 +559,7 @@ async def run_flood_check(client, request: FloodCheckRequest, today: date | None
         "dry_ground_checked": dry is not None,
         "flooded": share >= SIGNIFICANT_SHARE,
         "answer": verdict(share, flooded_km2, latest_label, ref_label),
-        "flood_map_png": await asyncio.to_thread(flood_png, maps),
+        "flood_map_png": await heavy_work.in_thread(flood_png, maps),
         "notes": notes,
         "radar_blind_share": None if cover is None else round(cover["built"] + cover["trees"], 3),
         "limitations": LIMITATIONS,

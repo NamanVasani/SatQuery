@@ -22,6 +22,7 @@ from typing import Callable, Optional
 
 import numpy as np
 
+from . import heavy_work
 from .flood_check import box_smooth, classify_flood, dry_season_window
 from .models import ImageRequest, SearchParams
 from .nightlights import BLACKOUT_DROP, GibsSource
@@ -163,7 +164,7 @@ async def check_night_lights(
     usable: list[tuple[date, np.ndarray]] = []
     for start in range(NIGHT_FIRST_OFFSET, NIGHT_MAX_OFFSET, NIGHT_BATCH_DAYS):
         days = [today - timedelta(days=start + n) for n in range(NIGHT_BATCH_DAYS)]
-        grids = await asyncio.gather(*(asyncio.to_thread(fetch, day, place["bbox"]) for day in days))
+        grids = await asyncio.gather(*(heavy_work.in_thread(fetch, day, place["bbox"]) for day in days))
         usable += [
             (d, g) for d, g in zip(days, grids) if g is not None and np.isfinite(g).mean() >= NIGHT_MIN_VALID
         ]

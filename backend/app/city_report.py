@@ -415,7 +415,7 @@ def fetch_reference(bbox, shape, source=None) -> np.ndarray | None:
     codes = (source or BuiltReferenceSource()).read(bbox, shape)
     if codes is not None:
         CACHE.mkdir(parents=True, exist_ok=True)
-        np.save(path, codes)
+        heavy_work.save_whole(path, lambda file: np.save(file, codes))
     return codes
 
 
@@ -511,7 +511,7 @@ def _default_rain(bbox) -> dict:
         out = wettest_days(resp.json().get("daily") or {})
         break
     CACHE.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(out))
+    heavy_work.save_whole(path, lambda file: file.write(json.dumps(out).encode()))
     return out
 
 
@@ -695,6 +695,8 @@ def fetch_year(bbox, year: int, source=None, only_month: int | None = None) -> d
 
     only_month: pictures around that month and no other (used for green plants, which must be compared
     in the same weeks of both years or not at all)."""
+    from .providers import AbortedRead
+
     key = _cache_key(bbox, year, only_month)
     npz, meta_path = CACHE / f"{key}.npz", CACHE / f"{key}.json"
     if npz.exists() and meta_path.exists():
@@ -719,6 +721,8 @@ def fetch_year(bbox, year: int, source=None, only_month: int | None = None) -> d
             for item, future in futures:
                 try:
                     layers = future.result()
+                except (HTTPException, AbortedRead):  # the run was stopped: this picture is not unreadable
+                    raise
                 except Exception as exc:  # noqa: BLE001 - skip this picture, report plainly if all fail
                     last_error = exc
                     log.warning("Landsat read failed for %s: %s", item.get("id"), type(exc).__name__)
@@ -805,8 +809,8 @@ def fetch_year(bbox, year: int, source=None, only_month: int | None = None) -> d
         "whole_year": whole_year,
     }
     CACHE.mkdir(parents=True, exist_ok=True)
-    np.savez_compressed(npz, **merged)
-    meta_path.write_text(json.dumps(meta))
+    heavy_work.save_whole(npz, lambda file: np.savez_compressed(file, **merged))
+    heavy_work.save_whole(meta_path, lambda file: file.write(json.dumps(meta).encode()))
     return {"meta": meta, **merged}
 
 
@@ -823,7 +827,7 @@ def fetch_landmap(bbox, year: int, shape, source=None) -> np.ndarray | None:
     codes = (source or LandMapSource()).read(bbox, year, shape)
     if codes is not None:
         CACHE.mkdir(parents=True, exist_ok=True)
-        np.save(path, codes)
+        heavy_work.save_whole(path, lambda file: np.save(file, codes))
     return codes
 
 
@@ -993,8 +997,10 @@ def fetch_sharp_picture(bbox, year: int, month: int) -> dict | None:
                 return None
             picture["dates"] = np.array(sorted(str(i["properties"].get("datetime", ""))[:10] for i in items))
             CACHE.mkdir(parents=True, exist_ok=True)
-            np.savez_compressed(path, **picture)
+            heavy_work.save_whole(path, lambda file: np.savez_compressed(file, **picture))
             return picture
+        except (HTTPException, providers.AbortedRead):
+            raise
         except Exception as exc:  # noqa: BLE001 - the 30 m Landsat picture is a fine fallback
             log.warning("10 m picture for %s on %s failed: %s", year, provider, type(exc).__name__)
     return None
@@ -1439,7 +1445,7 @@ def build_report(
         return out
 
     def flood():
-        rain_future = pool.submit(rain_fn, bbox) if rain_fn else None
+        rain_future = pool.submit(timed(rain_fn), bbox) if rain_fn else None
         out = _flood(bbox, flood_fn)
         rain = None
         if rain_future is not None:

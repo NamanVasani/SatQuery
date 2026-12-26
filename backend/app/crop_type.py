@@ -527,6 +527,7 @@ def cached(key: tuple) -> dict | None:
 
 def store(key: tuple, result: dict) -> None:
     """Remember a result in memory and, if configured, on disk."""
+    heavy_work.check_whole()
     with _cache_lock:
         _cache[key] = (time.time(), result)
         if len(_cache) > 512:
@@ -534,7 +535,7 @@ def store(key: tuple, result: dict) -> None:
     path = _disk_path(key)
     if path:
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(result))
+        heavy_work.save_whole(path, lambda file: file.write(json.dumps(result).encode()))
 
 
 def fetch_series(

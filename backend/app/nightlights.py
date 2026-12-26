@@ -30,7 +30,6 @@ from typing import ClassVar, Callable, Optional
 import httpx
 import numpy as np
 from fastapi import APIRouter, HTTPException
-from fastapi.concurrency import run_in_threadpool
 from PIL import Image
 from pydantic import BaseModel, Field, field_validator
 
@@ -209,7 +208,7 @@ class BlackMarbleSource:
         ]
         cache.parent.mkdir(parents=True, exist_ok=True)
         # Past periods do not change; keep the file list forever.
-        cache.write_text(json.dumps(names))
+        heavy_work.save_whole(cache, lambda file: file.write(json.dumps(names).encode()))
         return names
 
     def _download(self, product: str, period, name: str) -> Path:
@@ -288,7 +287,7 @@ class BlackMarbleSource:
                     path, slice(r0 - tile_row0, r1 - tile_row0), slice(c0 - tile_col0, c1 - tile_col0)
                 )
             cached.parent.mkdir(parents=True, exist_ok=True)
-            np.save(cached, out)
+            heavy_work.save_whole(cached, lambda file: np.save(file, out))
             return out
 
 
@@ -485,7 +484,7 @@ class GibsSource:
             days
         ):  # complete: a past period never changes; a running one is keyed by its days
             cached.parent.mkdir(parents=True, exist_ok=True)
-            np.save(cached, out)
+            heavy_work.save_whole(cached, lambda file: np.save(file, out))
         return out
 
 
@@ -1343,7 +1342,7 @@ async def _measured_once(request: BaseModel, measure, *args) -> dict:
     if (kept := _ANSWERS.get(key)) is not None:
         return kept
     async with heavy_work.slot():
-        result = await run_in_threadpool(measure, *args)
+        result = await heavy_work.in_thread(measure, *args)
     _ANSWERS.put(key, result)
     return result
 

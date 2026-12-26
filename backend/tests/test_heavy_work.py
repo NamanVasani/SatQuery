@@ -5,6 +5,7 @@ import threading
 import time
 from datetime import datetime
 
+import numpy as np
 import pytest
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
@@ -267,6 +268,183 @@ def test_a_closed_page_leaves_the_line_behind_the_real_middleware(monkeypatch):
 
     asyncio.run(scenario())
     heavy_work.QUEUE.leave(ticket)
+
+
+async def _free(queue, seconds=3):
+    for _ in range(int(seconds / 0.01)):
+        if not queue.busy():
+            return True
+        await asyncio.sleep(0.01)
+    return False
+
+
+@pytest.mark.parametrize("ends", ["time limit", "cancelled"])
+def test_a_given_up_run_keeps_its_place_until_its_thread_ends(ends):
+    from app import providers
+
+    release, working = threading.Event(), threading.Event()
+
+    def download():
+        working.set()
+        release.wait(10)
+
+    async def scenario():
+        queue = heavy_work.QUEUE
+
+        async def run():
+            async with heavy_work.slot():
+                await providers.run_abortable(download, timeout=0.05 if ends == "time limit" else 60)
+
+        task = asyncio.create_task(run())
+        while not working.is_set():
+            await asyncio.sleep(0.01)
+        if ends == "cancelled":
+            task.cancel()
+        result = (await asyncio.gather(task, return_exceptions=True))[0]
+        assert isinstance(result, TimeoutError if ends == "time limit" else asyncio.CancelledError)
+        later = queue.join("b")
+        assert not queue.try_start(later) and len(queue.running) == 1  # its thread still holds memory
+        release.set()
+        for _ in range(300):
+            if queue.try_start(later):
+                break
+            await asyncio.sleep(0.01)
+        assert queue.running == [later]
+        queue.leave(later)
+
+    asyncio.run(scenario())
+
+
+def test_a_given_up_thread_that_never_ends_is_evicted_and_later_frees_only_itself(clock):
+    queue = heavy_work.QUEUE
+    release = threading.Event()
+
+    async def scenario():
+        async def run():
+            async with heavy_work.slot():
+                await heavy_work.in_thread(release.wait, 10)
+
+        task = asyncio.create_task(run())
+        while not (queue.running and queue.running[0].threads):
+            await asyncio.sleep(0.01)
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+        clock[0] += heavy_work.STUCK_SECONDS + 1
+        later = queue.join("b")
+        assert queue.try_start(later) and len(queue.evicted) == 1
+        release.set()
+        for _ in range(300):
+            if not queue.evicted:
+                break
+            await asyncio.sleep(0.01)
+        assert not queue.evicted and queue.running == [later]
+        queue.leave(later)
+
+    asyncio.run(scenario())
+
+
+def test_slow_parts_of_a_city_report_keep_its_place():
+    """build_report leaves slow parts behind in its thread pool; they count until they end."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    release, working = threading.Event(), threading.Event()
+
+    def part():
+        working.set()
+        release.wait(10)
+
+    with heavy_work.slot_in_thread():
+        pool = ThreadPoolExecutor(1)
+        pool.submit(heavy_work.carry(part))
+        assert working.wait(3)
+        pool.shutdown(wait=False, cancel_futures=True)
+    assert len(heavy_work.QUEUE.running) == 1
+    release.set()
+    assert asyncio.run(_free(heavy_work.QUEUE))
+
+
+def test_a_thread_that_starts_after_its_run_is_over_does_nothing():
+    with heavy_work.slot_in_thread():
+        late = heavy_work.carry(lambda: pytest.fail("must not run"))
+    with pytest.raises(heavy_work.TooLong):
+        late()
+    assert not heavy_work.QUEUE.busy()
+
+
+def _landsat(bbox, on_read):
+    shape = city_report.grid_shape(bbox)
+
+    class Source:
+        def search(self, _bbox, year, **_kwargs):
+            return [{"id": f"s{i}", "properties": {"datetime": f"{year}-07-0{i + 1}"}} for i in range(2)]
+
+        def read(self, item, _bbox, _shape):
+            on_read(item)
+            layer = np.full(shape, 9000, dtype="uint16")
+            names = ("blue", "green", "red", "nir", "swir", "swir16", "swir22", "thermal")
+            return {**{name: layer for name in names}, "qa": np.full(shape, 21824, dtype="uint16")}
+
+    return Source()
+
+
+def test_a_cut_off_run_writes_no_cache_file(clock, monkeypatch, tmp_path):
+    monkeypatch.setattr(city_report, "CACHE", tmp_path)
+    bbox = (2.30, 48.84, 2.34, 48.87)
+
+    def cut_second(item):
+        if item["id"] == "s1":
+            clock[0] += heavy_work.RUN_SECONDS + 1
+            heavy_work.check_time()
+
+    with pytest.raises(heavy_work.TooLong):
+        with heavy_work.slot_in_thread():
+            city_report.fetch_year(bbox, 2020, _landsat(bbox, cut_second))
+    assert not list(tmp_path.iterdir())
+    with heavy_work.slot_in_thread():  # the same run without the cut does save
+        city_report.fetch_year(bbox, 2020, _landsat(bbox, lambda _item: None))
+    assert sorted(p.suffix for p in tmp_path.iterdir()) == [".json", ".npz"]
+
+
+def test_every_kept_file_is_whole_or_absent(clock, tmp_path):
+    def broken(file):
+        file.write(b"half")
+        raise OSError("disk full")
+
+    with pytest.raises(OSError):
+        heavy_work.save_whole(tmp_path / "a.npy", broken)
+    with pytest.raises(heavy_work.TooLong):
+        with heavy_work.slot_in_thread():
+            clock[0] += heavy_work.RUN_SECONDS + 1
+            try:
+                heavy_work.check_time()
+            except HTTPException:
+                pass  # a reader that swallows the stop
+            heavy_work.save_whole(tmp_path / "b.npy", lambda file: file.write(b"x"))
+    assert not list(tmp_path.iterdir())
+
+
+@pytest.mark.parametrize("fetch", ["landmap", "reference"])
+def test_cut_off_land_maps_are_not_kept(clock, monkeypatch, tmp_path, fetch):
+    monkeypatch.setattr(city_report, "CACHE", tmp_path)
+
+    class Source:
+        def read(self, *_args):
+            clock[0] += heavy_work.RUN_SECONDS + 1
+            try:
+                heavy_work.check_time()
+            except HTTPException:
+                pass
+            return np.ones((4, 4), dtype="uint8")
+
+    def run():
+        if fetch == "landmap":
+            return city_report.fetch_landmap((1, 1, 2, 2), 2020, (4, 4), Source())
+        return city_report.fetch_reference((1, 1, 2, 2), (4, 4), Source())
+
+    with pytest.raises(heavy_work.TooLong):
+        with heavy_work.slot_in_thread():
+            run()
+    assert not list(tmp_path.iterdir())
 
 
 def test_nested_run_does_not_wait_for_itself():

@@ -6,7 +6,6 @@ Worldwide model (v3, backend/ml/flood_global): LightGBM trained on Global Flood 
 (backend/models/flood_global/metrics.json and docs/MODEL_ACCURACY.md).
 """
 
-import asyncio
 import base64
 import contextlib
 import io
@@ -284,7 +283,7 @@ async def flood_area(request: FloodAreaRequest):
         if (kept := _ANSWERS.get(F.snap(request.bbox))) is not None:
             return kept
     async with heavy_work.slot(queue=heavy_work.LIGHT):
-        return await asyncio.to_thread(analyze_area, request.bbox)
+        return await heavy_work.in_thread(analyze_area, request.bbox)
 
 
 @router.get("/season")

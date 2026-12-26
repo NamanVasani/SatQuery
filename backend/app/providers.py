@@ -187,7 +187,7 @@ def check_abort() -> None:
 
 def _submit(fn, *args):
     """Submit to the read pool carrying the abort flag of the calling request."""
-    return _executor.submit(contextvars.copy_context().run, fn, *args)
+    return _executor.submit(contextvars.copy_context().run, heavy_work.carry(fn), *args)
 
 
 def _acquire_slot() -> None:
@@ -1387,7 +1387,7 @@ async def run_abortable(fn, *args, timeout: float):
         return fn(*args)
 
     try:
-        return await asyncio.wait_for(asyncio.to_thread(call), timeout=heavy_work.time_left(timeout))
+        return await asyncio.wait_for(heavy_work.in_thread(call), timeout=heavy_work.time_left(timeout))
     except BaseException as exc:
         event.set()
         if isinstance(exc, TimeoutError):
@@ -1415,7 +1415,7 @@ class ProviderClient(CDSEClient):
         end = datetime.combine(params.date_to, datetime.min.time(), tzinfo=timezone.utc) + timedelta(days=1)
         for provider in [p for p in provider_order() if p != COPERNICUS]:
             try:
-                items = await asyncio.to_thread(
+                items = await heavy_work.in_thread(
                     optical_items, provider, params.bbox, start, end, params.max_cloud_cover, 10
                 )
                 return self._remember(items_to_scenes(items, "sentinel-2-l2a"))
@@ -1434,7 +1434,7 @@ class ProviderClient(CDSEClient):
         start = datetime.combine(params.date_from, datetime.min.time(), tzinfo=timezone.utc)
         end = datetime.combine(params.date_to, datetime.min.time(), tzinfo=timezone.utc) + timedelta(days=1)
         try:
-            items = await asyncio.to_thread(sar_items, params.bbox, start, end, 10)
+            items = await heavy_work.in_thread(sar_items, params.bbox, start, end, 10)
         except Exception as exc:
             raise HTTPException(502, "Satellite radar catalogue search failed at every provider") from exc
         return self._remember(items_to_scenes(items, "sentinel-1-grd"))

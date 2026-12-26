@@ -652,9 +652,7 @@ def classify_box_cached(bbox, end, cropland_mask=None) -> dict:
         return result
     try:
         CACHE_DIR.mkdir(parents=True, exist_ok=True)
-        tmp = path.with_suffix(".tmp")
-        tmp.write_text(json.dumps(result))
-        tmp.replace(path)
+        heavy_work.save_whole(path, lambda file: file.write(json.dumps(result).encode()))
     except OSError:
         pass
     return result
