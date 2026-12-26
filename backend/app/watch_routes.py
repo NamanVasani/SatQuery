@@ -17,7 +17,7 @@ from fastapi import APIRouter, Header, HTTPException, Request
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
-from . import watch
+from . import heavy_work, watch
 from .config import get_settings
 from .account_routes import current_user
 
@@ -79,6 +79,7 @@ def _take_daily_analysis(request: Request, user: dict) -> None:
             "your places continue; “Check now” works again tomorrow.",
         )
     main.user_daily_counts[key] = (today, used + 1)
+    request.state.daily_key = key  # given back by the middleware when the check never got its turn
 
 
 class ReadIn(BaseModel):
@@ -138,7 +139,12 @@ async def check_now(place_id: int, request: Request):
     if any(q in watch.QUESTIONS or q == "flood" for q in place["questions"]):
         _take_daily_analysis(request, user)
     client = request.app.state.watch_client()
-    result = await watch.check_place(client, user["id"], place)
+    try:
+        result = await watch.check_place(client, user["id"], place, asked=True)
+    except HTTPException:
+        if heavy_work.was_refused():
+            await _run(watch.return_manual_check, user["id"])
+        raise
     return {**result, "checks_left_today": left, "place": await _run(watch.get_place, user["id"], place_id)}
 
 

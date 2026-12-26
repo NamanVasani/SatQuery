@@ -207,6 +207,25 @@ def test_check_now_counts_toward_daily_analyses(signed_in, monkeypatch):
     main.user_daily_counts.clear()
 
 
+def test_check_now_that_gets_no_turn_costs_nothing(signed_in, monkeypatch):
+    from app import heavy_work
+
+    monkeypatch.setattr(heavy_work, "QUEUE", heavy_work.HeavyQueue(slots=1))
+    monkeypatch.setattr(main.app.state, "watch_client", lambda: FakeRadar())
+    monkeypatch.setattr(main.settings, "user_daily_analyses", 5)
+    main.user_daily_counts.clear()
+    place = signed_in.post("/api/watch/places", json={"name": "Flood", "bbox": BOX, "questions": ["flood"]}).json()
+    uid = signed_in.get("/api/auth/me").json()["user"]["id"]
+    tickets = [heavy_work.QUEUE.join(f"user:{uid}") for _ in range(2)]
+    assert signed_in.post(f"/api/watch/places/{place['id']}/check").status_code == 429
+    assert [used for _, used in main.user_daily_counts.values()] == [0]
+    for ticket in tickets:
+        heavy_work.QUEUE.leave(ticket)
+    done = signed_in.post(f"/api/watch/places/{place['id']}/check").json()
+    assert done["checks_left_today"] == watch.MANUAL_CHECKS_PER_DAY - 1
+    main.user_daily_counts.clear()
+
+
 def test_email_choice_route(signed_in):
     assert signed_in.get("/api/watch/places").json()["email"] == {"available": False, "on": True}
     assert signed_in.post("/api/watch/email", json={"on": False}).json()["on"] is False

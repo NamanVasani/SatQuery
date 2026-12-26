@@ -44,15 +44,15 @@ def fake_inputs(low: bool):
 
 @pytest.fixture(autouse=True)
 def no_cache():
-    flood_risk._cached.cache_clear()
+    flood_risk._ANSWERS.clear()
     yield
-    flood_risk._cached.cache_clear()
+    flood_risk._ANSWERS.clear()
 
 
 def test_floodplain_is_riskier_than_hills_anywhere(monkeypatch):
     monkeypatch.setattr(F, "build", fake_inputs(True))
     plain = client.post("/api/flood-risk/area", json={"bbox": [-91.0, 33.0, -90.8, 33.2]}).json()  # USA
-    flood_risk._cached.cache_clear()
+    flood_risk._ANSWERS.clear()
     monkeypatch.setattr(F, "build", fake_inputs(False))
     hills = client.post("/api/flood-risk/area", json={"bbox": [7.0, 47.0, 7.2, 47.2]}).json()  # Switzerland
     assert plain["mean_probability"] > hills["mean_probability"]

@@ -8,6 +8,7 @@ Worldwide model (v3, backend/ml/flood_global): LightGBM trained on Global Flood 
 
 import asyncio
 import base64
+import contextlib
 import io
 import json
 import logging
@@ -20,6 +21,7 @@ from PIL import Image
 from pydantic import BaseModel, field_validator
 
 from . import flood_features as F
+from . import heavy_work
 from .flood_risk_levels import LEVELS, level_index
 
 log = logging.getLogger(__name__)
@@ -238,9 +240,15 @@ def _analyze(bbox: tuple) -> dict:
     }
 
 
-@lru_cache(maxsize=64)
+_ANSWERS = heavy_work.KeptAnswers(40)
+
+
 def _cached(key: tuple) -> dict:
-    return _analyze(key)
+    kept = _ANSWERS.get(key)
+    if kept is None:
+        kept = _analyze(key)
+        _ANSWERS.put(key, kept)
+    return kept
 
 
 def analyze_area(bbox: list[float]) -> dict:
@@ -271,7 +279,11 @@ def flood_model():
 @router.post("/area")
 async def flood_area(request: FloodAreaRequest):
     """Risk map overlay, share of land per risk level and top reasons for one area anywhere on land."""
-    return await asyncio.to_thread(analyze_area, request.bbox)
+    with contextlib.suppress(Exception):  # a wrong box gets its message from analyze_area below
+        if (kept := _ANSWERS.get(F.snap(request.bbox))) is not None:
+            return kept
+    async with heavy_work.slot(queue=heavy_work.LIGHT):
+        return await asyncio.to_thread(analyze_area, request.bbox)
 
 
 @router.get("/season")

@@ -622,16 +622,24 @@ def cache_key(bbox, end) -> str:
     return hashlib.sha256(raw.encode()).hexdigest()[:32]
 
 
+def saved_answer(bbox, end) -> dict | None:
+    """The answer saved for this box and year, or None."""
+    path = CACHE_DIR / f"{cache_key(bbox, end)}.json"
+    if not path.is_file():
+        return None
+    try:
+        result = json.loads(path.read_text())
+        result["timings"] = {**result.get("timings", {}), "from_cache": True}
+        return result
+    except (OSError, ValueError):
+        return None
+
+
 def classify_box_cached(bbox, end, cropland_mask=None) -> dict:
     """classify_box with an on-disk answer cache: the same box and year answer instantly the second time."""
+    if (saved := saved_answer(bbox, end)) is not None:
+        return saved
     path = CACHE_DIR / f"{cache_key(bbox, end)}.json"
-    if path.is_file():
-        try:
-            result = json.loads(path.read_text())
-            result["timings"] = {**result.get("timings", {}), "from_cache": True}
-            return result
-        except (OSError, ValueError):
-            pass
     result = classify_box(bbox, end, cropland_mask)
     if result.get("incomplete"):
         return result

@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field, field_validator
 from starlette.concurrency import run_in_threadpool
 
 from . import accounts, audit, captcha
+from .client_address import client_address as _client_address
 from .config import get_settings
 from .report_pdf import render_pdf
 
@@ -80,20 +81,6 @@ def current_user(request: Request) -> dict:
     if not user:
         raise HTTPException(401, "Please sign in.")
     return user
-
-
-def _client_address(request: Request) -> str:
-    """Who is signing in, for the failed-login limit.
-
-    Online, every request reaches the API from nginx on loopback, so the
-    visitor's address is taken from X-SatQuery-Client, which nginx fills from
-    the host proxy's X-Forwarded-For (last hop = the address the host saw).
-    """
-    client = request.client.host if request.client else ""
-    forwarded = request.headers.get("x-satquery-client", "")
-    if get_settings().hosted and forwarded and client in {"127.0.0.1", "::1"}:
-        return forwarded.split(",")[-1].strip()[:64]
-    return client
 
 
 def _secure_cookie(settings) -> bool:

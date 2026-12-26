@@ -189,6 +189,7 @@ STARTS_HEAVY_WORK = frozenset(
         "/api/nightlights/analyze",
         "/api/nightlights/country",
         "/api/crop-map/area",
+        "/api/crop-type/classify",
         "/api/flood-risk/area",
     }
 )
@@ -1492,29 +1493,29 @@ async def analyze_scene_question(request: SpectralAnalysisRequest, client: CDSEC
         payload["answer"] = answer_scene(request.question, payload["classes"])
     else:
         data = base64.b64decode(result.preview_png.split(",", 1)[1])
-        async with heavy_work.slot():
-            try:
+        try:
+            async with heavy_work.slot():  # a refused turn keeps the finished land-cover answer
                 payload.update(await run_in_threadpool(answer_image, data, request.question))
-            except Exception as exc:
-                payload["vqa_error"] = (
-                    exc.detail
-                    if isinstance(exc, HTTPException)
-                    else "The picture question could not be answered this time. The land-cover shares are still right."
-                )
+        except Exception as exc:
+            payload["vqa_error"] = (
+                exc.detail
+                if isinstance(exc, HTTPException)
+                else "The picture question could not be answered this time. The land-cover shares are still right."
+            )
     payload["question"] = request.question
     payload["query"] = request.model_dump(mode="json")
     payload["caption"] = f"{result.answer} Picture date: {result.scene.datetime.strftime('%d %b %Y')}."
     if not target and caption_question(request.question):
         data = base64.b64decode(result.preview_png.split(",", 1)[1])
-        async with heavy_work.slot():
-            try:
+        try:
+            async with heavy_work.slot():  # a refused turn keeps the finished land-cover answer
                 payload.update(await run_in_threadpool(caption_image, data))
-            except Exception as exc:
-                payload["caption_error"] = (
-                    exc.detail
-                    if isinstance(exc, HTTPException)
-                    else "Caption inference failed; class estimates are still available."
-                )
+        except Exception as exc:
+            payload["caption_error"] = (
+                exc.detail
+                if isinstance(exc, HTTPException)
+                else "Caption inference failed; class estimates are still available."
+            )
     return payload
 
 
@@ -1630,7 +1631,6 @@ async def _measure_landcover(rgb_request, scene, client, cache_key) -> Landcover
 
 # ---------------------------------------------------------------- crop type (own model)
 
-crop_jobs = asyncio.Semaphore(1)  # light (about 0.3 GB): one at a time beside a heavy run
 crop_type.CACHE_DIR = Path(__file__).resolve().parents[1] / "data" / "crop_type_cache"
 
 
@@ -1733,8 +1733,10 @@ async def crop_map_area(request: CropMapRequest):
 
     end = date(request.year, 12, 31) if request.year else date.today()
     bbox = [request.west, request.south, request.east, request.north]
+    if (saved := await run_in_threadpool(crop_world.saved_answer, bbox, end)) is not None:
+        return saved  # finished before: no turn needed
     try:
-        async with crop_jobs:
+        async with heavy_work.slot(queue=heavy_work.LIGHT):
             return await run_in_threadpool(crop_world.classify_box_cached, bbox, end, cropland_mask)
     except (crop_world.ModelMissing, crop_world.SlowArchive) as exc:
         raise HTTPException(503, str(exc)) from exc
@@ -1764,7 +1766,7 @@ async def crop_type_classify(request: CropTypeRequest):
             return crop_type.classify_point(client, request.lon, request.lat, request.season_year)
 
     try:
-        async with crop_jobs:
+        async with heavy_work.slot(queue=heavy_work.LIGHT):
             return await run_in_threadpool(run)
     except crop_type.ModelMissing as exc:
         raise HTTPException(503, str(exc)) from exc

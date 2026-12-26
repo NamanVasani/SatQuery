@@ -30,6 +30,8 @@ from collections import OrderedDict, deque
 
 from fastapi import APIRouter, HTTPException, Request
 
+from .client_address import client_address
+
 log = logging.getLogger("satquery.heavy")
 
 SLOTS = max(1, int(os.environ.get("SATQUERY_HEAVY_RUNS", "1") or 1))
@@ -130,6 +132,9 @@ class HeavyQueue:
 
 
 QUEUE = HeavyQueue()
+# Lighter runs (crop map, crop type, flood risk: under about 0.5 GB) go one at a time beside a heavy run, with
+# the same limits per person and the same limited wait.
+LIGHT = HeavyQueue(slots=1)
 
 # ---------------------------------------------------------------- what a waiting page can ask
 
@@ -138,10 +143,11 @@ _runs_lock = threading.Lock()
 
 
 def owner_of(request: Request) -> str:
+    """The signed-in person, else the visitor's own address (not the proxy's, which everybody shares)."""
     user = getattr(request.state, "user", None)
     if isinstance(user, dict) and "id" in user:
         return f"user:{user['id']}"
-    return f"client:{request.client.host if request.client else ''}"
+    return f"client:{client_address(request)}"
 
 
 def begin_request(request: Request) -> contextvars.Token:
@@ -175,9 +181,17 @@ def mark_refused() -> None:
         record["refused"] = True
 
 
-def was_refused() -> bool:
+def _mark_worked() -> None:
     record = _current.get()
-    return bool(record and record.get("refused"))
+    if record is not None:
+        record["worked"] = True
+
+
+def was_refused() -> bool:
+    """True when the request was refused before any satellite work. A run that already had a turn and was
+    refused a later one (a question about a finished land-cover map) did use the satellites, so it counts."""
+    record = _current.get()
+    return bool(record and record.get("refused") and not record.get("worked"))
 
 
 def note(state: str, ahead: int = 0) -> None:
@@ -219,16 +233,16 @@ async def run_state(run_id: str, request: Request):
 # ---------------------------------------------------------------- the slot
 
 
-def _join(owner: str | None, background: bool) -> Ticket:
+def _join(queue: HeavyQueue, owner: str | None, background: bool) -> Ticket:
     try:
-        return QUEUE.join(owner, background)
+        return queue.join(owner, background)
     except HTTPException:
         mark_refused()
         raise
 
 
 @contextlib.asynccontextmanager
-async def slot(wait: float | None = WAIT_SECONDS, background: bool = False):
+async def slot(wait: float | None = WAIT_SECONDS, background: bool = False, queue: HeavyQueue | None = None):
     """`async with slot():` around a heavy run. Inside a run that already has the slot it does nothing.
 
     wait=None: waits as long as it takes. background=True: the server's own batches, outside the per-person
@@ -236,25 +250,27 @@ async def slot(wait: float | None = WAIT_SECONDS, background: bool = False):
     if _holding.get():
         yield
         return
-    ticket = _join(current_owner(), background)
+    queue = queue or QUEUE
+    ticket = _join(queue, current_owner(), background)
     started = time.monotonic()
     got = False
     try:
-        while not (got := QUEUE.try_start(ticket)):
-            note("waiting", QUEUE.ahead(ticket))
+        while not (got := queue.try_start(ticket)):
+            note("waiting", queue.ahead(ticket))
             if wait is not None and time.monotonic() - started > wait:
                 raise Busy()
             if await _gone():
                 raise HTTPException(499, "The page was closed before this check started.")
             await asyncio.sleep(CHECK_SECONDS)
         note("running")
+        _mark_worked()
         token = _holding.set(True)
         try:
             yield
         finally:
             _holding.reset(token)
     finally:
-        QUEUE.leave(ticket)
+        queue.leave(ticket)
         if got:
             _finished()
         else:
@@ -267,7 +283,7 @@ def slot_in_thread(wait: float | None = WAIT_SECONDS, on_wait=None, owner: str |
     if _holding.get():
         yield
         return
-    ticket = _join(owner or current_owner(), False)
+    ticket = _join(QUEUE, owner or current_owner(), False)
     started = time.monotonic()
     got = False
     try:
@@ -280,6 +296,7 @@ def slot_in_thread(wait: float | None = WAIT_SECONDS, on_wait=None, owner: str |
                 raise Busy()
             time.sleep(CHECK_SECONDS)
         note("running")
+        _mark_worked()
         if on_wait:
             on_wait(None)
         token = _holding.set(True)
@@ -341,7 +358,7 @@ def _clean_later() -> None:
 
 def clean_if_idle() -> bool:
     """Drop the pictures kept for a quick repeat (they are on disk too) once nobody is running anything."""
-    if QUEUE.busy():
+    if QUEUE.busy() or LIGHT.busy():
         return False
     from . import providers
 

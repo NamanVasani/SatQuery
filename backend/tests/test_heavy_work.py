@@ -3,6 +3,7 @@
 import asyncio
 import threading
 import time
+from datetime import datetime
 
 import pytest
 from fastapi import HTTPException
@@ -15,6 +16,7 @@ from app.heavy_work import HeavyQueue, KeptAnswers
 @pytest.fixture(autouse=True)
 def fresh_queue(monkeypatch):
     monkeypatch.setattr(heavy_work, "QUEUE", HeavyQueue(slots=1, max_waiting=3))
+    monkeypatch.setattr(heavy_work, "LIGHT", HeavyQueue(slots=1, max_waiting=3))
     monkeypatch.setattr(heavy_work, "CHECK_SECONDS", 0.01)
     monkeypatch.setattr(heavy_work, "_clean_later", lambda: None)
 
@@ -361,3 +363,132 @@ def test_reversed_dates_and_a_refused_run_do_not_use_the_daily_limit(monkeypatch
         assert set(used for _, used in main.user_daily_counts.values()) == {1}
     main.user_request_times.clear()
     main.user_daily_counts.clear()
+
+
+def test_a_run_that_did_work_is_not_refunded_when_a_later_turn_is_refused(monkeypatch):
+    """A question about a land-cover map takes two turns. Refused at the second one, the first was still used."""
+    as_user(monkeypatch, "1")
+    main.user_request_times.clear()
+    main.user_daily_counts.clear()
+    monkeypatch.setattr(main.settings, "user_daily_analyses", 5)
+    BlockLater = type("Result", (), {"answer": "Mostly fields.", "preview_png": "data:image/png;base64,AAAA"})
+
+    async def first_turn(*_args, **_kwargs):
+        async with heavy_work.slot():
+            pass
+        for _ in range(2):  # both places are taken by the time the second turn is asked for
+            heavy_work.QUEUE.join("user:1")
+        result = BlockLater()
+        result.scene = type("Scene", (), {"datetime": datetime(2026, 11, 20)})
+        result.model_dump = lambda **_k: {"classes": []}
+        return result
+
+    monkeypatch.setattr(main, "analyze_landcover", first_turn)
+    body = {**BOX, "date_from": "2026-11-01", "date_to": "2026-11-30", "question": "Are there more buildings than roads?"}
+    with TestClient(main.app) as client:
+        reply = client.post("/api/analysis/scene-question", json=body)
+        assert reply.status_code == 200 and "already have a check running" in reply.json()["vqa_error"]
+        assert [used for _, used in main.user_daily_counts.values()] == [1]
+    main.user_request_times.clear()
+    main.user_daily_counts.clear()
+
+
+def test_work_is_remembered_for_async_and_thread_turns():
+    async def turn():
+        async with heavy_work.slot():
+            pass
+
+    def thread_turn():
+        with heavy_work.slot_in_thread():
+            pass
+
+    for work in (lambda: asyncio.run(turn()), thread_turn):
+        token = heavy_work._current.set({})
+        heavy_work.mark_refused()
+        assert heavy_work.was_refused()
+        work()
+        assert not heavy_work.was_refused()
+        heavy_work._current.reset(token)
+
+
+FIELD = {"west": 75.8, "south": 30.9, "east": 75.82, "north": 30.92}
+LIGHT_RUNS = {
+    "/api/crop-map/area": (FIELD, "app.crop_world.classify_box_cached"),
+    "/api/crop-type/classify": ({"lat": 30.9, "lon": 75.8, "season_year": 2024}, "app.crop_type.classify_point"),
+    "/api/flood-risk/area": ({"bbox": [90.3, 23.7, 90.5, 23.9]}, "app.flood_risk.analyze_area"),
+}
+
+
+@pytest.mark.parametrize("path", LIGHT_RUNS)
+def test_lighter_runs_have_the_same_limits_in_their_own_line(monkeypatch, tmp_path, path):
+    as_user(monkeypatch, "1")
+    main.user_request_times.clear()
+    body, work = LIGHT_RUNS[path]
+    monkeypatch.setattr(work, lambda *a, **k: {"ok": True})
+    monkeypatch.setattr("app.crop_world.CACHE_DIR", tmp_path)
+    assert path in main.STARTS_HEAVY_WORK
+    heavy = heavy_work.QUEUE.join()
+    assert heavy_work.QUEUE.try_start(heavy)  # a heavy run does not hold these up
+    with TestClient(main.app) as client:
+        assert client.post(path, json=body).json() == {"ok": True}
+        tickets = [heavy_work.LIGHT.join("user:1") for _ in range(2)]
+        assert client.post(path, json=body).status_code == 429
+        for ticket in tickets:
+            heavy_work.LIGHT.leave(ticket)
+        assert client.post(path, json=body, headers={"x-test-user": "2"}).json() == {"ok": True}
+        assert not heavy_work.LIGHT.busy()
+    main.user_request_times.clear()
+
+
+def test_signed_out_visitors_behind_the_proxy_are_different_people(monkeypatch):
+    """Online every request comes from nginx on loopback: with that address all visitors shared one limit."""
+    from types import SimpleNamespace
+
+    from app import client_address
+
+    def owner(client, forwarded):
+        request = SimpleNamespace(
+            state=SimpleNamespace(user=None),
+            client=SimpleNamespace(host=client),
+            headers={"x-satquery-client": forwarded} if forwarded else {},
+        )
+        return heavy_work.owner_of(request)
+
+    monkeypatch.setattr(client_address, "get_settings", lambda: SimpleNamespace(hosted=True))
+    assert owner("127.0.0.1", "1.2.3.4") == "client:1.2.3.4" != owner("127.0.0.1", "5.6.7.8")
+    assert owner("8.8.8.8", "1.2.3.4") == "client:8.8.8.8"  # not from our nginx: the header is not believed
+    monkeypatch.setattr(client_address, "get_settings", lambda: SimpleNamespace(hosted=False))
+    assert owner("127.0.0.1", "1.2.3.4") == "client:127.0.0.1"
+
+
+# Every route that writes or asks for something, sorted once by hand. A new route fails this test until
+# somebody decides whether it starts satellite or model work and gives it a turn in one of the lines.
+IN_A_LINE = {
+    "/api/analysis/question", "/api/analysis/change", "/api/analysis/sar", "/api/analysis/optical-sar",
+    "/api/analysis/landcover", "/api/analysis/scene-question", "/api/analysis/farm-health",
+    "/api/analysis/flood-check", "/api/cityreport/build", "/api/cityreport/start", "/api/cityreport/pdf",
+    "/api/nightlights/analyze", "/api/nightlights/country", "/api/crop-map/area", "/api/crop-type/classify",
+    "/api/flood-risk/area", "/api/planet/ask", "/api/watch/places/{place_id}/check", "/api/watch/run-due",
+    "/api/admin/monsoon/run",
+}  # fmt: skip
+NO_LINE = {
+    # Pictures only: one at a time through providers.picture_slot.
+    "/api/satellite/image", "/api/satellite/sar-image",
+    # One small finished map, a catalogue search, words, or map data (its own two-at-a-time limit).
+    "/api/analysis/landcover/reference", "/api/satellite/search", "/api/analysis/plan", "/api/ask/route",
+    "/api/crop-atlas/analyse", "/api/infrastructure/history", "/api/infrastructure/features",
+    "/api/planet/jobs/{job_id}/cancel",
+    # Accounts, reports and settings.
+    "/api/auth/signup", "/api/auth/login", "/api/auth/logout", "/api/reports/pdf", "/api/watch/places",
+    "/api/watch/alerts/read", "/api/watch/email",
+}  # fmt: skip
+
+
+def test_every_route_that_starts_work_has_been_looked_at():
+    posts = {path for path, methods in main.app.openapi()["paths"].items() if "post" in methods}
+    assert posts == IN_A_LINE | NO_LINE
+    outside_analysis = {p for p in IN_A_LINE if "/analysis/" not in p}
+    own_daily_limits = {
+        "/api/planet/ask", "/api/watch/places/{place_id}/check", "/api/watch/run-due", "/api/admin/monsoon/run",
+    }  # fmt: skip
+    assert outside_analysis - own_daily_limits == main.STARTS_HEAVY_WORK
