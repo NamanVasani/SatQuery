@@ -185,3 +185,9 @@ html[data-theme="graphite"]:root .module-main select {
 }
 :root:root .module-main .map-row-controls .box-size { display: grid; align-content: start; margin: 0; }
 :root:root .module-main .map-row-controls :is(.search-card .search-card-title, .box-size > span:first-child) { display: block; line-height: 28px; height: 28px; margin: 0; padding: 0; }
+
+/* Country suggestions: float above the map card, 5 rows visible, scroll for more */
+:root:root .module-main .map-row > .map-row-side { position: relative; z-index: 60; overflow: visible; }
+:root:root .module-main .map-row > .map-row-map { position: relative; z-index: 1; }
+:root:root:root .search-card .country-list { z-index: 2000; max-height: 260px; }
+:root:root:root .search-card .country-list :is(li, button, .country-list-empty) { height: 52px; min-height: 52px; max-height: 52px; padding-top: 0; padding-bottom: 0; line-height: 52px; }
