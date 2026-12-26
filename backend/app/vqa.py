@@ -127,11 +127,12 @@ def validate_question(question, profile="rsvqa_lr"):
     ):
         raise HTTPException(
             422,
-            "The VQA model cannot verify identity, safety, physical depth/height, future events or instructions. Ask about observed land use or cover.",
+            "A satellite picture cannot tell who is there, what is safe, how deep or tall something is, or what will happen. Ask what is on the ground: buildings, roads, water, forest or grass.",
         )
     if profile == "rsvqa_lr" and re.search(r"\b(colou?r|red|blue|yellow)\b", text):
         raise HTTPException(
-            422, "Colour questions require the experimental high-resolution aerial VQA specialist."
+            422,
+            "Questions about colours cannot be answered from this picture. Ask about buildings, roads, water, forest or grass.",
         )
     pattern = (
         r"\b(what|which|where|is|are|does|do|can|how many)\b"
@@ -140,7 +141,8 @@ def validate_question(question, profile="rsvqa_lr"):
     )
     if not re.search(pattern, text):
         raise HTTPException(
-            422, "Ask a land-use presence, comparison, rural/urban or approximate count-category question."
+            422,
+            "Ask what is on the ground, for example “Is there water?”, “Are there more buildings than roads?” or “Is it a rural area?”.",
         )
     try:
         _, metadata = profile_model(profile)
@@ -160,7 +162,7 @@ def validate_question(question, profile="rsvqa_lr"):
     ):
         raise HTTPException(
             422,
-            "This wording is outside the trained VQA vocabulary. Ask about buildings, roads, water, forest or grass areas.",
+            "This question uses words the picture reader does not know. Ask about buildings, roads, water, forest or grass areas.",
         )
 
 
@@ -170,7 +172,7 @@ def answer_image(data, question, profile="rsvqa_lr"):
     label, score = predict(image_features(data), question, profile)
     _, metadata = profile_model(profile)
     return {
-        "answer": f"Experimental VQA prediction: {label}. This is a learned answer category, not a verified physical measurement.",
+        "answer": f"{str(label).strip().capitalize()}. This is the best guess of a picture-reading AI, not a measurement.",
         "predicted_answer": label,
         "answer_score": score,
         "score_kind": "uncalibrated model probability",

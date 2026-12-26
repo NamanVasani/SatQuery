@@ -79,3 +79,43 @@ def test_the_drawn_square_is_the_analysed_box(km, lon, lat, country):
         assert list(request.bbox) == list(box.values())
     width, height = ground_degrees(*box.values())
     assert abs(width * 111.32 - km) < 0.05 and abs(height * 110.574 - km) < 0.05
+
+
+# A square of sea between India and Sri Lanka's shipping lane, far from India's outline.
+OFF_MUMBAI = dict(west=71.9, south=18.6, east=72.0, north=18.7)
+
+
+def test_sea_questions_may_lie_off_the_coast():
+    """The ship card said "click the sea" and the server then refused the click."""
+    from app.models import ImageRequest, SarAnalysisRequest
+
+    dates = dict(date_from="2024-01-01", date_to="2024-02-01", country="IND")
+    with pytest.raises(ValidationError, match="outside India"):
+        SearchParams(**OFF_MUMBAI, **dates)
+    SearchParams(**OFF_MUMBAI, **dates, sea_area=True)
+    ImageRequest(**OFF_MUMBAI, **dates, sea_area=True)
+    for card in ("ships", "dark_slick"):
+        SarAnalysisRequest(**OFF_MUMBAI, **dates, question="Are there ships?", question_id=card)
+    with pytest.raises(ValidationError, match="outside India"):
+        SarAnalysisRequest(**OFF_MUMBAI, **dates, question="Is there water?", question_id="surface_water")
+    # Another country's land stays refused, and land-only tools ignore the flag.
+    with pytest.raises(ValidationError, match="outside India"):
+        SearchParams(west=71.4, south=30.1, east=71.42, north=30.12, sea_area=True, **dates)
+    with pytest.raises(ValidationError):
+        FloodCheckRequest(**OFF_MUMBAI, country="IND", sea_area=True)
+
+
+@pytest.mark.parametrize(
+    "lon,lat,code",
+    [(179.196, -8.52, "TUV"), (73.51, 4.175, "MDV"), (166.93, -0.53, "NRU"), (172.98, 1.35, "KIR"), (171.38, 7.1, "MHL")],
+)
+def test_tiny_islands_can_be_analysed(lon, lat, code):
+    box = _square(lon, lat, 2)
+    assert country_check.on_land(*box.values())
+    FloodCheckRequest(**box, country=code)
+
+
+def test_far_open_sea_is_still_refused():
+    assert not country_check.on_land(*_square(64.0, 14.0, 10).values())
+    with pytest.raises(ValidationError, match="open sea"):
+        FloodCheckRequest(**_square(64.0, 14.0, 10))

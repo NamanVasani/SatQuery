@@ -55,8 +55,31 @@ def _point_inside(lon: float, lat: float, polygons: tuple) -> bool:
     )
 
 
-def outside_message(country: str | None, west: float, south: float, east: float, north: float) -> str:
-    """ "" when the box centre is inside the country (or the country is unknown), else a plain message."""
+TINY_ISLAND_DEGREES = 0.5  # an outline piece smaller than about 50 km (Majuro atoll is 40 km long)
+
+
+def _tiny_island_near(polygons, west: float, south: float, east: float, north: float, margin: float) -> bool:
+    """True when a small island of these outlines touches the box: test points can all miss an atoll
+    that is a few hundred metres wide (Tuvalu, Maldives, Tokelau)."""
+    for outer, *_ in polygons:
+        xs, ys = [p[0] for p in outer], [p[1] for p in outer]
+        if max(xs) - min(xs) > TINY_ISLAND_DEGREES or max(ys) - min(ys) > TINY_ISLAND_DEGREES:
+            continue
+        if any(
+            west - margin <= x <= east + margin and south - margin <= y <= north + margin
+            for x, y in zip(xs, ys)
+        ):
+            return True
+    return False
+
+
+def outside_message(
+    country: str | None, west: float, south: float, east: float, north: float, sea_area: bool = False
+) -> str:
+    """ "" when the box centre is inside the country (or the country is unknown), else a plain message.
+
+    sea_area: a question about ships or oil on the water. The box is then expected off the coast, so it is
+    only refused when it lies on another country's land."""
     code = (country or "").strip().upper()
     if len(code) != 3 or not code.isalpha():
         return ""
@@ -71,12 +94,18 @@ def outside_message(country: str | None, west: float, south: float, east: float,
         for x, y in ((lon, lat), (lon - m, lat), (lon + m, lat), (lon, lat - m), (lon, lat + m))
     ):
         return ""
+    if _tiny_island_near(polygons, west, south, east, north, m):
+        return ""
+    if sea_area and _any_sea(west, south, east, north):
+        return ""
     return f"That spot is outside {name}. Click a place inside {name}, or change the country on this page."
 
 
-def check(country: str | None, west: float, south: float, east: float, north: float) -> None:
+def check(
+    country: str | None, west: float, south: float, east: float, north: float, sea_area: bool = False
+) -> None:
     """Raise ValueError (a plain 422 from pydantic) when the box is outside the chosen country."""
-    message = outside_message(country, west, south, east, north)
+    message = outside_message(country, west, south, east, north, sea_area)
     if message:
         raise ValueError(message)
 
@@ -105,6 +134,19 @@ def _world() -> tuple:
     return tuple(world)
 
 
+def _land_at(px: float, py: float) -> bool:
+    return any(
+        x0 <= px <= x1 and y0 <= py <= y1 and _point_inside(px, py, (polygon,))
+        for (x0, y0, x1, y1), polygon in _world()
+    )
+
+
+def _any_sea(west: float, south: float, east: float, north: float) -> bool:
+    """True when at least one of 9 points of the box is not on any country's land."""
+    xs, ys = (west, (west + east) / 2, east), (south, (south + north) / 2, north)
+    return not all(_land_at(x, y) for x in xs for y in ys)
+
+
 def on_land(west: float, south: float, east: float, north: float) -> bool:
     """True when any of 9 points of the box (centre, corners, edge middles) is on or near land.
 
@@ -118,11 +160,14 @@ def on_land(west: float, south: float, east: float, north: float) -> bool:
     offsets = [(dx * m * f, dy * m * f) for f in (0.5, 1.0) for dx in (-1, 0, 1) for dy in (-1, 0, 1)]
     for x in xs:
         for y in ys:
-            for px, py in ((x + dx, y + dy) for dx, dy in offsets):
-                for (x0, y0, x1, y1), polygon in world:
-                    if x0 <= px <= x1 and y0 <= py <= y1 and _point_inside(px, py, (polygon,)):
-                        return True
-    return False
+            if any(_land_at(x + dx, y + dy) for dx, dy in offsets):
+                return True
+    near = [
+        polygon
+        for (x0, y0, x1, y1), polygon in world
+        if x0 <= east + m and x1 >= west - m and y0 <= north + m and y1 >= south - m
+    ]
+    return _tiny_island_near(near, west, south, east, north, m)
 
 
 def check_not_open_sea(west: float, south: float, east: float, north: float) -> None:
@@ -134,6 +179,9 @@ def check_not_open_sea(west: float, south: float, east: float, north: float) -> 
 from pydantic import BaseModel, Field, model_validator  # noqa: E402
 
 
+SEA_QUESTIONS = ("ships", "dark_slick")
+
+
 class CountryChecked(BaseModel):
     """Mixin for request bodies: an optional module country (ISO3) that the box must lie in."""
 
@@ -141,6 +189,8 @@ class CountryChecked(BaseModel):
     # Land-only tools refuse a box in the open sea with one plain message (bug: night lights and the
     # city report gave numbers or "try another year" for the middle of the Arabian Sea).
     land_only: ClassVar[bool] = False
+    # True for the search and pictures of a sea question (ships, oil-like patches): the box may lie off the coast.
+    sea_area: bool = False
 
     @model_validator(mode="after")
     def box_inside_country(self):
@@ -149,7 +199,8 @@ class CountryChecked(BaseModel):
             west, south, east, north = box
         else:
             west, south, east, north = (getattr(self, k) for k in ("west", "south", "east", "north"))
-        check(self.country, west, south, east, north)
+        sea = self.sea_area or getattr(self, "question_id", None) in SEA_QUESTIONS
+        check(self.country, west, south, east, north, sea and not self.land_only)
         if self.land_only:
             check_not_open_sea(west, south, east, north)
         return self

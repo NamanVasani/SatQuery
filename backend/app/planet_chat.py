@@ -18,6 +18,7 @@ Flow:
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import hashlib
 import inspect
 import json
@@ -35,7 +36,7 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.concurrency import run_in_threadpool
 
-from . import accounts, feature_db, providers, quota_guard
+from . import accounts, feature_db, heavy_work, providers, quota_guard
 from .assistant import redact_question, requested_index, supported_request
 from .config import Settings, get_settings
 from .names import city_label
@@ -614,9 +615,16 @@ async def run_job(job: dict, plan: PlanetPlan, analyser: Analyser, user_key: str
             hit = await run_in_threadpool(cache_get, key, plan.after_year)
             if hit:
                 return hit
-        call = analyser(place, plan, size=size) if two_pass else analyser(place, plan)
         try:
-            measured = await asyncio.wait_for(call, timeout=limit)
+            # A real measurement waits its turn in the server's line; the time limit starts afterwards.
+            turn = (
+                heavy_work.slot(wait=None, background=True)
+                if analyser is live_analyser
+                else contextlib.nullcontext()
+            )
+            async with turn:
+                call = analyser(place, plan, size=size) if two_pass else analyser(place, plan)
+                measured = await asyncio.wait_for(call, timeout=limit)
         except asyncio.TimeoutError:
             row["message"] = (
                 f"Took longer than {int(limit)} seconds (the satellite server is slow). Ask again later: "

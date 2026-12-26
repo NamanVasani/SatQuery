@@ -253,3 +253,52 @@ def test_owner_gets_a_real_png_for_a_saved_picture(auth_on):
             assert picture.format == "PNG" and picture.size == (2, 2)
     # Not signed in: no picture.
     assert browser().get("/api/reports/thumb-report/images/Natural colour").status_code == 401
+
+
+def _hours_left(token):
+    from datetime import datetime
+
+    with accounts.connect() as db:
+        row = db.execute(
+            "SELECT expires_at FROM sessions WHERE token_hash = ?", (accounts._token_hash(token),)
+        ).fetchone()
+    return (datetime.fromisoformat(row["expires_at"]) - accounts._now()).total_seconds() / 3600
+
+
+@pytest.mark.parametrize("mode", ["signup", "login"])
+@pytest.mark.parametrize("remember", [None, True, False])
+def test_keep_me_signed_in_sets_the_session_length(auth_on, mode, remember):
+    client = browser()
+    body = {"email": f"keep-{mode}-{remember}@example.com", "password": "correct horse 1"}
+    if mode == "login":
+        assert client.post("/api/auth/signup", json=body).status_code == 200
+        client = browser()
+    if remember is not None:
+        body["remember"] = remember
+    response = client.post(f"/api/auth/{mode}", json=body)
+    assert response.status_code == 200, response.text
+    cookie = response.headers["set-cookie"].lower()
+    assert "httponly" in cookie and "path=/" in cookie
+    hours = _hours_left(client.cookies.get(accounts.SESSION_COOKIE))
+    if remember is False:
+        assert "max-age" not in cookie and "expires" not in cookie
+        assert 11.9 < hours <= accounts.SHORT_SESSION_HOURS
+    else:
+        assert f"max-age={accounts.SESSION_DAYS * 86400}" in cookie
+        assert 24 * accounts.SESSION_DAYS - 0.1 < hours <= 24 * accounts.SESSION_DAYS
+    # Using the site never re-issues the cookie, so a short session cannot become a long one.
+    seen = client.get("/api/auth/me")
+    assert seen.json()["user"] and "set-cookie" not in seen.headers
+    assert abs(_hours_left(client.cookies.get(accounts.SESSION_COOKIE)) - hours) < 0.1
+
+
+def test_short_session_ends_after_its_hours(auth_on, monkeypatch):
+    from datetime import timedelta
+
+    client = browser()
+    body = {"email": "short-end@example.com", "password": "correct horse 1", "remember": False}
+    assert client.post("/api/auth/signup", json=body).status_code == 200
+    assert client.get("/api/auth/me").json()["user"]
+    later = accounts._now() + timedelta(hours=accounts.SHORT_SESSION_HOURS, minutes=1)
+    monkeypatch.setattr(accounts, "_now", lambda: later)
+    assert client.get("/api/auth/me").json()["user"] is None

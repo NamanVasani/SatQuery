@@ -130,7 +130,11 @@ def test_farm_health_season_curve_patches_and_notes():
     assert result["score_label"] == "Good"
     assert 0.75 < result["latest_ndvi"] < 0.82
     assert 0.05 < result["patch_shares"]["weak"] < 0.2  # north-east corner is about 1/9 of the field
-    assert result["patch_shares"]["dry"] > 0.05
+    # The weak corner is also drier: it is counted once, so the groups add up to the whole field.
+    assert sum(result["patch_shares"].values()) == pytest.approx(1, abs=0.001)
+    groups = {g["id"]: g["percent"] for g in result["patch_groups"]}
+    assert sum(groups.values()) == 100 and groups["weak_and_dry"] >= 5
+    assert result["season_state"] == "growing"
     notes = " ".join(result["notes"])
     assert "north-east part of the field is" in notes and "since October 2026" in notes
     assert "irrigation" in notes and "drier leaves" in notes
@@ -175,6 +179,27 @@ def test_bare_field_skips_patch_checks():
     notes = " ".join(result["notes"])
     assert "harvest" in notes and "bare or fallow" in notes
     assert result["score_label"] == "Bare"  # between crops: not "Low" health
+
+
+def test_field_after_the_season_is_not_called_low():
+    """Punjab in the gap between crops scored 20 "Low" as if the crop were sick."""
+    def points(*rows):
+        return [{"ndvi_mean": n, "score": fh.health_score(n, w)} for n, w in rows]
+
+    assert fh.season_state(points((0.75, 0.3), (0.6, 0.1), (0.34, -0.05))) == "off_season"
+    assert fh.score_label(20, False, True) == "Outside the growing season"
+    assert fh.season_state(points((0.4, 0.1), (0.6, 0.2), (0.75, 0.3))) == "growing"
+    assert fh.season_state(points((0.7, 0.2), (0.5, 0.0), (0.14, -0.1))) == "bare"
+    # A thin crop that never was much greener is still a low score, not "no season".
+    assert fh.season_state(points((0.42, 0.0), (0.4, 0.0), (0.38, 0.0))) == "growing"
+
+
+def test_patch_groups_always_add_to_100():
+    rng = np.random.default_rng(3)
+    for _ in range(50):
+        classes = rng.integers(0, 6, (7, 9)).astype("uint8")
+        assert sum(g["percent"] for g in fh.patch_groups(classes)) == 100
+    assert fh.patch_groups(np.zeros((3, 3), "uint8")) == []
 
 
 def test_quota_exhausted_mid_season_keeps_processed_points():

@@ -616,7 +616,7 @@ def cannot(text: str, raw: str) -> str | None:
             "other satellite methods). It can check floods, crops, land cover, greenery, night lights and city growth.",
         ),
         (
-            r"\b(weather|forecast|temperature tomorrow|will it rain|rain tomorrow)\b",
+            r"\b(weather|forecast\w*|temperature tomorrow|will it rain|(rain\w*|sunny|cloudy|snow\w*|storm\w*) (today|tonight|tomorrow|next week))\b",
             "SatQuery does not forecast the weather. For forecasts use your national weather service. It can show past "
             "floods, flood risk and rainy-season floods.",
         ),
@@ -1179,7 +1179,8 @@ async def plan_question(body: AskIn) -> AskOut:
             422,
             "Please ask a full question, for example “Is Lagos at risk of flooding?” or “How green is Nairobi?”.",
         )
-    message = cannot(text, raw)
+    # The words as typed first: spelling correction turns "weather" into "water" and would answer the wrong thing.
+    message = cannot(raw.lower(), raw) or cannot(text, raw)
     if message:
         raise HTTPException(422, message)
     route, notes = pick_route(text)

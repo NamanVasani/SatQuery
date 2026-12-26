@@ -30,10 +30,10 @@ from typing import ClassVar, Callable, Optional
 import httpx
 import numpy as np
 from fastapi import APIRouter, HTTPException
-from fastapi.concurrency import run_in_threadpool
 from PIL import Image
 from pydantic import BaseModel, Field, field_validator
 
+from . import heavy_work
 from .config import get_settings
 from .country_check import CountryChecked
 
@@ -182,7 +182,7 @@ class BlackMarbleSource:
         self.token = token
         self.cache_dir = cache_dir
         self.cache_gb = cache_gb
-        self.client = client or httpx.Client(timeout=httpx.Timeout(60, read=300), follow_redirects=True)
+        self.client = client or httpx.Client(timeout=httpx.Timeout(60, read=120), follow_redirects=True)
         self._lock = threading.Lock()
 
     def _listing(self, product: str, period) -> list[str]:
@@ -208,7 +208,7 @@ class BlackMarbleSource:
         ]
         cache.parent.mkdir(parents=True, exist_ok=True)
         # Past periods do not change; keep the file list forever.
-        cache.write_text(json.dumps(names))
+        heavy_work.save_whole(cache, lambda file: file.write(json.dumps(names).encode()))
         return names
 
     def _download(self, product: str, period, name: str) -> Path:
@@ -287,7 +287,7 @@ class BlackMarbleSource:
                     path, slice(r0 - tile_row0, r1 - tile_row0), slice(c0 - tile_col0, c1 - tile_col0)
                 )
             cached.parent.mkdir(parents=True, exist_ok=True)
-            np.save(cached, out)
+            heavy_work.save_whole(cached, lambda file: np.save(file, out))
             return out
 
 
@@ -325,6 +325,10 @@ class SampleSource:
 
 # ---------------------------------------------------------------- free, no-token source
 
+# Turning pictures into numbers takes moments but the most memory, so one year is worked on at a time
+# (the slow part, the downloads, still runs side by side).
+_MEASURE = threading.Lock()
+
 GIBS_WMS = "https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi"
 GIBS_LAYER = "VIIRS_SNPP_GapFilled_BRDF_Corrected_DayNightBand_Radiance"
 # Days sampled per period. The layer is NASA Black Marble's daily gap-filled, moonlight- and
@@ -346,12 +350,36 @@ def _grey_lookup() -> np.ndarray:
     return np.interp(np.arange(256), greys, mids, left=0.0)
 
 
+def decode_dnb_codes(data: bytes) -> np.ndarray:
+    """One NASA GIBS DNB picture as rows x cols x (grey level, alpha) bytes: 2 bytes a square, not 8."""
+    return np.asarray(Image.open(io.BytesIO(data)).convert("RGBA"))[..., [0, 3]]
+
+
+def codes_to_radiance(codes: np.ndarray) -> np.ndarray:
+    """Radiance (nW/cm²/sr) of decoded grey levels; NaN where NASA has no value."""
+    values = _grey_lookup()[codes[..., 0]]
+    values[codes[..., 1] == 0] = np.nan
+    return values
+
+
 def decode_dnb_png(data: bytes) -> np.ndarray:
     """Radiance (nW/cm²/sr) from one NASA GIBS DNB picture; NaN where NASA has no value."""
-    img = np.asarray(Image.open(io.BytesIO(data)).convert("RGBA"))
-    values = _grey_lookup()[img[..., 0]]
-    values[img[..., 3] == 0] = np.nan
-    return values
+    return codes_to_radiance(decode_dnb_codes(data))
+
+
+BLOCK_ROWS = 128  # rows worked on at a time, so a Full HD country never needs all its copies at once
+
+
+def median_radiance(days: list[np.ndarray]) -> np.ndarray:
+    """Per-square median of several decoded days (exactly np.nanmedian of them), a strip of rows at a time."""
+    height, width = days[0].shape[:2]
+    out = np.full((height, width), np.nan)
+    for top in range(0, height, BLOCK_ROWS):
+        strip = np.stack([codes_to_radiance(day[top : top + BLOCK_ROWS]) for day in days])
+        known = np.isfinite(strip).any(axis=0)
+        if known.any():
+            out[top : top + BLOCK_ROWS][known] = np.nanmedian(strip[:, known], axis=0)
+    return out
 
 
 class GibsSource:
@@ -372,6 +400,10 @@ class GibsSource:
         self.workers = workers
 
     def _day(self, day: date, bbox, width: int, height: int) -> Optional[np.ndarray]:
+        codes = self._day_codes(day, bbox, width, height)
+        return None if codes is None else codes_to_radiance(codes)
+
+    def _day_codes(self, day: date, bbox, width: int, height: int) -> Optional[np.ndarray]:
         west, south, east, north = bbox
         params = {
             "SERVICE": "WMS",
@@ -387,6 +419,7 @@ class GibsSource:
             "TRANSPARENT": "TRUE",
         }
         for attempt in range(2):
+            heavy_work.check_time()
             try:
                 response = self.client.get(GIBS_WMS, params=params)
             except httpx.HTTPError:
@@ -394,8 +427,8 @@ class GibsSource:
             if response.status_code == 200 and response.headers.get("content-type", "").startswith(
                 "image/png"
             ):
-                grid = decode_dnb_png(response.content)
-                return grid if np.isfinite(grid).any() else None
+                codes = decode_dnb_codes(response.content)
+                return codes if codes[..., 1].any() else None
             if response.status_code < 500:
                 return None
         return None
@@ -438,17 +471,20 @@ class GibsSource:
         from concurrent.futures import ThreadPoolExecutor
 
         with ThreadPoolExecutor(self.workers) as pool:
-            grids = [g for g in pool.map(lambda d: self._day(d, bbox, width, height), days) if g is not None]
+            grids = [
+                g
+                for g in pool.map(heavy_work.carry(lambda d: self._day_codes(d, bbox, width, height)), days)
+                if g is not None
+            ]
         if len(grids) < (3 if month is None else 1):
             return None
-        stack = np.stack(grids)
-        with np.errstate(all="ignore"):
-            out = np.nanmedian(stack, axis=0) if np.isfinite(stack).any() else stack[0]
+        with _MEASURE:
+            out = median_radiance(grids)
         if len(grids) == len(
             days
         ):  # complete: a past period never changes; a running one is keyed by its days
             cached.parent.mkdir(parents=True, exist_ok=True)
-            np.save(cached, out)
+            heavy_work.save_whole(cached, lambda file: np.save(file, out))
         return out
 
 
@@ -566,6 +602,28 @@ RAMP = np.array([[5, 8, 25], [40, 30, 110], [200, 70, 60], [250, 180, 40], [255,
 LIT_THRESHOLD = 3.0  # nW/cm²/sr: brighter than this counts as "lit" ground (same as BACKGROUND)
 
 
+def _paint(height: int, width: int, colours: Callable) -> np.ndarray:
+    """An 8-bit RGB picture filled a strip of rows at a time: colours(slice) gives that strip's float RGB."""
+    out = np.empty((height, width, 3), dtype="uint8")
+    for top in range(0, height, BLOCK_ROWS):
+        rows = slice(top, top + BLOCK_ROWS)
+        out[rows] = colours(rows).astype("uint8")
+    return out
+
+
+def _brightness_rgb(grid: np.ndarray, vmax: float) -> np.ndarray:
+    """Dark-to-bright colours of a radiance grid (log scale); grey where there is no value."""
+
+    def colours(rows):
+        part = grid[rows]
+        # Faint background glow is drawn dark, as it is counted.
+        rgb = _ramp(np.log1p(np.nan_to_num(lights_only(part), nan=0.0)) / math.log1p(vmax), RAMP)
+        rgb[~np.isfinite(part)] = [70, 70, 70]
+        return rgb
+
+    return _paint(*grid.shape, colours)
+
+
 def _ramp(t: np.ndarray, stops: np.ndarray) -> np.ndarray:
     pos = np.clip(t, 0, 1) * (len(stops) - 1)
     lo = np.floor(pos).astype(int).clip(0, len(stops) - 2)
@@ -608,11 +666,9 @@ def _to_png(rgb: np.ndarray, size: int, label: str) -> str:
 
 def radiance_png(grid: np.ndarray, vmax: float | None = None, size: int = FULL_HD, label: str = "") -> str:
     """Night-lights map as a base64 PNG (Full HD): black (dark) to yellow-white (bright), log scale."""
-    values = np.nan_to_num(lights_only(grid), nan=0.0)  # faint background glow drawn dark, as it is counted
-    vmax = vmax or max(float(np.nanpercentile(values, 99.5)), 1.0)
-    rgb = _ramp(np.log1p(values) / math.log1p(vmax), RAMP)
-    rgb[~np.isfinite(grid)] = [70, 70, 70]
-    return _to_png(rgb, size, label)
+    if not vmax:
+        vmax = max(float(np.percentile(np.nan_to_num(lights_only(grid), nan=0.0), 99.5)), 1.0)
+    return _to_png(_brightness_rgb(grid, vmax), size, label)
 
 
 GROWTH_RAMP = np.array([[200, 40, 40], [235, 140, 120], [30, 30, 36], [120, 200, 130], [40, 190, 80]], float)
@@ -734,7 +790,24 @@ def fetch_periods(fetch: Callable, periods: list, workers: int = PERIOD_WORKERS)
     if len(periods) <= 1:
         return {period: fetch(period) for period in periods}
     with ThreadPoolExecutor(min(workers, len(periods))) as pool:
-        return dict(zip(periods, pool.map(fetch, periods)))
+        return dict(zip(periods, pool.map(heavy_work.carry(fetch), periods)))
+
+
+class EndYears:
+    """Keeps only the first and last year's grids of a run (the two that are drawn).
+
+    A 14-year country run used to hold all 14 Full HD grids (about 30 MB each) until the end."""
+
+    def __init__(self):
+        self.grids: dict[int, np.ndarray] = {}
+        self._lock = threading.Lock()
+
+    def add(self, year: int, grid: np.ndarray) -> None:
+        with self._lock:
+            self.grids[year] = grid
+            ends = {min(self.grids), max(self.grids)}
+            for other in [y for y in self.grids if y not in ends]:
+                del self.grids[other]
 
 
 def running_year_note(year: int) -> str:
@@ -759,19 +832,28 @@ def analyse(
 ) -> dict:
     """Full night-lights report for one box."""
     source = source or get_source()
-    series, grids, missing = [], {}, []
+    series, missing, ends = [], [], EndYears()
     periods = [(y, None) for y in range(start_year, end_year + 1)]
     periods += [(monthly_year, m) for m in range(1, 13)] if monthly_year else []
-    fetched = fetch_periods(
-        lambda period: source.grid(MONTHLY if period[1] else ANNUAL, period, bbox), periods
-    )
-    for year in range(start_year, end_year + 1):
-        grid = fetched.get((year, None))
+
+    def measure(period) -> dict | None:
+        grid = source.grid(MONTHLY if period[1] else ANNUAL, period, bbox)
         if grid is None:
+            return None
+        with _MEASURE:
+            if period[1]:
+                return stats(grid)
+            ends.add(period[0], grid)
+            return {**stats(grid), "lit_km2": lit_area_km2(grid, bbox)}
+
+    fetched = fetch_periods(measure, periods)
+    for year in range(start_year, end_year + 1):
+        found = fetched.get((year, None))
+        if found is None:
             missing.append(str(year))
             continue
-        grids[year] = grid
-        series.append({"period": str(year), **stats(grid), "lit_km2": lit_area_km2(grid, bbox)})
+        series.append({"period": str(year), **found})
+    grids = ends.grids
     if not grids:
         raise NightLightsError(
             "NASA has no yearly night-light file for these years yet. Pick earlier years (the newest year "
@@ -781,9 +863,9 @@ def analyse(
     monthly = []
     if monthly_year:
         for month in range(1, 13):
-            grid = fetched.get((monthly_year, month))
-            if grid is not None:
-                monthly.append({"period": period_label((monthly_year, month)), **stats(grid)})
+            found = fetched.get((monthly_year, month))
+            if found is not None:
+                monthly.append({"period": period_label((monthly_year, month)), **found})
     years = sorted(grids)
     first_grid, last_grid = grids[years[0]], grids[years[-1]]
     first_mean = series[0]["mean"]
@@ -1032,11 +1114,8 @@ def grid_lit_km2(grid: np.ndarray, bbox) -> float | None:
 
 def country_png(grid: np.ndarray, inside: np.ndarray, vmax: float) -> str:
     """Night-lights picture of the country as a base64 PNG: transparent outside the border."""
-    values = np.nan_to_num(lights_only(grid), nan=0.0)  # faint background glow drawn dark, as it is counted
-    rgb = _ramp(np.log1p(values) / math.log1p(vmax), RAMP)
-    rgb[~np.isfinite(grid)] = [70, 70, 70]
-    alpha = np.where(inside, 255, 0)[..., None]
-    rgba = np.concatenate([rgb, alpha], axis=-1).astype("uint8")
+    alpha = np.where(inside, 255, 0).astype("uint8")
+    rgba = np.dstack([_brightness_rgb(grid, vmax), alpha])
     img = Image.fromarray(rgba, "RGBA")
     height, width = grid.shape
     scale = COUNTRY_LONG_SIDE / max(width, height)
@@ -1069,33 +1148,40 @@ def analyse_country(
     periods = [(y, None) for y in year_list] + (
         [(monthly_year, m) for m in range(1, 13)] if monthly_year else []
     )
-    fetched = fetch_periods(
-        lambda period: country_grid(source, MONTHLY if period[1] else ANNUAL, period, bbox, width, height),
-        periods,
-    )
-    series, grids, missing = [], {}, []
-    for year in year_list:
-        grid = fetched.get((year, None))
+    ends = EndYears()
+
+    def measure(period) -> dict | None:
+        grid = country_grid(source, MONTHLY if period[1] else ANNUAL, period, bbox, width, height)
         if grid is None:
+            return None
+        with _MEASURE:
+            grid = np.where(inside, grid, np.nan)
+            found = stats(grid)
+            if period[1]:
+                return found
+            # valid_fraction is the share of the country (not of the box) that had clear data.
+            found["valid_fraction"] = round(float(np.isfinite(grid).sum() / inside.sum()), 3)
+            ends.add(period[0], grid)
+            return {**found, "lit_km2": grid_lit_km2(grid, bbox)}
+
+    fetched = fetch_periods(measure, periods)
+    series, missing = [], []
+    for year in year_list:
+        found = fetched.get((year, None))
+        if found is None:
             missing.append(str(year))
             continue
-        grid = np.where(inside, grid, np.nan)
-        grids[year] = grid
-        valid = stats(grid)
-        # valid_fraction is the share of the country (not of the box) that had clear data.
-        valid["valid_fraction"] = round(float(np.isfinite(grid).sum() / inside.sum()), 3)
-        series.append({"period": str(year), **valid, "lit_km2": grid_lit_km2(grid, bbox)})
+        series.append({"period": str(year), **found})
+    grids = ends.grids
     if not grids:
         raise NightLightsError(
             "NASA has no night-light pictures for these years yet. Pick earlier years.", status=404
         )
     monthly = []
     for month in range(1, 13) if monthly_year else ():
-        grid = fetched.get((monthly_year, month))
-        if grid is not None:
-            monthly.append(
-                {"period": period_label((monthly_year, month)), **stats(np.where(inside, grid, np.nan))}
-            )
+        found = fetched.get((monthly_year, month))
+        if found is not None:
+            monthly.append({"period": period_label((monthly_year, month)), **found})
     years = sorted(grids)
     first_grid, last_grid = grids[years[0]], grids[years[-1]]
     change = pct_change(series[0]["mean"], series[-1]["mean"])
@@ -1246,6 +1332,21 @@ async def nightlights_status():
     }
 
 
+# The same question again on the same day has the same answer: no second run, no waiting.
+_ANSWERS = heavy_work.KeptAnswers(40)
+
+
+async def _measured_once(request: BaseModel, measure, *args) -> dict:
+    text = f"{type(request).__name__} {date.today()} {get_settings().nightlights_sample} "
+    key = hashlib.sha256((text + request.model_dump_json()).encode()).hexdigest()
+    if (kept := _ANSWERS.get(key)) is not None:
+        return kept
+    async with heavy_work.slot():
+        result = await heavy_work.in_thread(measure, *args)
+    _ANSWERS.put(key, result)
+    return result
+
+
 @router.post("/api/nightlights/analyze")
 async def nightlights_analyze(request: NightLightsRequest):
     start, end = request.start_year, min(request.end_year, latest_year())
@@ -1256,11 +1357,13 @@ async def nightlights_analyze(request: NightLightsRequest):
     if request.monthly_year and request.monthly_year > latest_year():
         raise HTTPException(422, "Month by month is only available for past months.")
     try:
-        return await run_in_threadpool(
-            analyse, tuple(request.bbox), start, end, request.monthly_year, request.place.strip()
+        return await _measured_once(
+            request, analyse, tuple(request.bbox), start, end, request.monthly_year, request.place.strip()
         )
     except NightLightsError as exc:
         raise HTTPException(exc.status, str(exc)) from exc
+    except HTTPException:
+        raise
     except Exception as exc:  # never a bare 500 (the browser would only say "Failed to fetch")
         log.exception("night lights failed")
         raise HTTPException(
@@ -1309,11 +1412,20 @@ async def nightlights_country(request: CountryLightsRequest):
     if request.monthly_year and request.monthly_year > latest_year():
         raise HTTPException(422, "Month by month is only available for past months.")
     try:
-        return await run_in_threadpool(
-            analyse_country, request.geometry, request.name.strip(), start, end, None, request.monthly_year
+        return await _measured_once(
+            request,
+            analyse_country,
+            request.geometry,
+            request.name.strip(),
+            start,
+            end,
+            None,
+            request.monthly_year,
         )
     except NightLightsError as exc:
         raise HTTPException(exc.status, str(exc)) from exc
+    except HTTPException:
+        raise
     except Exception as exc:  # never a bare 500 (the browser would only say "Failed to fetch")
         log.exception("whole-country night lights failed")
         raise HTTPException(

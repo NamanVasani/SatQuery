@@ -27,7 +27,7 @@ from datetime import date, datetime, timedelta, timezone
 import numpy as np
 from fastapi import HTTPException
 
-from . import accounts, alert_email, watch_checks
+from . import accounts, alert_email, heavy_work, watch_checks
 from . import cdse as cdse_messages
 from .box_limits import too_big
 from .models import ImageRequest, SearchParams
@@ -410,6 +410,13 @@ def take_manual_check(user_id: int) -> int:
         return MANUAL_CHECKS_PER_DAY - used - 1
 
 
+def return_manual_check(user_id: int) -> None:
+    """Give a "Check now" back when it never got its turn."""
+    with connect() as db:
+        key = f"manual:{user_id}:{_now().date().isoformat()}"
+        _meta_set(db, key, str(max(0, int(_meta_get(db, key) or 0) - 1)))
+
+
 def status_summary(user_id: int) -> dict:
     return {
         "max_places": MAX_PLACES,
@@ -781,14 +788,19 @@ async def _email_new_alerts(user_id: int, after_id: int) -> None:
 _place_locks: dict[int, asyncio.Lock] = {}
 
 
-async def check_place(client, user_id: int, place: dict) -> dict:
+async def check_place(client, user_id: int, place: dict, asked: bool = False) -> dict:
     """Run every watched check for one place. Never raises for provider trouble.
+
+    asked: somebody pressed "Check now" and is looking at the page, so the wait is limited and their own runs
+    count (both can refuse with a plain message). Automatic checks go one at a time and wait as long as it takes.
 
     One check per place at a time: a background check and "Check now" never run side by side."""
     lock = _place_locks.setdefault(place["id"], asyncio.Lock())
     async with lock:
         place = get_place(user_id, place["id"]) or place  # fresh values after any check we waited for
-        return await _check_place(client, user_id, place)
+        turn = heavy_work.slot() if asked else heavy_work.slot(wait=None, background=True)
+        async with turn:
+            return await _check_place(client, user_id, place)
 
 
 async def _check_place(client, user_id: int, place: dict) -> dict:

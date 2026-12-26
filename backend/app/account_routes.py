@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field, field_validator
 from starlette.concurrency import run_in_threadpool
 
 from . import accounts, audit, captcha
+from .client_address import client_address as _client_address
 from .config import get_settings
 from .report_pdf import render_pdf
 
@@ -23,6 +24,8 @@ class Credentials(BaseModel):
     password: str = Field(min_length=1, max_length=accounts.MAX_PASSWORD)
     # Cloudflare Turnstile token (only checked when the CAPTCHA is switched on).
     captcha: str = Field(default="", max_length=2048)
+    # "Keep me signed in". Missing (older pages) = yes, as before.
+    remember: bool = True
 
     def __repr__(self) -> str:  # never show the password in logs or tracebacks
         return f"Credentials(email={self.email!r}, password=***)"
@@ -80,32 +83,19 @@ def current_user(request: Request) -> dict:
     return user
 
 
-def _client_address(request: Request) -> str:
-    """Who is signing in, for the failed-login limit.
-
-    Online, every request reaches the API from nginx on loopback, so the
-    visitor's address is taken from X-SatQuery-Client, which nginx fills from
-    the host proxy's X-Forwarded-For (last hop = the address the host saw).
-    """
-    client = request.client.host if request.client else ""
-    forwarded = request.headers.get("x-satquery-client", "")
-    if get_settings().hosted and forwarded and client in {"127.0.0.1", "::1"}:
-        return forwarded.split(",")[-1].strip()[:64]
-    return client
-
-
 def _secure_cookie(settings) -> bool:
     """Send the session cookie over HTTPS only when online (or when asked to)."""
     return settings.cookie_secure or settings.cookie_samesite == "none" or settings.hosted
 
 
-def _session_response(payload: dict, token: str) -> JSONResponse:
+def _session_response(payload: dict, token: str, remember: bool = True) -> JSONResponse:
     settings = get_settings()
     response = JSONResponse(payload)
     response.set_cookie(
         accounts.SESSION_COOKIE,
         token,
-        max_age=accounts.SESSION_DAYS * 86400,
+        # No max_age = a cookie the browser drops when it closes.
+        max_age=accounts.SESSION_DAYS * 86400 if remember else None,
         httponly=True,
         secure=_secure_cookie(settings),
         samesite=settings.cookie_samesite,
@@ -139,8 +129,8 @@ async def signup(body: Credentials, request: Request):
         user = await run_in_threadpool(accounts.create_user, body.email, body.password)
     except accounts.AccountError as exc:
         raise _account_error(exc) from exc
-    token, csrf = await run_in_threadpool(accounts.create_session, user["id"])
-    return _session_response({"user": user, "csrf_token": csrf, "demo": False}, token)
+    token, csrf = await run_in_threadpool(accounts.create_session, user["id"], body.remember)
+    return _session_response({"user": user, "csrf_token": csrf, "demo": False}, token, body.remember)
 
 
 @router.post("/api/auth/login")
@@ -153,8 +143,8 @@ async def login(body: Credentials, request: Request):
         user = await run_in_threadpool(accounts.authenticate, body.email, body.password, client)
     except accounts.AccountError as exc:
         raise _account_error(exc) from exc
-    token, csrf = await run_in_threadpool(accounts.create_session, user["id"])
-    return _session_response({"user": user, "csrf_token": csrf, "demo": False}, token)
+    token, csrf = await run_in_threadpool(accounts.create_session, user["id"], body.remember)
+    return _session_response({"user": user, "csrf_token": csrf, "demo": False}, token, body.remember)
 
 
 @router.post("/api/auth/logout")

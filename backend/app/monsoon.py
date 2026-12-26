@@ -28,7 +28,7 @@ from typing import Awaitable, Callable
 from fastapi import APIRouter, HTTPException, Request
 from starlette.concurrency import run_in_threadpool
 
-from . import accounts, audit, feature_db, providers, quota_guard
+from . import accounts, audit, feature_db, heavy_work, providers, quota_guard
 from .config import get_settings
 from .names import bilingual, city_local_name
 
@@ -284,7 +284,12 @@ async def run_monsoon(
             run["checks_used"] += 1
             PROGRESS["current"].append(name)
             try:
-                values = await asyncio.wait_for(checker(district["bbox"]), timeout=DISTRICT_TIMEOUT_SECONDS)
+                async with heavy_work.slot(
+                    wait=None, background=True
+                ):  # waits its turn; the time limit starts afterwards
+                    values = await asyncio.wait_for(
+                        checker(district["bbox"]), timeout=DISTRICT_TIMEOUT_SECONDS
+                    )
             except asyncio.TimeoutError:
                 await run_in_threadpool(_record_result, run, district["id"], "failed", None, TIMEOUT_MESSAGE)  # fmt: skip
                 return

@@ -19,6 +19,8 @@ from pathlib import Path
 
 import numpy as np
 
+from . import heavy_work
+
 EARTH_SEARCH_URL = "https://earth-search.aws.element84.com/v1/search"
 COLLECTION = "sentinel-2-l2a"
 MODEL_DIR = Path(__file__).resolve().parents[1] / "models" / "crop_type"
@@ -208,6 +210,7 @@ GDAL_ENV = dict(
     GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR",
     CPL_VSIL_CURL_ALLOWED_EXTENSIONS=".tif",
     GDAL_HTTP_MAX_RETRY=3,
+    GDAL_HTTP_TIMEOUT=60,
     GDAL_HTTP_RETRY_DELAY=1,
     VSI_CACHE="TRUE",
     GDAL_CACHEMAX=256,
@@ -224,6 +227,7 @@ def read_points(item: dict, points: list[tuple[float, float]]) -> np.ndarray:
     from rasterio.windows import Window
 
     out = np.full((len(points), 3), np.nan, dtype="float32")
+    heavy_work.check_time()
     with rasterio.Env(**GDAL_ENV):
         handles = {
             b: rasterio.open(item["assets"][b]["href"], **({"overview_level": 0} if b == "red" else {}))
@@ -523,6 +527,7 @@ def cached(key: tuple) -> dict | None:
 
 def store(key: tuple, result: dict) -> None:
     """Remember a result in memory and, if configured, on disk."""
+    heavy_work.check_whole()
     with _cache_lock:
         _cache[key] = (time.time(), result)
         if len(_cache) > 512:
@@ -530,7 +535,7 @@ def store(key: tuple, result: dict) -> None:
     path = _disk_path(key)
     if path:
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(result))
+        heavy_work.save_whole(path, lambda file: file.write(json.dumps(result).encode()))
 
 
 def fetch_series(
@@ -543,7 +548,7 @@ def fetch_series(
     if not scenes:
         return np.zeros(0), np.zeros((0, 3)), []
     with ThreadPoolExecutor(max_workers=4) as pool:
-        rows = list(pool.map(lambda it: read_points(it, [(lon, lat)])[0], scenes))
+        rows = list(pool.map(heavy_work.carry(lambda it: read_points(it, [(lon, lat)])[0]), scenes))
     days = np.array([item_day(it, season_year) for it in scenes], dtype=float)
     used = [
         {

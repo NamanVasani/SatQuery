@@ -13,12 +13,19 @@ BODY = {"west": 72.5, "south": 22.9, "east": 72.7, "north": 23.1, "date_from": "
 
 
 def test_daily_analysis_limit(monkeypatch):
+    async def quick(client, body):
+        return {"ok": True}
+
+    monkeypatch.setattr("app.farm_flood_routes.run_flood_check", quick)
+    good = {"west": 90.35, "south": 23.75, "east": 90.4, "north": 23.8}
     monkeypatch.setattr(get_settings(), "user_daily_analyses", 2)
     main.user_daily_counts.clear()
     main.user_request_times.clear()
     client = TestClient(main.app)
-    codes = [client.post("/api/analysis/question", json=BODY).status_code for _ in range(3)]
-    assert codes == [422, 422, 429]
+    # A refused request (dates in the future) does not use up the day.
+    assert [client.post("/api/analysis/question", json=BODY).status_code for _ in range(3)] == [422] * 3
+    codes = [client.post("/api/analysis/flood-check", json=good).status_code for _ in range(3)]
+    assert codes == [200, 200, 429]
     main.user_daily_counts.clear()
 
 

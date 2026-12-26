@@ -41,7 +41,7 @@ from PIL import Image
 from rasterio.io import MemoryFile
 from rasterio.transform import from_bounds
 
-from . import key_store
+from . import heavy_work, key_store
 from .cdse import (
     OPTICAL_BANDS,
     OPTICAL_FILL_DAYS,
@@ -179,6 +179,7 @@ class AbortedRead(RuntimeError):
 
 
 def check_abort() -> None:
+    heavy_work.check_time()
     event = _abort.get()
     if event is not None and event.is_set():
         raise AbortedRead("download abandoned: the request timed out or was cancelled")
@@ -186,7 +187,7 @@ def check_abort() -> None:
 
 def _submit(fn, *args):
     """Submit to the read pool carrying the abort flag of the calling request."""
-    return _executor.submit(contextvars.copy_context().run, fn, *args)
+    return _executor.submit(contextvars.copy_context().run, heavy_work.carry(fn), *args)
 
 
 def _acquire_slot() -> None:
@@ -452,9 +453,9 @@ SAS = _SasTokens()
 class _WindowCache:
     """Small in-memory LRU of already-read windows (same box + size + asset), bounded by bytes."""
 
-    # 256 MB (was 600): the live server shares a small machine, and every window is also kept in
+    # 128 MB (was 600, then 256): the live server shares a small machine, and every window is also kept in
     # the disk cache, so a memory miss costs a local file read, not a download.
-    def __init__(self, limit_bytes: int = 256 * 1024 * 1024):
+    def __init__(self, limit_bytes: int = 128 * 1024 * 1024):
         self.limit = limit_bytes
         self.size = 0
         self.items: OrderedDict[tuple, np.ndarray] = OrderedDict()
@@ -476,6 +477,11 @@ class _WindowCache:
             while self.size > self.limit and self.items:
                 _, old = self.items.popitem(last=False)
                 self.size -= old[0].nbytes
+
+    def clear(self) -> None:
+        with self.lock:
+            self.items.clear()
+            self.size = 0
 
 
 WINDOWS = _WindowCache()
@@ -597,7 +603,7 @@ def read_source(href: str, bbox, target_res_deg: float):
         try:
             return _read_source_once(href, bbox, target_res_deg, coarser)
         except Exception as exc:
-            if isinstance(exc, AbortedRead) or not _transient(exc):
+            if isinstance(exc, (AbortedRead, HTTPException)) or not _transient(exc):
                 raise
             log.warning(
                 "COG read %s failed (attempt %d/%d): %s", name, attempt, READ_ATTEMPTS, gdal_error_text(exc)
@@ -1373,6 +1379,7 @@ async def run_abortable(fn, *args, timeout: float):
     """Run a blocking download in a thread; if we stop waiting (timeout or cancel), tell it to stop.
 
     The thread then gives up at its next scene/read instead of downloading on for minutes."""
+    heavy_work.check_time()
     event = threading.Event()
 
     def call():
@@ -1380,9 +1387,11 @@ async def run_abortable(fn, *args, timeout: float):
         return fn(*args)
 
     try:
-        return await asyncio.wait_for(asyncio.to_thread(call), timeout=timeout)
-    except BaseException:
+        return await asyncio.wait_for(heavy_work.in_thread(call), timeout=heavy_work.time_left(timeout))
+    except BaseException as exc:
         event.set()
+        if isinstance(exc, TimeoutError):
+            heavy_work.check_time()  # the whole run's time is over, not only this provider's
         raise
 
 
@@ -1406,7 +1415,7 @@ class ProviderClient(CDSEClient):
         end = datetime.combine(params.date_to, datetime.min.time(), tzinfo=timezone.utc) + timedelta(days=1)
         for provider in [p for p in provider_order() if p != COPERNICUS]:
             try:
-                items = await asyncio.to_thread(
+                items = await heavy_work.in_thread(
                     optical_items, provider, params.bbox, start, end, params.max_cloud_cover, 10
                 )
                 return self._remember(items_to_scenes(items, "sentinel-2-l2a"))
@@ -1425,7 +1434,7 @@ class ProviderClient(CDSEClient):
         start = datetime.combine(params.date_from, datetime.min.time(), tzinfo=timezone.utc)
         end = datetime.combine(params.date_to, datetime.min.time(), tzinfo=timezone.utc) + timedelta(days=1)
         try:
-            items = await asyncio.to_thread(sar_items, params.bbox, start, end, 10)
+            items = await heavy_work.in_thread(sar_items, params.bbox, start, end, 10)
         except Exception as exc:
             raise HTTPException(502, "Satellite radar catalogue search failed at every provider") from exc
         return self._remember(items_to_scenes(items, "sentinel-1-grd"))

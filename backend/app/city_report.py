@@ -24,7 +24,7 @@ import math
 import threading
 import time
 import uuid
-from collections import OrderedDict, deque
+from collections import deque
 from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FutureTimeout
 from datetime import date, datetime
@@ -39,7 +39,7 @@ from PIL import Image
 from pydantic import Field, field_validator
 
 from .box_limits import too_big
-from . import nightlights
+from . import heavy_work, nightlights
 from .country_check import CountryChecked
 
 log = logging.getLogger(__name__)
@@ -58,7 +58,8 @@ CACHE_VERSION = "v8"  # v6: stricter cloud filter for the picture; merged pictur
 MAX_PIXELS = 560
 MAX_SPAN_DEGREES = 0.6  # a city, not a region (about 65 km)
 FIRST_YEAR = 1985
-PART_WAIT = 60  # seconds the land map, night lights and flood risk may take in all (they run alongside)
+PART_WAIT = 60  # seconds the night lights and flood risk may take in all (they run alongside)
+SCORE_WAIT = 150  # the land map and green plants make up the score, so a first run waits longer for them
 MAX_SCENES = 3  # summer pictures merged per year (6 when the summer is very cloudy)
 GREEN_NDVI = 0.4  # a pixel with clearly green plants (dry scrub is often 0.3)
 FULL_HD = 1920
@@ -90,7 +91,8 @@ SCORE_FORMULA = (
     "score = 50 + 1.5 x (tree cover change, % points) + 0.3 x (green plants change, % points) "
     "+ 1 x (water change, % points, limited to ±5) - 0.5 x (built-up change, % points) "
     "- 0.5 x (summer ground heat change, °C, limited to ±5) + 0.05 x (night-light change, %, limited to ±100), "
-    "then kept between 0 and 100. 50 means 'about the same'. A missing measurement counts as no change."
+    "then kept between 0 and 100. 50 means 'about the same'. No score is given without the land map; any other "
+    "missing measurement, or one from different seasons, is left out."
 )
 SCORE_EXPLAINED = (
     "How the score works: 50 means the city stayed about the same. More trees or water push the score up; "
@@ -171,6 +173,30 @@ def target_month(bbox) -> int:
     if not rain:
         return months[len(months) // 2]
     return min(months, key=lambda m: rain[m - 1])
+
+
+def green_month(bbox) -> int:
+    """The month plants are usually greenest here: after the rains, with enough sun (WorldClim usual rain).
+
+    Delhi: September; Athens: April; Berlin: July; Cape Town: September. Green plants used to be counted in
+    the driest hot month, when fields and grass are brown and only the weather decides the number."""
+    lat, lon = (bbox[1] + bbox[3]) / 2, (bbox[0] + bbox[2]) / 2
+    try:
+        from .flood_features import monthly_rain
+
+        rain = monthly_rain(lon, lat)
+    except Exception:  # noqa: BLE001 - no rain record
+        rain = None
+    if not rain:
+        return target_month(bbox)
+
+    def greenness(month: int) -> float:
+        soil = rain[month - 2] + rain[month - 3]  # rain of the two months before
+        clouds = 1.5 * max(0.0, rain[month - 1] - 100)  # a very wet month hides the ground
+        sun = -23.44 * math.cos(math.radians(360 / 365 * (30.4 * (month - 1) + 25)))
+        return max(1.0, soil - clouds) * max(0.05, math.cos(math.radians(lat - sun)))
+
+    return max(range(1, 13), key=greenness)
 
 
 def month_window(year: int, month: int, days: int = 40) -> tuple[str, str]:
@@ -273,7 +299,8 @@ class LandsatSource:
         def one(key: str):
             href = assets[bands[key]]["href"]
             href = f"{href}{'&' if '?' in href else '?'}{token}"
-            with rasterio.Env(**env), rasterio.open(href) as src:
+            heavy_work.check_time()
+            with _BAND_READS, rasterio.Env(**env), rasterio.open(href) as src:
                 bounds = transform_bounds("EPSG:4326", src.crs, *bbox, densify_pts=21)
                 window = from_bounds(*bounds, transform=src.transform)
                 resampling = Resampling.nearest if key == "qa" else Resampling.average
@@ -282,8 +309,13 @@ class LandsatSource:
                 )
 
         with ThreadPoolExecutor(max_workers=len(bands)) as pool:
-            futures = {key: pool.submit(one, key) for key in bands}
+            futures = {key: pool.submit(heavy_work.carry(one), key) for key in bands}
             return {key: future.result() for key, future in futures.items()}
+
+
+# A read past a picture's edge goes through GDAL's shared pool of 100 open files. Four merged pictures of four
+# scenes with seven bands ask for 112 at once, and GDAL then waits for itself for ever (seen 26 Dec 2026).
+_BAND_READS = threading.BoundedSemaphore(28)
 
 
 class LandMapSource:
@@ -383,7 +415,7 @@ def fetch_reference(bbox, shape, source=None) -> np.ndarray | None:
     codes = (source or BuiltReferenceSource()).read(bbox, shape)
     if codes is not None:
         CACHE.mkdir(parents=True, exist_ok=True)
-        np.save(path, codes)
+        heavy_work.save_whole(path, lambda file: np.save(file, codes))
     return codes
 
 
@@ -479,7 +511,7 @@ def _default_rain(bbox) -> dict:
         out = wettest_days(resp.json().get("daily") or {})
         break
     CACHE.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(out))
+    heavy_work.save_whole(path, lambda file: file.write(json.dumps(out).encode()))
     return out
 
 
@@ -638,8 +670,11 @@ def spread_over_tracks(items: list[dict], limit: int) -> list[dict]:
     return out
 
 
-def _cache_key(bbox, year: int) -> str:
-    raw = json.dumps([CACHE_VERSION, [round(v, 4) for v in bbox], year, list(grid_shape(bbox))])
+def _cache_key(bbox, year: int, only_month: int | None = None) -> str:
+    raw = json.dumps(
+        [CACHE_VERSION, [round(v, 4) for v in bbox], year, list(grid_shape(bbox))]
+        + ([only_month] if only_month else [])
+    )
     return hashlib.sha256(raw.encode()).hexdigest()[:24]
 
 
@@ -655,9 +690,14 @@ def _scene_meta(item: dict) -> dict:
 MIN_USABLE_SHARE = 0.5  # at least half of the city box must be seen clear on at least one day
 
 
-def fetch_year(bbox, year: int, source=None) -> dict:
-    """One merged, cloud-free summer picture of the box for `year` (from cache when possible)."""
-    key = _cache_key(bbox, year)
+def fetch_year(bbox, year: int, source=None, only_month: int | None = None) -> dict:
+    """One merged, cloud-free summer picture of the box for `year` (from cache when possible).
+
+    only_month: pictures around that month and no other (used for green plants, which must be compared
+    in the same weeks of both years or not at all)."""
+    from .providers import AbortedRead
+
+    key = _cache_key(bbox, year, only_month)
     npz, meta_path = CACHE / f"{key}.npz", CACHE / f"{key}.json"
     if npz.exists() and meta_path.exists():
         try:
@@ -669,16 +709,20 @@ def fetch_year(bbox, year: int, source=None) -> dict:
     shape = grid_shape(bbox)
     lat = (bbox[1] + bbox[3]) / 2
     season = summer_window(lat, year)[2]
-    month = target_month(bbox)
+    month = only_month or target_month(bbox)
     scenes, used, last_error, seen = [], [], None, set()
 
     def read_all(batch):
         nonlocal last_error
         with ThreadPoolExecutor(max_workers=4) as pool:
-            futures = [(item, pool.submit(source.read, item, bbox, shape)) for item in batch]
+            futures = [
+                (item, pool.submit(heavy_work.carry(source.read), item, bbox, shape)) for item in batch
+            ]
             for item, future in futures:
                 try:
                     layers = future.result()
+                except (HTTPException, AbortedRead):  # the run was stopped: this picture is not unreadable
+                    raise
                 except Exception as exc:  # noqa: BLE001 - skip this picture, report plainly if all fail
                     last_error = exc
                     log.warning("Landsat read failed for %s: %s", item.get("id"), type(exc).__name__)
@@ -698,6 +742,8 @@ def fetch_year(bbox, year: int, source=None) -> dict:
     # Around the same (driest) month every year first; the whole season, then the whole year, only when
     # that is too cloudy. At most MAX_SCENES new pictures per step.
     tiers = (("month", {"month": month}), ("season", {}), ("year", {"whole_year": True}))
+    if only_month:
+        tiers = tiers[:1]
     reached = "month"
     for tier, (name, kwargs) in enumerate(tiers):
         if tier and (covered() >= (0.8 if tier == 1 else 0.6) or len(scenes) >= 2 * MAX_SCENES):
@@ -763,8 +809,8 @@ def fetch_year(bbox, year: int, source=None) -> dict:
         "whole_year": whole_year,
     }
     CACHE.mkdir(parents=True, exist_ok=True)
-    np.savez_compressed(npz, **merged)
-    meta_path.write_text(json.dumps(meta))
+    heavy_work.save_whole(npz, lambda file: np.savez_compressed(file, **merged))
+    heavy_work.save_whole(meta_path, lambda file: file.write(json.dumps(meta).encode()))
     return {"meta": meta, **merged}
 
 
@@ -781,7 +827,7 @@ def fetch_landmap(bbox, year: int, shape, source=None) -> np.ndarray | None:
     codes = (source or LandMapSource()).read(bbox, year, shape)
     if codes is not None:
         CACHE.mkdir(parents=True, exist_ok=True)
-        np.save(path, codes)
+        heavy_work.save_whole(path, lambda file: np.save(file, codes))
     return codes
 
 
@@ -940,7 +986,7 @@ def fetch_sharp_picture(bbox, year: int, month: int) -> dict | None:
                 return bands
 
             with ThreadPoolExecutor(max_workers=SHARP_SCENES) as pool:
-                scenes = [s for s in pool.map(read, items) if s is not None]
+                scenes = [s for s in pool.map(heavy_work.carry(read), items) if s is not None]
             if not scenes:
                 continue
             picture, share = compose_sharp(scenes)
@@ -951,8 +997,10 @@ def fetch_sharp_picture(bbox, year: int, month: int) -> dict | None:
                 return None
             picture["dates"] = np.array(sorted(str(i["properties"].get("datetime", ""))[:10] for i in items))
             CACHE.mkdir(parents=True, exist_ok=True)
-            np.savez_compressed(path, **picture)
+            heavy_work.save_whole(path, lambda file: np.savez_compressed(file, **picture))
             return picture
+        except (HTTPException, providers.AbortedRead):
+            raise
         except Exception as exc:  # noqa: BLE001 - the 30 m Landsat picture is a fine fallback
             log.warning("10 m picture for %s on %s failed: %s", year, provider, type(exc).__name__)
     return None
@@ -1160,6 +1208,24 @@ SEASON_GAP_DAYS = (
 )
 
 
+def compare_greenery(green_a: dict | None, green_b: dict | None) -> dict | None:
+    """Share of green plants in both years, only when both pictures are from the same weeks of the year
+    and show enough of the same ground."""
+    if not green_a or not green_b:
+        return None
+    dates_a, dates_b = green_a["meta"].get("dates", []), green_b["meta"].get("dates", [])
+    gap = season_gap_days(dates_a, dates_b)
+    common = green_a["clear"] & green_b["clear"]
+    if gap is None or gap >= SEASON_GAP_DAYS or common.mean() < 0.3:
+        return None
+    return {
+        "a": round(float(green_mask(green_a)[common].mean() * 100), 1),
+        "b": round(float(green_mask(green_b)[common].mean() * 100), 1),
+        "dates_a": dates_a,
+        "dates_b": dates_b,
+    }
+
+
 def meaning(report: dict) -> str:
     """'What this means' in two or three plain sentences."""
     land, change = report["land"], report["metrics"]["change"]
@@ -1210,18 +1276,18 @@ def meaning(report: dict) -> str:
     return " ".join(parts) or "Little changed between the two years."
 
 
-def build_notes(city, year_a, year_b, land, codes, merged_a, merged_b, common, lights, heat) -> list[str]:
+def build_notes(city, year_a, year_b, land, codes, merged_a, merged_b, greenery, lights, heat) -> list[str]:
     notes = []
     if land:
         notes += growth_notes(city, land, codes[0], codes[1], codes[2], codes[3])
     d_green = None
-    if common.any():
-        ga = float(green_mask(merged_a)[common].mean() * 100)
-        gb = float(green_mask(merged_b)[common].mean() * 100)
+    if greenery["like_for_like"]:
+        ga, gb = greenery["a"], greenery["b"]
         d_green = gb - ga
         if abs(d_green) >= 2:
             notes.append(
-                f"Green plants (trees, gardens, fields and grass) covered {ga:.0f}% of the area in {year_a} and {gb:.0f}% in {year_b}; "
+                f"Green plants (trees, gardens, fields and grass) covered {ga:.0f}% of the area in {year_a} and {gb:.0f}% in {year_b}, "
+                f"both around {greenery['month']}; "
                 "a wet or dry year moves this a lot."
             )
     d_heat = heat[1] - heat[0] if heat[0] is not None and heat[1] is not None else None
@@ -1230,8 +1296,10 @@ def build_notes(city, year_a, year_b, land, codes, merged_a, merged_b, common, l
         month = lambda m: MONTH_NAMES[int(sorted(m["meta"]["dates"])[len(m["meta"]["dates"]) // 2][5:7]) - 1]  # noqa: E731
         notes.append(
             f"Season warning: the clear {year_a} pictures are mostly from {month(merged_a)} and the {year_b} ones from "
-            f"{month(merged_b)} (about {gap} days apart in the year), so green plants and ground heat are not like-for-like."
+            f"{month(merged_b)} (about {gap} days apart in the year), so ground heat is not like-for-like and is left out of the score."
         )
+    if not greenery["like_for_like"]:
+        notes.append(greenery["note"])
     if weather_swing({"greenery_pp": d_green, "heat_c": d_heat}):
         notes.append(
             f"Weather warning: green plants or ground heat moved a lot between {year_a} and {year_b}. One summer can be much "
@@ -1322,6 +1390,7 @@ def build_report(
     reference_source=None,
     rain_fn=None,
     sharp_fn=None,
+    green_source=None,
 ) -> dict:
     """The whole report. The parts run at the same time; `progress(step)` is called as each one finishes.
 
@@ -1340,6 +1409,16 @@ def build_report(
     flood_fn = flood_fn or _default_flood
     if sharp_fn is None and (source is None or isinstance(source, LandsatSource)):
         sharp_fn = fetch_sharp_picture  # real archives only; tests with recorded Landsat stay offline
+
+    if green_source is None and (source is None or isinstance(source, LandsatSource)):
+        green_source = source or LandsatSource()
+
+    def green_year(y):
+        try:
+            return fetch_year(bbox, y, green_source, only_month=plants_month)
+        except CityReportError as exc:  # too cloudy in that month: said plainly in the report
+            log.info("no green-month picture of %s: %s", y, exc)
+            return None
 
     def year(y, step):
         out = fetch_year(bbox, y, source)
@@ -1366,7 +1445,7 @@ def build_report(
         return out
 
     def flood():
-        rain_future = pool.submit(rain_fn, bbox) if rain_fn else None
+        rain_future = pool.submit(timed(rain_fn), bbox) if rain_fn else None
         out = _flood(bbox, flood_fn)
         rain = None
         if rain_future is not None:
@@ -1380,11 +1459,16 @@ def build_report(
 
     started = time.time()
     pool = ThreadPoolExecutor(max_workers=8)
+    timed = heavy_work.carry
     try:
-        fa, fb = pool.submit(year, year_a, "year_a"), pool.submit(year, year_b, "year_b")
-        fm, fl, ff = pool.submit(landmap), pool.submit(lights), pool.submit(flood)
+        fa, fb = pool.submit(timed(year), year_a, "year_a"), pool.submit(timed(year), year_b, "year_b")
+        fm, fl, ff = pool.submit(timed(landmap)), pool.submit(timed(lights)), pool.submit(timed(flood))
         month = target_month(bbox)
-        sharp = [pool.submit(sharp_fn, bbox, y, month) if sharp_fn else None for y in (year_a, year_b)]
+        plants_month = green_month(bbox) if green_source else month
+        plants = [
+            pool.submit(timed(green_year), y) if plants_month != month else None for y in (year_a, year_b)
+        ]
+        sharp = [pool.submit(timed(sharp_fn), bbox, y, month) if sharp_fn else None for y in (year_a, year_b)]
         try:
             data_a, data_b = fa.result(), fb.result()
         except Exception:
@@ -1395,9 +1479,9 @@ def build_report(
         # plain note and finishes in the background (it is cached, so the next run of this city has it).
         deadline = max(time.time(), started + PART_WAIT)
 
-        def part(future, fallback):
+        def part(future, fallback, until=None):
             try:
-                return future.result(timeout=max(1.0, deadline - time.time()))
+                return future.result(timeout=max(1.0, (until or deadline) - time.time()))
             except FutureTimeout:
                 return fallback
             except Exception:  # noqa: BLE001 - one part must not sink the report
@@ -1405,8 +1489,12 @@ def build_report(
                 return fallback
 
         slow = object()
-        maps = part(fm, slow)
+        score_deadline = max(time.time(), started + SCORE_WAIT)
+        maps = part(fm, slow, score_deadline)
         sharp_out = [part(f, None) if f else None for f in sharp]
+        plants_out = [part(f, slow, score_deadline) if f else None for f in plants]
+        plants_slow = any(p is slow for p in plants_out)
+        plants_out = [None if p is slow else p for p in plants_out]
         lights_out = part(
             fl,
             {
@@ -1425,7 +1513,7 @@ def build_report(
             for step in ("landmap",):
                 tick(step)
     finally:
-        pool.shutdown(wait=False)
+        pool.shutdown(wait=False, cancel_futures=True)
 
     # Both years 10 m Sentinel-2 when both exist, else both 30 m Landsat (a fair side-by-side).
     if all(p is not None for p in sharp_out):
@@ -1450,10 +1538,33 @@ def build_report(
         return round(float(np.median(vals)), 1) if vals.size > 50 else None
 
     heat = (median(data_a["heat"]), median(data_b["heat"]))
-    green = (
-        round(float(green_mask(data_a)[common].mean() * 100), 1),
-        round(float(green_mask(data_b)[common].mean() * 100), 1),
-    )
+    # Green plants: in the green month when both years have it, else in the summer pictures when those are from
+    # the same weeks, else not compared at all.
+    heat_gap = season_gap_days(data_a["meta"].get("dates", []), data_b["meta"].get("dates", []))
+    heat_like_for_like = heat_gap is not None and heat_gap < SEASON_GAP_DAYS
+    greenery = {"month": MONTH_NAMES[plants_month - 1], "like_for_like": True, "note": ""}
+    if (found := compare_greenery(*plants_out)) is not None:
+        greenery.update(found)
+    elif (found := compare_greenery(data_a, data_b)) is not None:
+        greenery.update(found, month=MONTH_NAMES[month - 1])
+        if plants_month != month:
+            greenery["note"] = (
+                f"Plants here are usually greenest around {MONTH_NAMES[plants_month - 1]}, but clear pictures of those "
+                f"weeks {'could not be read in time' if plants_slow else 'were not available for both years'}, so green plants are compared around {MONTH_NAMES[month - 1]}."
+            )
+    else:
+        greenery.update(
+            a=None,
+            b=None,
+            like_for_like=False,
+            note=(
+                "Green plants are not compared: the pictures could not be read in time. Run the report again in a minute."
+                if plants_slow
+                else f"Green plants are not compared: no clear pictures from the same weeks of {year_a} and {year_b} were "
+                "found, and different seasons would look like a change that never happened."
+            ),
+        )
+    green = (greenery["a"], greenery["b"])
     land = None
     codes = None
     if maps and maps[0] is not None and maps[1] is not None:
@@ -1499,7 +1610,14 @@ def build_report(
         "night_lights_pct": lights_out.get("change_pct"),
     }
     # Made-up sample night lights (no NASA token) must never move the score: count them as "no change".
-    points = score({**diff, "night_lights_pct": None} if lights_out.get("source") == "sample" else diff)
+    counted = dict(diff)
+    if lights_out.get("source") == "sample":
+        counted["night_lights_pct"] = None
+    if not heat_like_for_like:
+        counted["heat_c"] = None
+    # Trees, water and built-up land are most of the score. Without the land map a number would look exact
+    # and mean almost nothing, so there is none.
+    points = score(counted) if land else None
     map_note = None
     if not map_years:
         map_note = (
@@ -1513,6 +1631,12 @@ def build_report(
         )
     elif maps is None or land is None:
         map_note = "The yearly land map could not be read for this city right now, so built-up land and trees are missing."
+    score_note = (
+        None
+        if land
+        else "No overall score: the yearly land map (built-up land, trees and water) is missing for these years, and it "
+        "makes up most of the score. The other measurements below are still right."
+    )
     report = {
         "city": city,
         "bbox": list(bbox),
@@ -1525,16 +1649,19 @@ def build_report(
         "night_lights": lights_out,
         "flood": flood_out,
         "score": points,
-        "grade": grade(points),
+        "grade": None if points is None else grade(points),
+        "score_note": score_note,
+        "greenery": greenery,
         "score_formula": SCORE_FORMULA,
         "score_explained": SCORE_EXPLAINED,
-        "notes": build_notes(city, year_a, year_b, land, codes, data_a, data_b, common, lights_out, heat),
+        "notes": build_notes(city, year_a, year_b, land, codes, data_a, data_b, greenery, lights_out, heat),
         "scenes": {"a": data_a["meta"], "b": data_b["meta"]},
         "images": {"a": picture_png(pictures[0]), "b": picture_png(pictures[1])},
         "method": (
             "Built-up land, trees, water and farmland come from a yearly 10 m land map made from Sentinel-2 by Esri and "
             "Impact Observatory (2017–2023). Pictures, green plants and summer ground heat come from Landsat: up to "
-            "six clear summer pictures per year are merged, keeping only cloud-free ground seen in both years. "
+            "six clear pictures per year are merged, keeping only cloud-free ground seen in both years. Green plants are "
+            "counted in the month plants are usually greenest here, in the same weeks of both years. "
             "Built-up land seen in both years is checked against ESA WorldCover 2021. Night lights and river-flood risk "
             "are the same measurements as the Night lights and Floods pages; heavy-rain flooding uses 30 years of daily rain."
         ),
@@ -1559,9 +1686,8 @@ def build_report(
         ],
         "generated": date.today().isoformat(),
     }
-    gap = season_gap_days(report["scenes"]["a"].get("dates", []), report["scenes"]["b"].get("dates", []))
     report["weather_swing"] = weather_swing(report["metrics"]["change"]) or (
-        gap is not None and gap >= SEASON_GAP_DAYS
+        heat_gap is not None and not heat_like_for_like
     )
     report["meaning"] = meaning(report)
     tick("done")
@@ -1605,7 +1731,15 @@ def render_pdf(report: dict) -> bytes:
     pdf.ln(2)
     pdf.set_font(FONT, "B", 28)
     pdf.set_text_color(*BLUE)
-    pdf.cell(0, 14, _text(f"{report['score']}/100  (grade {report['grade']})"), new_x="LMARGIN", new_y="NEXT")
+    if report.get("score") is None:
+        pdf.cell(0, 14, _text("No overall score"), new_x="LMARGIN", new_y="NEXT")
+        pdf.set_text_color(*INK)
+        pdf.set_font(FONT, size=10)
+        pdf.multi_cell(0, 6, _text(report.get("score_note") or ""), new_x="LMARGIN", new_y="NEXT")
+    else:
+        pdf.cell(
+            0, 14, _text(f"{report['score']}/100  (grade {report['grade']})"), new_x="LMARGIN", new_y="NEXT"
+        )
     pdf.set_text_color(*INK)
     if report.get("meaning"):
         _heading(pdf, "What this means")
@@ -1738,9 +1872,7 @@ _source: Optional[LandsatSource] = None
 _landmap: Optional[LandMapSource] = None
 
 # Finished reports, so "Download PDF" right after a report is instant (no second build).
-_REPORTS: "OrderedDict[str, dict]" = OrderedDict()
-_REPORTS_LOCK = threading.Lock()
-MAX_REPORTS = 16
+_REPORTS = heavy_work.KeptAnswers(60)
 
 
 def _checked(request: CityReportRequest) -> tuple[int, int]:
@@ -1756,25 +1888,45 @@ def _key(request: CityReportRequest, a: int, b: int) -> str:
     return json.dumps([[round(v, 4) for v in request.bbox], request.city.strip(), a, b])
 
 
-def _run(request: CityReportRequest, a: int, b: int, progress: Progress = None) -> dict:
-    global _source, _landmap
+# A background run may wait longer than a page request (the page asks for its state every second).
+JOB_WAIT_SECONDS = 600
+
+
+def _run(
+    request: CityReportRequest,
+    a: int,
+    b: int,
+    progress: Progress = None,
+    wait: float = heavy_work.WAIT_SECONDS,
+    on_wait: Optional[Callable] = None,
+    owner: Optional[str] = None,
+) -> dict:
     key = _key(request, a, b)
-    with _REPORTS_LOCK:
-        if key in _REPORTS:
-            _REPORTS.move_to_end(key)
-            if progress:
-                for step in STEPS:
-                    progress(step)
-            return _REPORTS[key]
+    kept = _kept_report(key, progress)
+    if kept is not None:
+        return kept
+    with heavy_work.slot_in_thread(wait, on_wait, owner):
+        # The run we waited for may have made this very report.
+        return _kept_report(key, progress) or _build(request, a, b, key, progress)
+
+
+def _kept_report(key: str, progress: Progress) -> Optional[dict]:
+    report = _REPORTS.get(key)
+    if report is not None and progress:
+        for step in STEPS:
+            progress(step)
+    return report
+
+
+def _build(request: CityReportRequest, a: int, b: int, key: str, progress: Progress) -> dict:
+    global _source, _landmap
     _source = _source or LandsatSource()
     _landmap = _landmap or LandMapSource()
     report = build_report(
         tuple(request.bbox), request.city.strip(), a, b, _source, None, _landmap, None, progress
     )
-    with _REPORTS_LOCK:
-        _REPORTS[key] = report
-        while len(_REPORTS) > MAX_REPORTS:
-            _REPORTS.popitem(last=False)
+    heavy_work.check_whole()
+    _REPORTS.put(key, report)
     return report
 
 
@@ -1790,11 +1942,14 @@ async def city_report_build(request: CityReportRequest):
 # Background runs with real progress: start returns a job id, the page asks for its state every second.
 STEPS = ("year_a", "year_b", "landmap", "lights", "flood", "done")
 _JOBS: dict[str, dict] = {}
+# Unfinished reports at once: fewer than the places in the server's line, so reports never take them all.
+MAX_JOBS = heavy_work.MAX_WAITING // 2
+LEFT_PAGE_SECONDS = 180  # a waiting report nobody asks about any more gives its place back
 _JOBS_LOCK = threading.Lock()
-_POOL = ThreadPoolExecutor(max_workers=2, thread_name_prefix="cityreport")
+_POOL = ThreadPoolExecutor(max_workers=MAX_JOBS, thread_name_prefix="cityreport")
 
 
-def _job_worker(job_id: str, request: CityReportRequest, a: int, b: int) -> None:
+def _job_worker(job_id: str, request: CityReportRequest, a: int, b: int, owner: str) -> None:
     def progress(step: str) -> None:
         with _JOBS_LOCK:
             job = _JOBS.get(job_id)
@@ -1802,9 +1957,22 @@ def _job_worker(job_id: str, request: CityReportRequest, a: int, b: int) -> None
                 job["done"].append(step)
                 job["timings"][step] = round(time.time() - job["started"], 1)
 
+    def on_wait(ahead: Optional[int]) -> None:
+        with _JOBS_LOCK:
+            job = _JOBS.get(job_id)
+            if job is None:
+                return
+            job["ahead"] = ahead
+            if ahead is not None and time.time() - job["asked"] > LEFT_PAGE_SECONDS:
+                raise heavy_work.Busy()
+            if ahead is None:
+                job["started"] = time.time()  # the time shown is the run's own, without the wait
+
     try:
-        report = _run(request, a, b, progress)
-        state = {"status": "done", "report": report}
+        _run(request, a, b, progress, JOB_WAIT_SECONDS, on_wait, owner)
+        state = {"status": "done", "key": _key(request, a, b)}
+    except HTTPException as exc:  # the line was full, or this person already has their runs
+        state = {"status": "error", "error": exc.detail, "code": exc.status_code}
     except CityReportError as exc:
         state = {"status": "error", "error": str(exc), "code": exc.status}
     except Exception:  # noqa: BLE001 - never leave the page waiting forever
@@ -1828,28 +1996,34 @@ def _job_worker(job_id: str, request: CityReportRequest, a: int, b: int) -> None
 
 def _job_owner(http: Request) -> str:
     """Who started a job: only that person may read it back."""
-    user = getattr(http.state, "user", None)
-    return f"user:{user['id']}" if isinstance(user, dict) and "id" in user else "local"
+    return heavy_work.owner_of(http)
 
 
 @router.post("/api/cityreport/start")
 async def city_report_start(request: CityReportRequest, http: Request):
     a, b = _checked(request)
     job_id = uuid.uuid4().hex
+    owner = _job_owner(http)
     now = time.time()
     with _JOBS_LOCK:
         for old in [
             k for k, j in _JOBS.items() if now - j.get("finished", now) > 900 or now - j["started"] > 3600
         ]:
             _JOBS.pop(old, None)
+        unfinished = [j for j in _JOBS.values() if j["status"] == "running"]
+        if sum(j["owner"] == owner for j in unfinished) >= heavy_work.PER_OWNER:
+            raise heavy_work.TooManyOfYours()
+        if len(unfinished) >= MAX_JOBS:
+            raise heavy_work.Busy()
         _JOBS[job_id] = {
             "status": "running",
             "done": [],
             "timings": {},
             "started": now,
-            "owner": _job_owner(http),
+            "asked": now,
+            "owner": owner,
         }
-    _POOL.submit(_job_worker, job_id, request, a, b)
+    _POOL.submit(_job_worker, job_id, request, a, b, owner)
     return {"job": job_id, "steps": list(STEPS)}
 
 
@@ -1862,14 +2036,21 @@ async def city_report_job(job_id: str, http: Request):
                 404,
                 "This city report run was not found (the server may have restarted). Press the button again.",
             )
+        job["asked"] = time.time()
+        ahead = job.get("ahead")
         out = {
             "status": job["status"],
+            # True while other people's checks run first ("ahead" of them); the page can say so.
+            "waiting": job["status"] == "running" and ahead is not None,
+            "ahead": ahead or 0,
             "done": list(job["done"]),
             "timings": dict(job["timings"]),
             "seconds": round(time.time() - job["started"], 1),
         }
         if job["status"] == "done":
-            out["report"] = job["report"]
+            out["report"] = _REPORTS.get(job["key"])
+            if out["report"] is None:  # made some minutes ago and since replaced by newer reports
+                raise HTTPException(404, "This city report is no longer kept here. Press the button again.")
         elif job["status"] == "error":
             out["error"], out["code"] = job["error"], job["code"]
     return out

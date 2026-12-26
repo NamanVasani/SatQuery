@@ -20,12 +20,12 @@ import calendar
 import logging
 import math
 from concurrent.futures import ThreadPoolExecutor, wait
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta, timezone
 
 import numpy as np
 
-from . import providers
+from . import heavy_work, providers
 
 log = logging.getLogger("satquery.farm_series")
 
@@ -47,6 +47,8 @@ class MonthPicture:
     ndmi: np.ndarray | None = None
     mask: np.ndarray | None = None
     provider: str | None = None
+    # The archive had not finished answering for this month when the time was up: unknown, not cloudy.
+    late: bool = False
 
 
 def grid_for(bbox, max_side: int = MAX_SIDE_PX) -> tuple[int, int, float]:
@@ -119,7 +121,10 @@ def _read(item: dict, provider: str, band: str, bbox, w: int, h: int) -> np.ndar
 
 def read_scene(item: dict, provider: str, bbox, w: int, h: int, pool: ThreadPoolExecutor):
     """(ndvi, ndmi, clear mask) for one scene on the request grid, or None when unreadable."""
-    futures = {b: pool.submit(_read, item, provider, b, bbox, w, h) for b in ("SCL", "B04", "B08", "B11")}
+    futures = {
+        b: pool.submit(heavy_work.carry(_read), item, provider, b, bbox, w, h)
+        for b in ("SCL", "B04", "B08", "B11")
+    }
     bands = {b: f.result() for b, f in futures.items()}
     if any(v is None for v in bands.values()):
         return None
@@ -188,14 +193,17 @@ def monthly_pictures(
                 return pictures[index]
 
             try:
-                jobs = [months_pool.submit(one, i) for i in range(len(windows))]
+                jobs = [months_pool.submit(heavy_work.carry(one), i) for i in range(len(windows))]
                 wait(jobs, timeout=budget_s)
                 late = [i for i, job in enumerate(jobs) if not job.done()]
                 if late:
                     log.warning(
                         "farm reads: %d month(s) still reading after %s s, left out", len(late), budget_s
                     )
-                pictures = [pictures[i] if i in late else job.result() for i, job in enumerate(jobs)]
+                pictures = [
+                    replace(pictures[i], late=True) if i in late else job.result()
+                    for i, job in enumerate(jobs)
+                ]
             except Exception as exc:  # a broken archive: try the next one
                 log.warning("farm reads on %s failed: %s", provider, providers.gdal_error_text(exc))
                 last_error = exc

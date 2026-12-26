@@ -18,6 +18,7 @@ from fastapi.responses import JSONResponse
 from rasterio.errors import RasterioIOError
 from starlette.concurrency import run_in_threadpool
 from . import cache_limits
+from . import heavy_work
 from . import crop_type
 from . import crop_atlas
 from . import crop_world
@@ -110,15 +111,15 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.origins,
     allow_methods=["GET", "POST", "PUT", "DELETE"],
-    allow_headers=["Content-Type", accounts.CSRF_HEADER, "X-Report-Date"],
+    allow_headers=["Content-Type", accounts.CSRF_HEADER, "X-Report-Date", heavy_work.RUN_HEADER],
     allow_credentials=True,
     expose_headers=["X-SatQuery-Provenance", "X-SatQuery-Demo", "Content-Disposition"],
 )
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"])
 request_times: dict[tuple[str, str], deque[float]] = defaultdict(deque)
-landcover_jobs = asyncio.Semaphore(1)
+heavy_work.tune_allocator()
 # Same scene + same box = same answer: repeat land-cover requests return instantly.
-landcover_results: dict = {}
+landcover_results = heavy_work.KeptAnswers(60)
 SECURITY_HEADERS = {
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
@@ -178,6 +179,20 @@ async def authorize(request: Request) -> JSONResponse | None:
 
 # Each signed-in person may start this many satellite analyses per minute (each one spends Copernicus quota).
 USER_ANALYSIS_PER_MINUTE = 10
+# Outside /analysis/ but just as heavy: same limit per minute. They do not count towards the daily number
+# (that number is about satellite analyses), and asking for progress is never counted.
+STARTS_HEAVY_WORK = frozenset(
+    {
+        "/api/cityreport/start",
+        "/api/cityreport/build",
+        "/api/cityreport/pdf",
+        "/api/nightlights/analyze",
+        "/api/nightlights/country",
+        "/api/crop-map/area",
+        "/api/crop-type/classify",
+        "/api/flood-risk/area",
+    }
+)
 user_request_times: dict[str, deque[float]] = defaultdict(deque)
 # Per-person daily count (setting USER_DAILY_ANALYSES; 0 = off): key -> (UTC day, analyses started).
 user_daily_counts: dict[str, tuple[str, int]] = {}
@@ -186,7 +201,8 @@ user_daily_counts: dict[str, tuple[str, int]] = {}
 def user_rate_limit(request: Request, client: str) -> JSONResponse | None:
     """Per-user limit on analysis requests (falls back to the client address when nobody is signed in)."""
     path = request.url.path
-    if request.method != "POST" or "/analysis/" not in path or path.endswith("/plan"):
+    counted_daily = "/analysis/" in path and not path.endswith("/plan")
+    if request.method != "POST" or not (counted_daily or path in STARTS_HEAVY_WORK):
         return None
     user = getattr(request.state, "user", None)
     key = f"user:{user['id']}" if isinstance(user, dict) and "id" in user else f"client:{client}"
@@ -206,7 +222,7 @@ def user_rate_limit(request: Request, client: str) -> JSONResponse | None:
         )
     daily = get_settings().user_daily_analyses
     is_admin = isinstance(user, dict) and user.get("is_admin")
-    if daily > 0 and not is_admin:
+    if daily > 0 and not is_admin and counted_daily:
         today = time.strftime("%Y-%m-%d", time.gmtime())
         day, used = user_daily_counts.get(key, (today, 0))
         if day != today:
@@ -221,8 +237,17 @@ def user_rate_limit(request: Request, client: str) -> JSONResponse | None:
                 headers={"Retry-After": "3600"},
             )
         user_daily_counts[key] = (today, used + 1)
+        request.state.daily_key = key
     bucket.append(now)
     return None
+
+
+def refund_daily(request: Request) -> None:
+    """A request that never started satellite work (reversed dates, a full line) gives its count back."""
+    key = getattr(request.state, "daily_key", None)
+    if key in user_daily_counts:
+        day, used = user_daily_counts[key]
+        user_daily_counts[key] = (day, max(0, used - 1))
 
 
 @app.middleware("http")
@@ -256,6 +281,7 @@ async def local_security(request: Request, call_next):
             # browsing quickly never looks like a password-guessing attack.
             "session"
             if request.url.path in ("/api/auth/me", "/api/auth/logout", "/api/auth/captcha")
+            or request.url.path.startswith("/api/runs/")  # asked every second or two while waiting
             else "auth"
             if request.url.path.startswith("/api/auth/")
             else "reports"
@@ -313,7 +339,14 @@ async def local_security(request: Request, call_next):
             request,
             JSONResponse({"detail": demo.NOT_IN_DEMO}, status_code=503, headers=demo.DEMO_HEADER),
         )
-    return await call_next(request)
+    token = heavy_work.begin_request(request)
+    try:
+        response = await call_next(request)
+        if heavy_work.was_refused():
+            refund_daily(request)
+        return response
+    finally:
+        heavy_work.end_request(token)
 
 
 @app.middleware("http")
@@ -332,6 +365,9 @@ async def response_security(request: Request, call_next):
         if name not in response.headers:
             response.headers[name] = value
     return response
+
+
+app.add_middleware(heavy_work.KeepRawReceive)  # added last = outermost
 
 
 _FRIENDLY_FIELDS = {
@@ -387,6 +423,7 @@ def friendly_validation(errors: list) -> list[dict]:
 @app.exception_handler(RequestValidationError)
 async def validation_error(request: Request, exc: RequestValidationError):
     """Return friendly validation messages without the raw input."""
+    heavy_work.mark_refused()
     return JSONResponse({"detail": friendly_validation(exc.errors())}, status_code=422)
 
 
@@ -410,6 +447,7 @@ app.include_router(nightlights_router)
 app.include_router(city_report_router)
 app.include_router(flood_risk_router)
 app.include_router(ask_router)
+app.include_router(heavy_work.router)
 accounts.seed_admin_from_env()
 
 
@@ -870,7 +908,23 @@ def bbox_area_km2(bbox: list[float]) -> float:
     )
 
 
+def _check_optical_question(request) -> None:
+    optical_question_id(request.question, request.question_id, request.analysis_index)
+    check_dates(request)
+
+
+def _check_change(request) -> None:
+    check_dates(request.search_params("before"))
+    check_dates(request.search_params("after"))
+
+
+def _check_sar(request) -> None:
+    sar_target(request.question, request.analysis_index, request.question_id)
+    check_dates(request, "sentinel-1")
+
+
 @app.post("/api/analysis/question", response_model=SpectralAnalysisResponse)
+@heavy_work.queued(_check_optical_question)
 async def analyze_question(request: SpectralAnalysisRequest, client: CDSEClient = Depends(service)):
     """Answer a spectral question about a Sentinel-2 scene."""
     question_id = optical_question_id(request.question, request.question_id, request.analysis_index)
@@ -908,11 +962,13 @@ async def analyze_question(request: SpectralAnalysisRequest, client: CDSEClient 
         water_reference = None
         if question_id == "vegetation":
             water_reference = (
-                await asyncio.to_thread(worldcover.water_reference, request.bbox, request.width)
+                await heavy_work.in_thread(worldcover.water_reference, request.bbox, request.width)
                 if request.width == request.height
                 else None
             )
-        statistics, answer = measure_bands(question_id, bands, mask, pixel_m, water_reference)
+        statistics, answer = await heavy_work.in_thread(
+            measure_bands, question_id, bands, mask, pixel_m, water_reference
+        )
     return SpectralAnalysisResponse(
         intent=intent,
         question_id=question_id,
@@ -929,6 +985,7 @@ async def analyze_question(request: SpectralAnalysisRequest, client: CDSEClient 
 
 
 @app.post("/api/analysis/change", response_model=ChangeAnalysisResponse)
+@heavy_work.queued(_check_change)
 async def analyze_change(request: ChangeRequest, client: CDSEClient = Depends(service)):
     """Compare a spectral index between two dates."""
     check_dates(request.search_params("before"))
@@ -963,7 +1020,10 @@ async def analyze_change(request: ChangeRequest, client: CDSEClient = Depends(se
             client.band_data(before_request, before_scene), client.band_data(after_request, after_scene)
         )
         pixel_m = math.sqrt(bbox_area_km2(request.bbox)) * 1000 / max(request.width, request.height)
-        before_built, after_built, gained, lost = built_change_masks(b_bands, a_bands, pixel_m)
+        before_built, after_built, gained, lost = await heavy_work.in_thread(
+            built_change_masks, b_bands, a_bands, pixel_m
+        )
+        del b_bands, a_bands
         before, after = before_built.astype("float32"), after_built.astype("float32")
     else:
         (
@@ -1025,17 +1085,13 @@ async def analyze_change(request: ChangeRequest, client: CDSEClient = Depends(se
             loss_km2,
         )
     direction = "increase" if mean_delta > 0 else "decrease" if mean_delta < 0 else "no net change"
-    label = {"ndbi": "built-up indication", "ndvi": "vegetation", "ndwi": "surface-water indication"}[
-        request.index
-    ]
     noun = {"ndvi": "greenery", "ndwi": "water", "ndbi": "built-up"}[request.index]
     went = {"increase": "went up", "decrease": "went down", "no net change": "did not change overall"}[
         direction
     ]
     answer = (
         f"{noun.capitalize() if noun != 'water' else 'Surface water'} {went} here: {loss*100:.1f}% of the area lost "
-        f"{noun} and {gain*100:.1f}% gained it (mean {request.index.upper()} changed from {mean_before:.3f} to "
-        f"{mean_after:.3f}, {label}, beyond the {request.threshold:.2f} threshold)."
+        f"{noun} and {gain*100:.1f}% gained it."
     )
     return change_response(
         request,
@@ -1187,6 +1243,7 @@ async def sar_dry_land(client: CDSEClient, request, vv, vh, mask, vegetation: bo
 
 
 @app.post("/api/analysis/sar", response_model=SarAnalysisResponse)
+@heavy_work.queued(_check_sar)
 async def analyze_sar(request: SarAnalysisRequest, client: CDSEClient = Depends(service)):
     """Analyse Sentinel-1 radar backscatter for an area (see sar_questions for the supported questions)."""
     target = sar_target(request.question, request.analysis_index, request.question_id)
@@ -1212,7 +1269,8 @@ async def analyze_sar(request: SarAnalysisRequest, client: CDSEClient = Depends(
     if target in ("surface_water", "open_water"):
         # Water is measured on speckle-filtered radar (see sar_questions.despeckle).
         pixel_m = math.sqrt(bbox_area_km2(request.bbox)) * 1000 / max(vv.shape)
-        vv, vh = despeckle(vv, pixel_m), despeckle(vh, pixel_m)
+        vv = await heavy_work.in_thread(despeckle, vv, pixel_m)
+        vh = await heavy_work.in_thread(despeckle, vh, pixel_m)
     intent, answer, fractions = sar_measure(target, vv[mask], vh[mask])
     check = (
         await sar_dry_land(client, request, vv, vh, mask, vegetation=target == "vegetation")
@@ -1359,15 +1417,22 @@ async def analyze_sar_change(request, client: CDSEClient, target: str) -> SarAna
 
 
 @app.post("/api/analysis/optical-sar")
+@heavy_work.queued()
 async def analyze_optical_sar(request: ImageRequest, client: CDSEClient = Depends(service)):
     """Combine the closest optical and radar scenes for an area."""
     optical, radar = await asyncio.gather(client.search(request), client.search_sar(request))
     pairs = [(abs((o.datetime - r.datetime).total_seconds()), o, r) for o in optical for r in radar]
     if not pairs:
-        raise HTTPException(404, "Both optical and dual-polarization SAR observations are required.")
+        raise HTTPException(
+            404,
+            "This check needs a colour picture and a radar picture of the same place, and one of them was not found. Widen the dates.",
+        )
     gap, optical_scene, radar_scene = min(pairs, key=lambda pair: pair[0])
     if gap > 3 * 86400:
-        raise HTTPException(422, "No optical/SAR pair within three days. Choose another observation window.")
+        raise HTTPException(
+            422,
+            "No colour and radar pictures taken within three days of each other were found. Try other dates.",
+        )
     optical_data, radar_data = await asyncio.gather(
         client.index_data(request, optical_scene, "ndwi"), client.sar_data(request, radar_scene)
     )
@@ -1375,7 +1440,7 @@ async def analyze_optical_sar(request: ImageRequest, client: CDSEClient = Depend
     vv, vh, radar_mask, radar_source = radar_data
     statistics = joint_statistics(ndwi, optical_mask, vv, vh, radar_mask)
     return {
-        "answer": f"Joint optical-water and low-VV signals cover {statistics['joint_water_signal_fraction']:.1%} of jointly valid pixels.",
+        "answer": f"The colour picture and the radar picture both show water on {statistics['joint_water_signal_fraction']:.1%} of this area.",
         "statistics": statistics,
         "optical_scene": optical_scene,
         "radar_scene": radar_scene,
@@ -1385,8 +1450,8 @@ async def analyze_optical_sar(request: ImageRequest, client: CDSEClient = Depend
         "acquisition_gap_hours": gap / 3600,
         "thresholds": {"ndwi_above": 0.2, "vv_db_below": -17},
         "limitations": [
-            "Both provider grids are validated against the same requested CRS and transform; no subpixel registration accuracy is claimed.",
-            "Joint threshold evidence is experimental, not a validated flood classification. Acquisition differences, speckle and surface geometry can affect agreement.",
+            "Both pictures cover exactly the same square, but small shifts of less than one pixel are possible.",
+            "This shows where both pictures agree on water. It is not a flood map: the pictures are hours or days apart, and radar is grainy.",
         ],
     }
 
@@ -1431,31 +1496,29 @@ async def analyze_scene_question(request: SpectralAnalysisRequest, client: CDSEC
         payload["answer"] = answer_scene(request.question, payload["classes"])
     else:
         data = base64.b64decode(result.preview_png.split(",", 1)[1])
-        async with landcover_jobs:
-            try:
-                payload.update(await run_in_threadpool(answer_image, data, request.question))
-            except Exception as exc:
-                payload["vqa_error"] = (
-                    exc.detail
-                    if isinstance(exc, HTTPException)
-                    else "VQA inference failed; class estimates are still available."
-                )
+        try:
+            async with heavy_work.slot():  # a refused turn keeps the finished land-cover answer
+                payload.update(await heavy_work.in_thread(answer_image, data, request.question))
+        except Exception as exc:
+            payload["vqa_error"] = (
+                exc.detail
+                if isinstance(exc, HTTPException)
+                else "The picture question could not be answered this time. The land-cover shares are still right."
+            )
     payload["question"] = request.question
     payload["query"] = request.model_dump(mode="json")
-    payload["caption"] = (
-        f"Sentinel-2 model scene description. {result.answer} Reference observation: {result.scene.datetime.isoformat()}. Contributing acquisitions are listed in provenance."
-    )
+    payload["caption"] = f"{result.answer} Picture date: {result.scene.datetime.strftime('%d %b %Y')}."
     if not target and caption_question(request.question):
         data = base64.b64decode(result.preview_png.split(",", 1)[1])
-        async with landcover_jobs:
-            try:
-                payload.update(await run_in_threadpool(caption_image, data))
-            except Exception as exc:
-                payload["caption_error"] = (
-                    exc.detail
-                    if isinstance(exc, HTTPException)
-                    else "Caption inference failed; class estimates are still available."
-                )
+        try:
+            async with heavy_work.slot():  # a refused turn keeps the finished land-cover answer
+                payload.update(await heavy_work.in_thread(caption_image, data))
+        except Exception as exc:
+            payload["caption_error"] = (
+                exc.detail
+                if isinstance(exc, HTTPException)
+                else "Caption inference failed; class estimates are still available."
+            )
     return payload
 
 
@@ -1537,13 +1600,20 @@ async def analyze_landcover(request: ImageRequest, client: CDSEClient = Depends(
     hit = landcover_results.get(cache_key)
     if hit is not None:
         return hit
+    async with heavy_work.slot():
+        return await _measure_landcover(rgb_request, scene, client, cache_key)
+
+
+async def _measure_landcover(rgb_request, scene, client, cache_key) -> LandcoverAnalysisResponse:
+    hit = landcover_results.get(cache_key)  # the run we waited for may have made this very map
+    if hit is not None:
+        return hit
     box = tuple(rgb_request.bbox)
     # The official ESA WorldCover map is read at the same time as the Sentinel-2 bands (small, fast COG).
-    reference_task = asyncio.create_task(run_in_threadpool(worldcover.reference, box, 1920))
+    reference_task = asyncio.create_task(heavy_work.in_thread(worldcover.reference, box, 1920))
     try:
         data, provenance = await client.multispectral_data(rgb_request, scene)
-        async with landcover_jobs:
-            result = await run_in_threadpool(analyze_multispectral, data, box, True)
+        result = await heavy_work.in_thread(analyze_multispectral, data, box, True)
     except BaseException:
         reference_task.cancel()
         raise
@@ -1558,15 +1628,13 @@ async def analyze_landcover(request: ImageRequest, client: CDSEClient = Depends(
         }
     )
     response = LandcoverAnalysisResponse(**result, scene=scene, provenance=provenance)
-    if len(landcover_results) >= 16:  # each result holds two Full HD PNGs: keep only a few
-        landcover_results.pop(next(iter(landcover_results)))
-    landcover_results[cache_key] = response
+    heavy_work.check_whole()
+    landcover_results.put(cache_key, response)
     return response
 
 
 # ---------------------------------------------------------------- crop type (own model)
 
-crop_jobs = asyncio.Semaphore(2)
 crop_type.CACHE_DIR = Path(__file__).resolve().parents[1] / "data" / "crop_type_cache"
 
 
@@ -1669,10 +1737,12 @@ async def crop_map_area(request: CropMapRequest):
 
     end = date(request.year, 12, 31) if request.year else date.today()
     bbox = [request.west, request.south, request.east, request.north]
+    if (saved := await run_in_threadpool(crop_world.saved_answer, bbox, end)) is not None:
+        return saved  # finished before: no turn needed
     try:
-        async with crop_jobs:
-            return await run_in_threadpool(crop_world.classify_box_cached, bbox, end, cropland_mask)
-    except crop_world.ModelMissing as exc:
+        async with heavy_work.slot(queue=heavy_work.LIGHT):
+            return await heavy_work.in_thread(crop_world.classify_box_cached, bbox, end, cropland_mask)
+    except (crop_world.ModelMissing, crop_world.SlowArchive) as exc:
         raise HTTPException(503, str(exc)) from exc
     except RuntimeError as exc:
         raise HTTPException(
@@ -1700,8 +1770,8 @@ async def crop_type_classify(request: CropTypeRequest):
             return crop_type.classify_point(client, request.lon, request.lat, request.season_year)
 
     try:
-        async with crop_jobs:
-            return await run_in_threadpool(run)
+        async with heavy_work.slot(queue=heavy_work.LIGHT):
+            return await heavy_work.in_thread(run)
     except crop_type.ModelMissing as exc:
         raise HTTPException(503, str(exc)) from exc
     except ValueError as exc:

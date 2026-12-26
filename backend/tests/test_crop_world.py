@@ -136,3 +136,46 @@ def test_live_answer_reports_top3_reasons_and_reliability():
     assert result["near_training"] is True  # Iowa has surveyed training fields
     assert set(result["reliability"]) >= {"answered_accuracy", "answered_share", "top3_accuracy"}
     assert "total_s" in result["timings"]
+
+
+def late_pictures(late):
+    pics, w, h, pixel, provider = fake_pictures(cloudy=late)
+    for k in late:
+        pics[k].late = True
+    return pics, w, h, pixel, provider
+
+
+def test_slow_archive_is_never_told_as_no_crop():
+    with pytest.raises(cw.SlowArchive, match="try again"):
+        cw.classify_box(IOWA, date(2023, 12, 31), None, pictures=late_pictures(tuple(range(9))))
+
+
+def test_an_answer_with_a_month_missing_says_so():
+    result = cw.classify_box(IOWA, date(2023, 12, 31), None, pictures=late_pictures((0,)))
+    assert result["incomplete"] and result["missing_months"] == ["Jan 2023"] and "Jan 2023" in result["note"]
+    full = cw.classify_box(IOWA, date(2023, 12, 31), None, pictures=fake_pictures())
+    assert not full["incomplete"] and full["missing_months"] == [] and full["note"] == ""
+
+
+def test_only_complete_answers_are_saved(monkeypatch, tmp_path):
+    monkeypatch.setattr(cw, "CACHE_DIR", tmp_path)
+    answers = [{"incomplete": True, "n": 1}, {"incomplete": False, "n": 2}, {"incomplete": False, "n": 3}]
+    monkeypatch.setattr(cw, "classify_box", lambda *a, **k: answers.pop(0))
+    end = date(2023, 12, 31)
+    assert [cw.classify_box_cached(IOWA, end)["n"] for _ in range(3)] == [1, 2, 2]
+
+
+def test_answers_saved_before_the_fix_are_not_used(monkeypatch):
+    new = cw.cache_key(IOWA, date(2023, 12, 31))
+    monkeypatch.setattr(cw, "CACHE_VERSION", 1)
+    assert cw.cache_key(IOWA, date(2023, 12, 31)) != new
+
+
+def test_page_gets_a_try_again_message(monkeypatch):
+    def slow(*_args):
+        raise cw.SlowArchive(cw.SLOW_ARCHIVE.format(read=3))
+
+    monkeypatch.setattr(cw, "classify_box_cached", slow)
+    monkeypatch.setattr(main.settings, "auth_required", False)
+    reply = TestClient(main.app).post("/api/crop-map/area", json=dict(west=-93.65, south=42.0, east=-93.6, north=42.04))
+    assert reply.status_code == 503 and "slow right now" in reply.json()["detail"]

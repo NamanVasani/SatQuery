@@ -129,3 +129,20 @@ def test_city_in_country_keeps_the_city():
     assert place_phrase("How green is Brasília in Brazil right now?") == "Brasília, Brazil"
     assert place_phrase("Where is rice grown in fields in Vietnam?") == "Vietnam"
     assert place_phrase("Is Dhaka flooded right now?") == "Dhaka"
+
+
+@pytest.mark.parametrize(
+    "question",
+    ["What is the weather in Delhi?", "weather forecast for Paris", "Will it rain in Lagos tomorrow?", "Is it sunny today in Rome?"],
+)
+def test_weather_questions_reach_the_no_forecast_answer(question):
+    """Spelling correction read "weather" as "water" and answered with a water map."""
+    import asyncio
+
+    from fastapi import HTTPException
+
+    from app.ask_route import AskIn, plan_question
+
+    with pytest.raises(HTTPException) as error:
+        asyncio.run(plan_question(AskIn(question=question)))
+    assert "does not forecast the weather" in error.value.detail

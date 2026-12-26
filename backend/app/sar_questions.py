@@ -204,17 +204,16 @@ def sar_answer(
     if target == "rough_surface":
         return (
             "infrastructure",
-            f"Rough surfaces such as buildings, rocks, rough ground or tree canopy (bright radar, VV above "
-            f"{STRONG_VV_DB:.0f} dB) cover {strong_fraction * 100:.1f}% of valid pixels.",
+            f"Rough surfaces such as buildings, rocks, rough ground or tree tops cover "
+            f"{strong_fraction * 100:.1f}% of this area.",
         )
     if fractions is None:
         raise HTTPException(422, UNSUPPORTED_SAR)
     if target == "open_water":
         return "open_water", f"About {fractions['open_water'] * 100:.1f}% of this area is calm open water."
     answer = (
-        f"A vegetation-like radar signal (VH between {VEGETATION_VH_DB[0]:.0f} and {VEGETATION_VH_DB[1]:.0f} dB "
-        f"with VV below {VEGETATION_VV_MAX_DB:.0f} dB, typical of crops, scrub and trees) covers "
-        f"{fractions['vegetation'] * 100:.1f}% of valid pixels."
+        "The radar signal typical of plants (crops, bushes and trees) covers "
+        f"{fractions['vegetation'] * 100:.1f}% of this area."
     )
     if fractions["very_bright"] >= 0.10:
         answer += (
@@ -271,20 +270,20 @@ def apply_dry_land_check(
     if target == "vegetation":
         if check is None:
             answer += (
-                " Not cross-checked: no cloud-free optical picture of the same weeks was available, and rough rock "
+                " Not cross-checked: no cloud-free colour picture of the same weeks was available, and rough rock "
                 "or gravel can give the same radar signal as plants."
             )
             return answer, fractions[target]
         share = check["checked"]
         if check["not_plants"] > 0.005:
             answer = (
-                f"{LABELS[target]} covers {share * 100:.1f}% of valid pixels after an optical check. Radar alone "
-                f"showed {check['radar'] * 100:.1f}%, but a same-period optical picture shows "
-                f"{check['not_plants'] * 100:.1f}% of the area has no plants (NDVI below 0.2: rock, gravel or bare "
+                f"{LABELS[target]} covers {share * 100:.1f}% of this area after a check with a normal (colour) picture. Radar alone "
+                f"showed {check['radar'] * 100:.1f}%, but a colour picture of the same weeks shows "
+                f"{check['not_plants'] * 100:.1f}% of the area has no plants (rock, gravel or bare "
                 "ground), so that part is not counted."
             )
         else:
-            answer += " A same-period optical picture confirms plants on these pixels."
+            answer += " A colour picture of the same weeks confirms the plants."
         return answer, share
     if target not in ("surface_water", "open_water"):
         return answer, fractions[target]
