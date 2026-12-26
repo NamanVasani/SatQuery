@@ -1,0 +1,354 @@
+"""One heavy satellite run at a time for the whole server, first come first served.
+
+Why: a Full HD analysis needs 0.5 to 1.5 GB while it works. Two at once (two visitors, or one visitor
+and a place check) used more memory than the small live machine has, and the system then stopped the
+whole server for everybody (26 Dec 2026: four times in one evening). Now a run waits its turn.
+
+* Saved (cached) answers and light requests never come here, so they never wait.
+* A waiting run says so honestly: GET /api/runs/{id} answers "waiting" and how many runs are ahead.
+* Waiting has a limit (WAIT_SECONDS) and ends with a plain message instead of a hanging page.
+* The place in the line and the slot are always given back: finished, failed, cancelled or timed out.
+
+Works for async code and for plain threads alike (the city report runs in threads).
+"""
+
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import contextvars
+import ctypes
+import functools
+import gc
+import logging
+import os
+import re
+import sys
+import threading
+import time
+from collections import OrderedDict, deque
+
+from fastapi import APIRouter, HTTPException, Request
+
+log = logging.getLogger("satquery.heavy")
+
+SLOTS = max(1, int(os.environ.get("SATQUERY_HEAVY_RUNS", "1") or 1))
+# nginx ends a silent request after 300 s: the wait must leave room for the run itself.
+WAIT_SECONDS = 150
+MAX_WAITING = 10  # more people than this in the line would only time out: say "busy" at once
+CHECK_SECONDS = 0.25
+IDLE_CLEAN_SECONDS = 60  # after this long without a heavy run, picture memory is given back
+RUNS_KEPT = 200
+
+BUSY = (
+    "SatQuery is busy with other people's satellite checks right now, and yours waited too long for its turn. "
+    "Nothing was used up. Please try again in a minute or two."
+)
+RUN_HEADER = "X-SatQuery-Run"
+RUN_ID = re.compile(r"[A-Za-z0-9_-]{8,64}\Z")
+
+# The request being served (set by the middleware) and whether this run already holds the slot.
+_current: contextvars.ContextVar[dict | None] = contextvars.ContextVar("satquery_run", default=None)
+_holding: contextvars.ContextVar[bool] = contextvars.ContextVar("satquery_heavy_slot", default=False)
+
+
+class Busy(HTTPException):
+    def __init__(self):
+        super().__init__(503, BUSY, headers={"Retry-After": "60"})
+
+
+class HeavyQueue:
+    def __init__(self, slots: int = SLOTS, max_waiting: int = MAX_WAITING):
+        self.slots, self.max_waiting = slots, max_waiting
+        self.running = 0
+        self.waiting: deque[object] = deque()
+        self._lock = threading.Lock()
+
+    def join(self, limited: bool = True) -> object:
+        """Take a place at the end of the line (background work may always join)."""
+        with self._lock:
+            if limited and self.running >= self.slots and len(self.waiting) >= self.max_waiting:
+                raise Busy()
+            ticket = object()
+            self.waiting.append(ticket)
+            return ticket
+
+    def try_start(self, ticket: object) -> bool:
+        with self._lock:
+            if self.running < self.slots and self.waiting and self.waiting[0] is ticket:
+                self.waiting.popleft()
+                self.running += 1
+                return True
+            return False
+
+    def leave(self, ticket: object) -> None:
+        with self._lock, contextlib.suppress(ValueError):
+            self.waiting.remove(ticket)
+
+    def finish(self) -> None:
+        with self._lock:
+            self.running = max(0, self.running - 1)
+
+    def ahead(self, ticket: object) -> int:
+        """Runs that finish or start before this one (0 = next)."""
+        with self._lock:
+            try:
+                return self.waiting.index(ticket) + self.running
+            except ValueError:
+                return 0
+
+    def busy(self) -> bool:
+        with self._lock:
+            return bool(self.running or self.waiting)
+
+
+QUEUE = HeavyQueue()
+
+# ---------------------------------------------------------------- what a waiting page can ask
+
+_runs: "OrderedDict[tuple[str, str], dict]" = OrderedDict()
+_runs_lock = threading.Lock()
+
+
+def owner_of(request: Request) -> str:
+    user = getattr(request.state, "user", None)
+    return f"user:{user['id']}" if isinstance(user, dict) and "id" in user else "local"
+
+
+def begin_request(request: Request) -> contextvars.Token:
+    """Called by the middleware for each request; remembers the page's own run id when it sent one."""
+    run_id = request.headers.get(RUN_HEADER, "")
+    record = {"state": "running", "ahead": 0, "request": request}
+    if RUN_ID.match(run_id):
+        with _runs_lock:
+            _runs[(owner_of(request), run_id)] = record
+            while len(_runs) > RUNS_KEPT:
+                _runs.popitem(last=False)
+    return _current.set(record)
+
+
+def end_request(token: contextvars.Token) -> None:
+    record = _current.get()
+    if record is not None:
+        record.update(state="finished", ahead=0, request=None)
+    _current.reset(token)
+
+
+def note(state: str, ahead: int = 0) -> None:
+    record = _current.get()
+    if record is not None:
+        record.update(state=state, ahead=ahead)
+
+
+async def _gone() -> bool:
+    """True when the visitor closed the page or pressed stop: a run nobody reads must not hold up others."""
+    record = _current.get()
+    request = record and record.get("request")
+    if request is None:
+        return False
+    try:
+        return await request.is_disconnected()
+    except Exception:  # noqa: BLE001 - only a courtesy check
+        return False
+
+
+router = APIRouter()
+
+
+@router.get("/api/runs/{run_id}")
+async def run_state(run_id: str, request: Request):
+    """Is my analysis waiting for its turn? state: waiting, running, finished or unknown."""
+    with _runs_lock:
+        record = _runs.get((owner_of(request), run_id))
+        state, ahead = (record["state"], record["ahead"]) if record else ("unknown", 0)
+    message = ""
+    if state == "waiting":
+        others = "1 other check" if ahead == 1 else f"{ahead} other checks"
+        message = (
+            f"Waiting for {others} to finish. Yours starts by itself." if ahead else "Your check starts next."
+        )
+    return {"state": state, "ahead": ahead, "message": message}
+
+
+# ---------------------------------------------------------------- the slot
+
+
+@contextlib.asynccontextmanager
+async def slot(wait: float | None = WAIT_SECONDS):
+    """`async with slot():` around a heavy run. Inside a run that already has the slot it does nothing.
+
+    wait=None is for background work (place checks, batches): it waits as long as it takes."""
+    if _holding.get():
+        yield
+        return
+    ticket = QUEUE.join(limited=wait is not None)
+    started = time.monotonic()
+    got = False
+    try:
+        while not (got := QUEUE.try_start(ticket)):
+            note("waiting", QUEUE.ahead(ticket))
+            if wait is not None and time.monotonic() - started > wait:
+                raise Busy()
+            if await _gone():
+                raise HTTPException(499, "The page was closed before this check started.")
+            await asyncio.sleep(CHECK_SECONDS)
+        note("running")
+        token = _holding.set(True)
+        try:
+            yield
+        finally:
+            _holding.reset(token)
+    finally:
+        if got:
+            _finished()
+        else:
+            QUEUE.leave(ticket)
+
+
+@contextlib.contextmanager
+def slot_in_thread(wait: float | None = WAIT_SECONDS, on_wait=None):
+    """The same slot for code running in a plain thread. on_wait(ahead) is called while waiting."""
+    if _holding.get():
+        yield
+        return
+    ticket = QUEUE.join(limited=wait is not None)
+    started = time.monotonic()
+    got = False
+    try:
+        while not (got := QUEUE.try_start(ticket)):
+            ahead = QUEUE.ahead(ticket)
+            note("waiting", ahead)
+            if on_wait:
+                on_wait(ahead)
+            if wait is not None and time.monotonic() - started > wait:
+                raise Busy()
+            time.sleep(CHECK_SECONDS)
+        note("running")
+        if on_wait:
+            on_wait(None)
+        token = _holding.set(True)
+        try:
+            yield
+        finally:
+            _holding.reset(token)
+    finally:
+        if got:
+            _finished()
+        else:
+            QUEUE.leave(ticket)
+
+
+def queued(check=None):
+    """Decorator for a heavy endpoint. check(request) runs first, so a wrong request is refused at once
+    instead of after a wait."""
+
+    def wrap(run):
+        @functools.wraps(run)
+        async def inner(request, *args, **kwargs):
+            if check:
+                check(request)
+            async with slot():
+                return await run(request, *args, **kwargs)
+
+        return inner
+
+    return wrap
+
+
+# ---------------------------------------------------------------- giving memory back
+
+_cleaner: threading.Timer | None = None
+_cleaner_lock = threading.Lock()
+
+
+def _finished() -> None:
+    from .providers import release_free_memory
+
+    QUEUE.finish()
+    release_free_memory()
+    _clean_later()
+
+
+def _clean_later() -> None:
+    global _cleaner
+    with _cleaner_lock:
+        if _cleaner is not None:
+            _cleaner.cancel()
+        _cleaner = threading.Timer(IDLE_CLEAN_SECONDS, clean_if_idle)
+        _cleaner.daemon = True
+        _cleaner.start()
+
+
+def clean_if_idle() -> bool:
+    """Drop the pictures kept for a quick repeat (they are on disk too) once nobody is running anything."""
+    if QUEUE.busy():
+        return False
+    from . import providers
+
+    providers.WINDOWS.clear()
+    gc.collect()
+    providers.release_free_memory()
+    return True
+
+
+def tune_allocator() -> bool:
+    """Linux only: give every array over 1 MB its own mapping, so freeing it really gives the memory back.
+
+    glibc otherwise raises that limit to 32 MB by itself after the first big array; Full HD arrays
+    (4 to 30 MB) then come from its heap, which stays large for as long as the server runs."""
+    if not sys.platform.startswith("linux"):
+        return False
+    try:
+        libc = ctypes.CDLL("libc.so.6")
+        m_trim_threshold, m_mmap_threshold = -1, -3
+        return bool(libc.mallopt(m_mmap_threshold, 1 << 20) and libc.mallopt(m_trim_threshold, 1 << 20))
+    except (OSError, AttributeError):
+        return False
+
+
+# ---------------------------------------------------------------- finished answers kept in memory
+
+
+def _size(value) -> int:
+    """Rough bytes of a finished answer: its text (base64 pictures) is nearly all of it."""
+    if hasattr(value, "model_dump"):
+        value = value.model_dump()
+    if isinstance(value, (str, bytes)):
+        return len(value)
+    if isinstance(value, dict):
+        return 64 + sum(_size(v) for v in value.values())
+    if isinstance(value, (list, tuple)):
+        return 64 + sum(_size(v) for v in value)
+    return getattr(value, "nbytes", 32)
+
+
+class KeptAnswers:
+    """Newest finished answers, limited by their real size (16 answers with pictures were up to 300 MB)."""
+
+    def __init__(self, limit_mb: float):
+        self.limit = int(limit_mb * 1024 * 1024)
+        self._items: "OrderedDict[object, tuple[object, int]]" = OrderedDict()
+        self._lock = threading.Lock()
+
+    def get(self, key):
+        with self._lock:
+            hit = self._items.get(key)
+            if hit is None:
+                return None
+            self._items.move_to_end(key)
+            return hit[0]
+
+    def put(self, key, value) -> None:
+        size = _size(value)
+        with self._lock:
+            self._items.pop(key, None)
+            self._items[key] = (value, size)
+            while len(self._items) > 1 and sum(s for _, s in self._items.values()) > self.limit:
+                self._items.popitem(last=False)
+
+    def clear(self) -> None:
+        with self._lock:
+            self._items.clear()
+
+    def __len__(self) -> int:
+        return len(self._items)

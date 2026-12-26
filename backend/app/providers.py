@@ -452,9 +452,9 @@ SAS = _SasTokens()
 class _WindowCache:
     """Small in-memory LRU of already-read windows (same box + size + asset), bounded by bytes."""
 
-    # 256 MB (was 600): the live server shares a small machine, and every window is also kept in
+    # 128 MB (was 600, then 256): the live server shares a small machine, and every window is also kept in
     # the disk cache, so a memory miss costs a local file read, not a download.
-    def __init__(self, limit_bytes: int = 256 * 1024 * 1024):
+    def __init__(self, limit_bytes: int = 128 * 1024 * 1024):
         self.limit = limit_bytes
         self.size = 0
         self.items: OrderedDict[tuple, np.ndarray] = OrderedDict()
@@ -476,6 +476,11 @@ class _WindowCache:
             while self.size > self.limit and self.items:
                 _, old = self.items.popitem(last=False)
                 self.size -= old[0].nbytes
+
+    def clear(self) -> None:
+        with self.lock:
+            self.items.clear()
+            self.size = 0
 
 
 WINDOWS = _WindowCache()

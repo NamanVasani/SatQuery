@@ -18,6 +18,7 @@ from fastapi.responses import JSONResponse
 from rasterio.errors import RasterioIOError
 from starlette.concurrency import run_in_threadpool
 from . import cache_limits
+from . import heavy_work
 from . import crop_type
 from . import crop_atlas
 from . import crop_world
@@ -110,15 +111,15 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.origins,
     allow_methods=["GET", "POST", "PUT", "DELETE"],
-    allow_headers=["Content-Type", accounts.CSRF_HEADER, "X-Report-Date"],
+    allow_headers=["Content-Type", accounts.CSRF_HEADER, "X-Report-Date", heavy_work.RUN_HEADER],
     allow_credentials=True,
     expose_headers=["X-SatQuery-Provenance", "X-SatQuery-Demo", "Content-Disposition"],
 )
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"])
 request_times: dict[tuple[str, str], deque[float]] = defaultdict(deque)
-landcover_jobs = asyncio.Semaphore(1)
+heavy_work.tune_allocator()
 # Same scene + same box = same answer: repeat land-cover requests return instantly.
-landcover_results: dict = {}
+landcover_results = heavy_work.KeptAnswers(60)
 SECURITY_HEADERS = {
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
@@ -256,6 +257,7 @@ async def local_security(request: Request, call_next):
             # browsing quickly never looks like a password-guessing attack.
             "session"
             if request.url.path in ("/api/auth/me", "/api/auth/logout", "/api/auth/captcha")
+            or request.url.path.startswith("/api/runs/")  # asked every second or two while waiting
             else "auth"
             if request.url.path.startswith("/api/auth/")
             else "reports"
@@ -313,7 +315,11 @@ async def local_security(request: Request, call_next):
             request,
             JSONResponse({"detail": demo.NOT_IN_DEMO}, status_code=503, headers=demo.DEMO_HEADER),
         )
-    return await call_next(request)
+    token = heavy_work.begin_request(request)
+    try:
+        return await call_next(request)
+    finally:
+        heavy_work.end_request(token)
 
 
 @app.middleware("http")
@@ -410,6 +416,7 @@ app.include_router(nightlights_router)
 app.include_router(city_report_router)
 app.include_router(flood_risk_router)
 app.include_router(ask_router)
+app.include_router(heavy_work.router)
 accounts.seed_admin_from_env()
 
 
@@ -870,7 +877,23 @@ def bbox_area_km2(bbox: list[float]) -> float:
     )
 
 
+def _check_optical_question(request) -> None:
+    optical_question_id(request.question, request.question_id, request.analysis_index)
+    check_dates(request)
+
+
+def _check_change(request) -> None:
+    check_dates(request.search_params("before"))
+    check_dates(request.search_params("after"))
+
+
+def _check_sar(request) -> None:
+    sar_target(request.question, request.analysis_index, request.question_id)
+    check_dates(request, "sentinel-1")
+
+
 @app.post("/api/analysis/question", response_model=SpectralAnalysisResponse)
+@heavy_work.queued(_check_optical_question)
 async def analyze_question(request: SpectralAnalysisRequest, client: CDSEClient = Depends(service)):
     """Answer a spectral question about a Sentinel-2 scene."""
     question_id = optical_question_id(request.question, request.question_id, request.analysis_index)
@@ -912,7 +935,9 @@ async def analyze_question(request: SpectralAnalysisRequest, client: CDSEClient 
                 if request.width == request.height
                 else None
             )
-        statistics, answer = measure_bands(question_id, bands, mask, pixel_m, water_reference)
+        statistics, answer = await asyncio.to_thread(
+            measure_bands, question_id, bands, mask, pixel_m, water_reference
+        )
     return SpectralAnalysisResponse(
         intent=intent,
         question_id=question_id,
@@ -929,6 +954,7 @@ async def analyze_question(request: SpectralAnalysisRequest, client: CDSEClient 
 
 
 @app.post("/api/analysis/change", response_model=ChangeAnalysisResponse)
+@heavy_work.queued(_check_change)
 async def analyze_change(request: ChangeRequest, client: CDSEClient = Depends(service)):
     """Compare a spectral index between two dates."""
     check_dates(request.search_params("before"))
@@ -963,7 +989,10 @@ async def analyze_change(request: ChangeRequest, client: CDSEClient = Depends(se
             client.band_data(before_request, before_scene), client.band_data(after_request, after_scene)
         )
         pixel_m = math.sqrt(bbox_area_km2(request.bbox)) * 1000 / max(request.width, request.height)
-        before_built, after_built, gained, lost = built_change_masks(b_bands, a_bands, pixel_m)
+        before_built, after_built, gained, lost = await asyncio.to_thread(
+            built_change_masks, b_bands, a_bands, pixel_m
+        )
+        del b_bands, a_bands
         before, after = before_built.astype("float32"), after_built.astype("float32")
     else:
         (
@@ -1187,6 +1216,7 @@ async def sar_dry_land(client: CDSEClient, request, vv, vh, mask, vegetation: bo
 
 
 @app.post("/api/analysis/sar", response_model=SarAnalysisResponse)
+@heavy_work.queued(_check_sar)
 async def analyze_sar(request: SarAnalysisRequest, client: CDSEClient = Depends(service)):
     """Analyse Sentinel-1 radar backscatter for an area (see sar_questions for the supported questions)."""
     target = sar_target(request.question, request.analysis_index, request.question_id)
@@ -1212,7 +1242,8 @@ async def analyze_sar(request: SarAnalysisRequest, client: CDSEClient = Depends(
     if target in ("surface_water", "open_water"):
         # Water is measured on speckle-filtered radar (see sar_questions.despeckle).
         pixel_m = math.sqrt(bbox_area_km2(request.bbox)) * 1000 / max(vv.shape)
-        vv, vh = despeckle(vv, pixel_m), despeckle(vh, pixel_m)
+        vv = await asyncio.to_thread(despeckle, vv, pixel_m)
+        vh = await asyncio.to_thread(despeckle, vh, pixel_m)
     intent, answer, fractions = sar_measure(target, vv[mask], vh[mask])
     check = (
         await sar_dry_land(client, request, vv, vh, mask, vegetation=target == "vegetation")
@@ -1359,6 +1390,7 @@ async def analyze_sar_change(request, client: CDSEClient, target: str) -> SarAna
 
 
 @app.post("/api/analysis/optical-sar")
+@heavy_work.queued()
 async def analyze_optical_sar(request: ImageRequest, client: CDSEClient = Depends(service)):
     """Combine the closest optical and radar scenes for an area."""
     optical, radar = await asyncio.gather(client.search(request), client.search_sar(request))
@@ -1431,7 +1463,7 @@ async def analyze_scene_question(request: SpectralAnalysisRequest, client: CDSEC
         payload["answer"] = answer_scene(request.question, payload["classes"])
     else:
         data = base64.b64decode(result.preview_png.split(",", 1)[1])
-        async with landcover_jobs:
+        async with heavy_work.slot():
             try:
                 payload.update(await run_in_threadpool(answer_image, data, request.question))
             except Exception as exc:
@@ -1447,7 +1479,7 @@ async def analyze_scene_question(request: SpectralAnalysisRequest, client: CDSEC
     )
     if not target and caption_question(request.question):
         data = base64.b64decode(result.preview_png.split(",", 1)[1])
-        async with landcover_jobs:
+        async with heavy_work.slot():
             try:
                 payload.update(await run_in_threadpool(caption_image, data))
             except Exception as exc:
@@ -1537,13 +1569,20 @@ async def analyze_landcover(request: ImageRequest, client: CDSEClient = Depends(
     hit = landcover_results.get(cache_key)
     if hit is not None:
         return hit
+    async with heavy_work.slot():
+        return await _measure_landcover(rgb_request, scene, client, cache_key)
+
+
+async def _measure_landcover(rgb_request, scene, client, cache_key) -> LandcoverAnalysisResponse:
+    hit = landcover_results.get(cache_key)  # the run we waited for may have made this very map
+    if hit is not None:
+        return hit
     box = tuple(rgb_request.bbox)
     # The official ESA WorldCover map is read at the same time as the Sentinel-2 bands (small, fast COG).
     reference_task = asyncio.create_task(run_in_threadpool(worldcover.reference, box, 1920))
     try:
         data, provenance = await client.multispectral_data(rgb_request, scene)
-        async with landcover_jobs:
-            result = await run_in_threadpool(analyze_multispectral, data, box, True)
+        result = await run_in_threadpool(analyze_multispectral, data, box, True)
     except BaseException:
         reference_task.cancel()
         raise
@@ -1558,15 +1597,13 @@ async def analyze_landcover(request: ImageRequest, client: CDSEClient = Depends(
         }
     )
     response = LandcoverAnalysisResponse(**result, scene=scene, provenance=provenance)
-    if len(landcover_results) >= 16:  # each result holds two Full HD PNGs: keep only a few
-        landcover_results.pop(next(iter(landcover_results)))
-    landcover_results[cache_key] = response
+    landcover_results.put(cache_key, response)
     return response
 
 
 # ---------------------------------------------------------------- crop type (own model)
 
-crop_jobs = asyncio.Semaphore(2)
+crop_jobs = asyncio.Semaphore(1)  # light (about 0.3 GB): one at a time beside a heavy run
 crop_type.CACHE_DIR = Path(__file__).resolve().parents[1] / "data" / "crop_type_cache"
 
 
@@ -1672,7 +1709,7 @@ async def crop_map_area(request: CropMapRequest):
     try:
         async with crop_jobs:
             return await run_in_threadpool(crop_world.classify_box_cached, bbox, end, cropland_mask)
-    except crop_world.ModelMissing as exc:
+    except (crop_world.ModelMissing, crop_world.SlowArchive) as exc:
         raise HTTPException(503, str(exc)) from exc
     except RuntimeError as exc:
         raise HTTPException(

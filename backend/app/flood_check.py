@@ -128,22 +128,30 @@ def _years_back(day: date, years: int) -> date:
         return day.replace(year=day.year - years, day=28)
 
 
+SMOOTH_ROWS = 256  # rows smoothed at a time: the same numbers with a fraction of the memory
+
+
 def box_smooth(values: np.ndarray, mask: np.ndarray) -> np.ndarray:
     """3 x 3 mean of valid pixels in linear power (speckle reduction), returned in dB."""
-    linear = np.where(mask, np.power(10.0, values / 10.0), 0.0)
-    weight = mask.astype("float64")
-    pad_l = np.pad(linear, 1, mode="edge")
-    pad_w = np.pad(weight, 1, mode="edge")
-    total = np.zeros_like(linear)
-    count = np.zeros_like(weight)
     rows, cols = values.shape
-    for dr in range(3):
-        for dc in range(3):
-            total += pad_l[dr : dr + rows, dc : dc + cols]
-            count += pad_w[dr : dr + rows, dc : dc + cols]
-    mean = np.where(count > 0, total / np.maximum(count, 1), np.nan)
-    with np.errstate(divide="ignore", invalid="ignore"):
-        return 10 * np.log10(mean)
+    out = np.empty((rows, cols))
+    for top in range(0, rows, SMOOTH_ROWS):
+        bottom = min(rows, top + SMOOTH_ROWS)
+        # One extra row above and below (the picture's own edge row is repeated at the border).
+        near = np.clip(np.arange(top - 1, bottom + 1), 0, rows - 1)
+        valid = mask[near]
+        linear = np.pad(np.where(valid, np.power(10.0, values[near] / 10.0), 0.0), ((0, 0), (1, 1)), "edge")
+        weight = np.pad(valid.astype("float64"), ((0, 0), (1, 1)), "edge")
+        height = bottom - top
+        total, count = np.zeros((height, cols)), np.zeros((height, cols))
+        for dr in range(3):
+            for dc in range(3):
+                total += linear[dr : dr + height, dc : dc + cols]
+                count += weight[dr : dr + height, dc : dc + cols]
+        mean = np.where(count > 0, total / np.maximum(count, 1), np.nan)
+        with np.errstate(divide="ignore", invalid="ignore"):
+            out[top:bottom] = 10 * np.log10(mean)
+    return out
 
 
 def slope_degrees(dem: np.ndarray, bbox: list[float]) -> np.ndarray:
@@ -162,8 +170,13 @@ def slope_degrees(dem: np.ndarray, bbox: list[float]) -> np.ndarray:
 
         size = min(size, max(3, (min(rows, cols) // 2) | 1))
         dem = box_mean(dem.astype("float64"), np.ones(dem.shape, dtype=bool), size)
-    gy, gx = np.gradient(dem.astype("float64"), dy, dx)
-    return np.degrees(np.arctan(np.hypot(gx, gy)))
+    gy, gx = np.gradient(dem.astype("float64", copy=False), dy, dx)
+    np.hypot(gx, gy, out=gx)
+    return np.degrees(np.arctan(gx, out=gx), out=gx)
+
+
+def steep_ground(dem: np.ndarray, bbox: list[float]) -> np.ndarray:
+    return slope_degrees(np.nan_to_num(dem, nan=float(np.nanmean(dem))), bbox) > MAX_SLOPE_DEG
 
 
 def classify_flood(
@@ -469,14 +482,15 @@ async def run_flood_check(client, request: FloodCheckRequest, today: date | None
             422,
             "The two radar pictures overlap over too little of this area (swath edge). Move or shrink the box.",
         )
-    smooth_now = box_smooth(vv_now, mask_now)
-    smooth_ref = box_smooth(vv_ref, mask_ref)
+    # Number work runs in a thread: other visitors' pages keep answering meanwhile.
+    smooth_now = await asyncio.to_thread(box_smooth, vv_now, mask_now)
+    smooth_ref = await asyncio.to_thread(box_smooth, vv_ref, mask_ref)
+    del vv_now, vv_ref, mask_now, mask_ref
     valid &= np.isfinite(smooth_now) & np.isfinite(smooth_ref)
     dem = await _optional(fetch_dem(client, request.bbox), "terrain (DEM)")
     steep = None
     if dem is not None:
-        slope = slope_degrees(np.nan_to_num(dem, nan=float(np.nanmean(dem))), request.bbox)
-        steep = slope > MAX_SLOPE_DEG
+        steep = await asyncio.to_thread(steep_ground, dem, request.bbox)
     dry, cover = await asyncio.gather(
         _optional(
             optical_dry_ground(client, request.bbox, recent_first, latest_day, now_scene.datetime.date()),
@@ -484,7 +498,7 @@ async def run_flood_check(client, request: FloodCheckRequest, today: date | None
         ),
         _optional(asyncio.to_thread(town_and_forest, request.bbox), "land cover (towns and forests)"),
     )
-    maps = classify_flood(smooth_now, smooth_ref, valid, steep, dry)
+    maps = await asyncio.to_thread(classify_flood, smooth_now, smooth_ref, valid, steep, dry)
     analysed = int(maps["analysed"].sum())
     if analysed == 0:
         raise HTTPException(
@@ -544,7 +558,7 @@ async def run_flood_check(client, request: FloodCheckRequest, today: date | None
         "dry_ground_checked": dry is not None,
         "flooded": share >= SIGNIFICANT_SHARE,
         "answer": verdict(share, flooded_km2, latest_label, ref_label),
-        "flood_map_png": flood_png(maps),
+        "flood_map_png": await asyncio.to_thread(flood_png, maps),
         "notes": notes,
         "radar_blind_share": None if cover is None else round(cover["built"] + cover["trees"], 3),
         "limitations": LIMITATIONS,

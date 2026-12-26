@@ -27,7 +27,7 @@ from datetime import date, datetime, timedelta, timezone
 import numpy as np
 from fastapi import HTTPException
 
-from . import accounts, alert_email, watch_checks
+from . import accounts, alert_email, heavy_work, watch_checks
 from . import cdse as cdse_messages
 from .box_limits import too_big
 from .models import ImageRequest, SearchParams
@@ -788,7 +788,8 @@ async def check_place(client, user_id: int, place: dict) -> dict:
     lock = _place_locks.setdefault(place["id"], asyncio.Lock())
     async with lock:
         place = get_place(user_id, place["id"]) or place  # fresh values after any check we waited for
-        return await _check_place(client, user_id, place)
+        async with heavy_work.slot(wait=None):
+            return await _check_place(client, user_id, place)
 
 
 async def _check_place(client, user_id: int, place: dict) -> dict:

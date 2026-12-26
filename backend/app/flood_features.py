@@ -214,12 +214,21 @@ def worldcover(bbox, transform, shape):
     return out
 
 
+NO_RAIN_RECORD = 65535
+
+
 @lru_cache(maxsize=1)
 def climate() -> tuple[np.ndarray, tuple]:
+    """Monthly rain in whole mm as stored (16-bit, NO_RAIN_RECORD over the sea): kept in memory all day,
+    so it is not widened to decimals until a small part of it is used."""
     with np.load(CLIMATE) as z:
-        rain = z["rain_mm"].astype("float32")
-        rain[rain == 65535] = np.nan
-        return rain, tuple(float(v) for v in z["transform"])
+        return z["rain_mm"], tuple(float(v) for v in z["transform"])
+
+
+def _millimetres(cells: np.ndarray) -> np.ndarray:
+    out = cells.astype("float32")
+    out[cells == NO_RAIN_RECORD] = np.nan
+    return out
 
 
 def monthly_rain(lon: float, lat: float) -> list[float] | None:
@@ -230,13 +239,13 @@ def monthly_rain(lon: float, lat: float) -> list[float] | None:
     best = None
     for r in range(max(row - 3, 0), min(row + 4, rain.shape[1])):
         for c in range(max(col - 3, 0), min(col + 4, rain.shape[2])):
-            if not np.isnan(rain[0, r, c]):
+            if rain[0, r, c] != NO_RAIN_RECORD:
                 d = (r - row) ** 2 + (c - col) ** 2
                 if best is None or d < best[0]:
                     best = (d, r, c)
     if best is None:
         return None
-    return [float(v) for v in rain[:, best[1], best[2]]]
+    return [float(v) for v in _millimetres(rain[:, best[1], best[2]])]
 
 
 def wettest_months(rain: list[float], count: int = 3) -> list[int]:
@@ -265,7 +274,7 @@ def rain_grid(transform, shape):
     lat = transform.f + (np.arange(h) + 0.5) * transform.e
     cols = np.clip(((lon - t[2]) / t[0]).astype(int), 0, rain.shape[2] - 1)
     rows = np.clip(((lat - t[5]) / t[4]).astype(int), 0, rain.shape[1] - 1)
-    block = rain[:, rows][:, :, cols]  # 12, h, w
+    block = _millimetres(rain[:, rows][:, :, cols])  # 12, h, w
     wrapped = np.concatenate([block, block[:2]])
     three = wrapped[:-2] + wrapped[1:-1] + wrapped[2:]
     with np.errstate(invalid="ignore"), warnings.catch_warnings():

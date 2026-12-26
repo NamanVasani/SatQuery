@@ -24,7 +24,7 @@ import math
 import threading
 import time
 import uuid
-from collections import OrderedDict, deque
+from collections import deque
 from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FutureTimeout
 from datetime import date, datetime
@@ -39,7 +39,7 @@ from PIL import Image
 from pydantic import Field, field_validator
 
 from .box_limits import too_big
-from . import nightlights
+from . import heavy_work, nightlights
 from .country_check import CountryChecked
 
 log = logging.getLogger(__name__)
@@ -1738,9 +1738,7 @@ _source: Optional[LandsatSource] = None
 _landmap: Optional[LandMapSource] = None
 
 # Finished reports, so "Download PDF" right after a report is instant (no second build).
-_REPORTS: "OrderedDict[str, dict]" = OrderedDict()
-_REPORTS_LOCK = threading.Lock()
-MAX_REPORTS = 16
+_REPORTS = heavy_work.KeptAnswers(60)
 
 
 def _checked(request: CityReportRequest) -> tuple[int, int]:
@@ -1756,25 +1754,43 @@ def _key(request: CityReportRequest, a: int, b: int) -> str:
     return json.dumps([[round(v, 4) for v in request.bbox], request.city.strip(), a, b])
 
 
-def _run(request: CityReportRequest, a: int, b: int, progress: Progress = None) -> dict:
-    global _source, _landmap
+# A background run may wait longer than a page request (the page asks for its state every second).
+JOB_WAIT_SECONDS = 600
+
+
+def _run(
+    request: CityReportRequest,
+    a: int,
+    b: int,
+    progress: Progress = None,
+    wait: float = heavy_work.WAIT_SECONDS,
+    on_wait: Optional[Callable] = None,
+) -> dict:
     key = _key(request, a, b)
-    with _REPORTS_LOCK:
-        if key in _REPORTS:
-            _REPORTS.move_to_end(key)
-            if progress:
-                for step in STEPS:
-                    progress(step)
-            return _REPORTS[key]
+    kept = _kept_report(key, progress)
+    if kept is not None:
+        return kept
+    with heavy_work.slot_in_thread(wait, on_wait):
+        # The run we waited for may have made this very report.
+        return _kept_report(key, progress) or _build(request, a, b, key, progress)
+
+
+def _kept_report(key: str, progress: Progress) -> Optional[dict]:
+    report = _REPORTS.get(key)
+    if report is not None and progress:
+        for step in STEPS:
+            progress(step)
+    return report
+
+
+def _build(request: CityReportRequest, a: int, b: int, key: str, progress: Progress) -> dict:
+    global _source, _landmap
     _source = _source or LandsatSource()
     _landmap = _landmap or LandMapSource()
     report = build_report(
         tuple(request.bbox), request.city.strip(), a, b, _source, None, _landmap, None, progress
     )
-    with _REPORTS_LOCK:
-        _REPORTS[key] = report
-        while len(_REPORTS) > MAX_REPORTS:
-            _REPORTS.popitem(last=False)
+    _REPORTS.put(key, report)
     return report
 
 
@@ -1791,7 +1807,7 @@ async def city_report_build(request: CityReportRequest):
 STEPS = ("year_a", "year_b", "landmap", "lights", "flood", "done")
 _JOBS: dict[str, dict] = {}
 _JOBS_LOCK = threading.Lock()
-_POOL = ThreadPoolExecutor(max_workers=2, thread_name_prefix="cityreport")
+_POOL = ThreadPoolExecutor(max_workers=heavy_work.MAX_WAITING + 2, thread_name_prefix="cityreport")
 
 
 def _job_worker(job_id: str, request: CityReportRequest, a: int, b: int) -> None:
@@ -1802,9 +1818,20 @@ def _job_worker(job_id: str, request: CityReportRequest, a: int, b: int) -> None
                 job["done"].append(step)
                 job["timings"][step] = round(time.time() - job["started"], 1)
 
+    def on_wait(ahead: Optional[int]) -> None:
+        with _JOBS_LOCK:
+            job = _JOBS.get(job_id)
+            if job is None:
+                return
+            job["ahead"] = ahead
+            if ahead is None:
+                job["started"] = time.time()  # the time shown is the run's own, without the wait
+
     try:
-        report = _run(request, a, b, progress)
-        state = {"status": "done", "report": report}
+        _run(request, a, b, progress, JOB_WAIT_SECONDS, on_wait)
+        state = {"status": "done", "key": _key(request, a, b)}
+    except heavy_work.Busy as exc:
+        state = {"status": "error", "error": exc.detail, "code": exc.status_code}
     except CityReportError as exc:
         state = {"status": "error", "error": str(exc), "code": exc.status}
     except Exception:  # noqa: BLE001 - never leave the page waiting forever
@@ -1862,14 +1889,20 @@ async def city_report_job(job_id: str, http: Request):
                 404,
                 "This city report run was not found (the server may have restarted). Press the button again.",
             )
+        ahead = job.get("ahead")
         out = {
             "status": job["status"],
+            # True while other people's checks run first ("ahead" of them); the page can say so.
+            "waiting": job["status"] == "running" and ahead is not None,
+            "ahead": ahead or 0,
             "done": list(job["done"]),
             "timings": dict(job["timings"]),
             "seconds": round(time.time() - job["started"], 1),
         }
         if job["status"] == "done":
-            out["report"] = job["report"]
+            out["report"] = _REPORTS.get(job["key"])
+            if out["report"] is None:  # made some minutes ago and since replaced by newer reports
+                raise HTTPException(404, "This city report is no longer kept here. Press the button again.")
         elif job["status"] == "error":
             out["error"], out["code"] = job["error"], job["code"]
     return out
