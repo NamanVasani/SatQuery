@@ -158,29 +158,29 @@ def change_answer(
     if target == "forest_loss":
         value = share["forest_loss"]
         text = (
-            f"Radar from tall vegetation dropped sharply (VH down 3 dB or more where it looked like forest) on "
+            f"Radar from tall vegetation dropped sharply on "
             f"{_pct(value)} of the area {between}. This is the typical signal of clearing or felling."
         )
         return text, value, {"decrease_fraction": value}
     if target == "new_construction":
         value = share["new_construction"]
         text = (
-            f"Possible new construction: {_pct(value)} of the area became much brighter to radar (VV up 5 dB or more, "
-            f"now very bright) {between}, the signal of new walls, roofs or metal structures."
+            f"Possible new construction: {_pct(value)} of the area became much brighter to radar "
+            f"{between}, the signal of new walls, roofs or metal structures."
         )
         return text, value, {"increase_fraction": value}
     if target == "crop_activity":
         grow, cut = share["crop_growth"], share["crop_cut"]
         fields = max(float(masks["_field"].sum()) / n, 1e-9)
         text = (
-            f"Field activity {between}: crops growing (VH up 3 dB or more) on {_pct(grow)} of the area and harvest, "
-            f"cutting or ploughing (VH down 3 dB or more) on {_pct(cut)}. Field-like ground makes up "
+            f"Field activity {between}: crops growing on {_pct(grow)} of the area and harvest, "
+            f"cutting or ploughing on {_pct(cut)}. Field-like ground makes up "
             f"{_pct(fields)} of the area."
         )
         return text, grow + cut, {"increase_fraction": grow, "decrease_fraction": cut}
     value = share["surface_change"]
     text = (
-        f"The ground surface changed clearly to radar (VV up or down 3 dB or more) on {_pct(value)} of the land "
+        f"The ground surface changed clearly to radar on {_pct(value)} of the land "
         f"{between}. Landslides, quarrying, earthworks and flattening show like this, but so do soil wetting and drying."
     )
     return text, value, {"change_fraction": value}
@@ -255,7 +255,7 @@ def sea_answer(
     sea_share = float(sea.sum()) / n
     if sea_share < MIN_SEA_SHARE:
         return (
-            f"Not enough open sea or large lake in this area to answer (only {_pct(sea_share)} of the pixels are "
+            f"Not enough open sea or large lake in this area to answer (only {_pct(sea_share)} of it is "
             "open water). Move the box over a port, a coast or open sea.",
             0.0,
             {"sea_fraction": sea_share},
@@ -277,13 +277,13 @@ def sea_answer(
     slick_share = float(masks["slick"].sum()) / max(int(sea.sum()), 1)
     if masks["sea_level"] < CALM_SEA_DB:
         return (
-            f"The sea here is almost windless (average {masks['sea_level']:.0f} dB), so calm oil-like patches cannot "
+            "The sea here is almost windless, so calm oil-like patches cannot "
             "be told apart from the rest of the water on this date. Try another date.",
             0.0,
             {"sea_fraction": sea_share},
         )
     text = (
-        f"Unusually calm, dark patches (at least {SLICK_CONTRAST_DB:.0f} dB darker than the surrounding sea) cover "
+        f"Unusually calm, dark patches (clearly darker than the sea around them) cover "
         f"{_pct(slick_share)} of the water. They look like oil films, but natural calm zones, algae and rain can look "
         "the same."
     )

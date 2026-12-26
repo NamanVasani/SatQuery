@@ -70,7 +70,7 @@ def normalize_question(question):
     if not words or sum(word not in metadata["vocabulary"] for word in words) / len(words) > 0.5:
         raise HTTPException(
             422,
-            "This wording is outside the trained change-QA vocabulary. Ask whether a supported land-cover class increased, decreased or changed.",
+            "This question uses words the change reader does not know. Ask whether buildings, water, trees or low plants increased, decreased or changed.",
         )
     return text
 

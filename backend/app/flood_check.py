@@ -435,7 +435,7 @@ async def run_flood_check(client, request: FloodCheckRequest, today: date | None
         raise HTTPException(
             404,
             f"No Sentinel-1 radar pass covered this area between {recent_first} and {latest_day}. Radar passes "
-            "every 6-12 days over most land, so try again in a few days, or pick an earlier end date.",
+            "every 6-12 days over most land, so please try again in a few days.",
         )
     now_scene = recent[0]
     if request.reference_from:
@@ -462,7 +462,7 @@ async def run_flood_check(client, request: FloodCheckRequest, today: date | None
         raise HTTPException(
             404,
             f"No dry-season radar picture of this area was found between {ref_first} and {ref_last} to compare with. "
-            "Pick other reference dates.",
+            "Without a dry picture new water cannot be told from normal water. Try a nearby place, or try again later.",
         )
     ref_scene = reference[0]
     try:
