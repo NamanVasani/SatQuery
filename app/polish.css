@@ -191,3 +191,10 @@ html[data-theme="graphite"]:root .module-main select {
 :root:root .module-main .map-row > .map-row-map { position: relative; z-index: 1; }
 :root:root:root .search-card .country-list { z-index: 2000; max-height: 260px; }
 :root:root:root .search-card .country-list :is(li, button, .country-list-empty) { height: 52px; min-height: 52px; max-height: 52px; padding-top: 0; padding-bottom: 0; line-height: 52px; }
+
+/* Module maps: everything outside the chosen country is covered; dark in the dark theme (it glared).
+   Ships and oil questions keep the sea visible. */
+.leaflet-container path.country-mask { fill: #eef2f7; fill-opacity: 0.92; }
+html[data-theme="graphite"] .leaflet-container path.country-mask { fill: #1b2422; fill-opacity: 0.9; }
+.leaflet-container path.country-mask.country-mask-sea,
+html[data-theme="graphite"] .leaflet-container path.country-mask.country-mask-sea { fill-opacity: 0.25; }

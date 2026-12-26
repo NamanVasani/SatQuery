@@ -25,6 +25,9 @@ export type SarQuestionId =
 // Radar questions that compare a picture near FROM with one near TO (dates 24+ days apart).
 export const SAR_TWO_DATE: ReadonlyArray<SarQuestionId> = ['flood_change', 'forest_loss', 'new_construction', 'crop_activity', 'surface_change'];
 
+// Radar questions about the sea: the square may be placed on the water near the country.
+export const SAR_SEA: ReadonlyArray<SarQuestionId> = ['ships', 'dark_slick'];
+
 export type QuestionCard<Id extends string> = {
   id: Id;
   label: string;

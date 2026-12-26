@@ -15,6 +15,7 @@ import type { AnalysisMode } from '@/lib/modules';
 import {
   OPTICAL_QUESTIONS,
   SAR_QUESTIONS,
+  SAR_SEA,
   SAR_TWO_DATE,
   type OpticalQuestionId,
   type SarQuestionId,
@@ -106,7 +107,7 @@ export default function AnalysisWorkspace({ mode }: { mode: AnalysisMode }) {
         </p>
       )}
       <div className="analysis-workspace layout-a">
-        <PlacePicker map />
+        <PlacePicker map sea={mode === 'sar' && SAR_SEA.includes(sarQuestion)} />
         <section className="module-card analysis-controls">
           <h2>{mode === 'current' || mode === 'sar' ? 'Question' : mode === 'change' ? 'Years to compare' : 'Land types'}</h2>
           {mode === 'current' && (

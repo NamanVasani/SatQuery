@@ -7,13 +7,13 @@ import CountryCombo from "@/components/country-combo";
 import MapRow, { SelectedAreaSummary } from "@/components/map-row";
 import { useSatQuery } from "@/components/satquery-provider";
 import type { FieldBox } from "@/components/field-map";
-import { geometryBBox, mainlandBBox, matchPlaces } from "@/lib/geography";
-import { WORLD_VIEW } from "@/lib/country-shape";
+import { matchPlaces } from "@/lib/geography";
+import { WORLD_VIEW, countryMainParts } from "@/lib/country-shape";
 import { savedRegion } from "@/lib/module-location";
 import { API_URL, apiFetch } from "@/lib/api";
 import { englishOnly } from "@/lib/local-names";
 import { announceAreaPicked, boxTooBig } from "@/lib/area-guard";
-import { fitSquare, regionFor, sideText, squareAround, squareInside, type SquareRegion } from "@/lib/square-area";
+import { fitSquare, otherCountries, regionFor, sideText, squareAround, squareInside, type SquareRegion } from "@/lib/square-area";
 
 const FieldMap = dynamic(() => import("@/components/field-map"), {
   ssr: false,
@@ -105,11 +105,11 @@ export default function BoxPicker({
   );
   const shape = countryCode ? (countryShapes[countryCode] ?? null) : null;
   const countryName = countryOption ? clean(countryOption.label) : "";
-  const countryBounds = useMemo(
-    () => (shape ? (geometryBBox(shape.coordinates) as FieldBox | null) : null) ?? (countryOption?.viewBounds as FieldBox | undefined) ?? null,
+  // First view: the main country, not its far-away islands (same as Land & change and Night lights).
+  const mainView = useMemo(
+    () => (shape ? ((countryMainParts(shape)?.box as FieldBox | undefined) ?? null) : null) ?? (countryOption?.viewBounds as FieldBox | undefined) ?? null,
     [shape, countryOption],
   );
-  const mainBounds = useMemo(() => (shape ? (mainlandBBox(shape) as FieldBox | null) : null), [shape]);
   // Countries without a built-in state list: states / provinces come from the server's offline outlines.
   const [apiRegions, setApiRegions] = useState<{ code: string; regions: { name: string; bbox: FieldBox }[] } | null>(null);
   const [regionPick, setRegionPick] = useState<{ code: string; name: string; bbox: FieldBox } | null>(null);
@@ -144,10 +144,11 @@ export default function BoxPicker({
 
   // Where the square must stay: the chosen state (list or server outline) or the whole country.
   const region: SquareRegion = useMemo(() => {
-    if (selectedOption && selectedOption.kind !== "country") return regionFor(selectedOption, shape, countryName, areaStates as never);
-    if (pickedRegion) return { name: pickedRegion.name, box: pickedRegion.bbox, shape };
-    return { name: countryName, shape };
-  }, [selectedOption, pickedRegion, shape, countryName, areaStates]);
+    if (selectedOption && selectedOption.kind !== "country") return regionFor(selectedOption, shape, countryName, areaStates as never, countryShapes);
+    const others = otherCountries(countryShapes, shape);
+    if (pickedRegion) return { name: pickedRegion.name, box: pickedRegion.bbox, shape, others };
+    return { name: countryName, shape, others };
+  }, [selectedOption, pickedRegion, shape, countryName, areaStates, countryShapes]);
   /** A square of `metres` side around lon/lat, kept inside the chosen place. */
   const placeSquare = (lon: number, lat: number, metres: number): boolean => {
     const fitted = fitSquare(lon, lat, metres, region);
@@ -186,7 +187,7 @@ export default function BoxPicker({
   };
   const sizeSelect = (
     <label className="box-size">
-      <span>Square size (each side)</span>
+      <span>Square size</span>
       <select
         value={size}
         onChange={(event) => {
@@ -237,7 +238,7 @@ export default function BoxPicker({
               const region = extraRegions.find((item) => item.name === event.target.value);
               setRegionPick(region ? { code: countryCode, ...region } : null);
               setProblem("");
-              keepInside(region ? { name: region.name, box: region.bbox, shape } : { name: countryName, shape });
+              keepInside(region ? { name: region.name, box: region.bbox, shape, others: otherCountries(countryShapes, shape) } : { name: countryName, shape, others: otherCountries(countryShapes, shape) });
               setPlace(region ? `${region.name}, ${countryName}` : countryName);
             }}
             disabled={disabled}
@@ -259,7 +260,7 @@ export default function BoxPicker({
             onChange={(event) => {
               const picked = states.find((option) => option.label === event.target.value) ?? null;
               setProblem("");
-              keepInside(regionFor(picked, shape, countryName, areaStates as never));
+              keepInside(regionFor(picked, shape, countryName, areaStates as never, countryShapes));
               resolvePlace(event.target.value || countryOption?.label || "");
             }}
             disabled={disabled}
@@ -309,13 +310,13 @@ export default function BoxPicker({
         key={countryCode || "world"}
         box={box}
         // Before a country is chosen: the whole Earth, not a zoomed-in sample farm.
-        start={box ?? countryBounds ?? WORLD_VIEW}
+        start={box ?? mainView ?? WORLD_VIEW}
         drawing={false}
         onBox={() => undefined}
         overlay={overlay}
         country={shape}
-        countryBounds={countryBounds}
-        view={(focusBox ? atLeast(widen(focusBox), 0.06) : null) ?? regionView ?? mainBounds}
+        countryBounds={mainView}
+        view={(focusBox ? atLeast(widen(focusBox), 0.06) : null) ?? regionView ?? mainView}
         onPoint={
           disabled
             ? undefined

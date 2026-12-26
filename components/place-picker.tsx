@@ -8,7 +8,7 @@ import AreaMap from '@/components/area-map';
 import { placeName } from '@/lib/square-area';
 /** `map`: show the country-only area map under the picker (every module except Home, which has its globe). */
 /** wholeCountry: this page treats a country on its own as the whole country (Night lights). */
-export default function PlacePicker({ map = false, wholeCountry = false, hint = true }: { map?: boolean; wholeCountry?: boolean; hint?: boolean }) {
+export default function PlacePicker({ map = false, wholeCountry = false, hint = true, sea = false }: { map?: boolean; wholeCountry?: boolean; hint?: boolean; sea?: boolean }) {
   const {
     place,
     setPlace,
@@ -119,5 +119,5 @@ export default function PlacePicker({ map = false, wholeCountry = false, hint = 
     </div>
   );
   // Map modules: these controls go in the full-width place box, the map below it.
-  return map ? <AreaMap before={controls} wholeCountry={wholeCountry} /> : controls;
+  return map ? <AreaMap before={controls} wholeCountry={wholeCountry} sea={sea} /> : controls;
 }

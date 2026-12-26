@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import L from "leaflet";
 import { ImageOverlay, MapContainer, Marker, Polygon, Rectangle, TileLayer, useMap, useMapEvents } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
-import { borderRings, maskRings, nearCountry, type CountryGeometry } from "@/lib/country-shape";
+import { borderRings, boxInFrame, countryFrame, maskRings, nearCountry, withinReach, wrapLon, type CountryGeometry } from "@/lib/country-shape";
+import { SEA_REACH } from "@/lib/square-area";
 
 export type FieldBox = [number, number, number, number];
 
@@ -101,18 +102,20 @@ function CountryView({ bounds, view }: { bounds: FieldBox; view: FieldBox | null
 function ClickToPlace({
   enabled,
   country,
+  sea,
   onPoint,
   onOutside,
 }: {
   enabled: boolean;
   country: CountryGeometry | null;
+  sea: boolean;
   onPoint: (lon: number, lat: number) => void;
   onOutside: () => void;
 }) {
   const map = useMap();
-  const latest = useRef({ enabled, country, onPoint, onOutside });
+  const latest = useRef({ enabled, country, sea, onPoint, onOutside });
   useEffect(() => {
-    latest.current = { enabled, country, onPoint, onOutside };
+    latest.current = { enabled, country, sea, onPoint, onOutside };
   });
   useEffect(() => {
     const container = map.getContainer();
@@ -131,10 +134,12 @@ function ClickToPlace({
       if (Math.hypot(event.clientX - start.x, event.clientY - start.y) > 8 || Date.now() - start.t > 1000) return;
       // Zoom buttons, attribution and other controls are not the map.
       if ((event.target as Element | null)?.closest?.(".leaflet-control-container")) return;
-      const { enabled: on, country: shape, onPoint: point, onOutside: outside } = latest.current;
+      const { enabled: on, country: shape, sea: atSea, onPoint: point, onOutside: outside } = latest.current;
       if (!on) return;
-      const { lat, lng } = map.mouseEventToLatLng(event);
-      if (shape && !nearCountry(lng, lat, shape)) {
+      const { lat, lng: mapLon } = map.mouseEventToLatLng(event);
+      // The map may run past 180° (Alaska, Fiji, Chukotka); everything else uses -180 to 180.
+      const lng = wrapLon(mapLon);
+      if (shape && !(atSea ? withinReach(lng, lat, shape, SEA_REACH) : nearCountry(lng, lat, shape))) {
         outside();
         return;
       }
@@ -198,20 +203,23 @@ function TwoTap({ enabled, onBox }: { enabled: boolean; onBox: (box: FieldBox) =
   return first ? <Marker position={[first[1], first[0]]} icon={squareIcon(12, false)} interactive={false} keyboard={false} /> : null;
 }
 
+const FRAME_MARGIN = 0.15;
+
 export default function FieldMap({
-  box,
-  start,
+  box: realBox,
+  start: realStart,
   drawing,
   onBox,
-  overlay,
+  overlay: realOverlay,
   satellite = true,
   country = null,
-  countryBounds = null,
-  view = null,
+  countryBounds: fallbackBounds = null,
+  view: realView = null,
   onPoint,
   onOutside,
   fitToBox = false,
-  limitBox = null,
+  limitBox: realLimit = null,
+  sea = false,
 }: {
   box: FieldBox | null;
   start: FieldBox;
@@ -230,7 +238,22 @@ export default function FieldMap({
   fitToBox?: boolean;
   /** The chosen city's area, drawn as a dashed outline: the square stays inside it. */
   limitBox?: FieldBox | null;
+  /** Ships and oil questions: the sea near the country can be clicked and stays visible. */
+  sea?: boolean;
 }) {
+  // One longitude system for everything drawn: the country in one piece, which may run past 180°.
+  const frame = useMemo(() => (country ? countryFrame(country) : null), [country]);
+  const countryBounds = useMemo<FieldBox | null>(() => {
+    const limits = frame?.box ?? fallbackBounds;
+    if (!limits || !sea) return limits;
+    return [limits[0] - SEA_REACH, Math.max(-85, limits[1] - SEA_REACH), limits[2] + SEA_REACH, Math.min(85, limits[3] + SEA_REACH)];
+  }, [frame, fallbackBounds, sea]);
+  const here = (value: FieldBox | null | undefined) => (value ? boxInFrame(value, frame?.box) : null);
+  const box = here(realBox);
+  const start = boxInFrame(realStart, frame?.box);
+  const view = here(realView);
+  const limitBox = here(realLimit);
+  const overlay = realOverlay ? { png: realOverlay.png, bbox: boxInFrame(realOverlay.bbox, frame?.box) } : null;
   return (
     <MapContainer
       bounds={[
@@ -246,8 +269,8 @@ export default function FieldMap({
       maxBounds={
         countryBounds
           ? [
-              [countryBounds[1] - (countryBounds[3] - countryBounds[1]) * 0.15, countryBounds[0] - (countryBounds[2] - countryBounds[0]) * 0.15],
-              [countryBounds[3] + (countryBounds[3] - countryBounds[1]) * 0.15, countryBounds[2] + (countryBounds[2] - countryBounds[0]) * 0.15],
+              [countryBounds[1] - (countryBounds[3] - countryBounds[1]) * FRAME_MARGIN, countryBounds[0] - (countryBounds[2] - countryBounds[0]) * FRAME_MARGIN],
+              [countryBounds[3] + (countryBounds[3] - countryBounds[1]) * FRAME_MARGIN, countryBounds[2] + (countryBounds[2] - countryBounds[0]) * FRAME_MARGIN],
             ]
           : undefined
       }
@@ -304,15 +327,16 @@ export default function FieldMap({
         />
       )}
       {box && !drawing && <SquarePin box={box} />}
-      {country && (
+      {frame && (
         <>
           <Polygon
-            positions={maskRings(country)}
+            positions={maskRings(frame.geometry)}
             interactive={false}
-            pathOptions={{ stroke: false, fillColor: "#eef2f7", fillOpacity: 0.92 }}
+            // Colour and strength come from the theme (.country-mask); lighter over the sea for ships.
+            pathOptions={{ stroke: false, className: sea ? "country-mask country-mask-sea" : "country-mask" }}
           />
           <Polygon
-            positions={borderRings(country)}
+            positions={borderRings(frame.geometry)}
             interactive={false}
             pathOptions={{ color: "#1d4ed8", weight: 2, fill: false }}
           />
@@ -324,6 +348,7 @@ export default function FieldMap({
       <ClickToPlace
         enabled={!drawing && Boolean(onPoint)}
         country={country}
+        sea={sea}
         onPoint={(lon, lat) => onPoint?.(lon, lat)}
         onOutside={() => onOutside?.()}
       />

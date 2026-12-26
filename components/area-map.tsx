@@ -41,11 +41,14 @@ export default function AreaMap({
   before,
   top,
   wholeCountry = false,
+  sea = false,
 }: {
   before?: ReactNode;
   /** Phone only: the country search, shown right above the map. */
   top?: ReactNode;
   wholeCountry?: boolean;
+  /** Ships and oil questions: the square may sit on the sea near the country. */
+  sea?: boolean;
 }) {
   const {
     bbox,
@@ -75,9 +78,9 @@ export default function AreaMap({
   const countryName =
     countryOption?.countryName ?? selectedOption?.countryName ?? "";
   const shape = countryCode ? (countryShapes[countryCode] ?? null) : null;
-  const countryBounds = useMemo(
+  const mainView = useMemo(
     () =>
-      // The main country, not its far-away islands (the Caribbean Netherlands, Hawaii, French Guiana).
+      // First view: the main country, not its far-away islands (the Caribbean Netherlands, Hawaii, French Guiana).
       (shape ? ((countryMainParts(shape)?.box ?? geometryBBox(shape.coordinates)) as FieldBox | null) : null) ??
       (countryOption?.viewBounds as FieldBox | undefined) ??
       null,
@@ -92,11 +95,11 @@ export default function AreaMap({
   const view =
     selectedOption && selectedOption.kind !== "country"
       ? (selectedOption.viewBounds as FieldBox)
-      : null;
+      : mainView;
   // Where the square must stay: the chosen city, state or country.
   const region = useMemo(
-    () => regionFor(selectedOption, shape, countryName, areaStates as never),
-    [selectedOption, shape, countryName, areaStates],
+    () => regionFor(selectedOption, shape, countryName, areaStates as never, countryShapes, sea),
+    [selectedOption, shape, countryName, areaStates, countryShapes, sea],
   );
   const placeLabel = selectedOption
     ? selectedOption.kind === "country"
@@ -157,7 +160,7 @@ export default function AreaMap({
       ) : (
         <>
           <label className="box-size">
-            <span>Square size (each side)</span>
+            <span>Square size</span>
             <select
               value={size}
               onChange={(event) => resize(Number(event.target.value))}
@@ -194,20 +197,23 @@ export default function AreaMap({
         </p>
       ) : (
         <p className="box-step-hint">
-          Click inside {region.name || "the country"}
-          {selectedOption?.kind === "city" ? " (the dashed outline)" : ""} to put a {sizeLabel} × {sizeLabel} square there.
+          {sea
+            ? `Click the sea, a port or a coast near ${region.name || "the country"}`
+            : `Click inside ${region.name || "the country"}${selectedOption?.kind === "city" ? " (the dashed outline)" : ""}`}{" "}
+          to put a {sizeLabel} × {sizeLabel} square there.
         </p>
       )}
       <FieldMap
         key={countryCode || "world"}
         box={wholeCountry ? null : box}
-        start={countryBounds ?? box ?? WORLD_VIEW}
+        start={mainView ?? box ?? WORLD_VIEW}
         fitToBox={false}
         drawing={false}
         satellite={false}
         onBox={() => undefined}
         country={shape}
-        countryBounds={countryBounds}
+        countryBounds={mainView}
+        sea={sea}
         view={view}
         limitBox={!wholeCountry && selectedOption?.kind === "city" ? (selectedOption.viewBounds as FieldBox) : null}
         onPoint={
@@ -225,7 +231,9 @@ export default function AreaMap({
         }
         onOutside={() =>
           setProblem(
-            `That spot is outside ${countryName || "the chosen country"}. Click inside ${countryName || "the country"}, or change the country.`,
+            sea
+              ? `That spot is too far out at sea. Click the sea within about 200 km of ${countryName || "the country"}.`
+              : `That spot is outside ${countryName || "the chosen country"}. Click inside ${countryName || "the country"}, or change the country.`,
           )
         }
       />

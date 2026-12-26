@@ -11,6 +11,9 @@ function polygons(geometry: CountryGeometry): Ring[][] {
   return geometry.type === "Polygon" ? [geometry.coordinates] : geometry.coordinates;
 }
 
+/** Any longitude as -180…180 (a map can run past the 180° line, the outlines never do). */
+export const wrapLon = (lon: number): number => (lon >= -180 && lon <= 180 ? lon : ((((lon + 180) % 360) + 360) % 360) - 180);
+
 function insideRing(lon: number, lat: number, ring: Ring): boolean {
   let inside = false;
   for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
@@ -22,7 +25,8 @@ function insideRing(lon: number, lat: number, ring: Ring): boolean {
 }
 
 /** True when the point is inside the country (outer ring, not in a hole such as a lake or enclave). */
-export function pointInCountry(lon: number, lat: number, geometry: CountryGeometry): boolean {
+export function pointInCountry(longitude: number, lat: number, geometry: CountryGeometry): boolean {
+  const lon = wrapLon(longitude);
   return polygons(geometry).some(
     ([outer, ...holes]) => outer && insideRing(lon, lat, outer) && !holes.some((hole) => insideRing(lon, lat, hole)),
   );
@@ -40,6 +44,27 @@ export function nearCountry(lon: number, lat: number, geometry: CountryGeometry,
   return [[t, 0], [-t, 0], [0, t], [0, -t], [t, t], [t, -t], [-t, t], [-t, -t]].some(([dx, dy]) =>
     pointInCountry(lon + dx, lat + dy, geometry),
   );
+}
+
+/** True within `degrees` (north-south scale) of the country: used for ships and oil questions at sea. */
+export function withinReach(longitude: number, lat: number, geometry: CountryGeometry, degrees: number): boolean {
+  if (nearCountry(longitude, lat, geometry)) return true;
+  const near = nearestOutlinePoint(longitude, lat, geometry);
+  return near !== null && near.distance <= degrees;
+}
+
+/** The outline point closest to a spot and how far it is, in degrees of latitude. */
+export function nearestOutlinePoint(longitude: number, lat: number, geometry: CountryGeometry): { lon: number; lat: number; distance: number } | null {
+  const lon = wrapLon(longitude);
+  const scale = Math.max(0.1, Math.cos((lat * Math.PI) / 180));
+  let best: { lon: number; lat: number; distance: number } | null = null;
+  for (const [outer] of polygons(geometry))
+    for (const [x, y] of outer ?? []) {
+      const across = Math.abs(x - lon);
+      const distance = Math.hypot(Math.min(across, 360 - across) * scale, y - lat);
+      if (!best || distance < best.distance) best = { lon: x, lat: y, distance };
+    }
+  return best;
 }
 
 /**
@@ -104,18 +129,14 @@ const boxArea = (b: Box4) => (b[2] - b[0]) * (b[3] - b[1]) * Math.cos((((b[1] + 
 const boxGap = (a: Box4, b: Box4) =>
   Math.max(Math.max(a[0], b[0]) - Math.min(a[2], b[2]), Math.max(a[1], b[1]) - Math.min(a[3], b[3]), 0);
 
-/**
- * The country's main picture: parts across the 180° line moved next to the main land (so Russia, Fiji
- * and the USA are never split; longitudes may run past 180), far-away parts left out.
- * Returns the parts as a MultiPolygon, their box and how many parts were left out.
- */
-export function countryMainParts(geometry: CountryGeometry): { geometry: CountryGeometry; box: Box4; leftOut: number } | null {
+/** Every part of the country next to its main land: parts across the 180° line are moved by 360°. */
+function unwrapParts(geometry: CountryGeometry): { parts: Ring[][]; boxes: Box4[]; main: number } | null {
   const valid = polygons(geometry).filter((poly) => poly[0] && poly[0].length >= 3);
   if (!valid.length) return null;
-  let boxes = valid.map(ringsBox);
+  const boxes = valid.map(ringsBox);
   const main = boxes.reduce((best, box, i) => (boxArea(box) > boxArea(boxes[best]) ? i : best), 0);
   const centre = (boxes[main][0] + boxes[main][2]) / 2;
-  const shifted = valid.map((poly, i) => {
+  const parts = valid.map((poly, i) => {
     const box = boxes[i];
     const crosses = box[2] - box[0] > 180;
     const shift = crosses ? 0 : 360 * Math.round((centre - (box[0] + box[2]) / 2) / 360);
@@ -126,7 +147,41 @@ export function countryMainParts(geometry: CountryGeometry): { geometry: Country
       }),
     );
   });
-  boxes = shifted.map(ringsBox);
+  return { parts, boxes: parts.map(ringsBox), main };
+}
+
+const joinBoxes = (boxes: Box4[]): Box4 => [
+  Math.min(...boxes.map((b) => b[0])),
+  Math.min(...boxes.map((b) => b[1])),
+  Math.max(...boxes.map((b) => b[2])),
+  Math.max(...boxes.map((b) => b[3])),
+];
+
+/**
+ * The one longitude system of a country map: the whole outline in one piece and its box, both of which
+ * may run past 180° (USA: about -188 to -67). Limits, outline, squares and views all use it; before,
+ * the limits ran from 172 to 293 while the outline sat at -180 to 180, so the USA map was empty.
+ */
+export function countryFrame(geometry: CountryGeometry): { geometry: CountryGeometry; box: Box4 } | null {
+  const all = unwrapParts(geometry);
+  return all && { geometry: { type: "MultiPolygon", coordinates: all.parts }, box: joinBoxes(all.boxes) };
+}
+
+/** A box moved by whole turns (360°) so it sits next to `frame` on the map. */
+export function boxInFrame<T extends readonly number[]>(box: T, frame: readonly number[] | null | undefined): Box4 {
+  const turn = frame ? 360 * Math.round(((frame[0] + frame[2]) / 2 - (box[0] + box[2]) / 2) / 360) : 0;
+  return [box[0] + turn, box[1], box[2] + turn, box[3]];
+}
+
+/**
+ * The country's main picture: parts across the 180° line moved next to the main land (so Russia, Fiji
+ * and the USA are never split; longitudes may run past 180), far-away parts left out.
+ * Returns the parts as a MultiPolygon, their box and how many parts were left out.
+ */
+export function countryMainParts(geometry: CountryGeometry): { geometry: CountryGeometry; box: Box4; leftOut: number } | null {
+  const all = unwrapParts(geometry);
+  if (!all) return null;
+  const { parts, boxes, main } = all;
   const big = boxArea(boxes[main]);
   const keep = new Set<number>([main]);
   boxes.forEach((box, i) => {
@@ -142,15 +197,9 @@ export function countryMainParts(geometry: CountryGeometry): { geometry: Country
     });
   }
   const kept = [...keep].sort((a, b) => a - b);
-  const keptBoxes = kept.map((i) => boxes[i]);
   return {
-    geometry: { type: "MultiPolygon", coordinates: kept.map((i) => shifted[i]) },
-    box: [
-      Math.min(...keptBoxes.map((b) => b[0])),
-      Math.min(...keptBoxes.map((b) => b[1])),
-      Math.max(...keptBoxes.map((b) => b[2])),
-      Math.max(...keptBoxes.map((b) => b[3])),
-    ],
-    leftOut: valid.length - kept.length,
+    geometry: { type: "MultiPolygon", coordinates: kept.map((i) => parts[i]) },
+    box: joinBoxes(kept.map((i) => boxes[i])),
+    leftOut: parts.length - kept.length,
   };
 }

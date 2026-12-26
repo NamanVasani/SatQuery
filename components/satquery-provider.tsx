@@ -16,7 +16,7 @@ import { isAreaReady } from "@/lib/area-guard";
 import { plainLimitations } from "@/lib/plain-text";
 import { englishOnly, withLocal } from "@/lib/local-names";
 import { OPEN_SEA_MESSAGE, sceneSearchError } from "@/lib/result-summary";
-import { isHighlightIndex, type OpticalQuestionId, type SarQuestionId } from "@/lib/questions";
+import { SAR_SEA, isHighlightIndex, type OpticalQuestionId, type SarQuestionId } from "@/lib/questions";
 import { buildModuleReport, reportArea } from "@/lib/module-report";
 import { COPERNICUS, NATURAL_EARTH, OSM, blobToDataUrl, fullHdPicture, newReportId, saveReport, toDataUrl, type ReportChart, type ReportInput } from "@/lib/reports";
 
@@ -1108,6 +1108,8 @@ function useWorkspaceState(pagePath: string) {
     }
   }
   async function runSarAnalysis(analysisIndex?: QueryPlan["index"], plan: QueryPlan | null = null, asked = question, questionId?: SarQuestionId) {
+    // Ships and oil questions are asked at sea: the server would refuse a square off the country's land.
+    const atSea = questionId !== undefined && SAR_SEA.includes(questionId);
     setQueryPlan(plan);
     setStatus("searching");
     setError("");
@@ -1123,7 +1125,7 @@ function useWorkspaceState(pagePath: string) {
       south: bbox[1],
       east: bbox[2],
       north: bbox[3],
-      country: moduleCountry,
+      country: atSea ? undefined : moduleCountry,
       ...observationWindow(),
       max_cloud_cover: cloud[0],
       width: Number(resolution) || 1920,
