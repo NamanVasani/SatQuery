@@ -41,16 +41,17 @@ export const COAST_TOLERANCE = 0.06;
 export function nearCountry(lon: number, lat: number, geometry: CountryGeometry, tolerance = COAST_TOLERANCE): boolean {
   if (pointInCountry(lon, lat, geometry)) return true;
   const t = tolerance;
-  return [[t, 0], [-t, 0], [0, t], [0, -t], [t, t], [t, -t], [-t, t], [-t, -t]].some(([dx, dy]) =>
+  if ([[t, 0], [-t, 0], [0, t], [0, -t], [t, t], [t, -t], [-t, t], [-t, -t]].some(([dx, dy]) =>
     pointInCountry(lon + dx, lat + dy, geometry),
-  );
+  )) return true;
+  // Atolls are thinner than those steps (Funafuti, Tarawa): measure to the shore itself.
+  return (nearestOutlinePoint(lon, lat, geometry)?.distance ?? Infinity) <= t;
 }
 
 /** True within `degrees` (north-south scale) of the country: used for ships and oil questions at sea. */
 export function withinReach(longitude: number, lat: number, geometry: CountryGeometry, degrees: number): boolean {
   if (nearCountry(longitude, lat, geometry)) return true;
-  const near = nearestOutlinePoint(longitude, lat, geometry);
-  return near !== null && near.distance <= degrees;
+  return (nearestOutlinePoint(longitude, lat, geometry)?.distance ?? Infinity) <= degrees;
 }
 
 /** The outline point closest to a spot and how far it is, in degrees of latitude. */

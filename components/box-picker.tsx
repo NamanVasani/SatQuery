@@ -80,7 +80,7 @@ export default function BoxPicker({
   /** Zoom the map to this box (a place Ask SatQuery handed over). */
   focusBox?: FieldBox | null;
 }) {
-  const { place, setPlace, placeOptions, resolvePlace, selectedOption, countryShapes, areaStates } = useSatQuery();
+  const { place, setPlace, placeOptions, placesLoading, locationDataError, retryLocations, resolvePlace, selectedOption, countryShapes, areaStates } = useSatQuery();
   const [size, setSize] = useState(defaultSize ?? sizes[0].metres);
   const [problem, setProblem] = useState("");
   // This page's own country (never shared with other modules).
@@ -107,7 +107,7 @@ export default function BoxPicker({
   const countryName = countryOption ? clean(countryOption.label) : "";
   // First view: the main country, not its far-away islands (same as Land & change and Night lights).
   const mainView = useMemo(
-    () => (shape ? ((countryMainParts(shape)?.box as FieldBox | undefined) ?? null) : null) ?? (countryOption?.viewBounds as FieldBox | undefined) ?? null,
+    () => ((shape && countryMainParts(shape)?.box) as FieldBox | null | undefined) ?? (countryOption?.viewBounds as FieldBox | undefined) ?? null,
     [shape, countryOption],
   );
   // Countries without a built-in state list: states / provinces come from the server's offline outlines.
@@ -177,7 +177,7 @@ export default function BoxPicker({
       countries.find((option) => [clean(option.label), englishOnly(clean(option.label))].some((name) => name.toLocaleLowerCase() === typed)) ??
       matchPlaces(countries, text)[0];
     if (!match) {
-      if (text.trim()) setProblem("Pick a country from the list.");
+      if (text.trim()) setProblem(placesLoading ? "The country list is still loading. Your country is chosen as soon as it arrives." : "Pick a country from the list.");
       return;
     }
     setProblem("");
@@ -216,10 +216,12 @@ export default function BoxPicker({
           options={countryNames}
           onType={(text) => {
             setCountryDraft(text);
+            setProblem("");
             if (countries.some((option) => clean(option.label) === text)) chooseCountry(text);
           }}
           onPick={(text) => chooseCountry(text)}
-          placeholder={countries.length ? "Search a country" : "Loading countries…"}
+          placeholder={placesLoading ? "Loading countries…" : "Search a country"}
+          loading={placesLoading}
           ariaLabel={`Country for this ${noun} check`}
           disabled={disabled}
         />
@@ -290,6 +292,11 @@ export default function BoxPicker({
         <p className="api-error" role="alert">
           {problem}
         </p>
+      )}
+      {locationDataError && !countries.length && (
+        <div className="api-error" role="alert">
+          The country list could not load. <button type="button" onClick={retryLocations}>Try again</button>
+        </div>
       )}
     </div>
   );

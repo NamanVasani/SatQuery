@@ -13,6 +13,7 @@ export default function PlacePicker({ map = false, wholeCountry = false, hint = 
     place,
     setPlace,
     placeOptions,
+    placesLoading,
     resolvePlace,
     status,
     hasSelectedLocation,
@@ -52,7 +53,8 @@ export default function PlacePicker({ map = false, wholeCountry = false, hint = 
           if (placeOptions.some((option) => option.kind === 'country' && option.label === text)) resolvePlace(text, true);
         }}
         onPick={(label) => { setPlace(label); resolvePlace(label, true); }}
-        placeholder="Search a country"
+        placeholder={placesLoading ? 'Loading countries…' : 'Search a country'}
+        loading={placesLoading}
         ariaLabel="Search a country"
         disabled={status === 'searching'}
       />

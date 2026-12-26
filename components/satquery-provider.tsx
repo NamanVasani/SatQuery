@@ -14,6 +14,7 @@ import type { AskPlan } from "@/components/ask-handoff";
 import { pageKey, urlForKey } from "@/lib/routes";
 import { isAreaReady } from "@/lib/area-guard";
 import { plainLimitations } from "@/lib/plain-text";
+import { fullCountryName } from "@/lib/country-names";
 import { englishOnly, withLocal } from "@/lib/local-names";
 import { OPEN_SEA_MESSAGE, sceneSearchError } from "@/lib/result-summary";
 import { SAR_SEA, isHighlightIndex, type OpticalQuestionId, type SarQuestionId } from "@/lib/questions";
@@ -376,6 +377,8 @@ function useWorkspaceState(pagePath: string) {
   // Official ESA WorldCover answer, shown within seconds while our own model still runs.
   const [landcoverReference, setLandcoverReference] = useState<LandcoverAnalysis["reference"]>(null);
   const [placeOptions, setPlaceOptions] = useState<PlaceOption[]>([]);
+  // The country list is still on its way (about 2 MB): the search box says so.
+  const placesLoading = placeOptions.length === 0 && !locationDataError;
   const [areaCities, setAreaCities] = useState<AreaCity[]>([]);
   const [areaStates, setAreaStates] = useState<AreaState[]>([]);
   const [countryShapes, setCountryShapes] = useState<Record<string, CountryGeometry>>({});
@@ -501,7 +504,7 @@ function useWorkspaceState(pagePath: string) {
   useEffect(() => {
     let active = true;
     const load = async (path: string) => {
-      const response = await fetch(path, { signal: AbortSignal.timeout(15_000) });
+      const response = await fetch(path, { signal: AbortSignal.timeout(60_000) });
       if (!response.ok) throw new Error("Location data is unavailable");
       const data = await response.json();
       if (!data || typeof data !== "object" || !("features" in data) || !Array.isArray(data.features)) throw new Error("Location data is invalid");
@@ -519,7 +522,7 @@ function useWorkspaceState(pagePath: string) {
             const p = feature.properties;
             const lat = Number(p.LABEL_Y),
               lon = Number(p.LABEL_X),
-              name = String(p.NAME ?? "");
+              name = fullCountryName(String(p.NAME ?? ""));
             return name && Number.isFinite(lat) && Number.isFinite(lon)
               ? [
                   {
@@ -1489,6 +1492,7 @@ function useWorkspaceState(pagePath: string) {
     landcoverAnalysis,
     landcoverReference,
     placeOptions,
+    placesLoading,
     showInfrastructure,
     infrastructureRetry,
     setInfrastructureRetry,
