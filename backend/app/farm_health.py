@@ -138,9 +138,30 @@ def health_score(ndvi: float, ndmi: float) -> int:
     return int(round(100 * (0.7 * green + 0.3 * wet)))
 
 
-def score_label(score: int, bare: bool = False) -> str:
+OFF_SEASON = "Outside the growing season"
+
+
+def season_state(points: list[dict]) -> str:
+    """What the latest picture shows: "growing", "off_season", "bare" (no crop) or "never_green".
+
+    off_season: this field was crop-green earlier in these months and is now far below that peak with little
+    left standing (after harvest, just sown, winter or dry season). A health score would call that "Low",
+    which reads as a sick crop when there is simply no season on."""
+    latest, peak = points[-1]["ndvi_mean"], max(p["ndvi_mean"] for p in points)
+    if len(points) >= 3 and peak < NEVER_CROP_NDVI:
+        return "never_green"
+    if latest <= CROP_PRESENT_NDVI:
+        return "bare"
+    if latest < 0.6 * peak and points[-1]["score"] < 45:
+        return "off_season"
+    return "growing"
+
+
+def score_label(score: int, bare: bool = False, off_season: bool = False) -> str:
     if bare:
         return "Bare"
+    if off_season:
+        return OFF_SEASON
     if score >= 70:
         return "Good"
     if score >= 45:
@@ -195,6 +216,33 @@ def patch_classes(ndvi: np.ndarray, ndmi: np.ndarray, mask: np.ndarray) -> np.nd
     classes[dry] = 3
     classes[weak & dry] = 4
     return classes
+
+
+PATCH_GROUPS = (
+    (1, "healthy", "Healthy"),
+    (2, "weak", "Less green than the rest"),
+    (3, "dry", "Drier than the rest"),
+    (4, "weak_and_dry", "Less green and drier"),
+    (5, "bare", "Bare, no crop"),
+)
+
+
+def patch_groups(classes: np.ndarray) -> list[dict]:
+    """The map's colours as groups that never overlap: every measured pixel is in exactly one, and the whole
+    percentages add up to 100 (they used to reach 115: a weak and dry patch was counted twice)."""
+    counts = [int((classes == code).sum()) for code, *_ in PATCH_GROUPS]
+    total = sum(counts)
+    if not total:
+        return []
+    exact = [100 * n / total for n in counts]
+    percent = [int(v) for v in exact]
+    # Largest remainders get the points that rounding down left over.
+    for i in sorted(range(len(exact)), key=lambda i: percent[i] - exact[i])[: 100 - sum(percent)]:
+        percent[i] += 1
+    return [
+        {"id": name, "label": label, "share": round(n / total, 4), "percent": p}
+        for (_, name, label), n, p in zip(PATCH_GROUPS, counts, percent)
+    ]
 
 
 FULL_HD = 1920
@@ -562,6 +610,7 @@ async def run_farm_health(client, request: FarmHealthRequest, today: date | None
     share = lambda *codes: round(float(np.isin(classes, codes).sum()) / analysed, 4) if analysed else 0.0  # noqa: E731
     latest = valid[-1]
     bare = latest["ndvi_mean"] <= CROP_PRESENT_NDVI
+    state = season_state(valid)
     zones = zone_notes(valid)
     notes = trend_notes(valid) + zones
     if not bare and not zones:
@@ -582,14 +631,17 @@ async def run_farm_health(client, request: FarmHealthRequest, today: date | None
     return {
         "bbox": request.bbox,
         "score": latest["score"],
-        "score_label": score_label(latest["score"], bare),
+        "score_label": score_label(latest["score"], bare, state == "off_season"),
+        "season_state": state,
         "latest_date": latest["date"],
         "latest_ndvi": latest["ndvi_mean"],
         "latest_ndmi": latest["ndmi_mean"],
         "timeline": timeline,
         "patch_map_png": classes_png(classes, full_hd=True),
         "patch_map_size": [FULL_HD, max(1, round(FULL_HD * height / width))],
-        "patch_shares": {"healthy": share(1), "weak": share(2, 4), "dry": share(3, 4), "bare": share(5)},
+        # These four add up to 1: a patch that is both weak and dry counts as weak only.
+        "patch_shares": {"healthy": share(1), "weak": share(2, 4), "dry": share(3), "bare": share(5)},
+        "patch_groups": patch_groups(classes),
         "pixel_size_m": round(pixel_m, 1),
         "area_mode": area_mode,
         "noun": noun,
