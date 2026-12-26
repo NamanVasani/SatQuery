@@ -271,3 +271,7 @@ html[data-theme="graphite"] .leaflet-container path.country-mask.country-mask-se
 }
 /* Space between the explanation and the question field. */
 :root:root .module-main .specialist-panel label { margin-top: 14px; }
+:root:root .auth-glass .api-error { padding: 10px 12px; border: 1px solid #e3b4ae; border-radius: 10px; background: #fdecea; color: #8c1d18; }
+/* Phone: the colour key under a result map is shown too (an old phone rule hid it). */
+:root:root .module-main .map-row-mapbox .map-legend > span { display: inline-flex; align-items: center; }
+:root:root .module-main .flood-check-result .stat-row { margin-top: 14px; }
