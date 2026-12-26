@@ -34,7 +34,7 @@ export default function AppFrame({ children }: { children: ReactNode }) {
       <Centered>
         <section className="module-card auth-card" role="alert">
           <h1>SatQuery is not reachable</h1>
-          <p className="module-note">The SatQuery server is not answering. Start it and try again.</p>
+          <p className="module-note">Check your internet connection, or try again in a minute.</p>
           <button className="run-button" type="button" onClick={retry}>
             Try again
           </button>
