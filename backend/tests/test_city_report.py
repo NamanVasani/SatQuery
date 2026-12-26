@@ -473,3 +473,22 @@ def test_heat_from_other_weeks_is_left_out_of_the_score():
     assert not report["greenery"]["like_for_like"] and report["greenery"]["note"] in report["notes"]
     assert change["greenery_pp"] is None
     assert report["score"] == cr.score({**change, "night_lights_pct": None, "heat_c": None})
+
+
+def test_band_reads_stay_far_below_the_shared_file_pool():
+    """112 reads at once used up GDAL's pool of 100 files and the report waited for ever."""
+    assert cr._BAND_READS._initial_value <= 50
+
+
+def test_a_slow_land_map_is_waited_for(monkeypatch):
+    """Dhaka, first run: the land map took over a minute, was left out, and the report had no score."""
+    import time
+
+    class SlowMap(RecordedLandMap):
+        def read(self, bbox, year, shape):
+            time.sleep(1.5)
+            return super().read(bbox, year, shape)
+
+    monkeypatch.setattr(cr, "PART_WAIT", 0)
+    report = cr.build_report(BOX, "Dhaka", 2018, 2023, RecordedLandsat(), nl.SampleSource(), SlowMap(), flood_ok)
+    assert report["land"] is not None and report["score"] is not None

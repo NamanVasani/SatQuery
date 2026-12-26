@@ -41,6 +41,9 @@ MAX_WAITING = 10  # more people than this in the line would only time out: say "
 CHECK_SECONDS = 0.25
 IDLE_CLEAN_SECONDS = 60  # after this long without a heavy run, picture memory is given back
 RUNS_KEPT = 200
+# A run that hangs inside a map library cannot be stopped from here. After this long its turn is given to the
+# next in line, so one stuck run can never close the whole server. The longest real run takes a few minutes.
+STUCK_SECONDS = 15 * 60
 
 BUSY = (
     "SatQuery is busy with other people's satellite checks right now, and yours waited too long for its turn. "
@@ -71,10 +74,11 @@ class TooManyOfYours(HTTPException):
 class Ticket:
     """One place in the line. owner: the person it belongs to (None = the server's own work)."""
 
-    __slots__ = ("owner", "background")
+    __slots__ = ("owner", "background", "started")
 
     def __init__(self, owner: str | None, background: bool):
         self.owner, self.background = owner, background
+        self.started = 0.0
 
 
 class HeavyQueue:
@@ -105,7 +109,12 @@ class HeavyQueue:
 
     def try_start(self, ticket: Ticket) -> bool:
         with self._lock:
+            now = time.monotonic()
+            for stuck in [t for t in self.running if now - t.started > STUCK_SECONDS]:
+                log.error("a heavy run of %s never ended; its turn goes to the next in line", stuck.owner)
+                self.running.remove(stuck)
             if len(self.running) < self.slots and self.waiting and self.waiting[0] is ticket:
+                ticket.started = now
                 self.running.append(self.waiting.popleft())
                 return True
             return False

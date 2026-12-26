@@ -58,7 +58,8 @@ CACHE_VERSION = "v8"  # v6: stricter cloud filter for the picture; merged pictur
 MAX_PIXELS = 560
 MAX_SPAN_DEGREES = 0.6  # a city, not a region (about 65 km)
 FIRST_YEAR = 1985
-PART_WAIT = 60  # seconds the land map, night lights and flood risk may take in all (they run alongside)
+PART_WAIT = 60  # seconds the night lights and flood risk may take in all (they run alongside)
+SCORE_WAIT = 150  # the land map and green plants make up the score, so a first run waits longer for them
 MAX_SCENES = 3  # summer pictures merged per year (6 when the summer is very cloudy)
 GREEN_NDVI = 0.4  # a pixel with clearly green plants (dry scrub is often 0.3)
 FULL_HD = 1920
@@ -298,7 +299,7 @@ class LandsatSource:
         def one(key: str):
             href = assets[bands[key]]["href"]
             href = f"{href}{'&' if '?' in href else '?'}{token}"
-            with rasterio.Env(**env), rasterio.open(href) as src:
+            with _BAND_READS, rasterio.Env(**env), rasterio.open(href) as src:
                 bounds = transform_bounds("EPSG:4326", src.crs, *bbox, densify_pts=21)
                 window = from_bounds(*bounds, transform=src.transform)
                 resampling = Resampling.nearest if key == "qa" else Resampling.average
@@ -309,6 +310,11 @@ class LandsatSource:
         with ThreadPoolExecutor(max_workers=len(bands)) as pool:
             futures = {key: pool.submit(one, key) for key in bands}
             return {key: future.result() for key, future in futures.items()}
+
+
+# A read past a picture's edge goes through GDAL's shared pool of 100 open files. Four merged pictures of four
+# scenes with seven bands ask for 112 at once, and GDAL then waits for itself for ever (seen 26 Dec 2026).
+_BAND_READS = threading.BoundedSemaphore(28)
 
 
 class LandMapSource:
@@ -1461,9 +1467,9 @@ def build_report(
         # plain note and finishes in the background (it is cached, so the next run of this city has it).
         deadline = max(time.time(), started + PART_WAIT)
 
-        def part(future, fallback):
+        def part(future, fallback, until=None):
             try:
-                return future.result(timeout=max(1.0, deadline - time.time()))
+                return future.result(timeout=max(1.0, (until or deadline) - time.time()))
             except FutureTimeout:
                 return fallback
             except Exception:  # noqa: BLE001 - one part must not sink the report
@@ -1471,9 +1477,12 @@ def build_report(
                 return fallback
 
         slow = object()
-        maps = part(fm, slow)
+        score_deadline = max(time.time(), started + SCORE_WAIT)
+        maps = part(fm, slow, score_deadline)
         sharp_out = [part(f, None) if f else None for f in sharp]
-        plants_out = [part(f, None) if f else None for f in plants]
+        plants_out = [part(f, slow, score_deadline) if f else None for f in plants]
+        plants_slow = any(p is slow for p in plants_out)
+        plants_out = [None if p is slow else p for p in plants_out]
         lights_out = part(
             fl,
             {
@@ -1529,7 +1538,7 @@ def build_report(
         if plants_month != month:
             greenery["note"] = (
                 f"Plants here are usually greenest around {MONTH_NAMES[plants_month - 1]}, but clear pictures of those "
-                f"weeks were not available for both years, so green plants are compared around {MONTH_NAMES[month - 1]}."
+                f"weeks {'could not be read in time' if plants_slow else 'were not available for both years'}, so green plants are compared around {MONTH_NAMES[month - 1]}."
             )
     else:
         greenery.update(
@@ -1537,7 +1546,9 @@ def build_report(
             b=None,
             like_for_like=False,
             note=(
-                f"Green plants are not compared: no clear pictures from the same weeks of {year_a} and {year_b} were "
+                "Green plants are not compared: the pictures could not be read in time. Run the report again in a minute."
+                if plants_slow
+                else f"Green plants are not compared: no clear pictures from the same weeks of {year_a} and {year_b} were "
                 "found, and different seasons would look like a change that never happened."
             ),
         )

@@ -85,6 +85,18 @@ def test_a_long_line_is_refused_at_once_but_background_work_may_join():
     assert len(queue.waiting) == 2
 
 
+def test_a_stuck_run_does_not_close_the_server(monkeypatch):
+    queue = HeavyQueue(slots=1)
+    stuck = queue.join("a")
+    assert queue.try_start(stuck)
+    later = queue.join("b")
+    assert not queue.try_start(later)
+    monkeypatch.setattr(heavy_work, "STUCK_SECONDS", -1)
+    assert queue.try_start(later) and queue.running == [later]
+    queue.leave(stuck)  # it may still end one day
+    assert queue.running == [later]
+
+
 def test_nested_run_does_not_wait_for_itself():
     async def scenario():
         async with heavy_work.slot(wait=0.2):
