@@ -117,7 +117,7 @@ export default function AuthForm({ mode }: { mode: "login" | "signup" }) {
             setBusy(true);
             setError("");
             try {
-              await signIn(mode, email, password, captcha);
+              await signIn(mode, email, password, captcha, !login || keep);
             } catch (cause) {
               setError(cause instanceof Error ? cause.message : "Please try again.");
               // A Turnstile token works once: get a fresh one for the next try.

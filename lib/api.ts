@@ -14,6 +14,8 @@ function defaultApiUrl() {
 export const API_URL = defaultApiUrl().replace(/\/$/, "");
 export const SIGNED_OUT_EVENT = "satquery:signed-out";
 
+export const UNREACHABLE = "SatQuery could not be reached. Check your internet connection and try again in a minute.";
+
 let csrfToken = "";
 export function setCsrfToken(token: string) {
   csrfToken = token;
@@ -23,7 +25,14 @@ export async function apiFetch(url: string, init: RequestInit = {}) {
   const method = (init.method ?? "GET").toUpperCase();
   const headers = new Headers(init.headers);
   if (method !== "GET" && method !== "HEAD" && csrfToken) headers.set("X-CSRF-Token", csrfToken);
-  const response = await fetch(url, { ...init, headers, credentials: "include" });
+  let response: Response;
+  try {
+    response = await fetch(url, { ...init, headers, credentials: "include" });
+  } catch (problem) {
+    // The browser only says "Failed to fetch" / "Load failed"; a cancelled or timed-out call keeps its own reason.
+    if (problem instanceof TypeError) throw new Error(UNREACHABLE, { cause: problem });
+    throw problem;
+  }
   if (response.status === 401 && typeof window !== "undefined" && !url.includes("/api/auth/"))
     window.dispatchEvent(new Event(SIGNED_OUT_EVENT));
   return response;

@@ -9,7 +9,7 @@ const REWRITES: Array<[RegExp, string]> = [
   [/^Radar backscatter is not a direct object label/i, "Radar brightness is not an object label: smooth roads, wet soil, slopes and radar speckle can look like water or rough ground."],
 ];
 const JARGON =
-  /\b(IoU|holdout|accuracy|benchmark|VRSBench|RSVQA|CDVQA|SECOND|Test2?|validated|trained|model|checkpoint|ONNX|U-?Net|bilinear\w*|nearest-neighbou?r|provenance|sigma0|gamma0|DN|amplitude|mosaics?|resampl\w*|deterministic|hypothes\w*|grounding|raster)\b/i;
+  /\b(IoU|holdout|accuracy|benchmark|VRSBench|RSVQA|CDVQA|SECOND|Test2?|validated|trained|VQA|model|checkpoint|ONNX|U-?Net|bilinear\w*|nearest-neighbou?r|provenance|sigma0|gamma0|DN|amplitude|mosaics?|resampl\w*|deterministic|hypothes\w*|grounding|raster)\b/i;
 export const GENERIC_LIMITATION = "This is an estimate from the image and can be wrong. Check important findings yourself.";
 
 export function plainLimitations(lines: readonly string[] | undefined): string[] {

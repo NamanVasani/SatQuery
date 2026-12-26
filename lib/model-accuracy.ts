@@ -45,7 +45,7 @@ export const MODEL_ACCURACY: Record<"ask" | "city-report" | "night-lights" | "la
       title: "Flood risk (worldwide model)",
       headline: "Ranks flood-prone land well in 6 of 7 test regions it never saw (score 0.78–0.91)",
       detail:
-        "Trained on 10 river regions on 6 continents, then tested on 7 other regions (Pakistan, Sudan, Bolivia, USA, Germany and two in India) against a separate 37-year Landsat water record. In India it is about as good as the old India-only model that had learnt those very places. 'Very high' land really was seen wet 92% of the time in Kerala and 85% in Sudan, but only about half in Pakistan and Odisha. Weak in the Bolivian Amazon plains (no better than guessing), where floods sit under grass and forest. Coastal surges and flash floods are not covered.",
+        "Trained on 10 river regions on 6 continents, then tested on 7 other regions (Pakistan, Sudan, Bolivia, USA, Germany and two in India) against a separate 37-year Landsat water record. 'Very high' land really was seen wet 92% of the time in Kerala and 85% in Sudan, but only about half in Pakistan and Odisha. Weak in the Bolivian Amazon plains (no better than guessing), where floods sit under grass and forest. Coastal surges and flash floods are not covered.",
       verdict: "Okay",
     },
   ],

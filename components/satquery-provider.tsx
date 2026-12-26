@@ -15,6 +15,7 @@ import { pageKey, urlForKey } from "@/lib/routes";
 import { isAreaReady } from "@/lib/area-guard";
 import { plainLimitations } from "@/lib/plain-text";
 import { fullCountryName } from "@/lib/country-names";
+import { periodProblem, yearsProblem } from "@/lib/period";
 import { englishOnly, withLocal } from "@/lib/local-names";
 import { OPEN_SEA_MESSAGE, sceneSearchError } from "@/lib/result-summary";
 import { SAR_SEA, isHighlightIndex, type OpticalQuestionId, type SarQuestionId } from "@/lib/questions";
@@ -884,16 +885,24 @@ function useWorkspaceState(pagePath: string) {
     const job = planToRun;
     queueMicrotask(() => runPlanRef.current(job.plan, job.planMs));
   }, [planToRun]);
+  /** Missing or reversed dates: say so and stop, before anything is sent. */
+  function stopFor(problem: string) {
+    if (!problem) return false;
+    setError(problem);
+    setStatus("error");
+    return true;
+  }
   // The API accepts at most a 366-day window; keep the most recent part of a longer range.
   function observationWindow() {
     const start = new Date(`${dateTo}T00:00:00Z`);
     start.setUTCDate(start.getUTCDate() - 366);
     const clampedFrom = start.toISOString().slice(0, 10);
     const clamped = dateFrom < clampedFrom;
-    setSearchNotice(clamped ? `Date range exceeds 366 days; searched the most recent window ${clampedFrom} → ${dateTo}.` : "");
+    setSearchNotice(clamped ? `One search can cover up to a year, so the latest part was used: ${clampedFrom} to ${dateTo}.` : "");
     return { date_from: clamped ? clampedFrom : dateFrom, date_to: dateTo };
   }
   async function runAnalysis(analysisIndex?: QueryPlan["index"], plan: QueryPlan | null = null, asked = question, questionId?: OpticalQuestionId) {
+    if (stopFor(periodProblem(dateFrom, dateTo))) return;
     setQueryPlan(plan);
     setStatus("searching");
     setError("");
@@ -932,7 +941,7 @@ function useWorkspaceState(pagePath: string) {
       let scenes = await search();
       if (!scenes.length && searchBody.max_cloud_cover < 50) {
         searchBody.max_cloud_cover = 50;
-        setSearchNotice("Auto-relaxed cloud threshold to find available scene (50%).");
+        setSearchNotice("No clear picture at first, so pictures with up to 50% cloud were searched too.");
         scenes = await search();
       }
       if (!scenes.length) {
@@ -942,7 +951,7 @@ function useWorkspaceState(pagePath: string) {
         to.setUTCDate(to.getUTCDate() + 30);
         searchBody.date_from = from.toISOString().slice(0, 10);
         searchBody.date_to = new Date(Math.min(to.getTime(), Date.now())).toISOString().slice(0, 10);
-        setSearchNotice(`Auto-expanded the search by up to 30 days on each side; cloud threshold ${searchBody.max_cloud_cover}%.`);
+        setSearchNotice(`No picture in these dates, so up to 30 days before and after were searched too (up to ${searchBody.max_cloud_cover}% cloud).`);
         scenes = await search();
       }
       if (!scenes.length) {
@@ -1010,6 +1019,7 @@ function useWorkspaceState(pagePath: string) {
   }
 
   async function runChangeAnalysis(before = beforeYear, after = afterYear, index = changeIndex, plan: QueryPlan | null = null) {
+    if (stopFor(yearsProblem(before, after))) return;
     setQueryPlan(plan);
     setStatus("searching");
     setError("");
@@ -1054,7 +1064,7 @@ function useWorkspaceState(pagePath: string) {
         body: JSON.stringify(requestBody),
       });
       const payload = (await response.json()) as ChangeAnalysis | { detail?: string };
-      if (!response.ok) throw new Error(apiError(payload, "Change analysis failed"));
+      if (!response.ok) throw new Error(apiError(payload, "The comparison could not be completed. Please try again."));
       const result = payload as ChangeAnalysis;
       const comparisonStep: TraceStep = {
         name: `${index.toUpperCase()} bi-temporal change`,
@@ -1106,11 +1116,12 @@ function useWorkspaceState(pagePath: string) {
           if (!historyController.signal.aborted) setHistoryError(cause instanceof Error ? cause.message : "Optional mapping history is unavailable. Satellite change measurements remain usable.");
         });
     } catch (cause) {
-      setError(failureMessage(cause, "Change analysis failed"));
+      setError(failureMessage(cause, "The comparison could not be completed. Please try again."));
       setStatus("error");
     }
   }
   async function runSarAnalysis(analysisIndex?: QueryPlan["index"], plan: QueryPlan | null = null, asked = question, questionId?: SarQuestionId) {
+    if (stopFor(periodProblem(dateFrom, dateTo))) return;
     // Ships and oil questions are asked at sea: the server would refuse a square off the country's land.
     const atSea = questionId !== undefined && SAR_SEA.includes(questionId);
     setQueryPlan(plan);
@@ -1146,7 +1157,7 @@ function useWorkspaceState(pagePath: string) {
         body: JSON.stringify(requestBody),
       });
       const payload = (await response.json()) as SarAnalysis | { detail?: string };
-      if (!response.ok) throw new Error(apiError(payload, "SAR analysis failed"));
+      if (!response.ok) throw new Error(apiError(payload, "The radar check could not be completed. Please try again."));
       const result = payload as SarAnalysis;
       setTrace([{ name: "Sentinel-1 terrain-corrected SAR analysis", duration_ms: Math.round(performance.now() - analysisStarted), status: "complete" }]);
       setSarAnalysis(result);
@@ -1163,12 +1174,13 @@ function useWorkspaceState(pagePath: string) {
       if (result.map_png) setImages(current => ({ ...current, evidence: result.map_png ?? undefined }));
       loadImage("image", "Radar", "/api/satellite/sar-image", { ...requestBody, scene_id: result.scene.id });
     } catch (cause) {
-      setError(failureMessage(cause, "SAR analysis failed"));
+      setError(failureMessage(cause, "The radar check could not be completed. Please try again."));
       setStatus("error");
     }
   }
 
   async function runLandcover(plan: QueryPlan | null = null) {
+    if (stopFor(periodProblem(dateFrom, dateTo))) return;
     setQueryPlan(plan);
     setStatus("searching");
     setError("");
@@ -1214,7 +1226,7 @@ function useWorkspaceState(pagePath: string) {
       const payload = (await response.json()) as LandcoverAnalysis & {
         detail?: unknown;
       };
-      if (!response.ok) throw new Error(apiError(payload, "Land-cover analysis failed"));
+      if (!response.ok) throw new Error(apiError(payload, "The land types could not be estimated. Please try again."));
       setLandcoverAnalysis(payload);
       setScene(payload.scene);
       setImageSources(payload.provenance ? { Satellite: payload.provenance } : {});
@@ -1236,7 +1248,7 @@ function useWorkspaceState(pagePath: string) {
       setCompletedAt(new Date().toISOString());
       setStatus("complete");
     } catch (cause) {
-      const message = failureMessage(cause, "Land-cover analysis failed");
+      const message = failureMessage(cause, "The land types could not be estimated. Please try again.");
       setError(message);
       setStatus("error");
     }
@@ -1277,7 +1289,7 @@ function useWorkspaceState(pagePath: string) {
       newReportId(),
       await buildModuleReport(
         {
-          area: reportArea(named, described.label || described.near || `centred at ${described.centre}`, sizeNote ?? described.size),
+          area: reportArea(named, described.near ? described.label : selectedOption?.countryName || described.label, sizeNote ?? described.size),
           credits: [COPERNICUS("Sentinel-2", ""), NATURAL_EARTH],
           ...rest,
         },
@@ -1292,11 +1304,11 @@ function useWorkspaceState(pagePath: string) {
     const box = Array.isArray(resultQuery.bbox) && resultQuery.bbox.length === 4 ? (resultQuery.bbox as BBox) : null;
     const described = box ? describeArea(box, areaCities, areaStates, place) : null;
     const area = described
-      ? reportArea(place, described.label || described.near || `centred at ${described.centre}`, described.size)
+      ? reportArea(place, described.near ? described.label : selectedOption?.countryName || described.label, described.size)
       : place || "Selected area";
     const year = (value?: string) => (value ? value.slice(0, 4) : "");
     const page = MODULE_NAMES[mode] ?? "Analysis";
-    const moduleName = queryPlan ? `Ask SatQuery · ${page}` : page;
+    const moduleName = page;
     const slotNames: Partial<Record<ImageSlot, string>> = {};
     let answer = "", details: string[] = [], limitations: string[] = [], credits: string[] = [], charts: ReportChart[] = [];
     if (analysis) {

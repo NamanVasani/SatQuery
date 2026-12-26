@@ -11,7 +11,7 @@ export function cropHeadline(shares: CropShare[], unsureShare: number, areaMode:
   if (shares.length === 0) {
     return unsureShare > 0
       ? `Not sure which crop grows here: no crop was likely enough for any part ${where}.`
-      : "No crop could be mapped here: the box had too few clear months, or no farmland.";
+      : "No crop could be mapped here this time: no farmland, too few clear months, or the satellite service was slow. Please try again in a few minutes.";
   }
   const [first, second] = shares;
   if (first.class === "grass_fallow" && first.share >= 0.5) {
@@ -79,5 +79,5 @@ export const CROP_LIMITS = [
   "Crops that look alike from space are grouped (wheat with barley, millet with sorghum). Vegetables, pulses, potatoes, sugar beet, sunflower and orchards are shown together as “other crop”.",
   "Two crops in one year on the same field (for example rice, then wheat) are shown as the main one.",
   "Cloudy months are filled from the months before and after; a field hidden by cloud for most of the year gets no answer.",
-  "Countries without any training fields (for example in South-East Asia, China or Argentina) were not tested; there the page more often says “not sure” and gives the top 3 likely crops instead of one.",
+  "Countries without any training fields (for example in South-East Asia) were not tested; there the page more often says “not sure” and gives the top 3 likely crops instead of one.",
 ];

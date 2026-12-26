@@ -46,8 +46,8 @@ type CityReport = {
     river?: { level?: string; level_label?: string; headline?: string };
     rain?: { level?: string; level_label?: string; usual_wettest_day_mm?: number; record_day_mm?: number; record_year?: number };
   };
-  score: number;
-  grade: string;
+  score: number | null;
+  grade: string | null;
   score_formula: string;
   score_explained?: string;
   meaning?: string;
@@ -63,7 +63,11 @@ type CityReport = {
 // Landsat pictures go back to 1985; the current year is offered too (its summer may already be over).
 const LAST = new Date().getFullYear();
 const YEARS = Array.from({ length: LAST - 1985 + 1 }, (_, i) => LAST - i);
-const signed = (v: number | null | undefined, unit: string) => (v === null || v === undefined ? "n/a" : `${v > 0 ? "+" : ""}${v}${unit}`);
+const signed = (v: number | null | undefined, unit: string) => (v === null || v === undefined ? "n/a" : `${v > 0 ? "+" : ""}${v || 0}${unit}`);
+/** The score is mostly about built-up land, trees and water: without the land map it would mean little. */
+const scoreOf = (report: CityReport) =>
+  report.score !== null && report.metrics.a.built_pct != null && report.metrics.b.built_pct != null ? { score: report.score, grade: report.grade ?? "" } : null;
+const NO_SCORE = "No score this time: the yearly land map (built-up land, trees, water, farmland) was not available for this place and these years, and most of the score comes from it.";
 const STEP_LABELS: [string, string][] = [
   ["landmap", "Read the yearly 10 m land map (built-up land, trees, water, farmland)"],
   ["lights", "Measure night lights (same as the Night lights page)"],
@@ -127,8 +131,8 @@ export default function CityReportView() {
       void saveExtraReport({
         module: "City report",
         question: `How did ${made.city} change from ${made.year_a} to ${made.year_b}?`,
-        answer: `City score ${made.score}/100, grade ${made.grade}. ${made.meaning ?? ""}`.trim(),
-        details: made.notes,
+        answer: scoreOf(made) ? `City score ${made.score}/100, grade ${made.grade}. ${made.meaning ?? ""}`.trim() : NO_SCORE,
+        details: made.land_note ? [made.land_note, ...made.notes] : made.notes,
         limitations: made.caveats,
         credits: [...made.credits, NATURAL_EARTH],
         images: { [`Before ${made.year_a}`]: made.images.a, [`After ${made.year_b}`]: made.images.b },
@@ -274,7 +278,7 @@ const yearsOf = (report: CityReport, row: Row) => (row.landMap && report.land ? 
 function shareText(report: CityReport) {
   const { a, b, change } = report.metrics;
   const lines = [
-    `${report.city} city report card ${report.year_a} → ${report.year_b}: ${report.score}/100 (grade ${report.grade})`,
+    `${report.city} city report card ${report.year_a} → ${report.year_b}: ${scoreOf(report) ? `${report.score}/100 (grade ${report.grade})` : "no score (land map not available)"}`,
     ...METRIC_ROWS.filter((row) => a[row.key] !== null && a[row.key] !== undefined).map((row) => {
       const [ya, yb] = yearsOf(report, row);
       return `${row.label} (${ya} → ${yb}): ${value(a[row.key], row.unit)} → ${value(b[row.key], row.unit)} (${signed(change[row.delta], row.unit === "%" ? " pts" : row.unit)})`;
@@ -291,7 +295,8 @@ function CityResult({ report }: { report: CityReport }) {
   const lights = report.night_lights;
   const flood = report.flood;
   const [shared, setShared] = useState("");
-  const tone = gradeTone(report.score);
+  const scored = scoreOf(report);
+  const tone = scored ? gradeTone(scored.score) : "none";
   const rows = METRIC_ROWS.filter((row) => !(row.landMap && (a[row.key] === null || a[row.key] === undefined)));
   const share = async () => {
     const text = shareText(report);
@@ -314,15 +319,15 @@ function CityResult({ report }: { report: CityReport }) {
   return (
     <>
       <div className={`${styles.card} ${styles.reportHero}`}>
-        <div className={`${styles.scoreRing} ${styles["tone_" + tone]}`} style={{ ["--score" as string]: `${Math.max(0, Math.min(100, report.score))}` }}>
-          <b>{report.score}</b>
-          <span>of 100</span>
+        <div className={`${styles.scoreRing} ${styles["tone_" + tone]}`} style={{ ["--score" as string]: `${scored ? Math.max(0, Math.min(100, scored.score)) : 0}` }}>
+          <b>{scored ? scored.score : "–"}</b>
+          <span>{scored ? "of 100" : "no score"}</span>
         </div>
         <div className={styles.heroText}>
           <p className={styles.kicker}>City report card</p>
           <h2>{report.city}</h2>
-          <p className={styles.heroYears}>{report.year_a} → {report.year_b} · Grade <b>{report.grade}</b>{report.area_km2 ? ` · area ${Math.round(report.area_km2).toLocaleString("en")} km²` : ""}</p>
-          {report.meaning && <p><b>What this means:</b> {report.meaning}</p>}
+          <p className={styles.heroYears}>{report.year_a} → {report.year_b}{scored && <> · Grade <b>{scored.grade}</b></>}{report.area_km2 ? ` · area ${Math.round(report.area_km2).toLocaleString("en")} km²` : ""}</p>
+          {scored ? report.meaning && <p><b>What this means:</b> {report.meaning}</p> : <p>{NO_SCORE}</p>}
           <ul className={styles.list}>{report.notes.map((n) => <li key={n}>{n}</li>)}</ul>
           <div className={styles.row}>
             <button className={styles.secondary} type="button" onClick={share}>Share summary</button>
