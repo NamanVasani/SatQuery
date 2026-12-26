@@ -111,6 +111,8 @@ export default function AuthForm({ mode }: { mode: "login" | "signup" }) {
           onSubmit={async (event) => {
             event.preventDefault();
             if (!event.currentTarget.checkValidity()) {
+              // The field already says what is wrong with it: no second message for the same thing.
+              if (emailBad || passwordShort) return setError("");
               setError(login ? "Please enter your email and password." : "Please enter a valid email and a password of at least 8 characters.");
               return;
             }

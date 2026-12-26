@@ -1006,7 +1006,7 @@ button {
 .api-error {
   margin: 9px 0 0;
   color: var(--sq-text);
-  font-size: 12px;
+  font-size: 16px;
   line-height: 1.4;
   text-align: center;
 }
@@ -3712,7 +3712,7 @@ html[data-theme="graphite"] .leaflet-root.field-map:not(.field-map-satellite) { 
 .modules-app .topbar:has(.backup-chip[open]) { z-index: 1100; }
 /* Phone menu: who is signed in, at the top of the menu. Hidden on wide screens (the top bar shows it). */
 .sidebar-account { display: none; }
-@media (max-width: 768px) {
+@media (max-width: 760px) {
   .sidebar-account { display: block; margin: 0 0 12px; padding: 10px 12px; border-radius: 10px; background: var(--sq-soft); color: var(--sq-muted, var(--sq-text)); font-size: 16px; line-height: 1.4; overflow-wrap: anywhere; }
   .sidebar-account b { display: block; color: var(--sq-text); font-weight: 600; }
 }
