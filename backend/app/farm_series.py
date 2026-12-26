@@ -20,7 +20,7 @@ import calendar
 import logging
 import math
 from concurrent.futures import ThreadPoolExecutor, wait
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta, timezone
 
 import numpy as np
@@ -47,6 +47,8 @@ class MonthPicture:
     ndmi: np.ndarray | None = None
     mask: np.ndarray | None = None
     provider: str | None = None
+    # The archive had not finished answering for this month when the time was up: unknown, not cloudy.
+    late: bool = False
 
 
 def grid_for(bbox, max_side: int = MAX_SIDE_PX) -> tuple[int, int, float]:
@@ -195,7 +197,10 @@ def monthly_pictures(
                     log.warning(
                         "farm reads: %d month(s) still reading after %s s, left out", len(late), budget_s
                     )
-                pictures = [pictures[i] if i in late else job.result() for i, job in enumerate(jobs)]
+                pictures = [
+                    replace(pictures[i], late=True) if i in late else job.result()
+                    for i, job in enumerate(jobs)
+                ]
             except Exception as exc:  # a broken archive: try the next one
                 log.warning("farm reads on %s failed: %s", provider, providers.gdal_error_text(exc))
                 last_error = exc

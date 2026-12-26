@@ -360,6 +360,18 @@ def month_label(month: str) -> str:
     return f"{calendar.month_abbr[int(month[5:7])]} {month[:4]}"
 
 
+def incomplete_note(late: list[str], no_land_map: bool) -> str:
+    notes = []
+    if late:
+        names = ", ".join(month_label(m) for m in late)
+        notes.append(
+            f"The satellite service was slow, so {names} could not be read in time and was left out."
+        )
+    if no_land_map:
+        notes.append("The farmland map could not be read, so towns and forest in the box were not left out.")
+    return " ".join([*notes, "Try again in a few minutes for the full answer."]) if notes else ""
+
+
 def season_text(curve: list[float], months: list[str]) -> str:
     """Plain words for when the median farmland of the box was green."""
     v = np.array(curve, dtype=float)
@@ -396,6 +408,17 @@ def box_side_m(bbox) -> float:
     return max((east - west) * 111_320 * math.cos(lat), (north - south) * 110_574)
 
 
+class SlowArchive(RuntimeError):
+    """Too few months could be read in time to say anything about the crops: never "no crop"."""
+
+
+SLOW_ARCHIVE = (
+    "The free satellite service is slow right now: only {read} of 12 months arrived in time, too few to name a crop. "
+    "This is not a result about your field. Please try again in a minute; the months already read are kept, so the "
+    "next try is faster."
+)
+
+
 def classify_box(bbox, end, cropland_mask=None, pictures=None) -> dict:
     """Crop map, crop shares and the centre field's answer for a box. `end` is the last day of the 12 months.
 
@@ -429,6 +452,11 @@ def classify_box(bbox, end, cropland_mask=None, pictures=None) -> dict:
         ndvi[..., k] = np.where(pic.mask, pic.ndvi, np.nan)
         ndmi[..., k] = np.where(pic.mask, pic.ndmi, np.nan)
     clear = np.isfinite(ndvi).sum(axis=2)
+    late = [p.month for p in pictures if p.late]
+    # With months still unread, a field that has too few clear months to answer might have had enough.
+    if late and float(np.median(clear)) < MIN_CLEAR_FOR_ANSWER:
+        raise SlowArchive(SLOW_ARCHIVE.format(read=12 - len(late)))
+    no_land_map = area_mode and cropland_mask is not None and farmland is None
     valid = clear >= MIN_CLEAR_MONTHS
     if farmland is not None:
         valid &= farmland
@@ -566,6 +594,11 @@ def classify_box(bbox, end, cropland_mask=None, pictures=None) -> dict:
         "near_training": near,
         "answer_threshold": round(float(threshold), 3),
         "reliability": reliability((west + east) / 2, (south + north) / 2, card),
+        # Months the satellite service did not deliver in time, and whether anything is missing at all
+        # (such an answer is shown with a note and is never saved for next time).
+        "missing_months": [month_label(m) for m in late],
+        "incomplete": bool(late or no_land_map),
+        "note": incomplete_note(late, no_land_map),
         "timings": {
             "satellite_s": round(fetched - started, 1),
             "total_s": round(time.monotonic() - started, 1),
@@ -578,9 +611,14 @@ def classify_box(bbox, end, cropland_mask=None, pictures=None) -> dict:
 CACHE_DIR = Path(__file__).resolve().parents[1] / "data" / "cache" / "crop_map"
 
 
+# Raise when saved answers must no longer be used. 2 = answers saved before 27 Dec 2026 could come from a slow
+# satellite service and wrongly say "no crop".
+CACHE_VERSION = 2
+
+
 def cache_key(bbox, end) -> str:
     _, card = load_model()
-    raw = json.dumps([[round(float(v), 5) for v in bbox], str(end), card.get("model_sha256")])
+    raw = json.dumps([[round(float(v), 5) for v in bbox], str(end), card.get("model_sha256"), CACHE_VERSION])
     return hashlib.sha256(raw.encode()).hexdigest()[:32]
 
 
@@ -595,6 +633,8 @@ def classify_box_cached(bbox, end, cropland_mask=None) -> dict:
         except (OSError, ValueError):
             pass
     result = classify_box(bbox, end, cropland_mask)
+    if result.get("incomplete"):
+        return result
     try:
         CACHE_DIR.mkdir(parents=True, exist_ok=True)
         tmp = path.with_suffix(".tmp")
