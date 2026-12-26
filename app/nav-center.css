@@ -59,7 +59,8 @@ html[data-theme="graphite"] .modules-app .topbar .sidebar-toggle { background: t
 :root .module-tabs-slot .module-tabs-row {
   display: flex;
   flex-wrap: nowrap;
-  justify-content: center;
+  /* safe: when the tabs do not fit, the first one stays reachable instead of being cut off */
+  justify-content: safe center;
   gap: 8px;
   overflow-x: auto;
   scrollbar-width: none;

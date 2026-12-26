@@ -17,7 +17,7 @@ export default function FusionPanel() {
   useEffect(() => () => active.current?.abort(), []);
   return <section className="module-card specialist-panel"><h2>Check water with optical and radar together</h2>
     <p>See whether the optical image and the radar image both show water in the selected area. The two images must be taken within three days of each other.</p>
-    <button disabled={busy} onClick={async () => {
+    <button type="button" className="run-button" disabled={busy} onClick={async () => {
       if (!areaReady) return askForArea();
       setBusy(true); setError(""); setResult(null);
       const controller = new AbortController(); active.current = controller;
@@ -34,8 +34,8 @@ export default function FusionPanel() {
       } catch (cause) { setError(cause instanceof Error ? cause.message : "Joint analysis failed"); notifyOutput("/radar", false, cause instanceof Error ? cause.message : "");; }
       finally { active.current = null; setBusy(false); }
     }}>{busy ? "Checking…" : "Check water with both"}</button>
-    {busy && <button onClick={() => active.current?.abort(new Error("Check cancelled"))}>Cancel</button>}
-    {error && <p role="alert">{error}</p>}
+    {busy && <button type="button" className="secondary-button" onClick={() => active.current?.abort(new Error("Check cancelled"))}>Cancel</button>}
+    {error && <p className="api-error" role="alert">{error}</p>}
     {result && <div aria-live="polite"><p>{plainAnswer(result.answer)}</p>
       <p>NDWI {result.statistics.mean_ndwi.toFixed(3)} · VV {result.statistics.mean_vv_db.toFixed(2)} dB · VH {result.statistics.mean_vh_db.toFixed(2)} dB</p>
       <p>Images taken {result.acquisition_gap_hours.toFixed(1)} hours apart</p>

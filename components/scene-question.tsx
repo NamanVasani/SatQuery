@@ -19,7 +19,7 @@ export default function SceneQuestion() {
   return <section className="module-card specialist-panel"><h2>Ask about this scene</h2>
     <p>Ask for a description of the scene, how much of it is water, trees or built-up land, or say “Highlight water” to see where it is. Answers are estimates; counts are rough categories, not exact numbers.</p>
     <label>Scene question<input value={question} maxLength={500} onChange={event => setQuestion(event.target.value)} disabled={busy} /></label>
-    <button disabled={busy || question.trim().length < 3} onClick={async () => {
+    <button type="button" className="run-button" disabled={busy || question.trim().length < 3} onClick={async () => {
       if (!areaReady) return askForArea();
       setBusy(true); setError(""); setResult(null);
       const controller = new AbortController(); active.current = controller;
@@ -35,8 +35,8 @@ export default function SceneQuestion() {
       } catch(cause) {setError(cause instanceof Error ? cause.message : "Scene question failed"); notify(false, cause instanceof Error ? cause.message : "");}
       finally {active.current = null; setBusy(false);}
     }}>{busy ? "Analyzing scene…" : "Answer scene question"}</button>
-    {busy && <button onClick={() => active.current?.abort(new Error("Scene analysis cancelled"))}>Cancel scene analysis</button>}
-    {error && <p role="alert">{error}</p>}
+    {busy && <button type="button" className="secondary-button" onClick={() => active.current?.abort(new Error("Scene analysis cancelled"))}>Cancel scene analysis</button>}
+    {error && <p className="api-error" role="alert">{error}</p>}
     {result && <div aria-live="polite"><p>{plainAnswer(result.answer)}</p><p>{result.caption}</p>
       {result.caption_hypothesis && <p><strong>Possible description: </strong>{result.caption_hypothesis}</p>}
       {result.caption_error && <p role="alert">Description unavailable: {result.caption_error} Class estimates remain visible.</p>}

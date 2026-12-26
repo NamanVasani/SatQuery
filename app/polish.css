@@ -161,7 +161,7 @@ html[data-theme="graphite"]:root .module-main select {
 :root:root .module-main .map-row-controls .box-size > span:first-child { font-size: 20px; font-weight: 700; color: #1c3d34; min-height: 28px; }
 :root:root[data-theme="graphite"] .module-main .map-row-controls :is(.search-card .search-card-title, .box-size > span:first-child) { color: #e6ede4; }
 :root:root .module-main .map-row-controls :is(.search-box, .box-country-input, .box-size select) {
-  height: 64px; min-height: 64px; border-radius: 16px; background: #f8f6ee; border: 0;
+  height: 64px; min-height: 64px; border-radius: 16px; background-color: #f8f6ee; border: 0;
 }
 :root:root .module-main .map-row-controls > .selected-area-summary {
   grid-column: 1 / -1; position: relative; display: grid; gap: 4px;
@@ -174,7 +174,11 @@ html[data-theme="graphite"]:root .module-main select {
           mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 :root:root .module-main .map-row-controls > .selected-area-summary b { font-size: 20px; color: #1c3d34; }
-:root:root[data-theme="graphite"] .module-main .map-row-controls :is(.search-box, .box-country-input, .box-size select, > .selected-area-summary) { background: #1f2724; }
+:root:root[data-theme="graphite"] .module-main .map-row-controls :is(.search-box, .box-country-input, .box-size select) { background-color: #1f2724; }
+:root:root[data-theme="graphite"] .module-main .map-row-controls > .selected-area-summary { background: #1f2724; color: #e6ede4; }
+:root:root[data-theme="graphite"] .module-main .map-row-controls > .selected-area-summary :is(dd, span, p) { color: #e6ede4; }
+:root:root[data-theme="graphite"] .module-main .map-row-controls > .selected-area-summary dt { color: #b9c4bb; }
+:root:root[data-theme="graphite"] .module-main .map-row-controls > .selected-area-summary::before { background: #e6ede4; }
 :root:root[data-theme="graphite"] .module-main .map-row-controls > .selected-area-summary b { color: #e6ede4; }
 :root:root .module-main .map-row-controls :is(.use-my-location, .refine-place, .box-state, > .secondary-button) { grid-column: auto; }
 @media (max-width: 759px) {
@@ -198,3 +202,16 @@ html[data-theme="graphite"]:root .module-main select {
 html[data-theme="graphite"] .leaflet-container path.country-mask { fill: #1b2422; fill-opacity: 0.9; }
 .leaflet-container path.country-mask.country-mask-sea,
 html[data-theme="graphite"] .leaflet-container path.country-mask.country-mask-sea { fill-opacity: 0.25; }
+
+/* Colour key: its own row with the map, never on top of the "Step 1" note. */
+:root:root .module-main .map-row-mapbox .map-legend {
+  position: static; display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 0; padding: 0;
+  border: 0; background: transparent; font-size: 16px; font-weight: 500; color: var(--sq-text);
+}
+
+/* Boxes for scene questions and the two-picture water check: fields and buttons like every other card. */
+:root:root .module-main .specialist-panel input {
+  min-height: 48px; padding: 0 16px; font-size: 16px; color: var(--sq-text);
+  border: 1px solid var(--sq-border); border-radius: 10px; background: var(--sq-surface);
+}
+:root:root .module-main .specialist-panel > button { width: fit-content; max-width: 100%; margin-top: 14px; padding: 0 22px; min-height: 48px; }

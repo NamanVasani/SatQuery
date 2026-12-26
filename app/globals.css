@@ -1878,7 +1878,7 @@ button {
   }
   .module-page {
     height: auto;
-    min-height: 100%;
+    min-height: 0;
     padding: 16px;
   }
   .analysis-workspace,
@@ -1971,7 +1971,7 @@ button {
 }
 .run-button:hover,
 .query-submit:hover {
-  background: #1659df !important;
+  background: color-mix(in srgb, var(--sq-primary) 84%, #000) !important;
 }
 .model-notice {
   color: #795b22;
@@ -2257,7 +2257,7 @@ button {
 @media (max-height: 600px) {
   .module-page {
     height: auto;
-    min-height: 100%;
+    min-height: 0;
   }
   .analysis-workspace {
     flex: none;

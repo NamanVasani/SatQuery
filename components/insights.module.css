@@ -12,7 +12,7 @@
 .secondary { composes: button; background: var(--sq-surface); color: var(--primary); border: 1px solid var(--primary); }
 .note { color: var(--sq-muted); font-size: 16px; }
 .banner { background: color-mix(in srgb, var(--sq-warning) 14%, var(--sq-surface)); border: 1px solid #f0c36d; border-radius: 8px; padding: 12px 14px; font-size: 16px; margin-bottom: 14px; }
-.error { background: color-mix(in srgb, var(--sq-danger) 12%, var(--sq-surface)); border: 1px solid #f1a5a5; color: #8a1f1f; border-radius: 8px; padding: 12px 14px; font-size: 16px; }
+.error { background: color-mix(in srgb, var(--sq-danger) 12%, var(--sq-surface)); border: 1px solid #f1a5a5; color: color-mix(in srgb, var(--sq-danger) 55%, var(--sq-text)); border-radius: 8px; padding: 12px 14px; font-size: 16px; }
 .summary { font-size: 18px; line-height: 1.65; }
 .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
 .stat { background: var(--sq-surface); border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; }
