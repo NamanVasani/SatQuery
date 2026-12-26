@@ -43,6 +43,9 @@ from .config import get_settings
 SESSION_COOKIE = "satquery_session"
 CSRF_HEADER = "X-CSRF-Token"
 SESSION_DAYS = 14
+# "Keep me signed in" left empty: the browser forgets the cookie when it closes, and the server ends
+# the session after this long even when the browser stays open (or restores its cookies).
+SHORT_SESSION_HOURS = 12
 EMAIL = re.compile(r"[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,63}\Z")
 MIN_PASSWORD = 8
 MAX_PASSWORD = 256
@@ -458,10 +461,10 @@ def authenticate(email: str, password: str, client: str = "") -> dict:
     return public_user(row)
 
 
-def create_session(user_id: int) -> tuple[str, str]:
+def create_session(user_id: int, remember: bool = True) -> tuple[str, str]:
     """Start a session; returns (cookie token, CSRF token)."""
     token, csrf = secrets.token_urlsafe(32), secrets.token_urlsafe(32)
-    expires = _now() + timedelta(days=SESSION_DAYS)
+    expires = _now() + (timedelta(days=SESSION_DAYS) if remember else timedelta(hours=SHORT_SESSION_HOURS))
     with connect() as db:
         db.execute("DELETE FROM sessions WHERE expires_at < ?", (_now().isoformat(),))
         db.execute(
