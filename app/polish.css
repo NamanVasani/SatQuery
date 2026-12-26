@@ -83,7 +83,7 @@ html[data-theme="graphite"]:root .module-main select {
   outline-offset: 1px;
 }
 /* A field that sits inside its own rounded box (country search) shows only the box's outer ring, no second inner line. */
-:root:root :is(.search-box, .box-country-input, .search-card) :is(input, textarea):is(:focus, :focus-visible) {
+:root:root :is(.search-box, .box-country-input, .search-card, .home-search-box) :is(input, textarea):is(:focus, :focus-visible) {
   outline: none !important;
   box-shadow: none !important;
   border: 0 !important;
