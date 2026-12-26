@@ -367,6 +367,9 @@ async def response_security(request: Request, call_next):
     return response
 
 
+app.add_middleware(heavy_work.KeepRawReceive)  # added last = outermost
+
+
 _FRIENDLY_FIELDS = {
     "west": "west edge",
     "east": "east edge",
@@ -1625,6 +1628,7 @@ async def _measure_landcover(rgb_request, scene, client, cache_key) -> Landcover
         }
     )
     response = LandcoverAnalysisResponse(**result, scene=scene, provenance=provenance)
+    heavy_work.check_whole()
     landcover_results.put(cache_key, response)
     return response
 

@@ -85,16 +85,188 @@ def test_a_long_line_is_refused_at_once_but_background_work_may_join():
     assert len(queue.waiting) == 2
 
 
-def test_a_stuck_run_does_not_close_the_server(monkeypatch):
+@pytest.fixture
+def clock(monkeypatch):
+    """A clock the test moves by hand."""
+    now = [1000.0]
+    monkeypatch.setattr(heavy_work, "_now", lambda: now[0])
+    return now
+
+
+def test_time_limits_leave_room_before_a_run_counts_as_stuck():
+    # The last step may still wait for a few network time limits of 60 s after the run's own limit.
+    assert heavy_work.RUN_SECONDS + 5 * 60 <= heavy_work.STUCK_SECONDS
+
+
+def test_a_stuck_run_does_not_close_the_server(clock):
     queue = HeavyQueue(slots=1)
     stuck = queue.join("a")
     assert queue.try_start(stuck)
     later = queue.join("b")
+    clock[0] += heavy_work.STUCK_SECONDS - 1
     assert not queue.try_start(later)
-    monkeypatch.setattr(heavy_work, "STUCK_SECONDS", -1)
-    assert queue.try_start(later) and queue.running == [later]
-    queue.leave(stuck)  # it may still end one day
+    clock[0] += 2
+    assert queue.try_start(later) and queue.running == [later] and queue.evicted == [stuck]
+    queue.leave(stuck)  # it may still end one day: it frees its own place, not the other run's
+    assert queue.running == [later] and not queue.evicted
+    assert not queue.try_start(queue.join("c"))
+    queue.leave(stuck)  # twice is harmless
     assert queue.running == [later]
+
+
+def test_an_evicted_run_still_counts_for_its_person_and_as_busy(clock):
+    queue = HeavyQueue(slots=1, per_owner=2)
+    stuck = queue.join("a")
+    assert queue.try_start(stuck)
+    clock[0] += heavy_work.STUCK_SECONDS + 1
+    second = queue.join("a")
+    assert queue.evicted == [stuck] and queue.try_start(second)
+    with pytest.raises(heavy_work.TooManyOfYours):
+        queue.join("a")
+    queue.leave(second)
+    assert queue.busy()  # its memory is still in use: no idle cleaning yet
+    queue.leave(stuck)
+    assert not queue.busy()
+
+
+def test_only_one_evicted_run_may_be_alive(clock, caplog):
+    queue = HeavyQueue(slots=1)
+    first, second, waiting = queue.join("a"), queue.join("b"), queue.join("c")
+    assert queue.try_start(first)
+    clock[0] += heavy_work.STUCK_SECONDS + 1
+    assert queue.try_start(second)
+    clock[0] += heavy_work.STUCK_SECONDS + 1
+    for _ in range(3):
+        assert not queue.try_start(waiting)
+    assert queue.evicted == [first] and queue.running == [second]
+    assert (
+        sum("no new heavy run starts" in r.message for r in caplog.records) == 1
+    )  # said once, not 4x a second
+    with pytest.raises(heavy_work.Busy):
+        queue.join("d")
+    assert any("heavy work refused" in r.message for r in caplog.records)
+    queue.leave(first)  # one of them ended after all: the line moves again
+    assert queue.try_start(waiting) and queue.evicted == [second]
+
+
+def test_a_run_stops_at_its_next_step_when_its_time_is_over(clock):
+    async def run(seconds):
+        async with heavy_work.slot():
+            clock[0] += seconds
+            heavy_work.check_time()
+            return "done"
+
+    assert asyncio.run(run(heavy_work.RUN_SECONDS - 1)) == "done"
+    with pytest.raises(heavy_work.TooLong) as stopped:
+        asyncio.run(run(heavy_work.RUN_SECONDS + 1))
+    assert stopped.value.status_code == 504 and "smaller area" in stopped.value.detail
+    assert not heavy_work.QUEUE.busy()
+    heavy_work.check_time()  # outside a run there is no limit
+
+
+def test_the_time_limit_reaches_pool_threads_and_no_half_answer_gets_out(clock):
+    from concurrent.futures import ThreadPoolExecutor
+
+    def read():
+        try:
+            heavy_work.check_time()
+        except HTTPException:
+            return None  # many readers turn any failure into "this picture is missing"
+        return "picture"
+
+    def run(seconds):
+        with heavy_work.slot_in_thread():
+            clock[0] += seconds
+            with ThreadPoolExecutor(1) as pool:
+                return pool.submit(heavy_work.carry(read)).result()
+
+    assert run(1) == "picture"
+    with pytest.raises(heavy_work.TooLong):
+        run(heavy_work.RUN_SECONDS + 1)
+
+    def other_error():
+        with heavy_work.slot_in_thread():
+            clock[0] += heavy_work.RUN_SECONDS + 1
+            read()
+            raise RuntimeError("no archive answered")
+
+    with pytest.raises(heavy_work.TooLong):  # the real reason is told
+        other_error()
+
+
+def test_a_provider_download_gets_only_the_time_the_run_has_left(clock):
+    from app import providers
+
+    release = threading.Event()
+
+    async def run():
+        async with heavy_work.slot():
+            clock[0] += heavy_work.RUN_SECONDS - 0.05
+            asyncio.get_running_loop().call_later(0.05, lambda: clock.__setitem__(0, clock[0] + 1))
+            await providers.run_abortable(release.wait, 5, timeout=480)
+
+    started = time.monotonic()
+    threading.Timer(0.3, release.set).start()
+    with pytest.raises(heavy_work.TooLong):
+        asyncio.run(run())
+    assert time.monotonic() - started < 3
+
+
+def test_a_closed_page_leaves_the_line_behind_the_real_middleware(monkeypatch):
+    """The whole app, with a web server's receive(): one request message, then "disconnected" once closed."""
+    monkeypatch.setattr(main.settings, "auth_required", False)
+    ticket = heavy_work.QUEUE.join()
+    assert heavy_work.QUEUE.try_start(ticket)
+    body = b'{"west":90.3,"south":23.75,"east":90.4,"north":23.85}'
+    scope = {
+        "type": "http",
+        "asgi": {"version": "3.0"},
+        "http_version": "1.1",
+        "method": "POST",
+        "scheme": "http",
+        "path": "/api/analysis/flood-check",
+        "raw_path": b"/api/analysis/flood-check",
+        "query_string": b"",
+        "headers": [
+            (b"host", b"localhost"),
+            (b"content-type", b"application/json"),
+            (b"content-length", str(len(body)).encode()),
+        ],
+        "client": ("127.0.0.1", 5000),
+        "server": ("localhost", 80),
+    }
+
+    async def scenario():
+        closed, sent = asyncio.Event(), False
+
+        async def receive():
+            nonlocal sent
+            if not sent:
+                sent = True
+                return {"type": "http.request", "body": body, "more_body": False}
+            await closed.wait()
+            return {"type": "http.disconnect"}
+
+        async def send(_message):
+            pass
+
+        page = asyncio.create_task(main.app(scope, receive, send))
+        for _ in range(200):
+            await asyncio.sleep(0.01)
+            if heavy_work.QUEUE.waiting:
+                break
+        await asyncio.sleep(0.1)
+        assert len(heavy_work.QUEUE.waiting) == 1  # still open: keeps its place
+        closed.set()
+        for _ in range(100):
+            await asyncio.sleep(0.01)
+            if not heavy_work.QUEUE.waiting:
+                break
+        assert not heavy_work.QUEUE.waiting
+        await asyncio.wait_for(page, 5)
+
+    asyncio.run(scenario())
+    heavy_work.QUEUE.leave(ticket)
 
 
 def test_nested_run_does_not_wait_for_itself():
@@ -232,7 +404,9 @@ def test_one_person_cannot_fill_the_line():
 
 def as_user(monkeypatch, who):
     """Every request belongs to the person named in the X-Test-User header."""
-    monkeypatch.setattr(heavy_work, "owner_of", lambda request: f"user:{request.headers.get('x-test-user', who)}")
+    monkeypatch.setattr(
+        heavy_work, "owner_of", lambda request: f"user:{request.headers.get('x-test-user', who)}"
+    )
 
 
 BOX = {"west": 90.3, "south": 23.7, "east": 90.5, "north": 23.9}
@@ -313,24 +487,6 @@ def test_city_reports_cannot_take_every_place_in_the_line():
     assert city_report._POOL._max_workers == city_report.MAX_JOBS < heavy_work.MAX_WAITING
 
 
-def test_closed_page_leaves_the_line():
-    class Gone:
-        async def is_disconnected(self):
-            return True
-
-    async def scenario():
-        blocker = heavy_work.QUEUE.join()
-        assert heavy_work.QUEUE.try_start(blocker)
-        token = heavy_work._current.set({"state": "running", "ahead": 0, "request": Gone(), "owner": "user:1"})
-        with pytest.raises(HTTPException):
-            async with heavy_work.slot():
-                pass
-        heavy_work._current.reset(token)
-        assert not heavy_work.QUEUE.waiting
-
-    asyncio.run(scenario())
-
-
 def test_heavy_pages_outside_analysis_are_limited_per_minute_but_progress_is_not(monkeypatch):
     main.user_request_times.clear()
     main.user_daily_counts.clear()
@@ -396,7 +552,12 @@ def test_a_run_that_did_work_is_not_refunded_when_a_later_turn_is_refused(monkey
         return result
 
     monkeypatch.setattr(main, "analyze_landcover", first_turn)
-    body = {**BOX, "date_from": "2026-11-01", "date_to": "2026-11-30", "question": "Are there more buildings than roads?"}
+    body = {
+        **BOX,
+        "date_from": "2026-11-01",
+        "date_to": "2026-11-30",
+        "question": "Are there more buildings than roads?",
+    }
     with TestClient(main.app) as client:
         reply = client.post("/api/analysis/scene-question", json=body)
         assert reply.status_code == 200 and "already have a check running" in reply.json()["vqa_error"]
@@ -426,7 +587,10 @@ def test_work_is_remembered_for_async_and_thread_turns():
 FIELD = {"west": 75.8, "south": 30.9, "east": 75.82, "north": 30.92}
 LIGHT_RUNS = {
     "/api/crop-map/area": (FIELD, "app.crop_world.classify_box_cached"),
-    "/api/crop-type/classify": ({"lat": 30.9, "lon": 75.8, "season_year": 2024}, "app.crop_type.classify_point"),
+    "/api/crop-type/classify": (
+        {"lat": 30.9, "lon": 75.8, "season_year": 2024},
+        "app.crop_type.classify_point",
+    ),
     "/api/flood-risk/area": ({"bbox": [90.3, 23.7, 90.5, 23.9]}, "app.flood_risk.analyze_area"),
 }
 

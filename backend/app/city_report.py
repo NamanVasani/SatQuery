@@ -299,6 +299,7 @@ class LandsatSource:
         def one(key: str):
             href = assets[bands[key]]["href"]
             href = f"{href}{'&' if '?' in href else '?'}{token}"
+            heavy_work.check_time()
             with _BAND_READS, rasterio.Env(**env), rasterio.open(href) as src:
                 bounds = transform_bounds("EPSG:4326", src.crs, *bbox, densify_pts=21)
                 window = from_bounds(*bounds, transform=src.transform)
@@ -308,7 +309,7 @@ class LandsatSource:
                 )
 
         with ThreadPoolExecutor(max_workers=len(bands)) as pool:
-            futures = {key: pool.submit(one, key) for key in bands}
+            futures = {key: pool.submit(heavy_work.carry(one), key) for key in bands}
             return {key: future.result() for key, future in futures.items()}
 
 
@@ -712,7 +713,9 @@ def fetch_year(bbox, year: int, source=None, only_month: int | None = None) -> d
     def read_all(batch):
         nonlocal last_error
         with ThreadPoolExecutor(max_workers=4) as pool:
-            futures = [(item, pool.submit(source.read, item, bbox, shape)) for item in batch]
+            futures = [
+                (item, pool.submit(heavy_work.carry(source.read), item, bbox, shape)) for item in batch
+            ]
             for item, future in futures:
                 try:
                     layers = future.result()
@@ -979,7 +982,7 @@ def fetch_sharp_picture(bbox, year: int, month: int) -> dict | None:
                 return bands
 
             with ThreadPoolExecutor(max_workers=SHARP_SCENES) as pool:
-                scenes = [s for s in pool.map(read, items) if s is not None]
+                scenes = [s for s in pool.map(heavy_work.carry(read), items) if s is not None]
             if not scenes:
                 continue
             picture, share = compose_sharp(scenes)
@@ -1450,13 +1453,16 @@ def build_report(
 
     started = time.time()
     pool = ThreadPoolExecutor(max_workers=8)
+    timed = heavy_work.carry
     try:
-        fa, fb = pool.submit(year, year_a, "year_a"), pool.submit(year, year_b, "year_b")
-        fm, fl, ff = pool.submit(landmap), pool.submit(lights), pool.submit(flood)
+        fa, fb = pool.submit(timed(year), year_a, "year_a"), pool.submit(timed(year), year_b, "year_b")
+        fm, fl, ff = pool.submit(timed(landmap)), pool.submit(timed(lights)), pool.submit(timed(flood))
         month = target_month(bbox)
         plants_month = green_month(bbox) if green_source else month
-        plants = [pool.submit(green_year, y) if plants_month != month else None for y in (year_a, year_b)]
-        sharp = [pool.submit(sharp_fn, bbox, y, month) if sharp_fn else None for y in (year_a, year_b)]
+        plants = [
+            pool.submit(timed(green_year), y) if plants_month != month else None for y in (year_a, year_b)
+        ]
+        sharp = [pool.submit(timed(sharp_fn), bbox, y, month) if sharp_fn else None for y in (year_a, year_b)]
         try:
             data_a, data_b = fa.result(), fb.result()
         except Exception:
@@ -1501,7 +1507,7 @@ def build_report(
             for step in ("landmap",):
                 tick(step)
     finally:
-        pool.shutdown(wait=False)
+        pool.shutdown(wait=False, cancel_futures=True)
 
     # Both years 10 m Sentinel-2 when both exist, else both 30 m Landsat (a fair side-by-side).
     if all(p is not None for p in sharp_out):
@@ -1913,6 +1919,7 @@ def _build(request: CityReportRequest, a: int, b: int, key: str, progress: Progr
     report = build_report(
         tuple(request.bbox), request.city.strip(), a, b, _source, None, _landmap, None, progress
     )
+    heavy_work.check_whole()
     _REPORTS.put(key, report)
     return report
 

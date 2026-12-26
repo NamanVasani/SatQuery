@@ -22,6 +22,8 @@ from pathlib import Path
 
 import numpy as np
 
+from . import heavy_work
+
 CELL_DEG = 0.01
 MARGIN_CELLS = 15  # broad relief looks ~15 km around each cell
 HAND_LOW_M = 5.0
@@ -51,8 +53,9 @@ FEATURES = [
 ]
 GDAL = dict(
     GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR",
-    GDAL_HTTP_MAX_RETRY="4",
+    GDAL_HTTP_MAX_RETRY="3",
     GDAL_HTTP_RETRY_DELAY="2",
+    GDAL_HTTP_TIMEOUT="60",
     CPL_VSIL_CURL_ALLOWED_EXTENSIONS=".tif",
 )
 
@@ -113,6 +116,7 @@ def _read_window(url, bbox, overview_level=None):
     import rasterio
     from rasterio.windows import Window, from_bounds
 
+    heavy_work.check_time()
     try:
         with rasterio.Env(**GDAL), rasterio.open(url, overview_level=overview_level) as d:
             win = from_bounds(*bbox, d.transform).intersection(Window(0, 0, d.width, d.height))
@@ -128,7 +132,7 @@ def _parallel(jobs):
     from concurrent.futures import ThreadPoolExecutor
 
     with ThreadPoolExecutor(8) as pool:
-        return list(pool.map(lambda j: j[0](*j[1:]), jobs))
+        return list(pool.map(heavy_work.carry(lambda j: j[0](*j[1:])), jobs))
 
 
 def terrain(bbox, transform, shape):

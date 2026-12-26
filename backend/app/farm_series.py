@@ -25,7 +25,7 @@ from datetime import date, datetime, timedelta, timezone
 
 import numpy as np
 
-from . import providers
+from . import heavy_work, providers
 
 log = logging.getLogger("satquery.farm_series")
 
@@ -121,7 +121,10 @@ def _read(item: dict, provider: str, band: str, bbox, w: int, h: int) -> np.ndar
 
 def read_scene(item: dict, provider: str, bbox, w: int, h: int, pool: ThreadPoolExecutor):
     """(ndvi, ndmi, clear mask) for one scene on the request grid, or None when unreadable."""
-    futures = {b: pool.submit(_read, item, provider, b, bbox, w, h) for b in ("SCL", "B04", "B08", "B11")}
+    futures = {
+        b: pool.submit(heavy_work.carry(_read), item, provider, b, bbox, w, h)
+        for b in ("SCL", "B04", "B08", "B11")
+    }
     bands = {b: f.result() for b, f in futures.items()}
     if any(v is None for v in bands.values()):
         return None
@@ -190,7 +193,7 @@ def monthly_pictures(
                 return pictures[index]
 
             try:
-                jobs = [months_pool.submit(one, i) for i in range(len(windows))]
+                jobs = [months_pool.submit(heavy_work.carry(one), i) for i in range(len(windows))]
                 wait(jobs, timeout=budget_s)
                 late = [i for i, job in enumerate(jobs) if not job.done()]
                 if late:

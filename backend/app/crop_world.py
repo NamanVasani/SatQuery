@@ -31,6 +31,8 @@ from pathlib import Path
 
 import numpy as np
 
+from . import heavy_work
+
 MODEL_DIR = Path(__file__).resolve().parents[1] / "models" / "crop_world"
 CLASSES = [
     "maize",
@@ -434,7 +436,11 @@ def classify_box(bbox, end, cropland_mask=None, pictures=None) -> dict:
         # The farmland map is read at the same time as the twelve months (it was read after them: +2-4 s).
         gw, gh, _ = farm_series.grid_for(bbox, MAX_SIDE_PX)
         with ThreadPoolExecutor(max_workers=1) as side:
-            mask_job = side.submit(cropland_mask, bbox, gw, gh) if (area_mode and cropland_mask) else None
+            mask_job = (
+                side.submit(heavy_work.carry(cropland_mask), bbox, gw, gh)
+                if (area_mode and cropland_mask)
+                else None
+            )
             pictures, w, h, pixel, provider = farm_series.monthly_pictures(
                 bbox, end, 12, 80, 0.5, max_side=MAX_SIDE_PX, budget_s=READ_BUDGET_S
             )
@@ -641,6 +647,7 @@ def classify_box_cached(bbox, end, cropland_mask=None) -> dict:
         return saved
     path = CACHE_DIR / f"{cache_key(bbox, end)}.json"
     result = classify_box(bbox, end, cropland_mask)
+    heavy_work.check_whole()
     if result.get("incomplete"):
         return result
     try:

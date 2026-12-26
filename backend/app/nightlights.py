@@ -183,7 +183,7 @@ class BlackMarbleSource:
         self.token = token
         self.cache_dir = cache_dir
         self.cache_gb = cache_gb
-        self.client = client or httpx.Client(timeout=httpx.Timeout(60, read=300), follow_redirects=True)
+        self.client = client or httpx.Client(timeout=httpx.Timeout(60, read=120), follow_redirects=True)
         self._lock = threading.Lock()
 
     def _listing(self, product: str, period) -> list[str]:
@@ -420,6 +420,7 @@ class GibsSource:
             "TRANSPARENT": "TRUE",
         }
         for attempt in range(2):
+            heavy_work.check_time()
             try:
                 response = self.client.get(GIBS_WMS, params=params)
             except httpx.HTTPError:
@@ -472,7 +473,9 @@ class GibsSource:
 
         with ThreadPoolExecutor(self.workers) as pool:
             grids = [
-                g for g in pool.map(lambda d: self._day_codes(d, bbox, width, height), days) if g is not None
+                g
+                for g in pool.map(heavy_work.carry(lambda d: self._day_codes(d, bbox, width, height)), days)
+                if g is not None
             ]
         if len(grids) < (3 if month is None else 1):
             return None
@@ -788,7 +791,7 @@ def fetch_periods(fetch: Callable, periods: list, workers: int = PERIOD_WORKERS)
     if len(periods) <= 1:
         return {period: fetch(period) for period in periods}
     with ThreadPoolExecutor(min(workers, len(periods))) as pool:
-        return dict(zip(periods, pool.map(fetch, periods)))
+        return dict(zip(periods, pool.map(heavy_work.carry(fetch), periods)))
 
 
 class EndYears:

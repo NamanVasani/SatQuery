@@ -41,7 +41,7 @@ from PIL import Image
 from rasterio.io import MemoryFile
 from rasterio.transform import from_bounds
 
-from . import key_store
+from . import heavy_work, key_store
 from .cdse import (
     OPTICAL_BANDS,
     OPTICAL_FILL_DAYS,
@@ -179,6 +179,7 @@ class AbortedRead(RuntimeError):
 
 
 def check_abort() -> None:
+    heavy_work.check_time()
     event = _abort.get()
     if event is not None and event.is_set():
         raise AbortedRead("download abandoned: the request timed out or was cancelled")
@@ -602,7 +603,7 @@ def read_source(href: str, bbox, target_res_deg: float):
         try:
             return _read_source_once(href, bbox, target_res_deg, coarser)
         except Exception as exc:
-            if isinstance(exc, AbortedRead) or not _transient(exc):
+            if isinstance(exc, (AbortedRead, HTTPException)) or not _transient(exc):
                 raise
             log.warning(
                 "COG read %s failed (attempt %d/%d): %s", name, attempt, READ_ATTEMPTS, gdal_error_text(exc)
@@ -1378,6 +1379,7 @@ async def run_abortable(fn, *args, timeout: float):
     """Run a blocking download in a thread; if we stop waiting (timeout or cancel), tell it to stop.
 
     The thread then gives up at its next scene/read instead of downloading on for minutes."""
+    heavy_work.check_time()
     event = threading.Event()
 
     def call():
@@ -1385,9 +1387,11 @@ async def run_abortable(fn, *args, timeout: float):
         return fn(*args)
 
     try:
-        return await asyncio.wait_for(asyncio.to_thread(call), timeout=timeout)
-    except BaseException:
+        return await asyncio.wait_for(asyncio.to_thread(call), timeout=heavy_work.time_left(timeout))
+    except BaseException as exc:
         event.set()
+        if isinstance(exc, TimeoutError):
+            heavy_work.check_time()  # the whole run's time is over, not only this provider's
         raise
 
 

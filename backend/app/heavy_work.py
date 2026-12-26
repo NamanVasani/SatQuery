@@ -7,6 +7,7 @@ whole server for everybody (26 Dec 2026: four times in one evening). Now a run w
 * Saved (cached) answers and light requests never come here, so they never wait.
 * A waiting run says so honestly: GET /api/runs/{id} answers "waiting" and how many runs are ahead.
 * Waiting has a limit (WAIT_SECONDS) and ends with a plain message instead of a hanging page.
+* A run has a time limit (RUN_SECONDS), checked between its steps.
 * The place in the line and the slot are always given back: finished, failed, cancelled or timed out.
 
 Works for async code and for plain threads alike (the city report runs in threads).
@@ -28,6 +29,7 @@ import threading
 import time
 from collections import OrderedDict, deque
 
+import anyio
 from fastapi import APIRouter, HTTPException, Request
 
 from .client_address import client_address
@@ -41,13 +43,23 @@ MAX_WAITING = 10  # more people than this in the line would only time out: say "
 CHECK_SECONDS = 0.25
 IDLE_CLEAN_SECONDS = 60  # after this long without a heavy run, picture memory is given back
 RUNS_KEPT = 200
-# A run that hangs inside a map library cannot be stopped from here. After this long its turn is given to the
-# next in line, so one stuck run can never close the whole server. The longest real run takes a few minutes.
+# A run stops itself at its next step after this long, with a plain message. The slowest real run measured took
+# 160 s on a Mac; the live machine is maybe two to three times slower, so normal slow checks are not cut off.
+RUN_SECONDS = 8 * 60
+# Only a run that hangs inside a map library gets here (a thread cannot be stopped from outside). Its turn is then
+# given to the next in line, so one stuck run cannot close the server. It still holds memory, so at most
+# MAX_EVICTED such runs may be alive: with one more stuck, new heavy work is refused instead of started.
 STUCK_SECONDS = 15 * 60
+MAX_EVICTED = 1
+_now = time.monotonic  # the clock for both limits (tests put their own here)
 
 BUSY = (
     "SatQuery is busy with other people's satellite checks right now, and yours waited too long for its turn. "
     "Nothing was used up. Please try again in a minute or two."
+)
+TOOK_TOO_LONG = (
+    "This check took too long and was stopped, because the satellite archives are answering slowly right now. "
+    "Please try again in a few minutes, or choose a smaller area."
 )
 # One person: one run plus one waiting. Every page sends one heavy request per button press; the second place
 # is for a second tab, or for pressing Stop and starting again while the first run is still ending.
@@ -71,14 +83,87 @@ class TooManyOfYours(HTTPException):
         super().__init__(429, YOURS_RUNNING, headers={"Retry-After": "30"})
 
 
+class TooLong(HTTPException):
+    def __init__(self):
+        super().__init__(504, TOOK_TOO_LONG, headers={"Retry-After": "120"})
+
+
+class RunClock:
+    """The time limit of one run. cut: some step was already stopped by it, so the answer is not whole."""
+
+    __slots__ = ("ends", "cut")
+
+    def __init__(self):
+        self.ends, self.cut = _now() + RUN_SECONDS, False
+
+
+_clock: contextvars.ContextVar[RunClock | None] = contextvars.ContextVar("satquery_run_clock", default=None)
+
+
+def check_time() -> None:
+    """Between the steps of a run: stop here when its time is over. Outside a run it does nothing."""
+    clock = _clock.get()
+    if clock is not None and _now() > clock.ends:
+        clock.cut = True
+        raise TooLong()
+
+
+def check_whole() -> None:
+    """Before an answer is kept or sent: refuse one that misses parts because the time ran out."""
+    clock = _clock.get()
+    if clock is not None and clock.cut:
+        raise TooLong()
+
+
+def time_left(limit: float) -> float:
+    """limit, or the rest of this run's time when that is shorter."""
+    clock = _clock.get()
+    return limit if clock is None else max(0.1, min(limit, clock.ends - _now()))
+
+
+def carry(fn):
+    """fn for a thread pool, under the time limit of the run that starts it (pools do not pass it on)."""
+    clock = _clock.get()
+
+    @functools.wraps(fn)
+    def run(*args, **kwargs):
+        token = _clock.set(clock)
+        try:
+            return fn(*args, **kwargs)
+        finally:
+            _clock.reset(token)
+
+    return run
+
+
+@contextlib.contextmanager
+def _limited():
+    """The body of a run: holds the slot, has a time limit, and never passes on a half-finished answer."""
+    holding, clock = _holding.set(True), _clock.set(RunClock())
+    try:
+        yield
+        check_whole()
+    except TooLong:
+        raise
+    except Exception as exc:
+        check = _clock.get()
+        if check is not None and check.cut:  # the real reason, not the "no archive answered" it led to
+            raise TooLong() from exc
+        raise
+    finally:
+        _clock.reset(clock)
+        _holding.reset(holding)
+
+
 class Ticket:
     """One place in the line. owner: the person it belongs to (None = the server's own work)."""
 
-    __slots__ = ("owner", "background", "started")
+    __slots__ = ("owner", "background", "started", "reported")
 
     def __init__(self, owner: str | None, background: bool):
         self.owner, self.background = owner, background
         self.started = 0.0
+        self.reported = False
 
 
 class HeavyQueue:
@@ -86,6 +171,8 @@ class HeavyQueue:
         self.slots, self.max_waiting, self.per_owner = slots, max_waiting, per_owner
         self.running: list[Ticket] = []
         self.waiting: deque[Ticket] = deque()
+        # Lost their turn as stuck, but have not ended: they still hold memory.
+        self.evicted: list[Ticket] = []
         self._lock = threading.Lock()
 
     def join(self, owner: str | None = None, background: bool = False) -> Ticket:
@@ -95,11 +182,15 @@ class HeavyQueue:
         line and lock everybody else out. The server's own work is not refused and does not use up the
         places meant for visitors."""
         with self._lock:
+            self._evict_stuck()
             if not background:
                 if owner is not None:
-                    mine = sum(t.owner == owner for t in (*self.running, *self.waiting) if not t.background)
+                    mine = sum(t.owner == owner for t in self._places() if not t.background)
                     if mine >= self.per_owner:
                         raise TooManyOfYours()
+                if any(self._stuck(t) for t in self.running):
+                    log.error("heavy work refused: %d stuck run(s) are still alive", len(self.evicted) + 1)
+                    raise Busy()
                 visitors = sum(not t.background for t in self.waiting)
                 if len(self.running) >= self.slots and visitors >= self.max_waiting:
                     raise Busy()
@@ -109,23 +200,39 @@ class HeavyQueue:
 
     def try_start(self, ticket: Ticket) -> bool:
         with self._lock:
-            now = time.monotonic()
-            for stuck in [t for t in self.running if now - t.started > STUCK_SECONDS]:
-                log.error("a heavy run of %s never ended; its turn goes to the next in line", stuck.owner)
-                self.running.remove(stuck)
+            self._evict_stuck()
             if len(self.running) < self.slots and self.waiting and self.waiting[0] is ticket:
-                ticket.started = now
+                ticket.started = _now()
                 self.running.append(self.waiting.popleft())
                 return True
             return False
 
-    def leave(self, ticket: Ticket) -> None:
-        """Give the place back, whether it was still waiting or already running."""
-        with self._lock:
-            with contextlib.suppress(ValueError):
-                self.waiting.remove(ticket)
-            with contextlib.suppress(ValueError):
+    def _places(self) -> tuple[Ticket, ...]:
+        return (*self.evicted, *self.running, *self.waiting)
+
+    @staticmethod
+    def _stuck(ticket: Ticket) -> bool:
+        return _now() - ticket.started > STUCK_SECONDS
+
+    def _evict_stuck(self) -> None:
+        """Called with the lock held. A stuck run gives up its turn, unless too many others already did."""
+        for ticket in [t for t in self.running if self._stuck(t)]:
+            if len(self.evicted) < MAX_EVICTED:
                 self.running.remove(ticket)
+                self.evicted.append(ticket)
+                log.error("a heavy run of %s never ended; its turn goes to the next in line", ticket.owner)
+            elif not ticket.reported:
+                ticket.reported = True
+                log.error(
+                    "another heavy run (%s) is stuck; no new heavy run starts until one ends", ticket.owner
+                )
+
+    def leave(self, ticket: Ticket) -> None:
+        """Give this ticket's own place back: waiting, running, or evicted earlier as stuck."""
+        with self._lock:
+            for places in (self.waiting, self.running, self.evicted):
+                with contextlib.suppress(ValueError):
+                    places.remove(ticket)
 
     def ahead(self, ticket: Ticket) -> int:
         """Runs that finish or start before this one (0 = next)."""
@@ -137,7 +244,7 @@ class HeavyQueue:
 
     def busy(self) -> bool:
         with self._lock:
-            return bool(self.running or self.waiting)
+            return bool(self._places())
 
 
 QUEUE = HeavyQueue()
@@ -209,16 +316,39 @@ def note(state: str, ahead: int = 0) -> None:
         record.update(state=state, ahead=ahead)
 
 
+RAW_RECEIVE = "satquery.receive"
+
+
+class KeepRawReceive:
+    """Outermost middleware: keeps the web server's own receive() for _gone().
+
+    request.is_disconnected() never says yes behind an "http" middleware: that wraps receive() in tasks that
+    need more than one turn of the loop, and the check only gives them one."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] == "http":
+            scope[RAW_RECEIVE] = receive
+        await self.app(scope, receive, send)
+
+
 async def _gone() -> bool:
     """True when the visitor closed the page or pressed stop: a run nobody reads must not hold up others."""
     record = _current.get()
     request = record and record.get("request")
-    if request is None:
+    receive = request.scope.get(RAW_RECEIVE) if request is not None else None
+    if receive is None:
         return False
     try:
-        return await request.is_disconnected()
+        # A receive that is not answered at once means: still connected (the cancelled scope ends the wait).
+        with anyio.CancelScope() as at_once:
+            at_once.cancel()
+            return (await receive()).get("type") == "http.disconnect"
     except Exception:  # noqa: BLE001 - only a courtesy check
-        return False
+        pass
+    return False
 
 
 router = APIRouter()
@@ -273,11 +403,8 @@ async def slot(wait: float | None = WAIT_SECONDS, background: bool = False, queu
             await asyncio.sleep(CHECK_SECONDS)
         note("running")
         _mark_worked()
-        token = _holding.set(True)
-        try:
+        with _limited():
             yield
-        finally:
-            _holding.reset(token)
     finally:
         queue.leave(ticket)
         if got:
@@ -308,11 +435,8 @@ def slot_in_thread(wait: float | None = WAIT_SECONDS, on_wait=None, owner: str |
         _mark_worked()
         if on_wait:
             on_wait(None)
-        token = _holding.set(True)
-        try:
+        with _limited():
             yield
-        finally:
-            _holding.reset(token)
     finally:
         QUEUE.leave(ticket)
         if got:

@@ -247,6 +247,7 @@ def _cached(key: tuple) -> dict:
     kept = _ANSWERS.get(key)
     if kept is None:
         kept = _analyze(key)
+        heavy_work.check_whole()
         _ANSWERS.put(key, kept)
     return kept
 
