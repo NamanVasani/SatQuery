@@ -25,6 +25,7 @@ from urllib.parse import parse_qsl
 from fastapi import Request
 from fastapi.responses import FileResponse, JSONResponse, Response
 
+from .client_address import client_address
 from .config import get_settings
 
 READY_DIR = Path(__file__).resolve().parent / "ready_data"
@@ -244,5 +245,5 @@ async def run_route(request: Request, call_next) -> Response:
     if not on() or not PDF_ROUTE.fullmatch(f"{request.method} {request.url.path}"):
         return await call_next(request)
     user = getattr(request.state, "user", None)
-    person = user["id"] if isinstance(user, dict) else request.client and request.client.host
+    person = f"user:{user['id']}" if isinstance(user, dict) else f"client:{client_address(request)}"
     return await PDF_SLOT.run(person, lambda: call_next(request))

@@ -211,7 +211,10 @@ async def get_report(report_id: str, request: Request):
     """Open one of the signed-in user's reports (with its images)."""
     user = current_user(request)
     _check_id(report_id)
-    report = await run_in_threadpool(accounts.get_report, user["id"], report_id)
+    try:
+        report = await run_in_threadpool(accounts.get_report, user["id"], report_id)
+    except accounts.AccountError as exc:
+        raise _account_error(exc) from exc
     if not report:
         raise HTTPException(404, "Report not found")
     report.pop("_image_bytes", None)
@@ -256,7 +259,10 @@ async def report_pdf(report_id: str, request: Request):
     """Download one of the signed-in user's reports as a readable PDF."""
     user = current_user(request)
     _check_id(report_id)
-    report = await run_in_threadpool(accounts.get_report, user["id"], report_id, False)
+    try:
+        report = await run_in_threadpool(accounts.get_report, user["id"], report_id, False)
+    except accounts.AccountError as exc:
+        raise _account_error(exc) from exc
     if not report:
         raise HTTPException(404, "Report not found")
     images = report.pop("_image_bytes")
@@ -269,8 +275,11 @@ async def pdf_from_body(body: ReportIn, request: Request):
     if not get_settings().satquery_demo:
         current_user(request)
     report = body.model_dump()
+    pictures = report.pop("images")
     try:
-        images = [(name, *accounts.decode_image(url)) for name, url in report.pop("images").items()]
+        images = await run_in_threadpool(
+            lambda: [(name, *accounts.decode_image(url)) for name, url in pictures.items()]
+        )
     except accounts.AccountError as exc:
         raise _account_error(exc) from exc
     report["created_at"] = request.headers.get("X-Report-Date", "")[:40]

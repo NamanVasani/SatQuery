@@ -25,12 +25,12 @@ import binascii
 import getpass
 import hashlib
 import hmac
-import io
 import json
 import os
 import re
 import secrets
 import sqlite3
+import struct
 import sys
 import threading
 import time
@@ -513,16 +513,53 @@ MAX_IMAGE_PIXELS = 2000 * 4000
 MAX_REPORT_PIXELS = 12 * 1920 * 1920 + 1_000_000  # twelve pictures, the most one save may hold
 
 
+MAX_IMAGE_PARTS = 300  # parts before the picture data; real pictures have a handful
+
+
+def _png_size(data: bytes) -> tuple[int, int]:
+    """Width and height of a PNG, reading only the short labels of its parts up to the picture data."""
+    if data[:8] != b"\x89PNG\r\n\x1a\n" or data[8:16] != b"\x00\x00\x00\rIHDR":
+        raise ValueError("no PNG header")
+    size = struct.unpack(">II", data[16:24])
+    at = 33
+    for _ in range(MAX_IMAGE_PARTS):
+        length, kind = struct.unpack(">I4s", data[at : at + 8])
+        if kind == b"IDAT":
+            return size
+        if kind == b"IHDR":  # a second header could claim another size
+            raise ValueError("two PNG headers")
+        at += length + 12
+    raise ValueError("too many PNG parts")
+
+
+def _jpeg_size(data: bytes) -> tuple[int, int]:
+    """Width and height of a JPEG, reading only the labels of its parts up to the picture data."""
+    if data[:2] != b"\xff\xd8":
+        raise ValueError("no JPEG header")
+    size, at = None, 2
+    for _ in range(MAX_IMAGE_PARTS):
+        start, kind, length = struct.unpack(">BBH", data[at : at + 4])
+        if start != 0xFF or length < 2:
+            raise ValueError("broken JPEG part")
+        if kind == 0xDA and size:
+            return size
+        if 0xC0 <= kind <= 0xCF and kind not in (0xC4, 0xC8, 0xCC):
+            if size:  # a second header could claim another size
+                raise ValueError("two JPEG headers")
+            height, width = struct.unpack(">HH", data[at + 5 : at + 9])
+            size = (width, height)
+        at += length + 2
+    raise ValueError("too many JPEG parts")
+
+
 def image_pixels(data: bytes) -> int:
     """Pixels of a PNG or JPEG, from its header only; raises AccountError when it is too large to open safely."""
-    from PIL import Image
-
+    data = memoryview(data)
     try:
-        with Image.open(io.BytesIO(data), formats=("PNG", "JPEG")) as picture:
-            width, height = picture.size
-    except Image.DecompressionBombError as exc:
-        raise AccountError("A report picture is too large.", 422) from exc
-    except Exception as exc:  # noqa: BLE001 - any broken file is the sender's problem, not a crash
+        width, height = _png_size(data) if data[:1] == b"\x89" else _jpeg_size(data)
+        if not width or not height:
+            raise ValueError("empty picture")
+    except (ValueError, struct.error) as exc:
         raise AccountError("A report image could not be read.", 422) from exc
     if max(width, height) > MAX_IMAGE_SIDE or width * height > MAX_IMAGE_PIXELS:
         raise AccountError("A report picture is too large.", 422)
@@ -552,6 +589,14 @@ def decode_image(data_url: str) -> tuple[str, bytes]:
         raise AccountError("A report image is not a valid picture or is too large.", 422)
     image_pixels(data)
     return match.group(1), data
+
+
+def _lock_report(db, user_id: int, report_id: str) -> None:
+    """Saves of one report go one after the other until commit, so two at once cannot pass the size limit together."""
+    if using_postgres():
+        db.execute("SELECT pg_advisory_xact_lock(hashtextextended(?, 0))", (f"report:{user_id}:{report_id}",))
+    else:
+        db.execute("BEGIN IMMEDIATE")
 
 
 def _check_stored_pictures(db, user_id: int, report_id: str, images: list[tuple[str, str, bytes]]) -> None:
@@ -588,6 +633,7 @@ def save_report(user_id: int, report_id: str, report: dict) -> dict:
     now = _now().isoformat()
     body = json.dumps(report, separators=(",", ":"))
     with connect() as db:
+        _lock_report(db, user_id, report_id)
         if images:
             _check_stored_pictures(db, user_id, report_id, images)
         existing = db.execute(
@@ -659,12 +705,20 @@ def list_reports(user_id: int) -> list[dict]:
 
 def get_report(user_id: int, report_id: str, with_images: bool = True) -> dict | None:
     """One of this user's reports with its saved data (and images as data URLs)."""
+    from . import light_server
+
     with connect() as db:
         row = db.execute(
             "SELECT * FROM reports WHERE user_id = ? AND id = ?", (user_id, report_id)
         ).fetchone()
         if not row:
             return None
+        size = db.execute(
+            "SELECT COALESCE(SUM(LENGTH(data)), 0) FROM report_images WHERE user_id = ? AND report_id = ?",
+            (user_id, report_id),
+        ).fetchone()[0]
+        if light_server.on() and size > light_server.MAX_REPORT:  # saved earlier on the full version
+            raise AccountError("The pictures in this report are too large to open on this server.", 422)
         images = db.execute(
             "SELECT name, mime, data FROM report_images WHERE user_id = ? AND report_id = ? ORDER BY position",
             (user_id, report_id),

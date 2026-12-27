@@ -377,3 +377,70 @@ def test_the_full_version_has_no_pdf_slot(signed_in, monkeypatch):
     monkeypatch.setattr(light_server, "PDF_SLOT", None)
     monkeypatch.setattr(light_server, "small_pdf", None)
     assert signed_in.get("/api/reports/report-0001/pdf").content.startswith(b"%PDF")
+
+
+def test_parallel_saves_cannot_pass_the_report_limit_together(signed_in):
+    from concurrent.futures import ThreadPoolExecutor
+
+    user = signed_in.get("/api/auth/me").json()["user"]["id"]
+    tall = plain_png(1920, 3840)
+
+    def save(i: int) -> bool:
+        try:
+            accounts.save_report(user, "report-race", {**REPORT, "images": {f"Map {i}": tall}})
+            return True
+        except accounts.AccountError:
+            return False
+
+    with ThreadPoolExecutor(8) as pool:
+        saved = sum(pool.map(save, range(8)))
+    with accounts.connect() as db:
+        kept = db.execute("SELECT COUNT(*) FROM report_images WHERE report_id = 'report-race'").fetchone()[0]
+    assert saved == kept == 6
+
+
+@pytest.mark.parametrize("kind", ["png parts", "png headers", "jpeg parts", "jpeg headers", "cut"])
+def test_odd_picture_files_are_refused_from_their_labels(kind):
+    png = base64.b64decode(plain_png(9, 9).split(",")[1])
+    out = io.BytesIO()
+    Image.new("RGB", (9, 9)).save(out, "JPEG")
+    jpeg = out.getvalue()
+    assert accounts.image_pixels(png) == accounts.image_pixels(jpeg) == 81
+    note = struct.pack(">I", 0) + b"tEXt" + struct.pack(">I", zlib.crc32(b"tEXt"))
+    frame = b"\xff\xc0\x00\x11\x08" + struct.pack(">HH", 60000, 60000) + b"\x03" + bytes(9)
+    data = {
+        "png parts": png[:33] + note * 100_000 + png[33:],
+        "png headers": png[:33] + png[8:33] + png[33:],
+        "jpeg parts": jpeg[:2] + b"\xff\xfe\x00\x02" * 100_000 + jpeg[2:],
+        "jpeg headers": jpeg.replace(b"\xff\xda", frame + b"\xff\xda", 1),
+        "cut": jpeg[:30],
+    }[kind]
+    with pytest.raises(accounts.AccountError):
+        accounts.image_pixels(data)
+
+
+def test_a_too_heavy_saved_report_is_not_loaded_on_the_light_server(signed_in, monkeypatch):
+    signed_in.put("/api/reports/report-big1", json={**REPORT, "images": {"Map": plain_png(900, 900)}})
+    monkeypatch.setattr(light_server, "MAX_REPORT", 100)
+    for path in ("/api/reports/report-big1", "/api/reports/report-big1/pdf"):
+        assert signed_in.get(path).status_code == 422
+
+
+@pytest.mark.anyio
+async def test_pdf_slot_tells_visitors_apart_behind_the_proxy(monkeypatch):
+    seen = []
+
+    async def run(person, make):
+        seen.append(person)
+
+    monkeypatch.setattr(main.settings, "satquery_light_server", True)
+    monkeypatch.setattr(light_server, "client_address", lambda request: request.address)
+    monkeypatch.setattr(light_server.PDF_SLOT, "run", run)
+    from types import SimpleNamespace as Fake
+
+    for address in ("a", "b"):
+        await light_server.run_route(
+            Fake(method="POST", url=Fake(path="/api/reports/pdf"), state=Fake(user=None), address=address),
+            None,
+        )
+    assert seen == ["client:a", "client:b"]
