@@ -10,6 +10,7 @@ import { useSatQuery } from "@/components/satquery-provider";
 import { API_URL, apiError, apiFetch } from "@/lib/api";
 import { NATURAL_EARTH } from "@/lib/reports";
 import { countryMainParts, type CountryGeometry } from "@/lib/country-shape";
+import ReadyPlaces from "@/components/ready-places";
 import RunProgress from "@/components/run-progress";
 import styles from "./insights.module.css";
 import { fmtBrightness, splitCappedParts } from "@/lib/night-lights-format";
@@ -211,6 +212,16 @@ export default function NightLightsView() {
         </span>
       </header>
       <AskedNote asked={asked} />
+      <ReadyPlaces
+        page="/night-lights"
+        busy={busy || !status}
+        onPick={(ready) => {
+          askedYears.current = { start: ready.start_year!, end: ready.end_year! };
+          setMonthly(false);
+          setReport(null);
+          setAutoRun((n) => n + 1);
+        }}
+      />
       {status?.mode === "nasa_free" && (
         <div className={styles.banner} role="note">
           <b>Real NASA data.</b> Each year is built from NASA&apos;s daily night-light pictures. Numbers are real but

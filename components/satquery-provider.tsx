@@ -18,8 +18,9 @@ import { fullCountryName } from "@/lib/country-names";
 import { periodProblem, yearsProblem } from "@/lib/period";
 import { englishOnly, withLocal } from "@/lib/local-names";
 import { OPEN_SEA_MESSAGE, sceneSearchError } from "@/lib/result-summary";
-import { SAR_SEA, isHighlightIndex, type OpticalQuestionId, type SarQuestionId } from "@/lib/questions";
+import { OPTICAL_QUESTIONS, SAR_QUESTIONS, SAR_SEA, isHighlightIndex, type OpticalQuestionId, type SarQuestionId } from "@/lib/questions";
 import { buildModuleReport, reportArea } from "@/lib/module-report";
+import { aroundBox, boxSide, isLightServer, readyFor, readyPlaces, savedLine, type ReadyPlace } from "@/lib/ready";
 import { COPERNICUS, NATURAL_EARTH, OSM, blobToDataUrl, fullHdPicture, newReportId, saveReport, toDataUrl, type ReportChart, type ReportInput } from "@/lib/reports";
 
 const MODULE_NAMES: Record<string, string> = { current: "Land & change · Greenness today", change: "Land & change · Before / after", sar: "Floods · Radar measurements", landcover: "Land & change · Land types" };
@@ -354,7 +355,7 @@ function useWorkspaceState(pagePath: string) {
   const hdImages = useRef<Partial<Record<ImageSlot, Promise<string | null>>>>({});
   function loadHdImage(slot: ImageSlot): Promise<string | null> {
     const saved = imageRequests.current[slot];
-    if (!saved) return Promise.resolve(null);
+    if (!saved || isLightServer()) return Promise.resolve(null);
     hdImages.current[slot] ??= apiFetch(`${API_URL}${saved.endpoint}`, {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ ...saved.body, native: true }),
@@ -467,6 +468,46 @@ function useWorkspaceState(pagePath: string) {
       hasSelectedLocation: true,
     });
     setStatus("ready");
+  }
+  // Light server: the ready place on screen (its saved reports say that they are a saved result).
+  const readyRef = useRef<ReadyPlace | null>(null);
+  const [readyToRun, setReadyToRun] = useState<{ place: ReadyPlace } | null>(null);
+  const [readySize, setReadySize] = useState<{ metres: number } | null>(null);
+  /** Choose a ready place's country and square on this page, and the dates or years its result was recorded for. */
+  function applyReady(ready: ReadyPlace) {
+    readyRef.current = ready;
+    const country = placeOptions.find((option) => option.kind === "country" && option.country === ready.iso3) ?? null;
+    const box = ready.box;
+    const label = box ? `${ready.name}, ${country?.countryName ?? ready.country}` : (country?.countryName ?? ready.country);
+    // Pages with their own square keep the country itself; the others get the place, so the map zooms to it.
+    const ownSquare = ["/flood", "/flood-risk", "/monsoon", "/farm", "/crop-type"].includes(ready.page);
+    const option: PlaceOption | null = !box || ownSquare ? country : country && {
+      ...country, label: `${label} — city`, kind: "city", coversWhole: false, zoom: 11,
+      center: [(box[1] + box[3]) / 2, (box[0] + box[2]) / 2], bbox: aroundBox(box), viewBounds: aroundBox(box),
+    };
+    const area = box ?? country?.bbox;
+    if (!area) return;
+    setShowGlobe(false);
+    if (box) setReadySize({ metres: boxSide(box) });
+    patchLocation({
+      locationError: "",
+      place: label,
+      countryPrompt: country ? country.label.replace(/ — country$/, "") : "",
+      savedMapView: null,
+      center: [(area[1] + area[3]) / 2, (area[0] + area[2]) / 2],
+      mapZoom: 11,
+      viewBounds: box ? aroundBox(box) : (country?.viewBounds ?? null),
+      bbox: ownSquare && country ? country.bbox : area,
+      selectedKind: option?.kind ?? null,
+      selectedOption: option,
+      hasSelectedLocation: true,
+    });
+    if (ready.date_from) setDateFrom(ready.date_from);
+    if (ready.date_to) setDateTo(ready.date_to);
+    if (ready.before_year) setBeforeYear(String(ready.before_year));
+    if (ready.after_year) setAfterYear(String(ready.after_year));
+    if (ready.index) setChangeIndex(ready.index);
+    setCloud([18]);
   }
   function resolvePlace(label: string, countryOnly = false) {
     if (status === "searching") return false;
@@ -782,6 +823,13 @@ function useWorkspaceState(pagePath: string) {
       const planMs = Math.round(clock() - started);
       const location = askLocation(asked);
       setStatus("ready");
+      // Light server: a ready place that answers this question opens with its saved result.
+      const ready = isLightServer() ? readyFor(asked, await readyPlaces()) : null;
+      if (ready) {
+        handOff(`ready:${asked.page}`, { plan: ready, location: null, question, planMs });
+        router.push(urlForKey(asked.page));
+        return;
+      }
       const oldMode = asked.route as QueryPlan["mode"];
       if (oldMode in ANALYSIS_ROUTES) {
         const plan: QueryPlan = {
@@ -1205,7 +1253,7 @@ function useWorkspaceState(pagePath: string) {
     const started = performance.now();
     setLandcoverReference(null);
     loadPreview("image", "/api/satellite/image", requestBody);
-    {
+    if (!isLightServer()) {
       void request(`${API_URL}/api/analysis/landcover/reference`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -1292,6 +1340,7 @@ function useWorkspaceState(pagePath: string) {
           area: reportArea(named, described.near ? described.label : selectedOption?.countryName || described.label, sizeNote ?? described.size),
           credits: [COPERNICUS("Sentinel-2", ""), NATURAL_EARTH],
           ...rest,
+          ...(isLightServer() && readyRef.current ? { details: [savedLine(readyRef.current), ...(rest.details ?? [])] } : {}),
         },
         fullHdPicture,
       ),
@@ -1370,6 +1419,7 @@ function useWorkspaceState(pagePath: string) {
       Object.assign(slotNames, { image: "Source image", evidence: "Land-cover classes" });
     } else return null;
     credits.push(NATURAL_EARTH);
+    if (isLightServer() && readyRef.current) details = [savedLine(readyRef.current), ...details];
     lastSlotNames.current = slotNames;
     const pictures: Record<string, string> = {};
     for (const [slot, name] of Object.entries(slotNames) as Array<[ImageSlot, string]>) {
@@ -1429,6 +1479,22 @@ function useWorkspaceState(pagePath: string) {
   }; });
 
   useEffect(() => { buildReportRef.current = buildReport; });
+  // A ready place was picked: run its question once the place and dates above are on screen.
+  const runReadyRef = useRef<(ready: ReadyPlace) => void>(() => undefined);
+  useEffect(() => {
+    runReadyRef.current = (ready) =>
+      void execute(async () => {
+        if (ready.page === "/change") await runChangeAnalysis();
+        else if (ready.page === "/landcover") await runLandcover();
+        else if (ready.page === "/radar")
+          await runSarAnalysis(undefined, null, SAR_QUESTIONS.find((item) => item.id === ready.question)?.label, ready.question as SarQuestionId);
+        else await runAnalysis(undefined, null, OPTICAL_QUESTIONS.find((item) => item.id === ready.question)?.label, ready.question as OpticalQuestionId);
+      });
+  });
+  useEffect(() => {
+    if (!readyToRun) return;
+    queueMicrotask(() => runReadyRef.current(readyToRun.place));
+  }, [readyToRun]);
   return {
     place,
     setPlace,
@@ -1517,6 +1583,12 @@ function useWorkspaceState(pagePath: string) {
     resolvePlace,
     selectBox,
     applyLocation,
+    applyReady,
+    /** The side of the ready place just picked, for the "Square size" list. */
+    readySize,
+    runReady: (ready: ReadyPlace) => setReadyToRun({ place: ready }),
+    /** The ready place last picked on this page (light server only). */
+    readyPlace: readyToRun?.place ?? null,
     runSmartQuery: () => execute(runSmartQuery),
     runAnalysis: (index?: QueryPlan["index"], asked?: string, questionId?: OpticalQuestionId) => execute(() => runAnalysis(index, null, asked, questionId)),
     runChangeAnalysis: () => execute(() => runChangeAnalysis()),

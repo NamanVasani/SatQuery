@@ -80,9 +80,16 @@ export default function BoxPicker({
   /** Zoom the map to this box (a place Ask SatQuery handed over). */
   focusBox?: FieldBox | null;
 }) {
-  const { place, setPlace, placeOptions, placesLoading, locationDataError, retryLocations, resolvePlace, selectedOption, countryShapes, areaStates } = useSatQuery();
+  const { place, setPlace, placeOptions, placesLoading, locationDataError, retryLocations, resolvePlace, selectedOption, countryShapes, areaStates, readySize } = useSatQuery();
   const [size, setSize] = useState(defaultSize ?? sizes[0].metres);
   const [problem, setProblem] = useState("");
+  // A ready place was picked (light server only): the size list shows its size.
+  const [shownSize, setShownSize] = useState(readySize);
+  if (readySize && readySize !== shownSize) {
+    setShownSize(readySize);
+    setProblem("");
+    if (sizes.some((item) => item.metres === readySize.metres)) setSize(readySize.metres);
+  }
   // This page's own country (never shared with other modules).
   const countryCode = selectedOption?.country ?? "";
   const countryOption = placeOptions.find((option) => option.kind === "country" && option.country === countryCode) ?? null;

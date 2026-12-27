@@ -19,6 +19,7 @@ from rasterio.errors import RasterioIOError
 from starlette.concurrency import run_in_threadpool
 from . import cache_limits
 from . import heavy_work
+from . import light_server
 from . import crop_type
 from . import crop_atlas
 from . import crop_world
@@ -320,6 +321,11 @@ async def local_security(request: Request, call_next):
         refused = await authorize(request)
         if refused is not None:
             return _demo_cors(request, refused)
+        if light_server.on():
+            # Before the daily count, the route and any download: a saved answer or a plain refusal.
+            saved = await light_server.answer(request)
+            if saved is not None:
+                return _demo_cors(request, saved)
         limited = user_rate_limit(request, visitor)
         if limited is not None:
             return _demo_cors(request, limited)
@@ -341,7 +347,7 @@ async def local_security(request: Request, call_next):
         )
     token = heavy_work.begin_request(request)
     try:
-        response = await call_next(request)
+        response = await light_server.run_route(request, call_next)
         if heavy_work.was_refused():
             refund_daily(request)
         return response
@@ -533,6 +539,7 @@ async def health():
         "credentials_configured": bool(settings.cdse_client_id and settings.cdse_client_secret),
         "demo": settings.satquery_demo,
         "auth": settings.auth_required and not settings.satquery_demo,
+        **light_server.flag(),
     }
 
 
@@ -755,7 +762,7 @@ async def _start_watcher() -> None:
     """Hourly background check of watched places (off in demo mode or with SATQUERY_WATCH=0)."""
     import os
 
-    if settings.satquery_demo or os.environ.get("SATQUERY_WATCH", "1") == "0":
+    if settings.satquery_demo or light_server.on() or os.environ.get("SATQUERY_WATCH", "1") == "0":
         return
     app.state.watcher = asyncio.create_task(watch.scheduler(_cdse_client, _satellite_ok))
 

@@ -20,7 +20,7 @@ from typing import Literal, Optional
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
-from . import crop_atlas
+from . import crop_atlas, light_server
 from .country_check import _inside_ring, _polygons
 from .geocode import search_place
 
@@ -1302,7 +1302,8 @@ async def plan_question(body: AskIn) -> AskOut:
         raise HTTPException(
             422, f"Could not tell which country {place.name} is in. Name the country, e.g. “… in Vietnam”."
         )
-    if route in ("farm", "crop_type") and place.from_question and place.kind != "country":
+    live = not light_server.on()  # the two map reads below only help a live check (and need about 60 MB)
+    if live and route in ("farm", "crop_type") and place.from_question and place.kind != "country":
         import asyncio
 
         found = await asyncio.to_thread(nearest_farmland, place.center[0], place.center[1])
@@ -1313,7 +1314,8 @@ async def plan_question(body: AskIn) -> AskOut:
                 "away) are checked. Click the map to move the box."
             )
     if (
-        route in ("flood_now", "monsoon")
+        live
+        and route in ("flood_now", "monsoon")
         and place.from_question
         and place.kind in ("state", "country", "area")
         and max(place.bbox[2] - place.bbox[0], place.bbox[3] - place.bbox[1]) > 0.5

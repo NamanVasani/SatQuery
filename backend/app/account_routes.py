@@ -8,7 +8,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, field_validator
 from starlette.concurrency import run_in_threadpool
 
-from . import accounts, audit, captcha
+from . import accounts, audit, captcha, light_server
 from .client_address import client_address as _client_address
 from .config import get_settings
 from .report_pdf import render_pdf
@@ -130,7 +130,9 @@ async def signup(body: Credentials, request: Request):
     except accounts.AccountError as exc:
         raise _account_error(exc) from exc
     token, csrf = await run_in_threadpool(accounts.create_session, user["id"], body.remember)
-    return _session_response({"user": user, "csrf_token": csrf, "demo": False}, token, body.remember)
+    return _session_response(
+        {"user": user, "csrf_token": csrf, "demo": False, **light_server.flag()}, token, body.remember
+    )
 
 
 @router.post("/api/auth/login")
@@ -144,7 +146,9 @@ async def login(body: Credentials, request: Request):
     except accounts.AccountError as exc:
         raise _account_error(exc) from exc
     token, csrf = await run_in_threadpool(accounts.create_session, user["id"], body.remember)
-    return _session_response({"user": user, "csrf_token": csrf, "demo": False}, token, body.remember)
+    return _session_response(
+        {"user": user, "csrf_token": csrf, "demo": False, **light_server.flag()}, token, body.remember
+    )
 
 
 @router.post("/api/auth/logout")
@@ -175,8 +179,8 @@ async def me(request: Request):
         }
     user = getattr(request.state, "user", None)
     if not user:
-        return {"user": None, "csrf_token": "", "demo": False}
-    return {"user": user, "csrf_token": request.state.csrf, "demo": False}
+        return {"user": None, "csrf_token": "", "demo": False, **light_server.flag()}
+    return {"user": user, "csrf_token": request.state.csrf, "demo": False, **light_server.flag()}
 
 
 def _check_id(report_id: str) -> None:
@@ -207,7 +211,10 @@ async def get_report(report_id: str, request: Request):
     """Open one of the signed-in user's reports (with its images)."""
     user = current_user(request)
     _check_id(report_id)
-    report = await run_in_threadpool(accounts.get_report, user["id"], report_id)
+    try:
+        report = await run_in_threadpool(accounts.get_report, user["id"], report_id)
+    except accounts.AccountError as exc:
+        raise _account_error(exc) from exc
     if not report:
         raise HTTPException(404, "Report not found")
     report.pop("_image_bytes", None)
@@ -231,8 +238,17 @@ def _pdf_name(report: dict) -> str:
 
 
 def _pdf_response(report: dict, images: list[tuple[str, str, bytes]]) -> Response:
+    try:  # pictures saved before the size check existed, too
+        accounts.check_report_pixels(data for _, _, data in images)
+    except accounts.AccountError as exc:
+        raise _account_error(exc) from exc
+    book = (
+        light_server.small_pdf(render_pdf, report, images)
+        if light_server.on()
+        else render_pdf(report, images)
+    )
     return Response(
-        render_pdf(report, images),
+        book,
         media_type="application/pdf",
         headers={"Content-Disposition": f'attachment; filename="{_pdf_name(report)}"'},
     )
@@ -243,7 +259,10 @@ async def report_pdf(report_id: str, request: Request):
     """Download one of the signed-in user's reports as a readable PDF."""
     user = current_user(request)
     _check_id(report_id)
-    report = await run_in_threadpool(accounts.get_report, user["id"], report_id, False)
+    try:
+        report = await run_in_threadpool(accounts.get_report, user["id"], report_id, False)
+    except accounts.AccountError as exc:
+        raise _account_error(exc) from exc
     if not report:
         raise HTTPException(404, "Report not found")
     images = report.pop("_image_bytes")
@@ -256,8 +275,11 @@ async def pdf_from_body(body: ReportIn, request: Request):
     if not get_settings().satquery_demo:
         current_user(request)
     report = body.model_dump()
+    pictures = report.pop("images")
     try:
-        images = [(name, *accounts.decode_image(url)) for name, url in report.pop("images").items()]
+        images = await run_in_threadpool(
+            lambda: [(name, *accounts.decode_image(url)) for name, url in pictures.items()]
+        )
     except accounts.AccountError as exc:
         raise _account_error(exc) from exc
     report["created_at"] = request.headers.get("X-Report-Date", "")[:40]

@@ -28,7 +28,7 @@ from typing import Awaitable, Callable
 from fastapi import APIRouter, HTTPException, Request
 from starlette.concurrency import run_in_threadpool
 
-from . import accounts, audit, feature_db, heavy_work, providers, quota_guard
+from . import accounts, audit, feature_db, heavy_work, light_server, providers, quota_guard
 from .config import get_settings
 from .names import bilingual, city_local_name
 
@@ -376,7 +376,7 @@ _scheduler: asyncio.Task | None = None
 
 async def start_scheduler() -> None:
     global _scheduler
-    if get_settings().monsoon_scheduler and _scheduler is None:
+    if get_settings().monsoon_scheduler and not light_server.on() and _scheduler is None:
         _scheduler = asyncio.create_task(_scheduler_loop())
 
 

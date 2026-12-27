@@ -1,0 +1,27 @@
+/* "Ready places" row (light server only, components/ready-places.tsx). Same card and colours as the rest. */
+.ready-places { margin-bottom: 20px; }
+:root .ready-places > h2 { margin: 0 0 14px; }
+.ready-places-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.ready-place {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-height: 64px;
+  padding: 12px 16px;
+  border: 1px solid var(--sq-border);
+  border-radius: 12px;
+  background: var(--sq-surface);
+  color: var(--sq-text);
+  font-size: 16px;
+  line-height: 1.4;
+  text-align: left;
+  cursor: pointer;
+}
+.ready-place > svg { flex: none; margin-top: 2px; color: var(--sq-primary); }
+.ready-place > span { display: grid; gap: 2px; min-width: 0; }
+.ready-place > span > span { color: var(--sq-muted); }
+.ready-place:hover:not(:disabled) { border-color: var(--sq-primary); }
+.ready-place[aria-pressed="true"] { border-color: var(--sq-primary); box-shadow: inset 0 0 0 1px var(--sq-primary); }
+.ready-place:disabled { cursor: progress; opacity: 0.7; }
+.ready-places-note { margin: 14px 0 0; font-size: 16px; line-height: 1.5; color: var(--sq-text); }
+.ready-questions { display: flex; flex-wrap: wrap; gap: 10px; margin: 10px 0 14px; }

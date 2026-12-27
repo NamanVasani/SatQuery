@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import PlacePicker from '@/components/place-picker';
 import ObservationSettings from '@/components/observation-settings';
 import EvidencePanel from '@/components/evidence-panel';
+import ReadyPlaces from '@/components/ready-places';
 import QuestionPicker from '@/components/question-picker';
 import { useSatQuery } from '@/components/satquery-provider';
 import { AskedNote, useAskHandoff } from '@/components/ask-handoff';
@@ -54,6 +55,7 @@ export default function AnalysisWorkspace({ mode }: { mode: AnalysisMode }) {
     runChangeAnalysis,
     runSarAnalysis,
     runLandcover,
+    runReady,
   } = workspace;
   const asked = useAskHandoff(`${mode === 'current' ? '/analysis' : mode === 'change' ? '/change' : mode === 'sar' ? '/radar' : '/landcover'}`, () => undefined);
   const [opticalQuestion, setOpticalQuestion] = useState<OpticalQuestionId>('vegetation');
@@ -98,6 +100,7 @@ export default function AnalysisWorkspace({ mode }: { mode: AnalysisMode }) {
         <span>{moduleInfo.description}</span>
       </header>
       <AskedNote asked={asked} />
+      <ReadyPlaces page={mode === 'current' ? '/analysis' : mode === 'change' ? '/change' : mode === 'sar' ? '/radar' : '/landcover'} busy={status === 'searching'} onPick={runReady} />
       {mode === 'landcover' && (
         <p className="module-info-note" role="note">
           This sorts the area into four broad classes (water, trees, built-up,

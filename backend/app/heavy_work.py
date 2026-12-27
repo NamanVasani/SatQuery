@@ -35,6 +35,7 @@ from pathlib import Path
 import anyio
 from fastapi import APIRouter, HTTPException, Request
 
+from . import light_server
 from .client_address import client_address
 
 log = logging.getLogger("satquery.heavy")
@@ -426,6 +427,9 @@ async def run_state(run_id: str, request: Request):
 
 
 def _join(queue: HeavyQueue, owner: str | None, background: bool) -> Ticket:
+    if light_server.on():  # never reached through the pages (see light_server.answer): the last safety net
+        mark_refused()
+        raise HTTPException(503, light_server.REFUSAL)
     try:
         return queue.join(owner, background)
     except HTTPException:

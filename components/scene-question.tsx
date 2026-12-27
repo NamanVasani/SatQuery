@@ -5,11 +5,12 @@ import { API_URL, usePageNotify, useSatQuery } from "./satquery-provider";
 import { apiFetch } from "@/lib/api";
 import { EvidenceImage } from "./evidence-panel";
 import { plainAnswer, plainLimitations } from "@/lib/plain-text";
+import "@/app/ready-places.css";
 
 type Result = {answer: string; caption: string; preview_png: string; mask_png: string; limitations: string[]; vqa_limitations?:string[]; vqa_error?:string; grounding_limitations?:string[]; caption_hypothesis?:string; caption_error?:string; caption_limitations?:string[]};
 export default function SceneQuestion() {
-  const {bbox, dateFrom, dateTo, cloud, areaReady, saveExtraReport} = useSatQuery();
-  const [question, setQuestion] = useState("Describe this scene");
+  const {bbox, dateFrom, dateTo, cloud, areaReady, saveExtraReport, readyPlace} = useSatQuery();
+  const [question, setQuestion] = useState(readyPlace?.scene_questions?.[0] ?? "Describe this scene");
   const [result, setResult] = useState<Result | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -18,6 +19,9 @@ export default function SceneQuestion() {
   useEffect(() => () => active.current?.abort(), []);
   return <section className="module-card specialist-panel"><h2>Ask about this scene</h2>
     <p>Ask for a description of the scene, how much of it is water, trees or built-up land, or say “Highlight water” to see where it is. Answers are estimates; counts are rough categories, not exact numbers.</p>
+    {readyPlace?.scene_questions && <div className="ready-questions" aria-label="Saved questions for this place">
+      {readyPlace.scene_questions.map((text) => <button key={text} type="button" className="secondary-button" disabled={busy} aria-pressed={question === text} onClick={() => setQuestion(text)}>{text}</button>)}
+    </div>}
     <label>Scene question<input value={question} maxLength={500} onChange={event => setQuestion(event.target.value)} disabled={busy} /></label>
     <button type="button" className="run-button" disabled={busy || question.trim().length < 3} onClick={async () => {
       if (!areaReady) return askForArea();
