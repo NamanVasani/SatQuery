@@ -347,7 +347,7 @@ async def local_security(request: Request, call_next):
         )
     token = heavy_work.begin_request(request)
     try:
-        response = await call_next(request)
+        response = await light_server.run_route(request, call_next)
         if heavy_work.was_refused():
             refund_daily(request)
         return response

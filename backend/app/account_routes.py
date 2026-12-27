@@ -235,7 +235,15 @@ def _pdf_name(report: dict) -> str:
 
 
 def _pdf_response(report: dict, images: list[tuple[str, str, bytes]]) -> Response:
-    book = light_server.small_pdf(render_pdf, report, images) if light_server.on() else render_pdf(report, images)
+    try:  # pictures saved before the size check existed, too
+        accounts.check_report_pixels(data for _, _, data in images)
+    except accounts.AccountError as exc:
+        raise _account_error(exc) from exc
+    book = (
+        light_server.small_pdf(render_pdf, report, images)
+        if light_server.on()
+        else render_pdf(report, images)
+    )
     return Response(
         book,
         media_type="application/pdf",

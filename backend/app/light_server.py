@@ -13,11 +13,11 @@ an answer recorded from a real run on the full version (scripts/record_ready.py)
 
 from __future__ import annotations
 
+import asyncio
 import gc
 import io
 import json
 import re
-import threading
 from functools import lru_cache
 from pathlib import Path
 from urllib.parse import parse_qsl
@@ -186,16 +186,63 @@ def light_pictures(images: list[tuple[str, str, bytes]]) -> list[tuple[str, str,
     return small
 
 
-_one_pdf = threading.Lock()
-
-
 def small_pdf(render, report: dict, images: list[tuple[str, str, bytes]]) -> bytes:
-    """One report PDF at a time, and its memory handed back afterwards."""
+    """A report PDF with its memory handed back afterwards (one at a time: PdfSlot)."""
     from .providers import release_free_memory
 
-    with _one_pdf:
+    try:
+        return render(report, light_pictures(images))
+    finally:
+        gc.collect()
+        release_free_memory()
+
+
+PDF_ROUTE = re.compile(r"POST /api/reports/pdf|GET /api/reports/[^/]+/pdf")
+
+
+class PdfSlot:
+    """One report PDF at a time. The middleware takes the slot before the request body or any saved picture is
+    read, and waits without holding a thread, so other requests go on as usual."""
+
+    WAIT_SECONDS = 15.0
+    WAITING = 3  # people waiting; one more is told to come back
+    RETRY_SECONDS = 20
+
+    def __init__(self) -> None:
+        self.free = asyncio.Semaphore(1)
+        self.people: set = set()  # who has a PDF being made or waiting
+
+    async def run(self, person, make) -> Response:
+        if person in self.people:
+            return self.busy("Your last PDF is still being made. Try again in a moment.")
+        if len(self.people) > self.WAITING:
+            return self.busy("Other PDFs are being made right now. Try again in a moment.")
+        self.people.add(person)
         try:
-            return render(report, light_pictures(images))
+            try:
+                await asyncio.wait_for(self.free.acquire(), self.WAIT_SECONDS)
+            except asyncio.TimeoutError:
+                return self.busy("Other PDFs are being made right now. Try again in a moment.")
+            try:
+                return await make()
+            finally:
+                self.free.release()
         finally:
-            gc.collect()
-            release_free_memory()
+            self.people.discard(person)
+
+    def busy(self, detail: str) -> JSONResponse:
+        return JSONResponse(
+            {"detail": detail}, status_code=503, headers={"Retry-After": str(self.RETRY_SECONDS)}
+        )
+
+
+PDF_SLOT = PdfSlot()
+
+
+async def run_route(request: Request, call_next) -> Response:
+    """The normal route; a report PDF waits for the slot first (light server only)."""
+    if not on() or not PDF_ROUTE.fullmatch(f"{request.method} {request.url.path}"):
+        return await call_next(request)
+    user = getattr(request.state, "user", None)
+    person = user["id"] if isinstance(user, dict) else request.client and request.client.host
+    return await PDF_SLOT.run(person, lambda: call_next(request))

@@ -25,6 +25,7 @@ import binascii
 import getpass
 import hashlib
 import hmac
+import io
 import json
 import os
 import re
@@ -505,6 +506,37 @@ def end_session(token: str | None) -> None:
 DATA_URL = re.compile(r"data:(image/(?:png|jpeg));base64,([A-Za-z0-9+/=\s]+)\Z")
 MAX_IMAGE_BYTES = 24 * 1024 * 1024  # a Full HD 1920x1920 PNG is about 10-12 MB
 
+# Every picture the app saves is 1920 x 1920; a small file can still claim a huge size and fill the memory when
+# it is unpacked, so the size written in the file is checked before anything is unpacked.
+MAX_IMAGE_SIDE = 4000
+MAX_IMAGE_PIXELS = 2000 * 4000
+MAX_REPORT_PIXELS = 12 * 1920 * 1920 + 1_000_000  # twelve pictures, the most one save may hold
+
+
+def image_pixels(data: bytes) -> int:
+    """Pixels of a PNG or JPEG, from its header only; raises AccountError when it is too large to open safely."""
+    from PIL import Image
+
+    try:
+        with Image.open(io.BytesIO(data), formats=("PNG", "JPEG")) as picture:
+            width, height = picture.size
+    except Image.DecompressionBombError as exc:
+        raise AccountError("A report picture is too large.", 422) from exc
+    except Exception as exc:  # noqa: BLE001 - any broken file is the sender's problem, not a crash
+        raise AccountError("A report image could not be read.", 422) from exc
+    if max(width, height) > MAX_IMAGE_SIDE or width * height > MAX_IMAGE_PIXELS:
+        raise AccountError("A report picture is too large.", 422)
+    return width * height
+
+
+def check_report_pixels(pictures) -> None:
+    """All pictures of one report together (each is checked on its own first)."""
+    total = 0
+    for data in pictures:
+        total += image_pixels(data)
+        if total > MAX_REPORT_PIXELS:
+            raise AccountError("The pictures in this report are too large together.", 422)
+
 
 def decode_image(data_url: str) -> tuple[str, bytes]:
     """Decode a PNG/JPEG data URL; raises AccountError for anything else."""
@@ -518,7 +550,36 @@ def decode_image(data_url: str) -> tuple[str, bytes]:
     signature = b"\x89PNG\r\n\x1a\n" if match.group(1) == "image/png" else b"\xff\xd8\xff"
     if not data.startswith(signature) or len(data) > MAX_IMAGE_BYTES:
         raise AccountError("A report image is not a valid picture or is too large.", 422)
+    image_pixels(data)
     return match.group(1), data
+
+
+def _check_stored_pictures(db, user_id: int, report_id: str, images: list[tuple[str, str, bytes]]) -> None:
+    """A later save adds to the pictures already kept, so the whole report is counted, not only this save."""
+    from . import light_server
+
+    new = {name for name, _, _ in images}
+    kept = [
+        row
+        for row in db.execute(
+            "SELECT name, LENGTH(data) AS size FROM report_images WHERE user_id = ? AND report_id = ?",
+            (user_id, report_id),
+        ).fetchall()
+        if row["name"] not in new
+    ]
+    size = sum(row["size"] for row in kept) + sum(len(data) for _, _, data in images)
+    if light_server.on() and size > light_server.MAX_REPORT:
+        raise AccountError("The pictures in this report are too large together.", 422)
+
+    def pictures():
+        yield from (data for _, _, data in images)
+        for row in kept:  # one at a time, not all in memory
+            yield db.execute(
+                "SELECT data FROM report_images WHERE user_id = ? AND report_id = ? AND name = ?",
+                (user_id, report_id, row["name"]),
+            ).fetchone()["data"]
+
+    check_report_pixels(pictures())
 
 
 def save_report(user_id: int, report_id: str, report: dict) -> dict:
@@ -527,6 +588,8 @@ def save_report(user_id: int, report_id: str, report: dict) -> dict:
     now = _now().isoformat()
     body = json.dumps(report, separators=(",", ":"))
     with connect() as db:
+        if images:
+            _check_stored_pictures(db, user_id, report_id, images)
         existing = db.execute(
             "SELECT created_at FROM reports WHERE user_id = ? AND id = ?", (user_id, report_id)
         ).fetchone()

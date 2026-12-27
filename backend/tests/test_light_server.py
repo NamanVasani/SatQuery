@@ -1,13 +1,21 @@
 """The light server: saved real answers or a plain refusal for every satellite check, never a run."""
 
+import asyncio
+import base64
 import gzip
+import io
 import json
 import re
+import struct
+import time
+import zlib
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
+from PIL import Image
 
-from app import heavy_work, light_server, main, monsoon
+from app import accounts, heavy_work, light_server, main, monsoon
 
 BOX = {"west": 3.3, "south": 6.4, "east": 3.4, "north": 6.5}
 PASSWORD = "a-long-test-password-1"
@@ -203,8 +211,6 @@ def test_recordings_are_complete_and_small():
 
 
 def test_recordings_hold_no_secret_and_no_picture_that_reports_refuse():
-    from app.accounts import decode_image
-
     folder = light_server.READY_DIR
     for answer in json.loads((folder / "index.json").read_text())["answers"].values():
         data = (folder / answer["file"]).read_bytes()
@@ -213,14 +219,10 @@ def test_recordings_hold_no_secret_and_no_picture_that_reports_refuse():
             r"client_secret|access_token|sig=|/Users/|/Volumes/", text + json.dumps(answer["headers"])
         )
         for url in re.findall(r'"(data:image/[^"]+)"', text):
-            decode_image(url)
+            accounts.decode_image(url)
 
 
 def test_report_pictures_are_jpegs_of_the_same_size_in_the_pdf(light):
-    import io
-
-    from PIL import Image
-
     out = io.BytesIO()
     Image.new("RGBA", (1920, 1080), (200, 30, 30, 0)).save(out, "PNG")
     photo = ("Photo", "image/jpeg", b"\xff\xd8\xffphoto")
@@ -228,3 +230,150 @@ def test_report_pictures_are_jpegs_of_the_same_size_in_the_pdf(light):
     picture = Image.open(io.BytesIO(data))
     assert (name, kind, picture.format, picture.size) == ("Map", "image/jpeg", "JPEG", (1920, 1080))
     assert picture.getpixel((5, 5)) == (255, 255, 255) and same == photo
+
+
+# ---- report pictures and PDFs on a small public server
+
+
+def huge_png(side: int = 30_000) -> str:
+    """A few hundred bytes that claim to be a picture of side x side pixels."""
+
+    def chunk(kind: bytes, data: bytes) -> bytes:
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+
+    head = struct.pack(">IIBBBBB", side, side, 8, 6, 0, 0, 0)
+    data = (
+        b"\x89PNG\r\n\x1a\n"
+        + chunk(b"IHDR", head)
+        + chunk(b"IDAT", zlib.compress(b"\0" * 1000))
+        + chunk(b"IEND", b"")
+    )
+    assert len(data) < 1000
+    return "data:image/png;base64," + base64.b64encode(data).decode()
+
+
+def plain_png(width: int, height: int) -> str:
+    out = io.BytesIO()
+    Image.new("L", (width, height)).save(out, "PNG")
+    return "data:image/png;base64," + base64.b64encode(out.getvalue()).decode()
+
+
+REPORT = {"module": "Floods", "question": "Is it flooded?", "area": "Lagos", "answer": "No"}
+
+
+@pytest.fixture
+def signed_in(monkeypatch, tmp_path):
+    """Signed in on the light server, with a small slot wait and its own database."""
+    monkeypatch.setattr(main.settings, "satquery_light_server", True)
+    monkeypatch.setattr(main.settings, "satquery_demo", False)
+    monkeypatch.setattr(main.settings, "auth_required", True)
+    monkeypatch.setattr(main.settings, "satquery_db_path", str(tmp_path / "app.db"))
+    monkeypatch.setattr(light_server, "PDF_SLOT", light_server.PdfSlot())
+    main.request_times.clear()
+    client = TestClient(main.app, base_url="https://testserver")
+    made = client.post("/api/auth/signup", json={"email": "pdf@example.org", "password": PASSWORD})
+    assert made.status_code in (200, 201), made.text
+    client.headers["X-CSRF-Token"] = made.json()["csrf_token"]
+    return client
+
+
+@pytest.mark.parametrize("side", [4001, 30_000])
+def test_a_picture_claiming_a_huge_size_is_refused_everywhere(signed_in, side):
+    body = {**REPORT, "images": {"Map": huge_png(side)}}
+    for reply in (
+        signed_in.put("/api/reports/report-huge", json=body),
+        signed_in.post("/api/reports/pdf", json=body),
+    ):
+        assert reply.status_code == 422 and reply.json()["detail"] == "A report picture is too large."
+    # One that was stored before the check existed.
+    assert (
+        signed_in.put(
+            "/api/reports/report-old1", json={**REPORT, "images": {"Map": plain_png(9, 9)}}
+        ).status_code
+        == 200
+    )
+    with accounts.connect() as db:
+        db.execute("UPDATE report_images SET data = ?", (base64.b64decode(huge_png(side).split(",")[1]),))
+    reply = signed_in.get("/api/reports/report-old1/pdf")
+    assert reply.status_code == 422 and reply.json()["detail"] == "A report picture is too large."
+    assert not light_server.PDF_SLOT.people and not light_server.PDF_SLOT.free.locked()
+
+
+def test_real_picture_sizes_pass_and_the_whole_report_is_counted(signed_in):
+    tall = plain_png(1920, 3840)
+    assert accounts.decode_image(tall)[0] == "image/png"
+    six = {f"Map {i}": tall for i in range(6)}
+    assert signed_in.put("/api/reports/report-many", json={**REPORT, "images": six}).status_code == 200
+    # Pictures added by a later save count together with the ones already kept.
+    reply = signed_in.put("/api/reports/report-many", json={**REPORT, "images": {"One more": tall}})
+    assert reply.status_code == 422 and "together" in reply.json()["detail"]
+    reply = signed_in.post("/api/reports/pdf", json={**REPORT, "images": {**six, "One more": tall}})
+    assert reply.status_code == 422 and "together" in reply.json()["detail"]
+
+
+def test_a_busy_pdf_slot_answers_503_and_blocks_nobody_else(signed_in, monkeypatch):
+    signed_in.put("/api/reports/report-0001", json=REPORT)
+    monkeypatch.setattr(light_server.PdfSlot, "WAIT_SECONDS", 0.2)
+    slot, loaded = light_server.PDF_SLOT, []
+    monkeypatch.setattr(accounts, "get_report", lambda *a: loaded.append(a))
+
+    async def check():
+        transport = httpx.ASGITransport(main.app)
+        async with httpx.AsyncClient(
+            transport=transport,
+            base_url="https://testserver",
+            headers=signed_in.headers,
+            cookies=signed_in.cookies,
+        ) as client:
+            await slot.free.acquire()  # somebody else's PDF is being made
+            waiting = asyncio.create_task(client.get("/api/reports/report-0001/pdf"))
+            await asyncio.sleep(0.05)
+            began = time.monotonic()
+            again = await client.get("/api/reports/report-0001/pdf")  # the same person, a second PDF
+            health = await client.get("/health")
+            mine = await client.get("/api/reports")
+            assert time.monotonic() - began < 0.15 and not waiting.done()  # answered while the PDF waits
+            assert health.status_code == mine.status_code == 200
+            late = await waiting
+            slot.people.update({"a", "b", "c", "d"})  # the queue is full
+            full = await client.get("/api/reports/report-0001/pdf")
+            for reply in (again, late, full):
+                assert reply.status_code == 503 and int(reply.headers["Retry-After"]) > 0
+                assert "PDF" in reply.json()["detail"]
+            assert not loaded  # no picture was read while waiting
+
+    asyncio.run(check())
+
+
+def test_the_pdf_slot_is_free_again_after_a_failure_or_a_cancel(signed_in, monkeypatch):
+    signed_in.put("/api/reports/report-0001", json=REPORT)
+
+    def broken(*_args):
+        raise RuntimeError("no PDF")
+
+    with monkeypatch.context() as patch:
+        patch.setattr("app.account_routes.render_pdf", broken)
+        with pytest.raises(RuntimeError):
+            signed_in.get("/api/reports/report-0001/pdf")
+    assert signed_in.get("/api/reports/report-0001/pdf").content.startswith(b"%PDF")
+
+    async def cancelled():
+        slot = light_server.PdfSlot()
+        task = asyncio.create_task(slot.run(1, lambda: asyncio.sleep(60)))
+        await asyncio.sleep(0.01)
+        waiting = asyncio.create_task(slot.run(2, lambda: asyncio.sleep(60)))
+        await asyncio.sleep(0.01)
+        for one in (waiting, task):
+            one.cancel()
+        await asyncio.gather(task, waiting, return_exceptions=True)
+        assert not slot.people and not slot.free.locked()
+
+    asyncio.run(cancelled())
+
+
+def test_the_full_version_has_no_pdf_slot(signed_in, monkeypatch):
+    signed_in.put("/api/reports/report-0001", json=REPORT)
+    monkeypatch.setattr(main.settings, "satquery_light_server", False)
+    monkeypatch.setattr(light_server, "PDF_SLOT", None)
+    monkeypatch.setattr(light_server, "small_pdf", None)
+    assert signed_in.get("/api/reports/report-0001/pdf").content.startswith(b"%PDF")
