@@ -6,6 +6,7 @@ import { AskedNote, askBox, useAskHandoff } from "@/components/ask-handoff";
 import { CloudRain, ScanSearch } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import BoxPicker from "@/components/box-picker";
+import ReadyPlaces from "@/components/ready-places";
 import RunProgress from "@/components/run-progress";
 import FloodResultView, { type FloodResult } from "@/components/flood-result";
 import type { FieldBox } from "@/components/field-map";
@@ -59,6 +60,10 @@ export default function RainySeasonPage() {
     };
   }, [box]);
 
+  // A ready place was picked: the end of the rainy season its saved result was measured for.
+  const [savedEnd, setSavedEnd] = useState("");
+  const seasonEnd = savedEnd || (season ? lastSeasonEnd(season.wet_months, new Date()) : "");
+
   const run = async () => {
     if (!box) return askForArea("Select your area on the map first: click inside your country on the map to put a square there, then press the button again.");
     if (busy || !season) return;
@@ -66,7 +71,7 @@ export default function RainySeasonPage() {
     setError("");
     try {
       const [west, south, east, north] = box;
-      const end = lastSeasonEnd(season.wet_months, new Date());
+      const end = seasonEnd;
       const response = await apiFetch(`${API_URL}/api/analysis/flood-check`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -128,11 +133,23 @@ export default function RainySeasonPage() {
         </span>
       </header>
       <AskedNote asked={asked} />
+      <ReadyPlaces
+        page="/monsoon"
+        busy={busy}
+        onPick={(ready) => {
+          setBox([...ready.box!]);
+          setSavedEnd(ready.date_to ?? "");
+          setSeason(null);
+          setResult(null);
+          setAutoRun((n) => n + 1);
+        }}
+      />
       <div className="farm-flood-grid">
         <BoxPicker
           box={box}
-          focusBox={asked ? box : null}
+          focusBox={asked || savedEnd ? box : null}
           setBox={(next) => {
+            setSavedEnd("");
             setBox(next);
             setResult(null);
             if (!next) setSeason(null);
@@ -189,7 +206,7 @@ export default function RainySeasonPage() {
               </>
             )}
           </Button>
-          {season && <p className="module-note">Uses radar passes from the last 24 days up to {lastSeasonEnd(season.wet_months, new Date())}.</p>}
+          {season && <p className="module-note">Uses radar passes from the last 24 days up to {seasonEnd}.</p>}
           {error && (
             <p className="api-error" role="alert">
               {error}

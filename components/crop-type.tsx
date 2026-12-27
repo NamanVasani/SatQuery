@@ -6,6 +6,7 @@ import { ScanSearch, Wheat } from "lucide-react";
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Button } from "@/components/ui/button";
 import BoxPicker from "@/components/box-picker";
+import ReadyPlaces from "@/components/ready-places";
 import RunProgress from "@/components/run-progress";
 import type { FieldBox } from "@/components/field-map";
 import { notifyOutput } from "@/components/module-jobs";
@@ -150,6 +151,8 @@ export default function CropType() {
   );
 
   const [autoRun, setAutoRun] = useState(0);
+  // A ready place was picked: the map zooms to it.
+  const [focus, setFocus] = useState(false);
   const asked = useAskHandoff("/crop-type", (a) => {
     setBox(askBox(a.plan.place, 5_000, 0.3));
     setResult(null);
@@ -175,11 +178,23 @@ export default function CropType() {
         </span>
       </header>
       <AskedNote asked={asked} />
+      <ReadyPlaces
+        page="/crop-type"
+        busy={busy}
+        onPick={(ready) => {
+          setBox([...ready.box!]);
+          setYear(ready.year ?? null);
+          setFocus(true);
+          setResult(null);
+          setAutoRun((n) => n + 1);
+        }}
+      />
       <div className="farm-flood-grid">
         <BoxPicker
           box={box}
-          focusBox={asked ? box : null}
+          focusBox={asked || focus ? box : null}
           setBox={(next) => {
+            setFocus(false);
             setBox(next);
             setResult(null);
           }}

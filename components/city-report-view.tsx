@@ -6,6 +6,7 @@ import { useEffect, useState, useRef } from "react";
 import Link from "next/link";
 import { AskedNote, useAskHandoff } from "@/components/ask-handoff";
 import PlacePicker from "@/components/place-picker";
+import ReadyPlaces from "@/components/ready-places";
 import RunProgress from "@/components/run-progress";
 import AccuracyNote from "@/components/accuracy-note";
 import { useSatQuery } from "@/components/satquery-provider";
@@ -195,6 +196,15 @@ export default function CityReportView() {
         </span>
       </header>
       <AskedNote asked={asked} />
+      <ReadyPlaces
+        page="/city-report"
+        busy={!!busy}
+        onPick={(ready) => {
+          setYearA(ready.before_year!);
+          setYearB(ready.after_year!);
+          setAutoRun((n) => n + 1);
+        }}
+      />
       <div className="layout-a-grid">
       <PlacePicker map />
       <div className={`${styles.card} layout-a-controls layout-a-run`}>

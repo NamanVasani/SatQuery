@@ -13,6 +13,7 @@ import { API_URL, apiError, apiFetch } from "@/lib/api";
 import { useSatQuery } from "@/components/satquery-provider";
 import { COPERNICUS, NATURAL_EARTH } from "@/lib/reports";
 import "@/app/farm-flood.css";
+import ReadyPlaces from "@/components/ready-places";
 import RunProgress from "@/components/run-progress";
 import FloodResultView, { type FloodResult } from "@/components/flood-result";
 
@@ -71,6 +72,8 @@ export default function FloodCheck() {
     }
   };
   const [autoRun, setAutoRun] = useState(0);
+  // A ready place was picked: the map zooms to it.
+  const [focus, setFocus] = useState(false);
   const asked = useAskHandoff("/flood", (a) => {
     setBox(askBox(a.plan.place, 10_000, 0.5));
     setResult(null);
@@ -93,11 +96,22 @@ export default function FloodCheck() {
         <span>Is my area flooded? Compares the latest Sentinel-1 radar pass with a dry-season picture of the same place.</span>
       </header>
       <AskedNote asked={asked} />
+      <ReadyPlaces
+        page="/flood"
+        busy={busy}
+        onPick={(ready) => {
+          setBox([...ready.box!]);
+          setFocus(true);
+          setResult(null);
+          setAutoRun((n) => n + 1);
+        }}
+      />
       <div className="farm-flood-grid">
         <BoxPicker
           box={box}
-          focusBox={asked ? box : null}
+          focusBox={asked || focus ? box : null}
           setBox={(next) => {
+            setFocus(false);
             setBox(next);
             setResult(null);
           }}

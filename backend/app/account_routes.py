@@ -8,7 +8,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, field_validator
 from starlette.concurrency import run_in_threadpool
 
-from . import accounts, audit, captcha
+from . import accounts, audit, captcha, light_server
 from .client_address import client_address as _client_address
 from .config import get_settings
 from .report_pdf import render_pdf
@@ -130,7 +130,9 @@ async def signup(body: Credentials, request: Request):
     except accounts.AccountError as exc:
         raise _account_error(exc) from exc
     token, csrf = await run_in_threadpool(accounts.create_session, user["id"], body.remember)
-    return _session_response({"user": user, "csrf_token": csrf, "demo": False}, token, body.remember)
+    return _session_response(
+        {"user": user, "csrf_token": csrf, "demo": False, **light_server.flag()}, token, body.remember
+    )
 
 
 @router.post("/api/auth/login")
@@ -144,7 +146,9 @@ async def login(body: Credentials, request: Request):
     except accounts.AccountError as exc:
         raise _account_error(exc) from exc
     token, csrf = await run_in_threadpool(accounts.create_session, user["id"], body.remember)
-    return _session_response({"user": user, "csrf_token": csrf, "demo": False}, token, body.remember)
+    return _session_response(
+        {"user": user, "csrf_token": csrf, "demo": False, **light_server.flag()}, token, body.remember
+    )
 
 
 @router.post("/api/auth/logout")
@@ -175,8 +179,8 @@ async def me(request: Request):
         }
     user = getattr(request.state, "user", None)
     if not user:
-        return {"user": None, "csrf_token": "", "demo": False}
-    return {"user": user, "csrf_token": request.state.csrf, "demo": False}
+        return {"user": None, "csrf_token": "", "demo": False, **light_server.flag()}
+    return {"user": user, "csrf_token": request.state.csrf, "demo": False, **light_server.flag()}
 
 
 def _check_id(report_id: str) -> None:

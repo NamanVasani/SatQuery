@@ -5,6 +5,7 @@ import { AskedNote, askBox, useAskHandoff } from "@/components/ask-handoff";
 import { AlertTriangle, ScanSearch, Waves } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import BoxPicker from "@/components/box-picker";
+import ReadyPlaces from "@/components/ready-places";
 import RunProgress from "@/components/run-progress";
 import type { FieldBox } from "@/components/field-map";
 import { API_URL, apiError, apiFetch } from "@/lib/api";
@@ -99,6 +100,8 @@ export default function FloodRisk() {
   };
 
   const [autoRun, setAutoRun] = useState(0);
+  // A ready place was picked: the map zooms to it.
+  const [focus, setFocus] = useState(false);
   const asked = useAskHandoff("/flood-risk", (a) => {
     setBox(askBox(a.plan.place, 25_000, 1.05));
     setResult(null);
@@ -124,6 +127,16 @@ export default function FloodRisk() {
         </span>
       </header>
       <AskedNote asked={asked} />
+      <ReadyPlaces
+        page="/flood-risk"
+        busy={busy}
+        onPick={(ready) => {
+          setBox([...ready.box!]);
+          setFocus(true);
+          setResult(null);
+          setAutoRun((n) => n + 1);
+        }}
+      />
 
       <div className="flood-warning" role="note">
         <AlertTriangle size={22} aria-hidden />
@@ -136,8 +149,9 @@ export default function FloodRisk() {
       <div className="farm-flood-grid">
         <BoxPicker
           box={box}
-          focusBox={asked ? box : null}
+          focusBox={asked || focus ? box : null}
           setBox={(next) => {
+            setFocus(false);
             setBox(next);
             setResult(null);
           }}

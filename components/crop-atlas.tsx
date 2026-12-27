@@ -2,6 +2,7 @@
 import { notifyOutput } from "@/components/module-jobs";
 import { useEffect, useMemo, useState, useRef } from "react";
 import { AskedNote, useAskHandoff } from "@/components/ask-handoff";
+import ReadyPlaces from "@/components/ready-places";
 import dynamic from "next/dynamic";
 import type { Geometry } from "geojson";
 import { API_URL, apiError, apiFetch } from "@/lib/api";
@@ -247,6 +248,16 @@ export default function CropAtlas() {
   return (
     <>
     <AskedNote asked={asked} />
+    <ReadyPlaces
+      page="/crop-atlas"
+      busy={busy}
+      onPick={(ready) => {
+        setCrop(ready.crop ?? "");
+        setCountry(ready.iso3);
+        setResult(null);
+        setAutoRun((n) => n + 1);
+      }}
+    />
     <div className="atlas layout-a-grid">
       <form className="module-card atlas-form" onSubmit={analyse}>
         <label className="atlas-field">

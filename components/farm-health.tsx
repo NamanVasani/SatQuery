@@ -5,6 +5,7 @@ import { notifyOutput } from "@/components/module-jobs";
 
 import { useState, useEffect, useRef } from "react";
 import { AskedNote, askBox, useAskHandoff } from "@/components/ask-handoff";
+import ReadyPlaces from "@/components/ready-places";
 import RunProgress from "@/components/run-progress";
 import { ScanSearch, Sprout } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -252,6 +253,8 @@ export default function FarmHealth() {
   };
   const pct = (v: number) => `${(v * 100).toFixed(0)}%`;
   const [autoRun, setAutoRun] = useState(0);
+  // A ready place was picked: the map zooms to it.
+  const [focus, setFocus] = useState(false);
   const asked = useAskHandoff("/farm", (a) => {
     setBox(askBox(a.plan.place, 1_000, 0.3));
     setResult(null);
@@ -274,11 +277,23 @@ export default function FarmHealth() {
         <span>Choose your country, click your field on the map, and see how green and well-watered the crop has been this season, month by month.</span>
       </header>
       <AskedNote asked={asked} />
+      <ReadyPlaces
+        page="/farm"
+        busy={busy}
+        onPick={(ready) => {
+          setBox([...ready.box!]);
+          setMonths(ready.months ?? 12);
+          setFocus(true);
+          setResult(null);
+          setAutoRun((n) => n + 1);
+        }}
+      />
       <div className="farm-flood-grid">
         <BoxPicker
           box={box}
-          focusBox={asked ? box : null}
+          focusBox={asked || focus ? box : null}
           setBox={(next) => {
+            setFocus(false);
             setBox(next);
             setResult(null);
           }}

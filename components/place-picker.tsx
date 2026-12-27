@@ -5,6 +5,7 @@ import CountryCombo from '@/components/country-combo';
 import { useSatQuery } from '@/components/satquery-provider';
 import UseMyLocation from '@/components/use-my-location';
 import AreaMap from '@/components/area-map';
+import { isLightServer } from '@/lib/ready';
 import { placeName } from '@/lib/square-area';
 /** `map`: show the country-only area map under the picker (every module except Home, which has its globe). */
 /** wholeCountry: this page treats a country on its own as the whole country (Night lights). */
@@ -77,6 +78,9 @@ export default function PlacePicker({ map = false, wholeCountry = false, hint = 
               <option value="">{selectedOption.kind === 'country' && !selectedOption.coversWhole && !wholeCountry ? 'Whole country (sample box only)' : 'Whole country'}</option>
               {selectedOption.kind !== 'country' && selectedOption.kind !== refineKind && (
                 <option value={selectedOption.label}>{selectedOption.label.replace(/ — (state\/province|city)$/, '')} ({selectedOption.kind})</option>
+              )}
+              {isLightServer() && selectedOption.kind === refineKind && !refineOptions.some((option) => option.label === selectedOption.label) && (
+                <option value={selectedOption.label}>{placeName(selectedOption)}</option>
               )}
               {refineOptions.map((option) => (
                 <option key={option.label} value={option.label}>
