@@ -25,6 +25,7 @@ import binascii
 import getpass
 import hashlib
 import hmac
+import io
 import json
 import os
 import re
@@ -532,6 +533,13 @@ def _png_size(data: bytes) -> tuple[int, int]:
     raise ValueError("too many PNG parts")
 
 
+# The only parts a normal photo or saved map has before its picture data: sizes (baseline, extended, progressive),
+# tables, restart interval, app notes and comments. Any other label is refused, so this check and the library
+# that later opens the picture can never disagree about where a part ends.
+_JPEG_SIZES = {0xC0, 0xC1, 0xC2}
+_JPEG_PARTS = {*_JPEG_SIZES, 0xC4, 0xDB, 0xDD, 0xFE, *range(0xE0, 0xF0)}
+
+
 def _jpeg_size(data: bytes) -> tuple[int, int]:
     """Width and height of a JPEG, reading only the labels of its parts up to the picture data."""
     if data[:2] != b"\xff\xd8":
@@ -543,7 +551,9 @@ def _jpeg_size(data: bytes) -> tuple[int, int]:
             raise ValueError("broken JPEG part")
         if kind == 0xDA and size:
             return size
-        if 0xC0 <= kind <= 0xCF and kind not in (0xC4, 0xC8, 0xCC):
+        if kind not in _JPEG_PARTS:
+            raise ValueError("unknown JPEG part")
+        if kind in _JPEG_SIZES:
             if size:  # a second header could claim another size
                 raise ValueError("two JPEG headers")
             height, width = struct.unpack(">HH", data[at + 5 : at + 9])
@@ -552,14 +562,22 @@ def _jpeg_size(data: bytes) -> tuple[int, int]:
     raise ValueError("too many JPEG parts")
 
 
-def image_pixels(data: bytes) -> int:
+def image_pixels(raw: bytes) -> int:
     """Pixels of a PNG or JPEG, from its header only; raises AccountError when it is too large to open safely."""
-    data = memoryview(data)
+    from PIL import Image
+
+    data = memoryview(raw)
     try:
         width, height = _png_size(data) if data[:1] == b"\x89" else _jpeg_size(data)
         if not width or not height:
             raise ValueError("empty picture")
-    except (ValueError, struct.error) as exc:
+        # Few parts by now, so the library reads the header quickly; both must see the same picture.
+        with Image.open(io.BytesIO(raw), formats=("PNG", "JPEG")) as picture:
+            if picture.size != (width, height) or picture.format not in ("PNG", "JPEG"):
+                raise ValueError("unclear picture size")
+    except Image.DecompressionBombError as exc:
+        raise AccountError("A report picture is too large.", 422) from exc
+    except Exception as exc:  # noqa: BLE001 - any broken file is the sender's problem, not a crash
         raise AccountError("A report image could not be read.", 422) from exc
     if max(width, height) > MAX_IMAGE_SIDE or width * height > MAX_IMAGE_PIXELS:
         raise AccountError("A report picture is too large.", 422)

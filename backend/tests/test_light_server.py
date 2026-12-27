@@ -399,7 +399,9 @@ def test_parallel_saves_cannot_pass_the_report_limit_together(signed_in):
     assert saved == kept == 6
 
 
-@pytest.mark.parametrize("kind", ["png parts", "png headers", "jpeg parts", "jpeg headers", "cut"])
+@pytest.mark.parametrize(
+    "kind", ["png parts", "png headers", "jpeg parts", "jpeg headers", "jpeg labels", "cut"]
+)
 def test_odd_picture_files_are_refused_from_their_labels(kind):
     png = base64.b64decode(plain_png(9, 9).split(",")[1])
     out = io.BytesIO()
@@ -413,6 +415,7 @@ def test_odd_picture_files_are_refused_from_their_labels(kind):
         "png headers": png[:33] + png[8:33] + png[33:],
         "jpeg parts": jpeg[:2] + b"\xff\xfe\x00\x02" * 100_000 + jpeg[2:],
         "jpeg headers": jpeg.replace(b"\xff\xda", frame + b"\xff\xda", 1),
+        "jpeg labels": jpeg[:2] + b"\xff\xd0\x00\x04" + jpeg[2:],
         "cut": jpeg[:30],
     }[kind]
     with pytest.raises(accounts.AccountError):
