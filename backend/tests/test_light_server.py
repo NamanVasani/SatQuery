@@ -68,6 +68,7 @@ def test_heavy_routes_are_refused_before_the_route_runs(light, monkeypatch, meth
         raise AssertionError("the route ran")
 
     monkeypatch.setattr("starlette.routing.Router.app", never)
+    monkeypatch.setattr(light_server, "index", lambda: {"places": [], "answers": {}})
     main.user_daily_counts.clear()
     reply = light.request(method, path, json={**BOX, "bbox": list(BOX.values())} if method != "GET" else None)
     assert reply.status_code == 503

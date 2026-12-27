@@ -195,13 +195,17 @@ def small_picture(data: bytes) -> bytes:
     image = image.convert("RGBA" if has_alpha else "RGB")
     if has_alpha and image.getchannel("A").getextrema() == (255, 255):
         image, has_alpha = image.convert("RGB"), False
+    if has_alpha and image.getcolors(20_000) is None:
+        # A photo with holes (clouds left out): the holes get the light grey of the app's "no data".
+        image, has_alpha = Image.alpha_composite(Image.new("RGBA", image.size, (235, 235, 235, 255)), image), False
+        image = image.convert("RGB")
     out = io.BytesIO()
     few = image.getcolors(256) is not None
     if few or has_alpha:
         method = Image.Quantize.FASTOCTREE if has_alpha else Image.Quantize.MEDIANCUT
         image.quantize(256, method=method, dither=Image.Dither.NONE).save(out, "PNG", optimize=True)
     else:
-        image.save(out, "JPEG", quality=80, optimize=True, progressive=True)
+        image.save(out, "JPEG", quality=72, optimize=True, progressive=True)
     return min((out.getvalue(), data), key=len)
 
 
@@ -218,6 +222,20 @@ def small_answer(value):
         data = small_picture(base64.b64decode(match.group(2)))
         return (f"data:{mime(data)};base64," if match.group(1) else "") + base64.b64encode(data).decode()
     return value
+
+
+def small_pdf(data: bytes) -> bytes:
+    """The same PDF with its photos as JPEG."""
+    from pypdf import PdfWriter
+
+    book = PdfWriter(clone_from=io.BytesIO(data))
+    for page in book.pages:
+        for picture in page.images:
+            if picture.image.mode == "RGB" and len(picture.data) > 100_000:
+                picture.replace(picture.image, quality=75)
+    out = io.BytesIO()
+    book.write(out)
+    return min((out.getvalue(), data), key=len)
 
 
 def plain_date(day: str) -> str:
@@ -249,7 +267,7 @@ def pack(raw: Path) -> None:
                 entry["type"] = mime(content)
                 end = ".jpg" if entry["type"] == "image/jpeg" else ".png"
             else:
-                end = ".pdf"
+                content, end = small_pdf(content), ".pdf"
             name = f"{spot['id']}-{path.stem[:8]}{end}"
             (files / name).write_bytes(content)
             answers[meta["key"]] = {"file": f"files/{name}", **entry}
