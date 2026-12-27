@@ -1,0 +1,18 @@
+# Render Blueprint: SatQuery on the free plan (512 MB): full site, accounts, reports and ready
+# examples; heavy live checks run only on a bigger machine. Guide: deploy/render/README.md
+services:
+  - type: web
+    name: satquery
+    runtime: docker
+    plan: free
+    region: singapore
+    branch: deploy/render-free
+    dockerfilePath: ./deploy/render/Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    autoDeploy: false   # builds share 500 free minutes a month with IceEdge: deploy by hand
+    envVars:
+      - key: SATQUERY_LIGHT_SERVER
+        value: "1"
+      - key: DATABASE_URL
+        sync: false     # pasted once in the Render dashboard, never kept in Git

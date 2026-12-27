@@ -1,6 +1,5 @@
 node_modules
 .git
-backend
 qa-output
 dist
 .vinext
@@ -8,3 +7,16 @@ dist
 docs
 *.md
 .env*
+**/.env*
+**/*KEY*.env*
+**/__pycache__
+backend/.venv
+backend/data
+backend/eval
+backend/ml
+backend/tests
+backend/validation
+backend/models/**/*.onnx
+supabase
+SatQuery-design
+satquery-space
