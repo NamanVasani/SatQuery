@@ -33,7 +33,7 @@ PLACES = [
     place("radar-singapore", "/radar", "Singapore Strait", "Singapore", "SGP", "Ships on a busy sea route", (1.22, 103.95), 50, question="ships", **AUTUMN),
     place("radar-tonlesap", "/radar", "Tonle Sap", "Cambodia", "KHM", "Water spread in the rainy season", (12.30, 104.70), 20, question="flood_change", date_from="2026-05-15", date_to="2026-10-15"),
     place("radar-kisumu", "/radar", "Kisumu", "Kenya", "KEN", "Open water on Lake Victoria", (-0.13, 34.70), 20, question="open_water", both=True, **AUTUMN),
-    place("farm-fresno", "/farm", "Fresno", "United States", "USA", "Dry farmland watered by canals", (36.62, -120.05), 5, months=12),
+    place("farm-fresno", "/farm", "Fresno", "United States", "USA", "Orchards and fields watered by canals", (36.70, -119.47), 5, months=12),
     place("farm-tanta", "/farm", "Tanta", "Egypt", "EGY", "Small fields in the Nile delta", (30.85, 31.05), 5, months=12),
     place("farm-lodi", "/farm", "Lodi", "Italy", "ITA", "Fields in the Po valley", (45.27, 9.50), 5, months=12),
     place("crop-beauce", "/crop-type", "Chartres", "France", "FRA", "Wheat country", (48.32, 1.65), 5, year=2025),

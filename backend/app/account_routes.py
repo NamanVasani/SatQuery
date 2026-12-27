@@ -235,8 +235,9 @@ def _pdf_name(report: dict) -> str:
 
 
 def _pdf_response(report: dict, images: list[tuple[str, str, bytes]]) -> Response:
+    book = light_server.small_pdf(render_pdf, report, images) if light_server.on() else render_pdf(report, images)
     return Response(
-        render_pdf(report, images),
+        book,
         media_type="application/pdf",
         headers={"Content-Disposition": f'attachment; filename="{_pdf_name(report)}"'},
     )

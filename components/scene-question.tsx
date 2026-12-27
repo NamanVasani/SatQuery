@@ -10,7 +10,7 @@ import "@/app/ready-places.css";
 type Result = {answer: string; caption: string; preview_png: string; mask_png: string; limitations: string[]; vqa_limitations?:string[]; vqa_error?:string; grounding_limitations?:string[]; caption_hypothesis?:string; caption_error?:string; caption_limitations?:string[]};
 export default function SceneQuestion() {
   const {bbox, dateFrom, dateTo, cloud, areaReady, saveExtraReport, readyPlace} = useSatQuery();
-  const [question, setQuestion] = useState("Describe this scene");
+  const [question, setQuestion] = useState(readyPlace?.scene_questions?.[0] ?? "Describe this scene");
   const [result, setResult] = useState<Result | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);

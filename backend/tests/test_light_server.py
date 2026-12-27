@@ -58,7 +58,12 @@ def test_the_heavy_list_holds_every_satellite_route():
     paths = {path for _, path in HEAVY}
     assert set(main.STARTS_HEAVY_WORK) <= paths
     assert set(light_server.KEY_FIELDS) <= paths
-    assert {"/api/planet/ask", "/api/watch/places/7/check", "/api/watch/run-due", "/api/admin/monsoon/run"} <= paths
+    assert {
+        "/api/planet/ask",
+        "/api/watch/places/7/check",
+        "/api/watch/run-due",
+        "/api/admin/monsoon/run",
+    } <= paths
     assert {"/api/crop-type/classify", "/api/analysis/landcover/reference", "/api/watch/places"} <= paths
 
 
@@ -80,7 +85,9 @@ def test_a_recorded_question_gets_its_saved_answer(light, ready):
     reply = light.post("/api/analysis/flood-check", json={**BOX, "country": "NGA", "date_to": None})
     assert reply.status_code == 200 and reply.json() == {"answer": "saved"}
     assert reply.headers["x-satquery-saved"] == "2026-12-27"
-    image = light.post("/api/satellite/image", json={**BOX, "scene_id": "S2_A", "width": 1920, "height": 1920})
+    image = light.post(
+        "/api/satellite/image", json={**BOX, "scene_id": "S2_A", "width": 1920, "height": 1920}
+    )
     assert image.content == b"\xff\xd8\xffphoto" and image.headers["content-type"] == "image/jpeg"
     assert image.headers["x-satquery-provenance"] == "{}"
 
@@ -90,7 +97,9 @@ def test_another_area_or_date_is_refused(light, ready, change):
     assert light.post("/api/analysis/flood-check", json={**BOX, **change}).status_code == 503
 
 
-@pytest.mark.parametrize("change", [{"render": "ndvi"}, {"native": True}, {"preview": True}, {"scene_id": "S2_B"}])
+@pytest.mark.parametrize(
+    "change", [{"render": "ndvi"}, {"native": True}, {"preview": True}, {"scene_id": "S2_B"}]
+)
 def test_another_picture_is_refused(light, ready, change):
     assert light.post("/api/satellite/image", json={**BOX, "scene_id": "S2_A", **change}).status_code == 503
 
@@ -181,7 +190,9 @@ def test_recordings_are_complete_and_small():
     files = {answer["file"] for answer in index["answers"].values()}
     kept = {f"files/{path.name}" for path in (light_server.READY_DIR / "files").iterdir()}
     assert files == kept
-    assert sum(path.stat().st_size for path in (light_server.READY_DIR / "files").iterdir()) < 40 * 1024 * 1024
+    assert (
+        sum(path.stat().st_size for path in (light_server.READY_DIR / "files").iterdir()) < 40 * 1024 * 1024
+    )
     pages = [place["page"] for place in index["places"]]
     expected = {"/flood", "/flood-risk", "/monsoon", "/radar", "/farm", "/crop-type", "/crop-atlas",
                 "/analysis", "/change", "/landcover", "/night-lights", "/city-report"}  # fmt: skip
@@ -198,6 +209,22 @@ def test_recordings_hold_no_secret_and_no_picture_that_reports_refuse():
     for answer in json.loads((folder / "index.json").read_text())["answers"].values():
         data = (folder / answer["file"]).read_bytes()
         text = gzip.decompress(data).decode() if answer.get("gzip") else ""
-        assert not re.search(r"client_secret|access_token|sig=|/Users/|/Volumes/", text + json.dumps(answer["headers"]))
+        assert not re.search(
+            r"client_secret|access_token|sig=|/Users/|/Volumes/", text + json.dumps(answer["headers"])
+        )
         for url in re.findall(r'"(data:image/[^"]+)"', text):
             decode_image(url)
+
+
+def test_report_pictures_are_jpegs_of_the_same_size_in_the_pdf(light):
+    import io
+
+    from PIL import Image
+
+    out = io.BytesIO()
+    Image.new("RGBA", (1920, 1080), (200, 30, 30, 0)).save(out, "PNG")
+    photo = ("Photo", "image/jpeg", b"\xff\xd8\xffphoto")
+    (name, kind, data), same = light_server.light_pictures([("Map", "image/png", out.getvalue()), photo])
+    picture = Image.open(io.BytesIO(data))
+    assert (name, kind, picture.format, picture.size) == ("Map", "image/jpeg", "JPEG", (1920, 1080))
+    assert picture.getpixel((5, 5)) == (255, 255, 255) and same == photo

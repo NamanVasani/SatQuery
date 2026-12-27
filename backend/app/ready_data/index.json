@@ -183,12 +183,12 @@
    "name": "Fresno",
    "country": "United States",
    "iso3": "USA",
-   "about": "Dry farmland watered by canals",
+   "about": "Orchards and fields watered by canals",
    "box": [
-    -120.07798,
-    36.59739,
-    -120.02202,
-    36.64261
+    -119.49801,
+    36.67739,
+    -119.44199,
+    36.72261
    ],
    "months": 12,
    "recorded_on": "27 December 2026"
@@ -656,8 +656,8 @@
    "headers": {},
    "gzip": true
   },
-  "POST /api/analysis/farm-health -120.0780,36.5974,-120.0220,36.6426 months=12": {
-   "file": "files/farm-fresno-6b5137b6.json.gz",
+  "POST /api/analysis/farm-health -119.4980,36.6774,-119.4420,36.7226 months=12": {
+   "file": "files/farm-fresno-63802675.json.gz",
    "type": "application/json",
    "on": "2026-12-27",
    "headers": {},

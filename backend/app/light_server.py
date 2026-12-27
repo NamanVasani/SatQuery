@@ -13,8 +13,11 @@ an answer recorded from a real run on the full version (scripts/record_ready.py)
 
 from __future__ import annotations
 
+import gc
+import io
 import json
 import re
+import threading
 from functools import lru_cache
 from pathlib import Path
 from urllib.parse import parse_qsl
@@ -162,3 +165,37 @@ async def answer(request: Request) -> Response | None:
     if any(pattern.fullmatch(f"{method} {path}") for pattern in LIVE):
         return None
     return refusal()
+
+
+def light_pictures(images: list[tuple[str, str, bytes]]) -> list[tuple[str, str, bytes]]:
+    """Report pictures as JPEG at their full size. A PDF takes a JPEG as it is; a PNG is unpacked several times
+    over (about 30 MB more for each Full HD map), which this small server has no room for."""
+    from PIL import Image
+
+    small = []
+    for name, kind, data in images:
+        if kind == "image/png":
+            with Image.open(io.BytesIO(data)) as picture:
+                picture = picture.convert("RGBA")
+                page = Image.new("RGB", picture.size, "white")
+                page.paste(picture, mask=picture.getchannel("A"))
+            out = io.BytesIO()
+            page.save(out, "JPEG", quality=85, subsampling=0)
+            kind, data = "image/jpeg", out.getvalue()
+        small.append((name, kind, data))
+    return small
+
+
+_one_pdf = threading.Lock()
+
+
+def small_pdf(render, report: dict, images: list[tuple[str, str, bytes]]) -> bytes:
+    """One report PDF at a time, and its memory handed back afterwards."""
+    from .providers import release_free_memory
+
+    with _one_pdf:
+        try:
+            return render(report, light_pictures(images))
+        finally:
+            gc.collect()
+            release_free_memory()

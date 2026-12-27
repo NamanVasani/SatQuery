@@ -73,14 +73,19 @@ class Recorder:
                 "key": key, "place": spot["id"], "on": date.today().isoformat(), "headers": kept,
                 "type": headers.get("content-type", "").split(";")[0],
             }))  # fmt: skip
-            print(f"{spot['id']:22} {url:36} {time.time() - began:5.0f} s {len(content) // 1024:6} KB", flush=True)
+            print(
+                f"{spot['id']:22} {url:36} {time.time() - began:5.0f} s {len(content) // 1024:6} KB",
+                flush=True,
+            )
         content = data.read_bytes()
         return json.loads(content) if json.loads(meta.read_text())["type"] == "application/json" else None
 
     def send(self, method, path, body):
         data = json.dumps(body).encode() if body is not None else None
         while True:
-            request = urllib.request.Request(self.api + path, data, {"Content-Type": "application/json"}, method=method)
+            request = urllib.request.Request(
+                self.api + path, data, {"Content-Type": "application/json"}, method=method
+            )
             try:
                 with urllib.request.urlopen(request, timeout=900) as reply:
                     return reply.status, {k.lower(): v for k, v in reply.headers.items()}, reply.read()
@@ -116,7 +121,12 @@ class Recorder:
             self.ask(p, "GET", f"/api/crop-atlas/geo/{p['iso3']}/{level}")
 
     def analysis(self, p):
-        area = {**sides(p["box"]), "date_from": p["date_from"], "date_to": p["date_to"], "max_cloud_cover": 18}
+        area = {
+            **sides(p["box"]),
+            "date_from": p["date_from"],
+            "date_to": p["date_to"],
+            "max_cloud_cover": 18,
+        }
         scene = self.ask(p, "POST", "/api/satellite/search", area)[0]
         full = {**area, **HD, "scene_id": scene["id"]}
         found = self.ask(p, "POST", "/api/analysis/question", {
@@ -139,7 +149,13 @@ class Recorder:
             **sides(p["box"]), "year_from": years["before"], "year_to": years["after"]})  # fmt: skip
 
     def radar(self, p):
-        area = {**sides(p["box"]), **HD, "date_from": p["date_from"], "date_to": p["date_to"], "max_cloud_cover": 18}
+        area = {
+            **sides(p["box"]),
+            **HD,
+            "date_from": p["date_from"],
+            "date_to": p["date_to"],
+            "max_cloud_cover": 18,
+        }
         found = self.ask(p, "POST", "/api/analysis/sar", {
             **area, "question": p["question"], "question_id": p["question"]})  # fmt: skip
         self.ask(p, "POST", "/api/satellite/sar-image", {**area, "scene_id": found["scene"]["id"]})
@@ -148,7 +164,12 @@ class Recorder:
                 k: v for k, v in area.items() if k not in HD})  # fmt: skip
 
     def landcover(self, p):
-        area = {**sides(p["box"]), "date_from": p["date_from"], "date_to": p["date_to"], "max_cloud_cover": 18}
+        area = {
+            **sides(p["box"]),
+            "date_from": p["date_from"],
+            "date_to": p["date_to"],
+            "max_cloud_cover": 18,
+        }
         self.ask(p, "POST", "/api/analysis/landcover", {**area, **HD})
         for question in p["scene_questions"]:
             self.ask(p, "POST", "/api/analysis/scene-question", {**area, "question": question})
@@ -197,7 +218,10 @@ def small_picture(data: bytes) -> bytes:
         image, has_alpha = image.convert("RGB"), False
     if has_alpha and image.getcolors(20_000) is None:
         # A photo with holes (clouds left out): the holes get the light grey of the app's "no data".
-        image, has_alpha = Image.alpha_composite(Image.new("RGBA", image.size, (235, 235, 235, 255)), image), False
+        image, has_alpha = (
+            Image.alpha_composite(Image.new("RGBA", image.size, (235, 235, 235, 255)), image),
+            False,
+        )
         image = image.convert("RGB")
     out = io.BytesIO()
     few = image.getcolors(256) is not None
@@ -259,7 +283,9 @@ def pack(raw: Path) -> None:
                 continue
             entry = {"type": meta["type"], "on": meta["on"], "headers": meta["headers"]}
             if meta["type"] == "application/json":
-                text = json.dumps(small_answer(json.loads(content)), separators=(",", ":"), ensure_ascii=False)
+                text = json.dumps(
+                    small_answer(json.loads(content)), separators=(",", ":"), ensure_ascii=False
+                )
                 content, end = gzip.compress(text.encode(), 9, mtime=0), ".json.gz"
                 entry["gzip"] = True
             elif meta["type"].startswith("image/"):
@@ -289,7 +315,9 @@ def show(raw: Path, spot: dict) -> None:
         if isinstance(value, dict):
             for k, v in value.items():
                 walk(v, f"{trail}-{k}")
-        elif isinstance(value, str) and (match := re.match(r"(?:data:image/\w+;base64,)?(iVBORw0K.*)", value, re.S)):
+        elif isinstance(value, str) and (
+            match := re.match(r"(?:data:image/\w+;base64,)?(iVBORw0K.*)", value, re.S)
+        ):
             (raw / spot["id"] / f"{trail}.png").write_bytes(base64.b64decode(match.group(1)))
 
     for path in (raw / spot["id"]).glob("*.json"):
@@ -301,7 +329,9 @@ def show(raw: Path, spot: dict) -> None:
 
 
 if __name__ == "__main__":
-    options = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    options = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     options.add_argument("--api", default="http://127.0.0.1:8400")
     options.add_argument("--raw", type=Path, required=True)
     options.add_argument("--only", nargs="*", help="ids of the places to record")

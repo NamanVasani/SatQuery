@@ -1,11 +1,11 @@
 "use client";
 // "Ready places": the light server's saved real results, one button each (lib/ready.ts). Not drawn on the full version.
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { MapPin } from "lucide-react";
 import { useAuth } from "@/components/auth-provider";
 import { hasHandoff, subscribeHandoffs, takeHandoff } from "@/components/module-jobs";
 import { useSatQuery } from "@/components/satquery-provider";
-import { readyNote, readyPlaces, type ReadyPlace } from "@/lib/ready";
+import { isLightServer, readyNote, readyPlaces, type ReadyPlace } from "@/lib/ready";
 import "@/app/ready-places.css";
 
 /** Where Home leaves a ready place for the page that shows it. */
@@ -82,4 +82,11 @@ export default function ReadyPlaces({ page, busy, onPick }: { page: string; busy
       )}
     </section>
   );
+}
+
+/** An extra check under a page. The light server shows it only for a ready place that has a saved answer for it. */
+export function ReadyOnly({ has, children }: { has: "both" | "scene_questions"; children: ReactNode }) {
+  const { readyPlace } = useSatQuery();
+  if (!isLightServer()) return children;
+  return readyPlace?.[has] ? <Fragment key={readyPlace.id}>{children}</Fragment> : null;
 }

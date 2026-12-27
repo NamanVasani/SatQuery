@@ -22,6 +22,8 @@ export type ReadyPlace = {
   date_to?: string;
   question?: string;
   scene_questions?: string[];
+  /** Radar: the water check with both pictures was recorded too. */
+  both?: boolean;
   index?: "ndvi" | "ndwi" | "ndbi";
   before_year?: number;
   after_year?: number;
