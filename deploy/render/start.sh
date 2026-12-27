@@ -23,6 +23,9 @@ for port in (3000, 8004):
             if time.time() > end:
                 raise SystemExit(1)
             time.sleep(0.5)
+# Draw one page now, so the first visitor does not wait for it.
+import urllib.request
+urllib.request.urlopen("http://127.0.0.1:3000/login", timeout=60).read()
 PY
 sed "s/listen 7860;/listen ${PORT};/" /app/nginx.conf > /tmp/nginx/nginx.conf
 echo "SatQuery is open on port $PORT"
