@@ -6,7 +6,7 @@ services:
     runtime: docker
     plan: free
     region: singapore
-    branch: deploy/render-free
+    branch: render
     dockerfilePath: ./deploy/render/Dockerfile
     dockerContext: .
     healthCheckPath: /health

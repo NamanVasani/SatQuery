@@ -4,7 +4,7 @@ The free machine has 512 MB of memory and a tenth of a processor. Measured on 27
 big live checks need 690 to 1,360 MB, so this server shows saved real results for ready places
 (`SATQUERY_LIGHT_SERVER=1`) and never starts a heavy run. Accounts and reports use the same database.
 
-1. Open https://render.com/deploy?repo=https://github.com/NamanVasani/SatQuery/tree/deploy/render-free
+1. Open https://render.com/deploy?repo=https://github.com/NamanVasani/SatQuery/tree/render
 2. Paste `DATABASE_URL` (Supabase session pooler address, with `?sslmode=require`) and press Apply.
 3. Later updates: the service page, then Manual Deploy.
 
