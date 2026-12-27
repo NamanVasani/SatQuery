@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Search } from "lucide-react";
+import { useAuth } from "@/components/auth-provider";
 import { useSatQuery } from "@/components/satquery-provider";
 import { MODULES } from "@/lib/modules";
 
@@ -27,6 +28,7 @@ const PICTURES: Record<string, string> = {
 
 export default function EarthHome() {
   const { question, setQuestion, runSmartQuery, status, error } = useSatQuery();
+  const { light } = useAuth();
   const [text, setText] = useState("");
   // Set when the person asks; the question is asked once the page workspace holds it.
   const pending = useRef("");
@@ -86,7 +88,9 @@ export default function EarthHome() {
           ))}
         </div>
         <p className="module-note home-search-note">
-          Name the place in your question, for example a city, a farm area or a country.
+          {light
+            ? "This free version shows saved real results: try a question above, or open a tool below and pick a ready place. Live checks for any place run on the full version."
+            : "Name the place in your question, for example a city, a farm area or a country."}
         </p>
         {status === "error" && error && (
           <p className="api-error" role="alert">

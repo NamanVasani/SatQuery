@@ -97,3 +97,6 @@ export function aroundBox([w, s, e, n]: ReadyBox): ReadyBox {
   const dx = e - w, dy = n - s;
   return [w - dx, s - dy, e + dx, n + dy];
 }
+
+/** Side of a square box in metres, to the nearest 100 m. */
+export const boxSide = ([, s, , n]: ReadyBox) => Math.round(((n - s) * 110_574) / 100) * 100;

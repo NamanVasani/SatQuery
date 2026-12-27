@@ -20,7 +20,7 @@ import { englishOnly, withLocal } from "@/lib/local-names";
 import { OPEN_SEA_MESSAGE, sceneSearchError } from "@/lib/result-summary";
 import { OPTICAL_QUESTIONS, SAR_QUESTIONS, SAR_SEA, isHighlightIndex, type OpticalQuestionId, type SarQuestionId } from "@/lib/questions";
 import { buildModuleReport, reportArea } from "@/lib/module-report";
-import { aroundBox, isLightServer, readyFor, readyPlaces, savedLine, type ReadyPlace } from "@/lib/ready";
+import { aroundBox, boxSide, isLightServer, readyFor, readyPlaces, savedLine, type ReadyPlace } from "@/lib/ready";
 import { COPERNICUS, NATURAL_EARTH, OSM, blobToDataUrl, fullHdPicture, newReportId, saveReport, toDataUrl, type ReportChart, type ReportInput } from "@/lib/reports";
 
 const MODULE_NAMES: Record<string, string> = { current: "Land & change · Greenness today", change: "Land & change · Before / after", sar: "Floods · Radar measurements", landcover: "Land & change · Land types" };
@@ -472,6 +472,7 @@ function useWorkspaceState(pagePath: string) {
   // Light server: the ready place on screen (its saved reports say that they are a saved result).
   const readyRef = useRef<ReadyPlace | null>(null);
   const [readyToRun, setReadyToRun] = useState<{ place: ReadyPlace } | null>(null);
+  const [readySize, setReadySize] = useState<{ metres: number } | null>(null);
   /** Choose a ready place's country and square on this page, and the dates or years its result was recorded for. */
   function applyReady(ready: ReadyPlace) {
     readyRef.current = ready;
@@ -487,6 +488,7 @@ function useWorkspaceState(pagePath: string) {
     const area = box ?? country?.bbox;
     if (!area) return;
     setShowGlobe(false);
+    if (box) setReadySize({ metres: boxSide(box) });
     patchLocation({
       locationError: "",
       place: label,
@@ -1582,6 +1584,8 @@ function useWorkspaceState(pagePath: string) {
     selectBox,
     applyLocation,
     applyReady,
+    /** The side of the ready place just picked, for the "Square size" list. */
+    readySize,
     runReady: (ready: ReadyPlace) => setReadyToRun({ place: ready }),
     /** The ready place last picked on this page (light server only). */
     readyPlace: readyToRun?.place ?? null,

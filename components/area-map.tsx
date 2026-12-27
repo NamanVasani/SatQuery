@@ -60,10 +60,18 @@ export default function AreaMap({
     areaStates,
     status,
     place,
+    readySize,
   } = useSatQuery();
   const busy = status === "searching";
   const [size, setSize] = useState(10_000);
   const [problem, setProblem] = useState("");
+  // A ready place was picked (light server only): the size list shows its size.
+  const [shownSize, setShownSize] = useState(readySize);
+  if (readySize && readySize !== shownSize) {
+    setShownSize(readySize);
+    setProblem("");
+    if (SIZES.some((item) => item.metres === readySize.metres)) setSize(readySize.metres);
+  }
   // This page's country: the picked place's country, or (after a world search) the country under the
   // chosen box. A click can never switch it: squares are only placed with their centre inside it.
   const countryCode = useMemo(() => {
