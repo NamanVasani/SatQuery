@@ -23,6 +23,7 @@ import json
 import os
 import re
 import sys
+import threading
 from functools import lru_cache
 from pathlib import Path
 from urllib.parse import parse_qsl
@@ -53,7 +54,10 @@ LIVE = tuple(
         r"(GET|DELETE) /api/admin/users(/\d+)?",
         r"(GET|PUT) /api/admin/(imagery-providers|satellite-key|satellite-key/expiry)",
         r"GET /api/places/(search|regions/[A-Za-z]+)",
-        r"GET /api/runs/[^/]+",
+        r"(GET|DELETE) /api/runs/[^/]+",
+        r"GET /api/runs/[^/]+/result",
+        r"POST /api/satellite/search",
+        r"GET /api/crop-atlas/options",
         r"GET /api/nightlights/status",
         r"GET /api/flood-risk/(model|season)",
         r"GET /api/monsoon/latest",
@@ -66,9 +70,25 @@ LIVE = tuple(
 LIVE_CHECKS: dict[str, str] = {
     "/api/flood-risk/area": "/flood-risk",
     "/api/nightlights/analyze": "/night-lights",
+    "/api/analysis/flood-check": "/flood",
+    "/api/analysis/question": "/analysis",
+    "/api/analysis/change": "/change",
+    "/api/analysis/farm-health": "/farm",
+    "/api/crop-map/area": "/crop-type",
+    "/api/analysis/landcover": "/landcover",
+    "/api/analysis/sar": "/radar",
+    "/api/crop-atlas/analyse": "/crop-atlas",
 }
-WAIT_SECONDS = 90  # for a turn; together with RUN_SECONDS it stays under the proxy's 300 s
-RUN_SECONDS = 200
+# The pictures that belong to those checks: same line, same limits, but not counted as a check of their own.
+PICTURES = ("/api/satellite/image", "/api/satellite/sar-image")
+PER_OWNER = 6
+WAIT_SECONDS = 280  # for a turn
+RUN_SECONDS = 280
+# Pictures and maps are made this wide and high here (the full version: 1920). A square of about 10 km loses
+# nothing by it: Sentinel-2 itself has 10 m pixels.
+SIZE = 1024
+SIZED = ("/api/satellite/image", "/api/satellite/sar-image", "/api/analysis/question", "/api/analysis/change",
+         "/api/analysis/landcover", "/api/analysis/sar", "/api/analysis/optical-sar")  # fmt: skip
 REASON_CELLS = 400  # flood risk: cells used for the average reasons
 KEPT_MB = 8  # finished answers kept in memory, for each of these checks
 
@@ -111,7 +131,10 @@ def tune() -> None:
     """Once at the start, light server only: map reads that fit a small machine. GDAL alone would otherwise keep up
     to 5% of the HOST's memory in map blocks, whatever the limit of this container is."""
     if on():
-        os.environ["GDAL_CACHEMAX"] = "32"  # MB
+        os.environ["GDAL_CACHEMAX"] = "16"  # MB
+        # Each open map file otherwise gets 25 MB of read buffer of its own, and all together 16 MB more.
+        os.environ["VSI_CACHE_SIZE"] = "2000000"
+        os.environ["CPL_VSIL_CURL_CACHE_SIZE"] = "8000000"
         # Several threads waiting for each other burn a tenth of a processor on nothing.
         os.environ["OMP_NUM_THREADS"] = "1"
         os.environ["OMP_WAIT_POLICY"] = "PASSIVE"
@@ -132,6 +155,26 @@ def tune() -> None:
         providers.WINDOWS.limit = 16 * 1024 * 1024
 
 
+def smaller(path: str, body: bytes) -> bytes:
+    """The same question for a map of SIZE instead of 1920."""
+    if path not in SIZED:
+        return body
+    asked = json.loads(body)
+    if not asked.get("preview"):
+        asked.update(width=SIZE, height=SIZE, native=False)
+    return json.dumps(asked).encode()
+
+
+def tune_copy() -> None:
+    """In the short-lived copy that runs one check (light_run): few things at once, and nothing for later."""
+    from . import flood_check, providers
+
+    flood_check.GRID = SIZE
+    providers._READ_SLOTS = threading.BoundedSemaphore(3)
+    providers.SCL_LOOKAHEAD = 2
+    providers.prefetch_picture_bands = lambda *_: None
+
+
 def give_back() -> None:
     """After every live check: drop its models, maps and pictures. Kept for the next visitor they add up to over
     300 MB; loading them again takes a few seconds."""
@@ -145,7 +188,7 @@ def give_back() -> None:
 
 
 def may_run(method: str, path: str) -> bool:
-    return method == "POST" and path in LIVE_CHECKS
+    return method == "POST" and (path in LIVE_CHECKS or path in PICTURES)
 
 
 def _box(body: dict) -> str:
@@ -298,21 +341,37 @@ class PdfSlot:
 PDF_SLOT = PdfSlot()
 
 
-async def run_route(request: Request, call_next) -> Response:
+async def run_route(request: Request, call_next, refund=None) -> Response:
     """The normal route. On the light server a live check or a report PDF first waits for the one place in the line."""
     if not on():
         return await call_next(request)
-    from . import heavy_work  # it imports this module
+    from . import heavy_work, light_run  # the first imports this module
+
+    check = may_run(request.method, request.url.path)
 
     async def in_turn() -> Response:
         try:
             async with heavy_work.slot():
+                if check and light_run.ready():
+                    return await light_run.run(request)
                 return await call_next(request)
         except HTTPException as problem:  # the line is full, or the wait or the run was too long
             return JSONResponse({"detail": problem.detail}, problem.status_code, headers=problem.headers)
 
-    if may_run(request.method, request.url.path):
-        return await in_turn()
+    if check:
+        run_id = request.headers.get(heavy_work.RUN_HEADER, "")
+        if not (light_run.ready() and request.headers.get(light_run.POLL_HEADER) and heavy_work.RUN_ID.match(run_id)):
+            return await in_turn()
+        await request.body()
+
+        async def work() -> Response:
+            answer = await in_turn()
+            if refund and heavy_work.was_refused():
+                refund(request)
+            return answer
+
+        heavy_work.later(request, run_id, work)
+        return JSONResponse({"run": run_id}, status_code=202)
     if PDF_ROUTE.fullmatch(f"{request.method} {request.url.path}"):
         return await PDF_SLOT.run(heavy_work.owner_of(request), in_turn)
     return await call_next(request)

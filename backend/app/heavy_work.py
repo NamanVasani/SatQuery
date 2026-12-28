@@ -202,8 +202,10 @@ class Ticket:
 
 
 class HeavyQueue:
-    def __init__(self, slots: int = SLOTS, max_waiting: int = MAX_WAITING, per_owner: int = PER_OWNER):
-        self.slots, self.max_waiting, self.per_owner = slots, max_waiting, per_owner
+    def __init__(self, slots: int = SLOTS, max_waiting: int = MAX_WAITING, per_owner: int | None = None):
+        self.slots, self.max_waiting = slots, max_waiting
+        # The light server: a page's pictures wait in the same line as its check (before, after and two maps).
+        self.per_owner = per_owner or (light_server.PER_OWNER if light_server.on() else PER_OWNER)
         self.running: list[Ticket] = []
         self.waiting: deque[Ticket] = deque()
         # Lost their turn as stuck, but have not ended: they still hold memory.
@@ -352,6 +354,13 @@ def mark_refused() -> None:
         record["refused"] = True
 
 
+def never_worked() -> None:
+    """The run had its turn but was refused inside it, before any satellite work (light_run)."""
+    record = _current.get()
+    if record is not None:
+        record.update(refused=True, worked=False)
+
+
 def _mark_worked() -> None:
     record = _current.get()
     if record is not None:
@@ -406,7 +415,64 @@ async def _gone() -> bool:
     return False
 
 
+# A page that collects its answer later asks how it stands every second or two; a browser asks only once a minute
+# for a tab in the background.
+LEFT_SECONDS = 150
+
+
+async def visitor_gone() -> bool:
+    """Has the person stopped or left? For a run that is collected later: no question about it for a while."""
+    record = _current.get()
+    if record and "asked_at" in record:
+        return bool(record.get("stopped")) or _now() - record["asked_at"] > LEFT_SECONDS
+    return await _gone()
+
+
+def later(request: Request, run_id: str, work) -> None:
+    """Do this request's work in the background: the page collects the answer at /api/runs/{id}/result."""
+    record = {
+        "state": "running", "ahead": 0, "request": request, "owner": owner_of(request), "asked_at": _now()
+    }  # fmt: skip
+
+    async def job():
+        _current.set(record)
+        answer = None
+        try:
+            answer = await work()
+        except Exception:
+            log.exception("a check in the background failed")
+        finally:
+            record.update(state="finished", ahead=0, request=None, answer=answer, task=None)
+
+    with _runs_lock:
+        _runs[(record["owner"], run_id)] = record
+        _runs.move_to_end((record["owner"], run_id))
+    record["task"] = asyncio.create_task(job())
+
+
 router = APIRouter()
+
+
+@router.get("/api/runs/{run_id}/result")
+async def run_result(run_id: str, request: Request):
+    """The answer of a run that was started to be collected later."""
+    with _runs_lock:
+        record = _runs.get((owner_of(request), run_id)) or {}
+    if record.get("state") == "running" or record.get("state") == "waiting":
+        raise HTTPException(409, "This check is not finished yet.")
+    if record.get("answer") is None:
+        raise HTTPException(404, "This result is no longer kept. Please run the check again.")
+    return record["answer"]
+
+
+@router.delete("/api/runs/{run_id}")
+async def stop_run(run_id: str, request: Request):
+    """The person pressed stop or left the page: a run that is collected later ends now."""
+    with _runs_lock:
+        record = _runs.get((owner_of(request), run_id))
+        if record is not None and "asked_at" in record:
+            record["stopped"] = True
+    return {"ok": True}
 
 
 @router.get("/api/runs/{run_id}")
@@ -415,6 +481,8 @@ async def run_state(run_id: str, request: Request):
     with _runs_lock:
         record = _runs.get((owner_of(request), run_id))
         state, ahead = (record["state"], record["ahead"]) if record else ("unknown", 0)
+        if record and "asked_at" in record:
+            record["asked_at"] = _now()
     message = ""
     if state == "waiting":
         others = "1 other check" if ahead == 1 else f"{ahead} other checks"
@@ -468,7 +536,7 @@ async def slot(wait: float | None = WAIT_SECONDS, background: bool = False, queu
             note("waiting", queue.ahead(ticket))
             if wait is not None and time.monotonic() - started > wait:
                 raise Busy()
-            if await _gone():
+            if await visitor_gone():
                 raise HTTPException(499, "The page was closed before this check started.")
             await asyncio.sleep(CHECK_SECONDS)
         note("running")

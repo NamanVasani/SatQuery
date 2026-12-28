@@ -19,6 +19,7 @@ from rasterio.errors import RasterioIOError
 from starlette.concurrency import run_in_threadpool
 from . import cache_limits
 from . import heavy_work
+from . import light_run
 from . import light_server
 from . import crop_type
 from . import crop_atlas
@@ -112,7 +113,7 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.origins,
     allow_methods=["GET", "POST", "PUT", "DELETE"],
-    allow_headers=["Content-Type", accounts.CSRF_HEADER, "X-Report-Date", heavy_work.RUN_HEADER],
+    allow_headers=["Content-Type", accounts.CSRF_HEADER, "X-Report-Date", heavy_work.RUN_HEADER, light_run.POLL_HEADER],
     allow_credentials=True,
     expose_headers=["X-SatQuery-Provenance", "X-SatQuery-Demo", "Content-Disposition"],
 )
@@ -350,7 +351,7 @@ async def local_security(request: Request, call_next):
         )
     token = heavy_work.begin_request(request)
     try:
-        response = await light_server.run_route(request, call_next)
+        response = await light_server.run_route(request, call_next, refund_daily)
         if heavy_work.was_refused():
             refund_daily(request)
         return response
@@ -1790,3 +1791,7 @@ async def crop_type_classify(request: CropTypeRequest):
         raise HTTPException(
             502, "Could not reach the free Sentinel-2 archive (Earth Search). Try again."
         ) from exc
+
+
+if light_server.on() and not get_settings().satquery_demo:
+    light_run.start()  # last: everything above is shared with the copies that run the heavy checks
