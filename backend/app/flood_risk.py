@@ -20,7 +20,7 @@ from PIL import Image
 from pydantic import BaseModel, field_validator
 
 from . import flood_features as F
-from . import heavy_work, light_server
+from . import box_limits, heavy_work, light_server
 from .flood_risk_levels import LEVELS, level_index
 
 log = logging.getLogger(__name__)
@@ -66,7 +66,9 @@ class FloodAreaRequest(BaseModel):
             raise ValueError(
                 "Pick an area on land between 60° south and 75° north (west < east, south < north)."
             )
-        if e - w > MAX_AREA_DEG or n - s > MAX_AREA_DEG:
+        # The light server measures the box on the ground, as the page does, so 100 km works far from the equator too.
+        too_wide = box_limits.too_big(w, s, e, n, MAX_AREA_DEG) if light_server.on() else e - w > MAX_AREA_DEG
+        if too_wide or n - s > MAX_AREA_DEG:
             raise ValueError("Pick a smaller area (at most about 100 km on each side).")
         return value
 

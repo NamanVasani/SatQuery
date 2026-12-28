@@ -135,7 +135,7 @@ def tune() -> None:
 def give_back() -> None:
     """After every live check: drop its models, maps and pictures. Kept for the next visitor they add up to over
     300 MB; loading them again takes a few seconds."""
-    from . import crop_world, flood_features, flood_risk, providers, worldcover
+    from . import crop_world, flood_risk, providers, worldcover
 
     providers.WINDOWS.clear()
     worldcover._CACHE.clear()
