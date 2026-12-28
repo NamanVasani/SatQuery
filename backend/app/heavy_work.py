@@ -46,7 +46,8 @@ WAIT_SECONDS = 150
 MAX_WAITING = 10  # more people than this in the line would only time out: say "busy" at once
 CHECK_SECONDS = 0.25
 IDLE_CLEAN_SECONDS = 60  # after this long without a heavy run, picture memory is given back
-RUNS_KEPT = 200
+RUNS_KEPT = 400
+RUNS_PER_OWNER = 20
 # A run stops itself at its next step after this long, with a plain message. The slowest real run measured took
 # 160 s on a Mac; the live machine is maybe two to three times slower, so normal slow checks are not cut off.
 RUN_SECONDS = 8 * 60
@@ -327,12 +328,54 @@ def begin_request(request: Request) -> contextvars.Token:
     """Called by the middleware for each request; remembers the page's own run id when it sent one."""
     run_id = request.headers.get(RUN_HEADER, "")
     record = {"state": "running", "ahead": 0, "request": request, "owner": owner_of(request)}
-    if RUN_ID.match(run_id):
-        with _runs_lock:
-            _runs[(owner_of(request), run_id)] = record
-            while len(_runs) > RUNS_KEPT:
-                _runs.popitem(last=False)
+    if RUN_ID.match(run_id) and can_wait(request):
+        _remember(record, run_id)
     return _current.set(record)
+
+
+# Only these can stand in the line, so only their run ids are kept.
+_CAN_WAIT = re.compile(
+    r"/api/(analysis/(change|farm-health|flood-check|landcover|optical-sar|question|sar|scene-question)"
+    r"|satellite/(sar-)?image|cityreport/(build|start|pdf)|crop-map/area|crop-type/classify|crop-atlas/analyse"
+    r"|flood-risk/area|nightlights/(analyze|country)|planet/ask|watch/places/\d+/check)"
+)
+
+
+def can_wait(request: Request) -> bool:
+    return request.method == "POST" and bool(_CAN_WAIT.fullmatch(request.url.path))
+
+
+def _remember(record: dict, run_id: str) -> bool:
+    """Keep a run under its id. Nobody can push out somebody else's run that waits or works: a person's new run
+    replaces only that person's oldest finished one, and when everything is full the new id is not kept
+    (the run itself goes on as usual). False = not kept."""
+    owner = record["owner"]
+    with _runs_lock:
+        old = _runs.get((owner, run_id))
+        if old is not None and old["state"] != "finished":
+            return False
+        _runs.pop((owner, run_id), None)
+        mine = [key for key in _runs if key[0] == owner]
+        if len(mine) >= RUNS_PER_OWNER:
+            done = next((key for key in mine if _runs[key]["state"] == "finished"), None)
+            if done is None:
+                return False
+            del _runs[done]
+        elif len(_runs) >= RUNS_KEPT:
+            done = next((key for key, kept in _runs.items() if kept["state"] == "finished"), None)
+            if done is None:
+                return False
+            del _runs[done]
+        _runs[(owner, run_id)] = record
+        return True
+
+
+def forget(request: Request, run_id: str) -> None:
+    """Drop the record begin_request made for this very request."""
+    key, record = (owner_of(request), run_id), _current.get()
+    with _runs_lock:
+        if record is not None and _runs.get(key) is record:
+            del _runs[key]
 
 
 def end_request(token: contextvars.Token) -> None:
@@ -444,9 +487,9 @@ def later(request: Request, run_id: str, work) -> None:
         finally:
             record.update(state="finished", ahead=0, request=None, answer=answer, task=None)
 
-    with _runs_lock:
-        _runs[(record["owner"], run_id)] = record
-        _runs.move_to_end((record["owner"], run_id))
+    if not _remember(record, run_id):
+        mark_refused()
+        raise TooManyOfYours()
     record["task"] = asyncio.create_task(job())
 
 

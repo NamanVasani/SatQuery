@@ -170,6 +170,31 @@ def _postgres_pool():
     return _pool
 
 
+def close_pool() -> None:
+    """Close the Postgres connections (the next question opens new ones). Before a fork: see light_run.start."""
+    global _pool, _pool_url
+    with _pool_lock:
+        pool, _pool, _pool_url = _pool, None, ""
+        if pool is not None:
+            pool.close()
+
+
+_not_ours: list = []
+
+
+def _after_fork_in_child() -> None:
+    """A forked process must never talk on its parent's connection. The inherited pool is put aside, not closed:
+    closing it (or letting Python delete it) would say goodbye to the database on the parent's line."""
+    global _pool, _pool_url, _pool_lock, _schema_lock
+    _not_ours.append(_pool)
+    _pool, _pool_url = None, ""
+    _pool_lock, _schema_lock = threading.Lock(), threading.Lock()
+
+
+if hasattr(os, "register_at_fork"):
+    os.register_at_fork(after_in_child=_after_fork_in_child)
+
+
 def db_path() -> Path:
     """Where the accounts database lives (SATQUERY_DB_PATH overrides the default)."""
     configured = get_settings().satquery_db_path

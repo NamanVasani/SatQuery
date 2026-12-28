@@ -17,6 +17,7 @@ it is in LIVE_CHECKS; else it is refused with REFUSAL.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import gc
 import io
 import json
@@ -87,8 +88,6 @@ RUN_SECONDS = 280
 # Pictures and maps are made this wide and high here (the full version: 1920). A square of about 10 km loses
 # nothing by it: Sentinel-2 itself has 10 m pixels.
 SIZE = 1024
-SIZED = ("/api/satellite/image", "/api/satellite/sar-image", "/api/analysis/question", "/api/analysis/change",
-         "/api/analysis/landcover", "/api/analysis/sar", "/api/analysis/optical-sar")  # fmt: skip
 REASON_CELLS = 400  # flood risk: cells used for the average reasons
 KEPT_MB = 8  # finished answers kept in memory, for each of these checks
 
@@ -145,7 +144,10 @@ def tune() -> None:
                 import lightgbm  # noqa: F401
             finally:
                 del sys.modules["sklearn"]
-        from . import crop_world, farm_series, providers
+        from . import crop_world, farm_series, flood_check, models, providers
+
+        # On the checked values, not on the visitor's text: no spelling of a request gets a larger map.
+        models.MAX_SIDE = flood_check.GRID = SIZE
 
         # A tenth of a processor works through twelve months slowly: fewer at once, more time, and no second copy
         # of a read that is only slow because the processor is.
@@ -155,21 +157,20 @@ def tune() -> None:
         providers.WINDOWS.limit = 16 * 1024 * 1024
 
 
-def smaller(path: str, body: bytes) -> bytes:
-    """The same question for a map of SIZE instead of 1920."""
-    if path not in SIZED:
-        return body
-    asked = json.loads(body)
-    if not asked.get("preview"):
-        asked.update(width=SIZE, height=SIZE, native=False)
-    return json.dumps(asked).encode()
+def tune_copy(known: dict) -> None:
+    """In the short-lived copy that runs one check (light_run): few things at once, nothing for later, and no
+    database. known: the provider settings and counters (no secret) that the API read for it."""
+    from . import accounts, key_store, providers
 
+    @contextlib.contextmanager
+    def no_database():
+        raise RuntimeError("the copy that runs a check has no database")
+        yield
 
-def tune_copy() -> None:
-    """In the short-lived copy that runs one check (light_run): few things at once, and nothing for later."""
-    from . import flood_check, providers
-
-    flood_check.GRID = SIZE
+    accounts.connect = no_database
+    key_store._read = known.get
+    key_store._write = lambda *_: None
+    key_store._cache.update(credentials=None)
     providers._READ_SLOTS = threading.BoundedSemaphore(3)
     providers.SCL_LOOKAHEAD = 2
     providers.prefetch_picture_bands = lambda *_: None
@@ -363,6 +364,7 @@ async def run_route(request: Request, call_next, refund=None) -> Response:
         if not (light_run.ready() and request.headers.get(light_run.POLL_HEADER) and heavy_work.RUN_ID.match(run_id)):
             return await in_turn()
         await request.body()
+        heavy_work.forget(request, run_id)  # the background run takes this id over
 
         async def work() -> Response:
             answer = await in_turn()
@@ -370,7 +372,10 @@ async def run_route(request: Request, call_next, refund=None) -> Response:
                 refund(request)
             return answer
 
-        heavy_work.later(request, run_id, work)
+        try:
+            heavy_work.later(request, run_id, work)
+        except HTTPException as problem:
+            return JSONResponse({"detail": problem.detail}, problem.status_code, headers=problem.headers)
         return JSONResponse({"run": run_id}, status_code=202)
     if PDF_ROUTE.fullmatch(f"{request.method} {request.url.path}"):
         return await PDF_SLOT.run(heavy_work.owner_of(request), in_turn)

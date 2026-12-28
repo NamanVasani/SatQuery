@@ -8,6 +8,19 @@ from .country_check import CountryChecked
 
 # Output picture sizes in pixels (square). Every module uses Full HD 1920; smaller sizes stay valid for old saved requests.
 ALLOWED_SIZES = (256, 512, 1024, 1080, 1920)
+PREVIEW_SIDE = 512
+# The light server's largest picture side (light_server.tune); None = no other limit than the sizes above.
+MAX_SIDE: int | None = None
+
+
+def fit_size(request) -> None:
+    """Light server only: every checked request is made smaller here, whatever the visitor's text said."""
+    if MAX_SIDE is None:
+        return
+    side = PREVIEW_SIDE if getattr(request, "preview", False) else MAX_SIDE
+    request.width, request.height = min(request.width, side), min(request.height, side)
+    if getattr(request, "native", False):
+        request.native = False
 
 
 class SearchParams(CountryChecked):
@@ -110,6 +123,7 @@ class ImageRequest(SearchParams):
             raise ValueError("width and height must be 256, 512, 1024, 1080 or 1920")
         if self.preview and (self.width > 512 or self.height > 512 or self.native):
             raise ValueError("a preview picture is at most 512 pixels a side")
+        fit_size(self)
         return self
 
 
@@ -231,6 +245,7 @@ class ChangeRequest(CountryChecked):
             raise ValueError("The before period must end before the after period starts")
         if self.width not in ALLOWED_SIZES or self.height not in ALLOWED_SIZES:
             raise ValueError("width and height must be 256, 512, 1024, 1080 or 1920")
+        fit_size(self)
         return self
 
     @property

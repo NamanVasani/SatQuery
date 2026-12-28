@@ -65,6 +65,9 @@ def start() -> bool:
     global _starter
     if _starter is not None or not sys.platform.startswith("linux") or "pytest" in sys.modules:
         return False
+    from . import accounts
+
+    accounts.close_pool()  # creating the first admin may have opened it: no connection may be shared
     ours, theirs = socket.socketpair()
     gc.collect()
     gc.freeze()  # the loaded code stays shared: the collector will not touch (and so copy) it
@@ -118,8 +121,8 @@ async def _answer_to_file(folder: Path) -> None:
 
     main = sys.modules["app.main"]
     asked = json.loads((folder / "asked.json").read_text())
-    body = light_server.smaller(asked["path"], (folder / "asked.body").read_bytes())
-    light_server.tune_copy()
+    body = (folder / "asked.body").read_bytes()
+    light_server.tune_copy(asked["known"])
     sent = {"status": 500, "headers": []}
     sending = False
 
@@ -252,6 +255,13 @@ def reply(folder: Path, answer: dict) -> Response:
     return FileResponse(folder / "body", status_code=answer["status"], media_type=kind, headers=headers)
 
 
+def _known() -> dict:
+    """What a check looks up in the database, read here so that the copy needs no connection. No secrets."""
+    from . import key_store, providers
+
+    return {name: key_store._read(name) for name in (providers.SETTINGS_NAME, key_store.STATUS_NAME)}
+
+
 async def run(request: Request) -> Response:
     """The answer of a heavy route, made in a copy. The caller holds the slot."""
     global _turn
@@ -265,9 +275,15 @@ async def run(request: Request) -> Response:
         return reply(*saved)
     FOLDER.mkdir(parents=True, exist_ok=True)
     folder = Path(tempfile.mkdtemp(dir=FOLDER))
-    user = getattr(request.state, "user", None)
-    asked = {"method": request.method, "path": path, "query": request.url.query, "user": user}
-    (folder / "asked.json").write_text(json.dumps(asked, default=str))
+    user = getattr(request.state, "user", None) or {}
+    asked = {
+        "method": request.method,
+        "path": path,
+        "query": request.url.query,
+        "user": {"id": user["id"]} if "id" in user else None,
+        "known": await asyncio.to_thread(_known),
+    }
+    (folder / "asked.json").write_text(json.dumps(asked))
     (folder / "asked.body").write_bytes(body)
     done = False
     try:
