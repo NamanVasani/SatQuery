@@ -1,4 +1,4 @@
-"""The light server: saved real answers or a plain refusal for every satellite check, never a run."""
+"""The light server: a few measured checks run live, one at a time; saved real answers or a plain refusal for the rest."""
 
 import asyncio
 import base64
@@ -59,13 +59,17 @@ HEAVY = sorted(
     for method, path in api_routes()
     if not any(rule.fullmatch(f"{method} {path}") for rule in light_server.LIVE)
     and path != "/api/satellite/status"
+    and not light_server.may_run(method, path)
 )
+REFUSED = {"detail": light_server.REFUSAL, "code": "ready_only"}
 
 
 def test_the_heavy_list_holds_every_satellite_route():
     paths = {path for _, path in HEAVY}
-    assert set(main.STARTS_HEAVY_WORK) <= paths
-    assert set(light_server.KEY_FIELDS) <= paths
+    live = set(light_server.LIVE_CHECKS)
+    assert live == {"/api/flood-risk/area", "/api/nightlights/analyze"}  # only what was measured
+    assert set(main.STARTS_HEAVY_WORK) - live <= paths
+    assert set(light_server.KEY_FIELDS) - live <= paths
     assert {
         "/api/planet/ask",
         "/api/watch/places/7/check",
@@ -85,7 +89,7 @@ def test_heavy_routes_are_refused_before_the_route_runs(light, monkeypatch, meth
     main.user_daily_counts.clear()
     reply = light.request(method, path, json={**BOX, "bbox": list(BOX.values())} if method != "GET" else None)
     assert reply.status_code == 503
-    assert reply.json() == {"detail": light_server.REFUSAL}
+    assert reply.json() == REFUSED
     assert not main.user_daily_counts and not any(main.user_request_times.values())  # no quota used
 
 
@@ -137,7 +141,7 @@ def test_accounts_and_reports_still_work(light, monkeypatch):
     assert light.put("/api/reports/r-12345678", json=report).status_code == 200
     assert light.get("/api/reports/r-12345678/pdf").content.startswith(b"%PDF")
     assert light.get("/api/satellite/status").json()["ok"] is True
-    assert light.post("/api/analysis/flood-check", json=BOX).json() == {"detail": light_server.REFUSAL}
+    assert light.post("/api/analysis/flood-check", json=BOX).json() == REFUSED
 
 
 def test_light_reads_stay_live(light):
@@ -169,6 +173,132 @@ async def test_no_background_checks_start(light, monkeypatch):
 @pytest.fixture
 def anyio_backend():
     return "asyncio"
+
+
+# ---------------------------------------------------------------- live checks
+
+
+AREA = {"bbox": [36.7, -1.4, 36.9, -1.2]}
+
+
+@pytest.fixture
+def risk(signed_in, monkeypatch):
+    """Flood risk without its downloads: the checks that ran."""
+    from app import flood_risk
+
+    ran = []
+    monkeypatch.setattr(flood_risk, "analyze_area", lambda bbox: ran.append(bbox) or {"title": "live"})
+    monkeypatch.setattr(flood_risk, "_ANSWERS", heavy_work.KeptAnswers(1))
+    monkeypatch.setattr(light_server, "index", lambda: {"places": [], "answers": {}})
+    monkeypatch.setattr(main.settings, "user_daily_analyses", 30)
+    main.user_daily_counts.clear()
+    main.user_request_times.clear()
+    signed_in.ran = ran
+    return signed_in
+
+
+def test_a_measured_check_runs_live_for_any_place_and_counts_for_the_day(risk, monkeypatch):
+    assert risk.get("/api/auth/me").json()["live"] == ["/flood-risk", "/night-lights"]
+    assert risk.post("/api/flood-risk/area", json=AREA).json() == {"title": "live"}
+    assert risk.ran == [AREA["bbox"]]
+    assert [used for _, used in main.user_daily_counts.values()] == [1]
+    monkeypatch.setattr(main.settings, "user_daily_analyses", 1)
+    assert risk.post("/api/flood-risk/area", json=AREA).status_code == 429
+
+
+def test_a_saved_answer_wins_over_a_live_run(risk, monkeypatch, tmp_path):
+    (tmp_path / "a.json").write_text('{"title": "saved"}')
+    key = light_server.request_key("POST", "/api/flood-risk/area", "", AREA)
+    monkeypatch.setattr(light_server, "READY_DIR", tmp_path)
+    monkeypatch.setattr(
+        light_server,
+        "index",
+        lambda: {"places": [], "answers": {key: {"file": "a.json", "type": "application/json", "on": "x"}}},
+    )
+    assert risk.post("/api/flood-risk/area", json=AREA).json() == {"title": "saved"}
+    assert not risk.ran and not main.user_daily_counts
+
+
+def test_live_checks_and_pdfs_never_run_together(risk, monkeypatch):
+    """Two people's checks and a PDF at the same time: at most one works at any moment."""
+    from app import flood_risk
+
+    working, most = [], []
+
+    def work(*_args):
+        working.append(1)
+        most.append(len(working))
+        time.sleep(0.2)
+        working.pop()
+        return {"title": "live"}
+
+    monkeypatch.setattr(flood_risk, "analyze_area", work)
+    monkeypatch.setattr("app.account_routes.render_pdf", lambda *a: work() and b"%PDF-1")
+    risk.put("/api/reports/report-0001", json=REPORT)
+    other = TestClient(main.app, base_url="https://testserver")
+    made = other.post("/api/auth/signup", json={"email": "two@example.org", "password": PASSWORD})
+    other.headers["X-CSRF-Token"] = made.json()["csrf_token"]
+
+    async def check():
+        def client(person):
+            return httpx.AsyncClient(
+                transport=httpx.ASGITransport(main.app),
+                base_url="https://testserver",
+                headers=person.headers,
+                cookies=person.cookies,
+            )
+
+        async with client(risk) as one, client(other) as two:
+            box = {"bbox": [10.0, 10.0, 10.2, 10.2]}
+            return await asyncio.gather(
+                one.post("/api/flood-risk/area", json=AREA),
+                two.post("/api/flood-risk/area", json=box),
+                one.get("/api/reports/report-0001/pdf"),
+            )
+
+    assert [reply.status_code for reply in asyncio.run(check())] == [200, 200, 200]
+    assert most == [1, 1, 1] and not heavy_work.QUEUE.busy() and not heavy_work.LIGHT.busy()
+
+
+def test_a_long_line_says_busy_and_gives_the_count_back(risk, monkeypatch):
+    monkeypatch.setattr(light_server, "WAIT_SECONDS", 0.3)
+    somebody = heavy_work.QUEUE.join("somebody else")
+    assert heavy_work.QUEUE.try_start(somebody)
+    try:
+        reply = risk.post("/api/flood-risk/area", json=AREA)
+        assert reply.status_code == 503 and "busy with other people" in reply.json()["detail"]
+        assert int(reply.headers["Retry-After"]) > 0 and not risk.ran
+        assert [used for _, used in main.user_daily_counts.values()] == [0]
+    finally:
+        heavy_work.QUEUE.leave(somebody)
+
+
+def test_a_stuck_run_never_lets_a_second_one_start(risk, monkeypatch):
+    stuck = heavy_work.QUEUE.join("somebody else")
+    assert heavy_work.QUEUE.try_start(stuck)
+    stuck.started -= heavy_work.STUCK_SECONDS + 1
+    try:
+        assert risk.post("/api/flood-risk/area", json=AREA).status_code == 503
+        assert not risk.ran and heavy_work.QUEUE.running == [stuck]
+    finally:
+        heavy_work.QUEUE.leave(stuck)
+
+
+def test_a_live_run_has_the_short_time_limit_and_leaves_nothing_in_memory(risk, monkeypatch):
+    from app import flood_risk
+
+    seen = []
+
+    def work(_bbox):
+        seen.append(heavy_work.time_left(10_000))
+        return {"title": "live"}
+
+    monkeypatch.setattr(flood_risk, "analyze_area", work)
+    flood_risk.load_model()
+    assert risk.post("/api/flood-risk/area", json=AREA).status_code == 200
+    assert light_server.RUN_SECONDS - 5 < seen[0] <= light_server.RUN_SECONDS
+    assert flood_risk.load_model.cache_info().currsize == 0
+    assert light_server.WAIT_SECONDS + light_server.RUN_SECONDS < 300  # nginx ends a silent request then
 
 
 # ---------------------------------------------------------------- off (the default): nothing changes
@@ -437,7 +567,7 @@ async def test_pdf_slot_tells_visitors_apart_behind_the_proxy(monkeypatch):
         seen.append(person)
 
     monkeypatch.setattr(main.settings, "satquery_light_server", True)
-    monkeypatch.setattr(light_server, "client_address", lambda request: request.address)
+    monkeypatch.setattr(heavy_work, "client_address", lambda request: request.address)
     monkeypatch.setattr(light_server.PDF_SLOT, "run", run)
     from types import SimpleNamespace as Fake
 

@@ -5,6 +5,7 @@
 import "leaflet/dist/leaflet.css";
 import { useEffect } from "react";
 import { ImageOverlay, MapContainer, TileLayer, useMap } from "react-leaflet";
+import MapSettle from "@/components/map-settle";
 
 export type FreeMap = { template: string; years: number[]; max_native_zoom: number; credit: string };
 
@@ -37,6 +38,7 @@ export default function NightLightsMap({ bbox, freeMap, year, overlay, label }: 
       attributionControl
       aria-label={label}
     >
+      <MapSettle />
       <Fit bbox={bbox} />
       <TileLayer key={url} url={url} maxNativeZoom={freeMap.max_native_zoom} attribution={freeMap.credit} />
       <TileLayer

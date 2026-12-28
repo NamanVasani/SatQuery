@@ -4,7 +4,9 @@ import { useEffect, useRef, useState } from "react";
 import { Search } from "lucide-react";
 import { useAuth } from "@/components/auth-provider";
 import { useSatQuery } from "@/components/satquery-provider";
+import { RunError } from "@/components/ready-places";
 import { MODULES } from "@/lib/modules";
+import { keyTitle } from "@/lib/routes";
 
 /** The example questions the old Ask SatQuery page had (each opens the right module). */
 const EXAMPLES = [
@@ -26,9 +28,15 @@ const PICTURES: Record<string, string> = {
   "/reports": "/backgrounds/thumb-reports.webp",
 };
 
+/** "Flood risk, Which crop and Night lights" */
+function liveNames(live: readonly string[]) {
+  const names = live.map((page) => keyTitle(page)?.split(" · ").pop() ?? "").filter(Boolean);
+  return names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names.join("");
+}
+
 export default function EarthHome() {
   const { question, setQuestion, runSmartQuery, status, error } = useSatQuery();
-  const { light } = useAuth();
+  const { light, live } = useAuth();
   const [text, setText] = useState("");
   // Set when the person asks; the question is asked once the page workspace holds it.
   const pending = useRef("");
@@ -89,13 +97,11 @@ export default function EarthHome() {
         </div>
         <p className="module-note home-search-note">
           {light
-            ? "This free version shows saved real results: try a question above, or open a tool below and pick a ready place. Live checks for any place run on the full version."
+            ? `${liveNames(live)} work live for any city or area. The other tools show saved real results: open one and pick a ready place.`
             : "Name the place in your question, for example a city, a farm area or a country."}
         </p>
         {status === "error" && error && (
-          <p className="api-error" role="alert">
-            {error}
-          </p>
+          <RunError message={error} />
         )}
       </section>
 

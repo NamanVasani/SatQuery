@@ -4,6 +4,7 @@
 import "leaflet/dist/leaflet.css";
 import { useEffect, useState } from "react";
 import { ImageOverlay, MapContainer, TileLayer, useMap, useMapEvents } from "react-leaflet";
+import MapSettle from "@/components/map-settle";
 import type { LatLngBoundsExpression } from "leaflet";
 
 type Props = {
@@ -78,6 +79,7 @@ export default function ZoomMap({ bbox, src, alt, overlay, loadHd, loadOverlayHd
         )}
       </div>
       <MapContainer className="zoom-map-canvas" bounds={bounds} maxZoom={19} zoomSnap={0.5} scrollWheelZoom attributionControl>
+        <MapSettle />
         <TileLayer
           maxNativeZoom={17}
           maxZoom={19}

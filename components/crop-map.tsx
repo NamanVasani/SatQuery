@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef } from "react";
 import { CircleMarker, MapContainer, TileLayer, useMap, useMapEvents } from "react-leaflet";
+import MapSettle from "@/components/map-settle";
 import "leaflet/dist/leaflet.css";
 
 function ClickPicker({ onPick }: { onPick: (lat: number, lon: number) => void }) {
@@ -44,6 +45,7 @@ export default function CropMap({
   };
   return (
     <MapContainer center={[25.5, 82.5]} zoom={5} className="crop-map" scrollWheelZoom>
+      <MapSettle />
       <TileLayer
         url="https://tile.openstreetmap.de/{z}/{x}/{y}.png"
         className="sq-street-tiles"

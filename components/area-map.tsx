@@ -42,6 +42,7 @@ export default function AreaMap({
   top,
   wholeCountry = false,
   sea = false,
+  readyOnly = false,
 }: {
   before?: ReactNode;
   /** Phone only: the country search, shown right above the map. */
@@ -49,6 +50,8 @@ export default function AreaMap({
   wholeCountry?: boolean;
   /** Ships and oil questions: the square may sit on the sea near the country. */
   sea?: boolean;
+  /** Light server: this page has ready places only, so there is nothing to choose here (lib/ready.ts). */
+  readyOnly?: boolean;
 }) {
   const {
     bbox,
@@ -150,7 +153,11 @@ export default function AreaMap({
       placeSquare(selectedOption.center[1], selectedOption.center[0], metres);
   };
   const sizeLabel = SIZES.find((s) => s.metres === size)?.label ?? "";
-  const side = (
+  const side = readyOnly ? (
+    <div className="box-picker area-map map-row-controls">
+      {box ? <SelectedAreaSummary box={box} where={placeLabel} /> : <p className="module-note">The map shows the ready place you pick above.</p>}
+    </div>
+  ) : (
     <div className="box-picker area-map map-row-controls">
       {before}
       {wholeCountry ? (
@@ -193,7 +200,9 @@ export default function AreaMap({
   );
   const map = (
     <div className="map-row-mapbox">
-      {!countryCode ? (
+      {readyOnly ? (
+        <p className="box-step-hint">{box ? `The square is ${placeLabel}.` : "Pick a ready place above to see it on the map."}</p>
+      ) : !countryCode ? (
         <p className="box-step-hint">
           Step 1: type a country in the search box. The map then shows only that
           country.
@@ -225,7 +234,7 @@ export default function AreaMap({
         view={view}
         limitBox={!wholeCountry && selectedOption?.kind === "city" ? (selectedOption.viewBounds as FieldBox) : null}
         onPoint={
-          busy || wholeCountry
+          busy || wholeCountry || readyOnly
             ? undefined
             : (lon, lat) => {
                 if (!countryCode) {
@@ -238,7 +247,7 @@ export default function AreaMap({
               }
         }
         onOutside={() =>
-          setProblem(
+          !readyOnly && setProblem(
             sea
               ? `That spot is too far out at sea. Click the sea within about 200 km of ${countryName || "the country"}.`
               : `That spot is outside ${countryName || "the chosen country"}. Click inside ${countryName || "the country"}, or change the country.`,

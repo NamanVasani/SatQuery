@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useMemo } from "react";
 import { CircleMarker, GeoJSON, MapContainer, TileLayer, Tooltip, useMap } from "react-leaflet";
+import MapSettle from "@/components/map-settle";
 import type { Feature, FeatureCollection, Geometry } from "geojson";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
@@ -93,6 +94,7 @@ export default function CropAtlasMap({
 
   return (
     <MapContainer center={[22, 80]} zoom={4} zoomSnap={0.25} className="atlas-map" scrollWheelZoom>
+      <MapSettle />
       <TileLayer
         // Country-scale map: Esri's street map labels countries and cities in English. The
         // openstreetmap.de style used elsewhere shows German names at this zoom (Kolumbien, Brasilien).

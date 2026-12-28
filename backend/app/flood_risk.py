@@ -20,7 +20,7 @@ from PIL import Image
 from pydantic import BaseModel, field_validator
 
 from . import flood_features as F
-from . import heavy_work
+from . import heavy_work, light_server
 from .flood_risk_levels import LEVELS, level_index
 
 log = logging.getLogger(__name__)
@@ -203,7 +203,9 @@ def _analyze(bbox: tuple) -> dict:
         )
     rows = X3[:, land].T.astype("float64")
     prob = np.interp(booster.predict(rows), cx, cy)
-    contrib = booster.predict(rows, pred_contrib=True)[:, :-1]
+    # The reasons are an average over the area; on the light server over evenly spread cells (it is the slow part).
+    step = max(1, len(rows) // light_server.REASON_CELLS) if light_server.on() else 1
+    contrib = booster.predict(rows[::step], pred_contrib=True)[:, :-1]
     idx = level_index(prob)
     level_map = np.full(land.shape, -1)
     level_map[land] = idx

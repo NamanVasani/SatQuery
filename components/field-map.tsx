@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import L from "leaflet";
 import { ImageOverlay, MapContainer, Marker, Polygon, Rectangle, TileLayer, useMap, useMapEvents } from "react-leaflet";
+import MapSettle from "@/components/map-settle";
 import "leaflet/dist/leaflet.css";
 import { borderRings, boxInFrame, countryFrame, maskRings, nearCountry, withinReach, wrapLon, type CountryGeometry } from "@/lib/country-shape";
 import { SEA_REACH } from "@/lib/square-area";
@@ -278,6 +279,7 @@ export default function FieldMap({
       className={`leaflet-root field-map${satellite ? " field-map-satellite" : ""}`}
       style={{ cursor: drawing ? "crosshair" : undefined }}
     >
+      <MapSettle />
       {satellite ? (
         <TileLayer
           url="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"

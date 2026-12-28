@@ -2,6 +2,7 @@
 import { askForArea } from "@/lib/area-guard";
 import { notifyOutput } from "@/components/module-jobs";
 import { useEffect, useRef, useState } from "react";
+import { RunError } from "@/components/ready-places";
 import { API_URL, useSatQuery } from "./satquery-provider";
 import { apiFetch } from "@/lib/api";
 import { plainAnswer, plainLimitations } from "@/lib/plain-text";
@@ -35,7 +36,7 @@ export default function FusionPanel() {
       finally { active.current = null; setBusy(false); }
     }}>{busy ? "Checking…" : "Check water with both"}</button>
     {busy && <button type="button" className="secondary-button" onClick={() => active.current?.abort(new Error("Check cancelled"))}>Cancel</button>}
-    {error && <p className="api-error" role="alert">{error}</p>}
+    <RunError message={error} />
     {result && <div aria-live="polite"><p>{plainAnswer(result.answer)}</p>
       <p>Images taken {result.acquisition_gap_hours.toFixed(1)} hours apart</p>
       {plainLimitations(result.limitations).map(text => <p key={text}>{text}</p>)}

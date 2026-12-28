@@ -20,7 +20,7 @@ import { englishOnly, withLocal } from "@/lib/local-names";
 import { OPEN_SEA_MESSAGE, sceneSearchError } from "@/lib/result-summary";
 import { OPTICAL_QUESTIONS, SAR_QUESTIONS, SAR_SEA, isHighlightIndex, type OpticalQuestionId, type SarQuestionId } from "@/lib/questions";
 import { buildModuleReport, reportArea } from "@/lib/module-report";
-import { aroundBox, boxSide, isLightServer, readyFor, readyPlaces, savedLine, type ReadyPlace } from "@/lib/ready";
+import { answersLive, aroundBox, boxSide, isLightServer, readyFor, readyPlaces, savedLine, type ReadyPlace } from "@/lib/ready";
 import { COPERNICUS, NATURAL_EARTH, OSM, blobToDataUrl, fullHdPicture, newReportId, saveReport, toDataUrl, type ReportChart, type ReportInput } from "@/lib/reports";
 
 const MODULE_NAMES: Record<string, string> = { current: "Land & change · Greenness today", change: "Land & change · Before / after", sar: "Floods · Radar measurements", landcover: "Land & change · Land types" };
@@ -827,6 +827,13 @@ function useWorkspaceState(pagePath: string) {
       const ready = isLightServer() ? readyFor(asked, await readyPlaces()) : null;
       if (ready) {
         handOff(`ready:${asked.page}`, { plan: ready, location: null, question, planMs });
+        router.push(urlForKey(asked.page));
+        return;
+      }
+      if (isLightServer() && asked.page === "/planet") throw new Error("Comparing many places needs the full version of SatQuery. Ask about one place instead.");
+      if (!answersLive(asked)) {
+        // Light server: no live check for this place there. The page opens and says so, with its ready places.
+        handOff(`not-ready:${asked.page}`, { plan: asked, location: null, question, planMs });
         router.push(urlForKey(asked.page));
         return;
       }

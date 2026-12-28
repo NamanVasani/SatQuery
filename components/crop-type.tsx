@@ -6,7 +6,7 @@ import { ScanSearch, Wheat } from "lucide-react";
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Button } from "@/components/ui/button";
 import BoxPicker from "@/components/box-picker";
-import ReadyPlaces from "@/components/ready-places";
+import ReadyPlaces, { LiveNote, OwnPlaceCheck, RunError, useReadyOnly } from "@/components/ready-places";
 import RunProgress from "@/components/run-progress";
 import type { FieldBox } from "@/components/field-map";
 import { notifyOutput } from "@/components/module-jobs";
@@ -81,6 +81,7 @@ const THIS_YEAR = new Date().getFullYear();
 
 export default function CropType() {
   const { saveExtraReport, selectedOption } = useSatQuery();
+  const readyOnly = useReadyOnly("/crop-type");
   const [box, setBox] = useState<FieldBox | null>(null);
   const [year, setYear] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
@@ -170,7 +171,7 @@ export default function CropType() {
   return (
     <section className="module-page farm-flood-page crop-page">
       <header className="page-heading">
-        <p>Satellite pictures · any country</p>
+        <p>Satellite pictures{readyOnly ? "" : " · any country"}</p>
         <h1>Which crop grows here?</h1>
         <span>
           Pick a country, then one field or a whole farming area (up to 30 km). We read twelve monthly satellite pictures,
@@ -204,6 +205,7 @@ export default function CropType() {
           noun="farm"
           overlay={result ? { png: result.map_png, bbox: result.bbox } : null}
           disabled={busy}
+          readyOnly={readyOnly}
           smallBoxNote={false}
           mapExtra={
             result && (
@@ -224,6 +226,7 @@ export default function CropType() {
         />
         <section className="module-card farm-flood-run">
           <h2>2. Which year</h2>
+          <OwnPlaceCheck page="/crop-type" busy={busy}>
           <div className="box-picker-row">
             <label className="box-size">
               <span>Twelve months to read</span>
@@ -256,11 +259,9 @@ export default function CropType() {
             Twelve months always hold the main growing season, whatever the hemisphere or climate. For boxes over about 2.5 km
             only farmland is mapped (towns, forest and water are left out).
           </p>
-          {error && (
-            <p className="api-error" role="alert">
-              {error}
-            </p>
-          )}
+          <LiveNote>Live check, usually about a minute.</LiveNote>
+          </OwnPlaceCheck>
+          <RunError message={error} />
         </section>
         <section className="module-card" aria-label="Crop result" aria-live="polite">
           <h2>3. Crops</h2>
@@ -276,7 +277,7 @@ export default function CropType() {
               ]}
             />
           ) : !result ? (
-            <p className="module-note">Choose your area and press “Find the crops”. The crop map and the answer appear here.</p>
+            <p className="module-note">{readyOnly ? "Pick a ready place. Its saved result appears here." : "Choose your area and press “Find the crops”. The crop map and the answer appear here."}</p>
           ) : (
             <>
               <p className="flood-answer">{cropHeadline(result.shares, result.unsure_share, result.area_mode)}</p>

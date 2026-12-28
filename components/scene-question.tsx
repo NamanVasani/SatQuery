@@ -5,7 +5,7 @@ import { API_URL, usePageNotify, useSatQuery } from "./satquery-provider";
 import { apiFetch } from "@/lib/api";
 import { EvidenceImage } from "./evidence-panel";
 import { plainAnswer, plainLimitations } from "@/lib/plain-text";
-import "@/app/ready-places.css";
+import { RunError } from "@/components/ready-places";
 
 type Result = {answer: string; caption: string; preview_png: string; mask_png: string; limitations: string[]; vqa_limitations?:string[]; vqa_error?:string; grounding_limitations?:string[]; caption_hypothesis?:string; caption_error?:string; caption_limitations?:string[]};
 export default function SceneQuestion() {
@@ -40,7 +40,7 @@ export default function SceneQuestion() {
       finally {active.current = null; setBusy(false);}
     }}>{busy ? "Analyzing scene…" : "Answer scene question"}</button>
     {busy && <button type="button" className="secondary-button" onClick={() => active.current?.abort(new Error("Scene analysis cancelled"))}>Cancel scene analysis</button>}
-    {error && <p className="api-error" role="alert">{error}</p>}
+    <RunError message={error} />
     {result && <div aria-live="polite"><p>{plainAnswer(result.answer)}</p>{result.caption && <p>{plainAnswer(result.caption)}</p>}
       {result.caption_hypothesis && <p><strong>Possible description: </strong>{result.caption_hypothesis}</p>}
       {result.caption_error && <p role="alert">Description unavailable: {result.caption_error} Class estimates remain visible.</p>}

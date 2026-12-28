@@ -99,7 +99,8 @@ class RunClock:
     __slots__ = ("ends", "cut", "queue", "ticket")
 
     def __init__(self, queue: "HeavyQueue", ticket: "Ticket"):
-        self.ends, self.cut = _now() + RUN_SECONDS, False
+        self.ends = _now() + (light_server.RUN_SECONDS if light_server.on() else RUN_SECONDS)
+        self.cut = False
         self.queue, self.ticket = queue, ticket
 
 
@@ -251,7 +252,7 @@ class HeavyQueue:
     def _evict_stuck(self) -> None:
         """Called with the lock held. A stuck run gives up its turn, unless too many others already did."""
         for ticket in [t for t in self.running if self._stuck(t)]:
-            if len(self.evicted) < MAX_EVICTED:
+            if len(self.evicted) < MAX_EVICTED and not light_server.on():  # there two runs never fit
                 self.running.remove(ticket)
                 self.evicted.append(ticket)
                 log.error("a heavy run of %s never ended; its turn goes to the next in line", ticket.owner)
@@ -426,8 +427,18 @@ async def run_state(run_id: str, request: Request):
 # ---------------------------------------------------------------- the slot
 
 
+def _allowed_on_the_light_server() -> bool:
+    """Only a visitor's own live check or report PDF (light_server.answer lets nothing else come this far)."""
+    record = _current.get()
+    request = record and record.get("request")
+    if request is None:
+        return False
+    method, path = request.method, request.url.path
+    return light_server.may_run(method, path) or bool(light_server.PDF_ROUTE.fullmatch(f"{method} {path}"))
+
+
 def _join(queue: HeavyQueue, owner: str | None, background: bool) -> Ticket:
-    if light_server.on():  # never reached through the pages (see light_server.answer): the last safety net
+    if light_server.on() and (background or not _allowed_on_the_light_server()):  # the last safety net
         mark_refused()
         raise HTTPException(503, light_server.REFUSAL)
     try:
@@ -447,6 +458,8 @@ async def slot(wait: float | None = WAIT_SECONDS, background: bool = False, queu
         yield
         return
     queue = queue or QUEUE
+    if light_server.on():  # one line for everything, and a shorter wait
+        queue, wait = QUEUE, light_server.WAIT_SECONDS
     ticket = _join(queue, current_owner(), background)
     started = time.monotonic()
     got = False
@@ -533,6 +546,8 @@ _cleaner_lock = threading.Lock()
 def _finished() -> None:
     from .providers import release_free_memory
 
+    if light_server.on():
+        light_server.give_back()
     release_free_memory()
     _clean_later()
 
@@ -611,7 +626,8 @@ class KeptAnswers:
         with self._lock:
             self._items.pop(key, None)
             self._items[key] = (value, size)
-            while len(self._items) > 1 and sum(s for _, s in self._items.values()) > self.limit:
+            limit = light_server.KEPT_MB * 1024 * 1024 if light_server.on() else self.limit
+            while len(self._items) > 1 and sum(s for _, s in self._items.values()) > limit:
                 self._items.popitem(last=False)
 
     def clear(self) -> None:
