@@ -275,7 +275,7 @@ export default function FarmHealth() {
       <header className="page-heading">
         <p>Farms & crops</p>
         <h1>Field health</h1>
-        <span>Choose your country, click your field on the map, and see how green and well-watered the crop has been this season, month by month.</span>
+        <span>{readyOnly ? "Pick a ready place and see" : "Choose your country, click your field on the map, and see"} how green and well-watered the crop has been this season, month by month.</span>
       </header>
       <AskedNote asked={asked} />
       <ReadyPlaces
