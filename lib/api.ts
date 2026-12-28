@@ -1,3 +1,4 @@
+import { isLongRun, longRun } from "./long-run.ts";
 import { plainError } from "./plain-text.ts";
 // One place for talking to the SatQuery API: the base URL, the sign-in cookie
 // (sent with every request) and the CSRF token the API wants on every write.
@@ -22,6 +23,10 @@ export function setCsrfToken(token: string) {
 }
 
 export async function apiFetch(url: string, init: RequestInit = {}) {
+  return isLongRun(url, (init.method ?? "GET").toUpperCase()) ? longRun(url, init, send) : send(url, init);
+}
+
+async function send(url: string, init: RequestInit) {
   const method = (init.method ?? "GET").toUpperCase();
   const headers = new Headers(init.headers);
   if (method !== "GET" && method !== "HEAD" && csrfToken) headers.set("X-CSRF-Token", csrfToken);

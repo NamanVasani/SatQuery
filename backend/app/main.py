@@ -115,7 +115,7 @@ app.add_middleware(
     allow_methods=["GET", "POST", "PUT", "DELETE"],
     allow_headers=["Content-Type", accounts.CSRF_HEADER, "X-Report-Date", heavy_work.RUN_HEADER, light_run.POLL_HEADER],
     allow_credentials=True,
-    expose_headers=["X-SatQuery-Provenance", "X-SatQuery-Demo", "Content-Disposition"],
+    expose_headers=["X-SatQuery-Provenance", "X-SatQuery-Saved", "X-SatQuery-Demo", "Content-Disposition"],
 )
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"])
 request_times: dict[tuple[str, str], deque[float]] = defaultdict(deque)
@@ -205,27 +205,31 @@ def user_rate_limit(request: Request, client: str) -> JSONResponse | None:
     """Per-user limit on analysis requests (falls back to the client address when nobody is signed in)."""
     path = request.url.path
     counted_daily = "/analysis/" in path and not path.endswith("/plan")
-    if light_server.on() and path in light_server.LIVE_CHECKS:  # every live check counts on a small server
+    # On the small server everything that starts heavy work counts: a check as a check, its pictures as pictures.
+    extra = light_server.on() and path in light_server.EXTRAS and not counted_daily
+    if extra or (light_server.on() and path in light_server.LIVE_CHECKS):
         counted_daily = True
     if request.method != "POST" or not (counted_daily or path in STARTS_HEAVY_WORK):
         return None
     user = getattr(request.state, "user", None)
     key = f"user:{user['id']}" if isinstance(user, dict) and "id" in user else f"client:{client}"
+    per_minute, daily = USER_ANALYSIS_PER_MINUTE, get_settings().user_daily_analyses
+    if extra:
+        key, per_minute, daily = f"{key}:extras", light_server.EXTRAS_PER_MINUTE, daily * light_server.EXTRAS_PER_CHECK
     now = time.monotonic()
     bucket = user_request_times[key]
     while bucket and bucket[0] < now - 60:
         bucket.popleft()
-    if len(bucket) >= USER_ANALYSIS_PER_MINUTE:
+    if len(bucket) >= per_minute:
         wait = max(1, math.ceil(60 - (now - bucket[0])))
         return JSONResponse(
             {
-                "detail": f"You have started {USER_ANALYSIS_PER_MINUTE} analyses in the last minute, which is the "
+                "detail": f"You have started {per_minute} {'pictures' if extra else 'analyses'} in the last minute, which is the "
                 f"limit. Please wait {wait} seconds and try again."
             },
             status_code=429,
             headers={"Retry-After": str(wait)},
         )
-    daily = get_settings().user_daily_analyses
     is_admin = isinstance(user, dict) and user.get("is_admin")
     if daily > 0 and not is_admin and counted_daily:
         today = time.strftime("%Y-%m-%d", time.gmtime())
@@ -235,7 +239,7 @@ def user_rate_limit(request: Request, client: str) -> JSONResponse | None:
         if used >= daily:
             return JSONResponse(
                 {
-                    "detail": f"You have used today's {daily} satellite analyses on this free server. "
+                    "detail": f"You have used today's {daily} satellite {'pictures' if extra else 'analyses'} on this free server. "
                     "Please come back tomorrow (the count resets at midnight UTC)."
                 },
                 status_code=429,
@@ -1495,6 +1499,13 @@ async def analyze_scene_question(request: SpectralAnalysisRequest, client: CDSEC
     target = target_class(request.question)
     if target:
         pass
+    elif light_server.on() and not class_question(request.question):  # the picture-reading model needs 1 GB
+        heavy_work.mark_refused()
+        raise HTTPException(
+            422,
+            "This free server answers questions about water, trees, buildings and open land here. "
+            "Try “Highlight water” or “How much is built-up?”.",
+        )
     elif class_question(request.question):
         answer_scene(request.question, [])
     else:
@@ -1519,7 +1530,7 @@ async def analyze_scene_question(request: SpectralAnalysisRequest, client: CDSEC
     payload["question"] = request.question
     payload["query"] = request.model_dump(mode="json")
     payload["caption"] = f"{result.answer} Picture date: {result.scene.datetime.strftime('%d %b %Y')}."
-    if not target and caption_question(request.question):
+    if not target and caption_question(request.question) and not light_server.on():
         data = base64.b64decode(result.preview_png.split(",", 1)[1])
         try:
             async with heavy_work.slot():  # a refused turn keeps the finished land-cover answer

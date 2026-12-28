@@ -10,7 +10,8 @@ import { useSatQuery } from "@/components/satquery-provider";
 import { API_URL, apiError, apiFetch } from "@/lib/api";
 import { NATURAL_EARTH } from "@/lib/reports";
 import { countryMainParts, type CountryGeometry } from "@/lib/country-shape";
-import ReadyPlaces, { LiveNote, ReadyOnlyNote, RunError } from "@/components/ready-places";
+import { coarserLine, savedOn } from "@/lib/ready";
+import ReadyPlaces, { LiveNote, RunError } from "@/components/ready-places";
 import { useAuth } from "@/components/auth-provider";
 import RunProgress from "@/components/run-progress";
 import styles from "./insights.module.css";
@@ -162,10 +163,12 @@ export default function NightLightsView() {
       const lights = body as NightLightsReport;
       setReport(lights); notifyOutput("/night-lights");
       void saveExtraReport({
+        saved: savedOn(response),
         module: "Night lights",
         question: `How have night lights changed from ${from} to ${to}${lights.scope === "country" ? ` across ${countryName}` : ""}?`,
         answer: lights.summary,
         details: [
+          ...(wholeCountry && !savedOn(response) && coarserLine("whole country") ? [coarserLine("whole country")] : []),
           ...lights.brightest.map((a) => `Brightest: ${a.name}`),
           ...lights.darkest.map((a) => `Darkest: ${a.name}`),
         ],
@@ -268,17 +271,12 @@ export default function NightLightsView() {
               {range.map((y) => <option key={y}>{y}</option>)}
             </select>
           </div>
-          {!(light && wholeCountry) && (
-            <button className={styles.button} type="button" onClick={() => void run()} disabled={busy || !status}>
-              {busy ? "Measuring night lights…" : "Show night lights"}
-            </button>
-          )}
+          <button className={styles.button} type="button" onClick={() => void run()} disabled={busy || !status}>
+            {busy ? "Measuring night lights…" : "Show night lights"}
+          </button>
         </div>
-        {light && wholeCountry && !busy && (
-          <ReadyOnlyNote page="/night-lights" busy={busy} reason={`A whole country needs the full version of SatQuery. Choose a city or state in ${countryName} from the list to check it live.`} />
-        )}
-        {!wholeCountry && !busy && <LiveNote>Live check, usually under a minute.</LiveNote>}
-        {wholeCountry && !light && (
+        {!busy && <LiveNote page={wholeCountry ? "whole country" : "/night-lights"} />}
+        {wholeCountry && (
           <p className={styles.note}>
             Whole {countryName}: the picture covers the entire country, cut out along its border.
             {countryParts?.leftOut ? " Far-away islands and overseas parts are left out so the country fills the picture." : ""}
@@ -312,8 +310,6 @@ export default function NightLightsView() {
           <p className={styles.note}>
             {busy
               ? `Measuring night lights across ${countryName}…`
-              : light
-              ? "Choose a city or state from the list, then press “Show night lights”."
               : `Press “Show night lights” to see the night-lights picture of the whole country for ${end || "the newest full year"}.`}
           </p>
           <div className={styles.maps}>

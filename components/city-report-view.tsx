@@ -6,11 +6,13 @@ import { useEffect, useState, useRef } from "react";
 import Link from "next/link";
 import { AskedNote, useAskHandoff } from "@/components/ask-handoff";
 import PlacePicker from "@/components/place-picker";
-import ReadyPlaces, { OwnPlaceCheck, RunError, useReadyOnly } from "@/components/ready-places";
+import ReadyPlaces, { LiveNote, RunError } from "@/components/ready-places";
 import RunProgress from "@/components/run-progress";
 import AccuracyNote from "@/components/accuracy-note";
+import { useAuth } from "@/components/auth-provider";
 import { useSatQuery } from "@/components/satquery-provider";
 import { API_URL, apiError, apiFetch } from "@/lib/api";
+import { savedOn } from "@/lib/ready";
 import { NATURAL_EARTH } from "@/lib/reports";
 import BeforeAfterSlider from "@/components/before-after-slider";
 import { cityChangeTone } from "@/lib/result-summary";
@@ -81,7 +83,7 @@ const wait = (ms: number) => new Promise((resolve) => window.setTimeout(resolve,
 
 export default function CityReportView() {
   const { bbox, place, areaReady, saveExtraReport, selectedOption } = useSatQuery();
-  const readyOnly = useReadyOnly("/city-report");
+  const { light } = useAuth();
   const [yearA, setYearA] = useState(2018);
   const [yearB, setYearB] = useState(2023);
   const [busy, setBusy] = useState<"" | "build" | "pdf">("");
@@ -114,13 +116,22 @@ export default function CityReportView() {
       quick.start("/api/satellite/image", { west: bbox[0], south: bbox[1], east: bbox[2], north: bbox[3], country: selectedOption?.country || undefined, date_from: `${later}-01-01`, date_to: end, max_cloud_cover: 20 });
     }
     try {
-      const started = await apiFetch(`${API_URL}/api/cityreport/start`, { method: "POST", headers: { "Content-Type": "application/json" }, body: body() });
-      const job = (await started.json().catch(() => null)) as { job: string } | null;
-      if (!started.ok || !job) throw new Error(apiError(job, "The city report could not be made. Try again."));
+      const post = (step: "start" | "build") =>
+        apiFetch(`${API_URL}/api/cityreport/${step}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: body() });
       let made: CityReport | null = null;
+      let started = await post("start");
+      // The light server has saved reports for its ready places; any other city is made there in one go.
+      if (light && started.status === 503) {
+        started = await post("build");
+        const live = (await started.json().catch(() => null)) as CityReport | null;
+        if (!started.ok || !live) throw new Error(apiError(live, "The city report could not be made. Try again."));
+        made = live;
+      }
+      const job = made ? null : ((await started.json().catch(() => null)) as { job: string } | null);
+      if (!made && (!started.ok || !job)) throw new Error(apiError(job, "The city report could not be made. Try again."));
       for (let tries = 0; tries < 900 && !made; tries++) {
         await wait(1000);
-        const response = await apiFetch(`${API_URL}/api/cityreport/job/${job.job}`);
+        const response = await apiFetch(`${API_URL}/api/cityreport/job/${job!.job}`);
         const state = (await response.json().catch(() => null)) as { status: string; done?: string[]; error?: string; report?: CityReport } | null;
         if (!response.ok || !state) throw new Error(apiError(state, "The city report could not be made. Try again."));
         setDone(state.done ?? []);
@@ -131,6 +142,7 @@ export default function CityReportView() {
       setReport(made);
       notifyOutput("/city-report");
       void saveExtraReport({
+        saved: savedOn(started),
         module: "City report",
         question: `How did ${made.city} change from ${made.year_a} to ${made.year_b}?`,
         answer: scoreOf(made) ? `City score ${made.score}/100, grade ${made.grade}. ${made.meaning ?? ""}`.trim() : NO_SCORE,
@@ -197,7 +209,7 @@ export default function CityReportView() {
         <p>City report</p>
         <h1>City report card</h1>
         <span>
-          {readyOnly ? "One city, two years: you get" : "Pick any city in the world and two years. You get"} how much land was built on, trees, water, farmland, green
+          Pick any city in the world and two years. You get how much land was built on, trees, water, farmland, green
           plants, summer ground heat, night lights and flood risk (rivers and heavy rain), a score out of 100 and a PDF. All from free
           satellite data (NASA, the US Geological Survey and a yearly 10 m land map).
         </span>
@@ -213,10 +225,9 @@ export default function CityReportView() {
         }}
       />
       <div className="layout-a-grid">
-      <PlacePicker map readyOnly={readyOnly} />
+      <PlacePicker map />
       <div className={`${styles.card} layout-a-controls layout-a-run`}>
         <h2>Years</h2>
-        <OwnPlaceCheck page="/city-report" busy={!!busy}>
         <div className={styles.row}>
           <label className={styles.field}>
             Earlier year
@@ -233,18 +244,16 @@ export default function CityReportView() {
           <button className={styles.button} type="button" onClick={build} disabled={!!busy || sameYears}>
             {busy === "build" ? "Making the report…" : "Make report card"}
           </button>
-          {report && !readyOnly && pdfButton}
+          {report && pdfButton}
         </div>
         {sameYears && <p className={styles.error} role="alert">Pick two different years.</p>}
         {!busy && (
           <p className={styles.note}>
             The area must be city-sized (under about 65 km across). Built-up land, trees, water and farmland can be compared
-            for 2017–2023; pictures, green plants and heat for any year from 1985. Usually 30–60 seconds the first time;
-            the same city and years again is instant.
+            for 2017–2023; pictures, green plants and heat for any year from 1985.{light ? "" : " Usually 30–60 seconds the first time; the same city and years again is instant."}
           </p>
         )}
-        </OwnPlaceCheck>
-        {report && readyOnly && pdfButton}
+        {!busy && <LiveNote page="/city-report" />}
         {busy === "build" && (
           <RunProgress mode="city" sizeWord="for a city this size" steps={STEP_LABELS.map(([key, label]) => ({ label, done: done.includes(key) }))} />
         )}
@@ -256,7 +265,7 @@ export default function CityReportView() {
         ) : (
           <div className={styles.card}>
             <h2>Result</h2>
-            <div className="module-empty"><p>{busy === "build" ? "Making the report…" : "Your result will appear here."}</p><span>{readyOnly ? "Pick a ready place to see its saved report." : "Choose a city and two years, then press “Make report card”."}</span>{busy === "build" && quick.src && <PreviewPicture src={quick.src} alt={`${city} in ${Math.max(yearA, yearB)}`} label={`${city} in ${Math.max(yearA, yearB)}`} />}</div>
+            <div className="module-empty"><p>{busy === "build" ? "Making the report…" : "Your result will appear here."}</p><span>Choose a city and two years, then press “Make report card”.</span>{busy === "build" && quick.src && <PreviewPicture src={quick.src} alt={`${city} in ${Math.max(yearA, yearB)}`} label={`${city} in ${Math.max(yearA, yearB)}`} />}</div>
           </div>
         )}
       </div>

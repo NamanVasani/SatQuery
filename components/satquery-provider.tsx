@@ -20,7 +20,7 @@ import { englishOnly, withLocal } from "@/lib/local-names";
 import { OPEN_SEA_MESSAGE, sceneSearchError } from "@/lib/result-summary";
 import { OPTICAL_QUESTIONS, SAR_QUESTIONS, SAR_SEA, isHighlightIndex, type OpticalQuestionId, type SarQuestionId } from "@/lib/questions";
 import { buildModuleReport, reportArea } from "@/lib/module-report";
-import { answersLive, aroundBox, boxSide, isLightServer, readyFor, readyPlaces, savedLine, type ReadyPlace } from "@/lib/ready";
+import { aroundBox, boxSide, coarserLine, isLightServer, readyFor, readyPlaces, savedLine, savedOn, type ReadyPlace } from "@/lib/ready";
 import { COPERNICUS, NATURAL_EARTH, OSM, blobToDataUrl, fullHdPicture, newReportId, saveReport, toDataUrl, type ReportChart, type ReportInput } from "@/lib/reports";
 
 const MODULE_NAMES: Record<string, string> = { current: "Land & change · Greenness today", change: "Land & change · Before / after", sar: "Floods · Radar measurements", landcover: "Land & change · Land types" };
@@ -469,13 +469,12 @@ function useWorkspaceState(pagePath: string) {
     });
     setStatus("ready");
   }
-  // Light server: the ready place on screen (its saved reports say that they are a saved result).
-  const readyRef = useRef<ReadyPlace | null>(null);
+  // Light server: the day the answer on screen was recorded, "" for a live one (kept with its report).
+  const answerSaved = useRef("");
   const [readyToRun, setReadyToRun] = useState<{ place: ReadyPlace } | null>(null);
   const [readySize, setReadySize] = useState<{ metres: number } | null>(null);
   /** Choose a ready place's country and square on this page, and the dates or years its result was recorded for. */
   function applyReady(ready: ReadyPlace) {
-    readyRef.current = ready;
     const country = placeOptions.find((option) => option.kind === "country" && option.country === ready.iso3) ?? null;
     const box = ready.box;
     const label = box ? `${ready.name}, ${country?.countryName ?? ready.country}` : (country?.countryName ?? ready.country);
@@ -831,12 +830,6 @@ function useWorkspaceState(pagePath: string) {
         return;
       }
       if (isLightServer() && asked.page === "/planet") throw new Error("Comparing many places needs the full version of SatQuery. Ask about one place instead.");
-      if (!answersLive(asked)) {
-        // Light server: no live check for this place there. The page opens and says so, with its ready places.
-        handOff(`not-ready:${asked.page}`, { plan: asked, location: null, question, planMs });
-        router.push(urlForKey(asked.page));
-        return;
-      }
       const oldMode = asked.route as QueryPlan["mode"];
       if (oldMode in ANALYSIS_ROUTES) {
         const plan: QueryPlan = {
@@ -1035,6 +1028,7 @@ function useWorkspaceState(pagePath: string) {
           question_id: questionId,
         }),
       });
+      answerSaved.current = savedOn(analysisResponse);
       const analysisPayload = (await analysisResponse.json()) as
         | SpectralAnalysis
         | { detail?: string };
@@ -1118,6 +1112,7 @@ function useWorkspaceState(pagePath: string) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(requestBody),
       });
+      answerSaved.current = savedOn(response);
       const payload = (await response.json()) as ChangeAnalysis | { detail?: string };
       if (!response.ok) throw new Error(apiError(payload, "The comparison could not be completed. Please try again."));
       const result = payload as ChangeAnalysis;
@@ -1211,6 +1206,7 @@ function useWorkspaceState(pagePath: string) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(requestBody),
       });
+      answerSaved.current = savedOn(response);
       const payload = (await response.json()) as SarAnalysis | { detail?: string };
       if (!response.ok) throw new Error(apiError(payload, "The radar check could not be completed. Please try again."));
       const result = payload as SarAnalysis;
@@ -1278,6 +1274,7 @@ function useWorkspaceState(pagePath: string) {
           body: JSON.stringify(requestBody),
         },
       );
+      answerSaved.current = savedOn(response);
       const payload = (await response.json()) as LandcoverAnalysis & {
         detail?: unknown;
       };
@@ -1335,9 +1332,14 @@ function useWorkspaceState(pagePath: string) {
     const timer = window.setTimeout(save, 300);
     return () => window.clearTimeout(timer);
   }, [status, completedAt, resultQuery, images, analysis, changeAnalysis, sarAnalysis, landcoverAnalysis, infrastructureHistory]);
+  /** Light server: every saved report says whether it is a saved result or a coarser live one. */
+  function withOrigin(details: string[], module: string, saved = "") {
+    const line = saved ? savedLine(saved) : coarserLine(module);
+    return line ? [line, ...details] : details;
+  }
   /** Save a result from one of the extra panels (scene question, joint check). */
-  async function saveExtraReport(input: Pick<ReportInput, "module" | "question" | "answer"> & Partial<Omit<ReportInput, "images">> & { box?: BBox; sizeNote?: string; images?: Record<string, string | null | undefined> }) {
-    const { box, sizeNote, ...rest } = input;
+  async function saveExtraReport(input: Pick<ReportInput, "module" | "question" | "answer"> & Partial<Omit<ReportInput, "images">> & { box?: BBox; saved?: string; sizeNote?: string; images?: Record<string, string | null | undefined> }) {
+    const { box, sizeNote, saved, ...rest } = input;
     const described = describeArea(box ?? bbox, areaCities, areaStates, box ? "" : place);
     const named = box ? "" : place;
     await saveReport(
@@ -1347,7 +1349,7 @@ function useWorkspaceState(pagePath: string) {
           area: reportArea(named, described.near ? described.label : selectedOption?.countryName || described.label, sizeNote ?? described.size),
           credits: [COPERNICUS("Sentinel-2", ""), NATURAL_EARTH],
           ...rest,
-          ...(isLightServer() && readyRef.current ? { details: [savedLine(readyRef.current), ...(rest.details ?? [])] } : {}),
+          details: withOrigin(rest.details ?? [], rest.module, saved),
         },
         fullHdPicture,
       ),
@@ -1426,7 +1428,7 @@ function useWorkspaceState(pagePath: string) {
       Object.assign(slotNames, { image: "Source image", evidence: "Land-cover classes" });
     } else return null;
     credits.push(NATURAL_EARTH);
-    if (isLightServer() && readyRef.current) details = [savedLine(readyRef.current), ...details];
+    details = withOrigin(details, moduleName, answerSaved.current);
     lastSlotNames.current = slotNames;
     const pictures: Record<string, string> = {};
     for (const [slot, name] of Object.entries(slotNames) as Array<[ImageSlot, string]>) {

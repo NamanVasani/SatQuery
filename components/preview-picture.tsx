@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { pictureWords } from "@/lib/ready";
 import { fetchPreview, PREVIEW_NOTE } from "@/lib/preview";
 
 /** A quick low-detail picture with a clear note that the Full HD one is still coming. */
@@ -21,7 +22,7 @@ export function ImageLoading({ text = "Making the Full HD picture…" }: { text?
   return (
     <output className="image-loading" aria-live="polite">
       <span className="image-loading-spinner" aria-hidden="true" />
-      <span>{text}</span>
+      <span>{pictureWords(text)}</span>
     </output>
   );
 }

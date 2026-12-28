@@ -4,6 +4,8 @@
 import { useEffect, useState } from "react";
 import { Check } from "lucide-react";
 import { useAuth } from "@/components/auth-provider";
+import { pictureWords } from "@/lib/ready";
+import { useWaitingLine } from "@/lib/long-run";
 import { useSatQuery } from "@/components/satquery-provider";
 import { estimateSeconds, formatEstimate, type ProgressMode } from "@/lib/run-progress";
 
@@ -22,6 +24,7 @@ export default function RunProgress({ mode, steps: ownSteps, box, sizeWord = "fo
   }, [started]);
   // The light server is a small machine: measured there, the same checks take about three times as long.
   const { light } = useAuth();
+  const waiting = useWaitingLine();
   const usual = estimateSeconds(mode, bbox as [number, number, number, number]).map((s) => s * (light ? 3 : 1)) as [number, number];
   const [, high] = usual;
   const steps: Step[] = ownSteps ??
@@ -47,7 +50,7 @@ export default function RunProgress({ mode, steps: ownSteps, box, sizeWord = "fo
   const current = steps.findIndex((step) => !step.done);
   return (
     <div className="run-progress" aria-live="polite">
-      <p className="run-progress-title">Working on it… {seconds} s</p>
+      <p className="run-progress-title">{waiting || "Working on it…"} {seconds} s</p>
       <span className="run-progress-estimate">
         Usually {formatEstimate(usual)} {sizeWord}{" "}
         (repeat runs are faster).
@@ -56,7 +59,7 @@ export default function RunProgress({ mode, steps: ownSteps, box, sizeWord = "fo
         {steps.map((step, index) => (
           <li key={step.label} data-state={step.done ? "done" : index === current ? "now" : "next"}>
             <i aria-hidden="true">{step.done ? <Check size={16} /> : index + 1}</i>
-            {step.label}
+            {pictureWords(step.label)}
             {step.done ? <span className="sr-only"> (done)</span> : index === current ? <span className="sr-only"> (now)</span> : null}
           </li>
         ))}

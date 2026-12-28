@@ -42,7 +42,7 @@ REFUSAL = (
 )
 # A saved report holds up to four recorded pictures (under 1.5 MB each); a 100 MB one would end the server.
 MAX_REPORT = 16 * 1024 * 1024
-MAX_BODY = 4 * 1024 * 1024  # the largest real request (a country outline) is well under this
+MAX_BODY = 4 * 1024 * 1024  # any other request; the largest real one (a country outline) is well under this
 
 # Measured on 27 December 2026 (memory added to the 123 MB of the idle API): places search +6, regions +0,
 # usual rain +38, question routing without its farmland and river search under +45, all others about 0.
@@ -93,9 +93,14 @@ EXTRAS = (
     "/api/cityreport/pdf",
 )
 PER_OWNER = 6
+# Pictures and the other extras have a daily number of their own: this many for each check a person may run
+# (a before/after comparison needs five).
+EXTRAS_PER_CHECK = 6
+EXTRAS_PER_MINUTE = 30
 WAIT_SECONDS = 280  # for a turn
 RUN_SECONDS = 280
-LONG_RUNS = {"/api/cityreport/build": 600}  # seconds; the page asks how it is going, so nothing waits in silence
+# Seconds. The page asks how it is going, so nothing waits in silence.
+LONG_RUNS = {"/api/cityreport/build": 600, "/api/analysis/change": 420, "/api/analysis/sar": 420}
 # Pictures and maps are made this wide and high here (the full version: 1920). A square of about 10 km loses
 # nothing by it: Sentinel-2 itself has 10 m pixels.
 SIZE = 1024
@@ -294,6 +299,19 @@ def _recorded(key: str) -> Response | None:
     return FileResponse(READY_DIR / found["file"], media_type=found["type"], headers=headers)
 
 
+def _too_much(request: Request) -> Response | None:
+    """Every request says how long it is before a byte of it is read, whatever its route: a long one, or one that
+    does not say, would fill this server's memory."""
+    reports = request.url.path.startswith("/api/reports")
+    length = request.headers.get("content-length", "0")  # neither header = no body at all (HTTP/1.1)
+    if "transfer-encoding" in request.headers or not length.isdecimal():
+        return JSONResponse({"detail": "This request does not say how long it is."}, status_code=411)
+    if int(length) > (MAX_REPORT if reports else MAX_BODY):
+        detail = "This report is too large to save" if reports else "This request is too large."
+        return JSONResponse({"detail": detail}, status_code=413)
+    return None
+
+
 async def answer(request: Request) -> Response | None:
     """The light server's answer to a request, or None when the normal route may run."""
     method, path = request.method, request.url.path
@@ -304,13 +322,9 @@ async def answer(request: Request) -> Response | None:
     if method == "GET" and path == "/api/satellite/status":
         return JSONResponse({"ok": True, "state": "ready", "message": "This free version is working."})
     body = None
-    length = request.headers.get("content-length", "")
-    if path.startswith("/api/reports") and method in ("PUT", "POST"):
-        if not length.isdecimal() or int(length) > MAX_REPORT:
-            return JSONResponse({"detail": "This report is too large to save"}, status_code=413)
+    if (too_much := _too_much(request)) is not None:
+        return too_much
     if method == "POST" and path in KEY_FIELDS:
-        if not length.isdecimal() or int(length) > MAX_BODY:
-            return refusal()
         try:
             body = json.loads(await request.body())
         except ValueError:

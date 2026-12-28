@@ -6,7 +6,6 @@ import { useAuth } from "@/components/auth-provider";
 import { useSatQuery } from "@/components/satquery-provider";
 import { RunError } from "@/components/ready-places";
 import { MODULES } from "@/lib/modules";
-import { keyTitle } from "@/lib/routes";
 
 /** The example questions the old Ask SatQuery page had (each opens the right module). */
 const EXAMPLES = [
@@ -28,15 +27,9 @@ const PICTURES: Record<string, string> = {
   "/reports": "/backgrounds/thumb-reports.webp",
 };
 
-/** "Flood risk, Which crop and Night lights" */
-function liveNames(live: readonly string[]) {
-  const names = live.map((page) => keyTitle(page)?.split(" · ").pop() ?? "").filter(Boolean);
-  return names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names.join("");
-}
-
 export default function EarthHome() {
   const { question, setQuestion, runSmartQuery, status, error } = useSatQuery();
-  const { light, live } = useAuth();
+  const { light } = useAuth();
   const [text, setText] = useState("");
   // Set when the person asks; the question is asked once the page workspace holds it.
   const pending = useRef("");
@@ -54,7 +47,7 @@ export default function EarthHome() {
   };
   const busy = status === "searching";
   const cards = [
-    ...MODULES.map((m) => ({ href: m.href, title: m.title, text: light ? m.description.replace(" Any country.", "").replace("any city", "a city") : m.description })),
+    ...MODULES.map((m) => ({ href: m.href, title: m.title, text: m.description })),
     { href: "/reports", title: "Reports", text: "Every analysis you ran: open it again, download a PDF or delete it." },
   ];
   return (
@@ -97,7 +90,7 @@ export default function EarthHome() {
         </div>
         <p className="module-note home-search-note">
           {light
-            ? `${liveNames(live)} work live for any city or area. The other tools show saved real results: open one and pick a ready place.`
+            ? "Name the place in your question. This is a free server: checks run live for any place, one at a time, and take one to three minutes."
             : "Name the place in your question, for example a city, a farm area or a country."}
         </p>
         {status === "error" && error && (

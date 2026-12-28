@@ -63,7 +63,6 @@ export default function BoxPicker({
   mapExtra,
   smallBoxNote = true,
   focusBox = null,
-  readyOnly = false,
 }: {
   box: FieldBox | null;
   setBox: (box: FieldBox | null) => void;
@@ -80,8 +79,6 @@ export default function BoxPicker({
   smallBoxNote?: boolean;
   /** Zoom the map to this box (a place Ask SatQuery handed over). */
   focusBox?: FieldBox | null;
-  /** Light server: this page has ready places only, so there is nothing to choose here (lib/ready.ts). */
-  readyOnly?: boolean;
 }) {
   const { place, setPlace, placeOptions, placesLoading, locationDataError, retryLocations, resolvePlace, selectedOption, countryShapes, areaStates, readySize } = useSatQuery();
   const [size, setSize] = useState(defaultSize ?? sizes[0].metres);
@@ -238,12 +235,7 @@ export default function BoxPicker({
       </span>
     </div>
   );
-  const readySide = box && (
-    <div className="box-picker map-row-controls">
-      <SelectedAreaSummary box={box} noun="area" smallBoxNote={false} where={place} />
-    </div>
-  );
-  const side = readyOnly ? readySide : (
+  const side = (
     <div className="box-picker map-row-controls">
       {countryBox(" box-country-desktop")}
       {countryCode && extraRegions.length > 0 && (
@@ -317,9 +309,6 @@ export default function BoxPicker({
   );
   const map = (
     <div className="map-row-mapbox">
-      {readyOnly ? (
-        <p className="box-step-hint">{box ? `The square is ${place}.` : "Pick a ready place above to see it on the map."}</p>
-      ) : (<>
       {!countryCode && (
         <p className="box-step-hint">Step 1: choose the country for this {noun} check. The map then shows only that country.</p>
       )}
@@ -331,7 +320,6 @@ export default function BoxPicker({
       {countryCode && box && (
         <p className="box-step-hint">Click elsewhere inside {region.name || countryName} to move the square, or change the square size.</p>
       )}
-      </>)}
       <FieldMap
         key={countryCode || "world"}
         box={box}
@@ -344,7 +332,7 @@ export default function BoxPicker({
         countryBounds={mainView}
         view={(focusBox ? atLeast(widen(focusBox), 0.06) : null) ?? regionView ?? mainView}
         onPoint={
-          disabled || readyOnly
+          disabled
             ? undefined
             : (lon, lat) => {
                 if (!countryCode) {
@@ -354,7 +342,7 @@ export default function BoxPicker({
                 placeSquare(lon, lat, size);
               }
         }
-        onOutside={() => !readyOnly && setProblem(`That spot is outside ${countryName || "the chosen country"}. Click inside ${countryName || "the country"}, or change the country.`)}
+        onOutside={() => setProblem(`That spot is outside ${countryName || "the chosen country"}. Click inside ${countryName || "the country"}, or change the country.`)}
       />
       {mapExtra}
     </div>

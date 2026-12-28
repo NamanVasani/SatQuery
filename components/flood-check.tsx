@@ -10,10 +10,11 @@ import { Button } from "@/components/ui/button";
 import BoxPicker from "@/components/box-picker";
 import type { FieldBox } from "@/components/field-map";
 import { API_URL, apiError, apiFetch } from "@/lib/api";
+import { savedOn } from "@/lib/ready";
 import { useSatQuery } from "@/components/satquery-provider";
 import { COPERNICUS, NATURAL_EARTH } from "@/lib/reports";
 import "@/app/farm-flood.css";
-import ReadyPlaces, { LiveNote, OwnPlaceCheck, RunError, useReadyOnly } from "@/components/ready-places";
+import ReadyPlaces, { LiveNote, RunError } from "@/components/ready-places";
 import RunProgress from "@/components/run-progress";
 import FloodResultView, { type FloodResult } from "@/components/flood-result";
 
@@ -27,7 +28,6 @@ const SIZES = [
 
 export default function FloodCheck() {
   const { saveExtraReport, selectedOption } = useSatQuery();
-  const readyOnly = useReadyOnly("/flood");
   const [box, setBox] = useState<FieldBox | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -52,6 +52,7 @@ export default function FloodCheck() {
       const flood = body as FloodResult;
       setResult(flood); notifyOutput("/flood");
       void saveExtraReport({
+        saved: savedOn(response),
         module: "Flood check",
         box,
         question: "Is this area flooded now?",
@@ -92,7 +93,7 @@ export default function FloodCheck() {
   return (
     <section className="module-page farm-flood-page">
       <header className="page-heading">
-        <p>Radar · works through clouds{readyOnly ? "" : " · any country"}</p>
+        <p>Radar · works through clouds · any country</p>
         <h1>Is it flooded now?</h1>
         <span>Is my area flooded? Compares the latest Sentinel-1 radar pass with a dry-season picture of the same place.</span>
       </header>
@@ -122,7 +123,6 @@ export default function FloodCheck() {
           noun="area"
           overlay={result ? { png: result.flood_map_png, bbox: result.bbox } : null}
           disabled={busy}
-          readyOnly={readyOnly}
           mapExtra={result && (
           <div className="map-legend">
             <span><i style={{ background: "#06b6d4" }} /> New water (likely flood)</span>
@@ -133,8 +133,6 @@ export default function FloodCheck() {
         />
         <section className="module-card farm-flood-run">
           <h2>2. Check</h2>
-
-          <OwnPlaceCheck page="/flood" busy={busy}>
           <Button className="run-button" onClick={() => void run()} disabled={busy}>
             {busy ? (
               <>
@@ -147,8 +145,7 @@ export default function FloodCheck() {
             )}
           </Button>
           <p className="module-note">Uses the newest radar pass from the last 24 days and one from this place’s own dry season (found from its usual monthly rain). Works in any country.</p>
-          <LiveNote>Live check, it can take a few minutes.</LiveNote>
-          </OwnPlaceCheck>
+          <LiveNote page="/flood" />
           <RunError message={error} />
         </section>
         <section className="module-card" aria-label="Flood check result">
@@ -168,7 +165,7 @@ export default function FloodCheck() {
               {quick.src && <PreviewPicture src={quick.src} alt="Latest radar picture (quick preview)" />}
             </>
           ) : !result ? (
-            <p className="module-note">{readyOnly ? "Pick a ready place. Its saved result appears here." : selectedOption ? "Choose an area and press “Check for flooding”. The result appears here." : "Start by searching a country above the map."}</p>
+            <p className="module-note">{selectedOption ? "Choose an area and press “Check for flooding”. The result appears here." : "Start by searching a country above the map."}</p>
           ) : (
             <FloodResultView result={result} />
           )}

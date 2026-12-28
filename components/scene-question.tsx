@@ -3,14 +3,19 @@ import { askForArea } from "@/lib/area-guard";
 import { useEffect, useRef, useState } from "react";
 import { API_URL, usePageNotify, useSatQuery } from "./satquery-provider";
 import { apiFetch } from "@/lib/api";
+import { useAuth } from "@/components/auth-provider";
+import { savedOn } from "@/lib/ready";
 import { EvidenceImage } from "./evidence-panel";
 import { plainAnswer, plainLimitations } from "@/lib/plain-text";
 import { RunError } from "@/components/ready-places";
 
 type Result = {answer: string; caption: string; preview_png: string; mask_png: string; limitations: string[]; vqa_limitations?:string[]; vqa_error?:string; grounding_limitations?:string[]; caption_hypothesis?:string; caption_error?:string; caption_limitations?:string[]};
+/** Answered from the land types alone. Questions that need a picture-reading model do not fit on the light server. */
+const LIGHT_QUESTIONS = ["Highlight water", "Highlight trees", "Highlight buildings", "How much is built-up?"];
 export default function SceneQuestion() {
-  const {bbox, dateFrom, dateTo, cloud, areaReady, saveExtraReport, readyPlace} = useSatQuery();
-  const [question, setQuestion] = useState(readyPlace?.scene_questions?.[0] ?? "Describe this scene");
+  const {bbox, dateFrom, dateTo, cloud, areaReady, saveExtraReport} = useSatQuery();
+  const {light} = useAuth();
+  const [question, setQuestion] = useState(light ? LIGHT_QUESTIONS[0] : "Describe this scene");
   const [result, setResult] = useState<Result | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -19,8 +24,8 @@ export default function SceneQuestion() {
   useEffect(() => () => active.current?.abort(), []);
   return <section className="module-card specialist-panel"><h2>Ask about this scene</h2>
     <p>Ask for a description of the scene, how much of it is water, trees or built-up land, or say “Highlight water” to see where it is. Answers are estimates; counts are rough categories, not exact numbers.</p>
-    {readyPlace?.scene_questions && <div className="ready-questions" aria-label="Saved questions for this place">
-      {readyPlace.scene_questions.map((text) => <button key={text} type="button" className="secondary-button" disabled={busy} aria-pressed={question === text} onClick={() => setQuestion(text)}>{text}</button>)}
+    {light && <div className="ready-questions" aria-label="Example questions">
+      {LIGHT_QUESTIONS.map((text) => <button key={text} type="button" className="secondary-button" disabled={busy} aria-pressed={question === text} onClick={() => setQuestion(text)}>{text}</button>)}
     </div>}
     <label>Scene question<input value={question} maxLength={500} onChange={event => setQuestion(event.target.value)} disabled={busy} /></label>
     <button type="button" className="run-button" disabled={busy || question.trim().length < 3} onClick={async () => {
@@ -33,7 +38,7 @@ export default function SceneQuestion() {
         const payload = await response.json() as Result & {detail?:string};
         if (!response.ok) throw new Error(typeof payload.detail === "string" ? payload.detail : "The question could not be answered. Please try again.");
         setResult(payload); notify(true);
-        void saveExtraReport({ module: "Land Cover · Scene question", question, answer: payload.answer,
+        void saveExtraReport({ saved: savedOn(response), module: "Land Cover · Scene question", question, answer: payload.answer,
           details: payload.caption ? [payload.caption] : [], limitations: plainLimitations([...payload.limitations, ...(payload.vqa_limitations ?? []), ...(payload.grounding_limitations ?? []), ...(payload.caption_limitations ?? [])]),
           images: { "Scene image": payload.preview_png, "Highlighted classes": payload.mask_png } }).catch(() => undefined);
       } catch(cause) {setError(cause instanceof Error ? cause.message : "The question could not be answered. Please try again."); notify(false, cause instanceof Error ? cause.message : "");}

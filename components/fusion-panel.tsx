@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { RunError } from "@/components/ready-places";
 import { API_URL, useSatQuery } from "./satquery-provider";
 import { apiFetch } from "@/lib/api";
+import { savedOn } from "@/lib/ready";
 import { plainAnswer, plainLimitations } from "@/lib/plain-text";
 
 type Result = { answer: string; acquisition_gap_hours: number; statistics: { mean_ndwi: number; mean_vv_db: number; mean_vh_db: number; joint_valid_pixels: number }; limitations: string[] };
@@ -28,7 +29,7 @@ export default function FusionPanel() {
         const payload = await response.json() as Result & {detail?: string};
         if (!response.ok) throw new Error(typeof payload.detail === "string" ? payload.detail : "The water check could not be completed. Please try again.");
         setResult(payload); notifyOutput("/radar");
-        void saveExtraReport({ module: "SAR Radar · Optical and radar water check", question: "Do the optical and radar images both show water?",
+        void saveExtraReport({ saved: savedOn(response), module: "SAR Radar · Optical and radar water check", question: "Do the optical and radar images both show water?",
           answer: payload.answer, limitations: plainLimitations(payload.limitations),
           details: [`Images taken ${payload.acquisition_gap_hours.toFixed(1)} hours apart`],
           credits: ["Contains modified Copernicus Sentinel-1 and Sentinel-2 data, via the Copernicus Data Space Ecosystem.", "Place names and borders: Natural Earth (public domain). Local-script place names: GeoNames (geonames.org), CC BY 4.0."] }).catch(() => undefined);

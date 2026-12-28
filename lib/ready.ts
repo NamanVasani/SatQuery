@@ -1,7 +1,9 @@
-// The light server (SATQUERY_LIGHT_SERVER=1 on the API): a small free host. A few checks run live there for any
-// place; the others show saved real results for a few ready places. The API says so when you sign in ("light":
-// true, "live": the pages that run live); on the full version nothing in this file changes anything.
+// The light server (SATQUERY_LIGHT_SERVER=1 on the API): a small free host. Its checks run live for any place, one at
+// a time and with smaller pictures; a few ready places also have saved real results from the full version. The API
+// says so when you sign in ("light": true, "live": the pages that run live); on the full version nothing in this
+// file changes anything.
 import { API_URL, apiFetch } from "./api.ts";
+import { setLongRuns } from "./long-run.ts";
 
 export type ReadyBox = [number, number, number, number];
 /** One ready place: what its button says and what the page needs to ask the same question again. */
@@ -35,25 +37,30 @@ export type ReadyPlace = {
 };
 
 let light = false;
-let livePages: readonly string[] = [];
-export function setLightServer(value: boolean, live: readonly string[] = []) {
+export function setLightServer(value: boolean) {
   light = value;
-  livePages = live;
+  setLongRuns(value);
 }
 export const isLightServer = () => light;
-/** Can this page check any place? Always on the full version; on the light server only the light checks. */
-export const runsLive = (page: string) => !light || livePages.includes(page);
-
-/** Whole countries need more memory than the light server has (Night lights is the page that offers them). */
-export const answersLive = (plan: AskedPlan) =>
-  runsLive(plan.page) && !(light && plan.page === "/night-lights" && plan.place?.kind === "country");
 
 /** A light server's "not here" or "busy" answer: shown as a calm note, never as a failure. */
 export const isCalmRefusal = (message: string) =>
-  light && /needs the full version|free version|busy with other people|already have a check running|You have used today|other PDFs|last PDF is still/i.test(message);
+  light && /needs the full version|free (version|server)|took too long|smaller square|busy with other people|already have a check running|You have used today|other PDFs|last PDF is still/i.test(message);
 
 /** A live check here waits for its turn and runs on a small machine: allow for both. */
-export const liveTimeout = (milliseconds: number) => (light ? Math.max(milliseconds, 300_000) : milliseconds);
+export const liveTimeout = (milliseconds: number) => (light ? Math.max(milliseconds, 900_000) : milliseconds);
+
+/** What the light server measures more coarsely than the full version, said on the page and in saved reports.
+    "" = the same measurement (flood risk, field health, crop atlas, night lights of a city). By page key or by the module name of a report. */
+export function coarserLine(what: string): string {
+  if (!light) return "";
+  if (/crop-type|Crop type/.test(what))
+    return "This free version measures 180 × 180 squares (the full version 300 × 300), so small fields can be missed.";
+  if (/flood-risk|Flood risk|farm|Farm|crop-atlas|Crop map|night-lights|Night lights/.test(what)) return "";
+  return "This free version makes pictures 1,024 points wide (the full version 1,920), so very small details can be missing.";
+}
+/** The full version's words for a step or a picture, true for this server too. */
+export const pictureWords = (text: string) => (light ? text.replace("Full HD ", "") : text);
 
 let list: Promise<ReadyPlace[]> | null = null;
 /** Every ready place (asked once per visit; asked again after a failure). */
@@ -72,12 +79,18 @@ export function readyPlaces(): Promise<ReadyPlace[]> {
 }
 
 /** The honest line under the buttons. */
-export function readyNote(recordedOn: string, live = false) {
-  return `Saved real result${recordedOn ? ` from ${recordedOn}` : "s"}. ${live ? "You can also check your own place live, below." : "Checking your own place needs the full version of SatQuery."}`;
+export function readyNote(recordedOn: string) {
+  return `These open saved real results${recordedOn ? ` from ${recordedOn}` : ""}. You can also check your own place live, below.`;
 }
 
 /** The line kept with every report saved from a recording. */
-export const savedLine = (place: ReadyPlace) => `Saved real result from ${place.recorded_on}, not a new check.`;
+export const savedLine = (day: string) => `Saved real result from ${day}, not a new check.`;
+
+/** The day a saved answer was recorded, "" for a fresh one (and always on the full version). */
+export function savedOn(response: Response): string {
+  const day = light ? response.headers.get("X-SatQuery-Saved") : null;
+  return day ? new Date(`${day}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }) : "";
+}
 
 type AskedPlan = {
   page: string;

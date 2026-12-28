@@ -2,7 +2,8 @@
 import { notifyOutput } from "@/components/module-jobs";
 import { useEffect, useMemo, useState, useRef } from "react";
 import { AskedNote, useAskHandoff } from "@/components/ask-handoff";
-import ReadyPlaces, { ReadyOnlyNote, RunError, useReadyOnly } from "@/components/ready-places";
+import { savedOn } from "@/lib/ready";
+import ReadyPlaces, { RunError } from "@/components/ready-places";
 import dynamic from "next/dynamic";
 import type { Geometry } from "geojson";
 import { API_URL, apiError, apiFetch } from "@/lib/api";
@@ -59,8 +60,9 @@ const localeFor = (iso3: string) => (!iso3 || iso3 === "IND" ? "en-IN" : "en-US"
 const fmt = (v: number, locale = "en-IN") => Math.round(v).toLocaleString(locale);
 const STATUS_TEXT = { grown: "Grown now", suitable: "Suitable, little grown", little: "Little / none" } as const;
 
-async function getJson<T>(url: string, init?: RequestInit): Promise<T> {
+async function getJson<T>(url: string, init?: RequestInit, look?: (response: Response) => void): Promise<T> {
   const response = await apiFetch(url, init);
+  look?.(response);
   const body = await response.json().catch(() => null);
   if (!response.ok) throw new Error(apiError(body, "Request failed."));
   return body as T;
@@ -128,7 +130,6 @@ function StatusBadge({ status }: { status: Region["status"] }) {
 
 export default function CropAtlas() {
   const { saveExtraReport } = useSatQuery();
-  const readyOnly = useReadyOnly("/crop-atlas");
   const [crops, setCrops] = useState<Crop[]>([]);
   const [countries, setCountries] = useState<Country[]>([]);
   const [crop, setCrop] = useState("sugarcane");
@@ -174,17 +175,19 @@ export default function CropAtlas() {
     setBusy(true);
     setError("");
     try {
+      let saved = "";
       const body = await getJson<Result>(`${API_URL}/api/crop-atlas/analyse`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ crop, country }),
-      });
+      }, (response) => { saved = savedOn(response); });
       const lvl = body.country.has_districts ? level : "adm1";
       await loadShapes(body.country.iso3, "adm1");
       if (lvl === "adm2") await loadShapes(body.country.iso3, "adm2");
       setLevel(lvl);
       setResult(body); notifyOutput("/crop-atlas");
       void saveExtraReport({
+        saved,
         module: "Crop map",
         area: body.country.name,
         question: `Where is ${body.crop.label} grown in ${body.country.name}?`,
@@ -260,12 +263,6 @@ export default function CropAtlas() {
       }}
     />
     <div className="atlas layout-a-grid">
-      {readyOnly ? (
-        <section className="module-card">
-          <ReadyOnlyNote page="/crop-atlas" busy={busy} reason="Other crops and countries need the full version of SatQuery." />
-          <RunError message={error} className="crop-error" />
-        </section>
-      ) : (
       <form className="module-card atlas-form" onSubmit={analyse}>
         <label className="atlas-field">
           Crop
@@ -295,7 +292,6 @@ export default function CropAtlas() {
         )}
         <RunError message={error} className="crop-error" />
       </form>
-      )}
 
       <div className="layout-a-result">
       {!result && (
@@ -303,7 +299,7 @@ export default function CropAtlas() {
           <h2>Result</h2>
           <div className="module-empty">
             <p>{busy ? "Analysing…" : "Your result will appear here."}</p>
-            <span className="atlas-empty">{readyOnly ? "Pick a ready place." : "Pick a crop and a country, then press Analyse."} The map shows where it is grown now and where it could grow.</span>
+            <span className="atlas-empty">Pick a crop and a country, then press Analyse. The map shows where it is grown now and where it could grow.</span>
           </div>
         </section>
       )}

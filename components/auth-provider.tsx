@@ -11,8 +11,6 @@ type AuthState = {
   demo: boolean;
   /** A small free server that shows saved real results for ready places only (lib/ready.ts). */
   light: boolean;
-  /** Light server: the pages whose check runs live for any place. */
-  live: readonly string[];
   checking: boolean;
   /** The API could not be reached at all (not the same as "signed out"). */
   offline: boolean;
@@ -32,17 +30,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [demo, setDemo] = useState(false);
   const [light, setLight] = useState(false);
-  const [live, setLive] = useState<readonly string[]>([]);
   const [checking, setChecking] = useState(true);
   const [offline, setOffline] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
-  const accept = useCallback((payload: { user: User | null; csrf_token: string; demo: boolean; light?: boolean; live?: string[] }) => {
+  const accept = useCallback((payload: { user: User | null; csrf_token: string; demo: boolean; light?: boolean }) => {
     setCsrfToken(payload.csrf_token);
     setDemoReports(payload.demo);
     setDemo(payload.demo);
-    setLightServer(Boolean(payload.light), payload.live);
-    setLive(payload.live ?? []);
+    setLightServer(Boolean(payload.light));
     setLight(Boolean(payload.light));
     setUser(payload.user);
   }, []);
@@ -92,7 +88,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
     const payload = await response.json().catch(() => null);
     if (!response.ok) throw new Error(apiError(payload, mode === "login" ? "Sign-in failed." : "Sign-up failed."));
-    accept(payload as { user: User; csrf_token: string; demo: boolean; light?: boolean; live?: string[] });
+    accept(payload as { user: User; csrf_token: string; demo: boolean; light?: boolean });
     router.replace("/");
   }
 
@@ -104,7 +100,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   return (
-    <AuthContext.Provider value={{ user, demo, light, live, checking, offline, signIn, signOut, retry: () => { setChecking(true); setOffline(false); setAttempt((n) => n + 1); } }}>
+    <AuthContext.Provider value={{ user, demo, light, checking, offline, signIn, signOut, retry: () => { setChecking(true); setOffline(false); setAttempt((n) => n + 1); } }}>
       {children}
     </AuthContext.Provider>
   );

@@ -27,9 +27,7 @@ import { ImageLoading, PreviewPicture } from '@/components/preview-picture';
 import type { AnalysisMode } from '@/lib/modules';
 import { plainAnswer, plainLimitations } from '@/lib/plain-text';
 import { isHighlightIndex } from '@/lib/questions';
-import { isLightServer } from '@/lib/ready';
-import { useReadyOnly } from '@/components/ready-places';
-import { ANALYSIS_ROUTES } from '@/lib/modules';
+import { isLightServer, pictureWords } from '@/lib/ready';
 import { changeGlance, formatKm2, opticalGlance } from '@/lib/result-summary';
 import { landcoverHeadline, landcoverMeaning, landcoverTrustNote } from '@/lib/run-progress';
 
@@ -103,7 +101,7 @@ export function EvidenceImage({ src, alt, slot, bbox, overlay }: { src?: string;
       </button>
       {!shown && (
         <div className="image-decoding" aria-hidden="true">
-          {waitingPreview ? <PreviewPicture src={waitingPreview} alt={alt} /> : <ImageLoading text="Showing the Full HD picture…" />}
+          {waitingPreview ? <PreviewPicture src={waitingPreview} alt={alt} /> : <ImageLoading text={pictureWords('Showing the Full HD picture…')} />}
         </div>
       )}
       <DialogContent className="image-lightbox">
@@ -682,7 +680,6 @@ export default function EvidencePanel({
     reportSaveError,
     previews,
   } = useSatQuery();
-  const readyOnly = useReadyOnly(ANALYSIS_ROUTES[mode ?? 'current']);
   const earlyPreviews = ([['before', 'Earlier year'], ['after', 'Later year'], ['image', 'Your area']] as const)
     .filter(([slot]) => previews[slot]);
   const matches =
@@ -706,9 +703,7 @@ export default function EvidencePanel({
             <span>
               {status === 'searching'
                 ? 'The source imagery and analysis are being checked.'
-                : readyOnly
-                  ? 'Pick a ready place to see its saved result.'
-                  : 'Choose an area and run an analysis.'}
+                : 'Choose an area and run an analysis.'}
             </span>
           </>
         )}

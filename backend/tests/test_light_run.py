@@ -8,6 +8,7 @@ from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
+from fastapi import HTTPException
 from starlette.requests import Request
 
 from app import accounts, heavy_work, light_run, light_server, main, models
@@ -262,3 +263,77 @@ def test_stop_ends_the_check_and_frees_the_place(later):
     assert later.client.delete("/api/runs/page-run-1").status_code == 200
     assert wait_for(later.client, "finished")
     assert not heavy_work.QUEUE.busy()
+
+
+# ---------------------------------------------------------------- limits no heavy route may miss
+
+HEAVY_ROUTES = sorted({*light_server.KEY_FIELDS, *light_server.LIVE_CHECKS, *light_server.EXTRAS})
+
+
+@pytest.fixture
+def small_server(monkeypatch):
+    from fastapi.testclient import TestClient
+
+    async def never(*_args, **_kwargs):
+        raise AssertionError("the route ran")
+
+    monkeypatch.setattr(main.settings, "satquery_light_server", True)
+    monkeypatch.setattr("starlette.routing.Router.app", never)
+    monkeypatch.setattr(light_server, "index", lambda: {"places": [], "answers": {}})
+    return TestClient(main.app)
+
+
+@pytest.mark.parametrize("path", HEAVY_ROUTES)
+def test_no_heavy_route_reads_a_long_body(small_server, path):
+    """Too long, a length that is no number, or no length at all: refused before the body is read."""
+    assert small_server.post(path, content=b"x", headers={"content-length": str(light_server.MAX_BODY + 1)}).status_code == 413
+    assert small_server.post(path, content=b"x", headers={"content-length": "x"}).status_code == 411
+    assert small_server.post(path, content=iter([b"{}"])).status_code == 411  # sent in pieces
+
+
+def test_every_route_that_may_run_exists_and_has_a_size_limit(small_server):
+    """The limit is on all routes, so a new one is covered; the lists hold no misspelled route."""
+    known = set(main.app.openapi()["paths"])
+    for path in HEAVY_ROUTES:
+        assert path in known, path
+    for path in ("/api/satellite/search", "/api/ask/route", "/api/auth/login", "/api/something/new"):
+        assert small_server.post(path, content=iter([b"{}"])).status_code == 411
+
+
+@pytest.mark.parametrize("path", sorted({*light_server.LIVE_CHECKS, *light_server.EXTRAS}))
+def test_every_route_that_starts_heavy_work_is_counted(monkeypatch, path):
+    monkeypatch.setattr(main.settings, "satquery_light_server", True)
+    monkeypatch.setattr(main.settings, "user_daily_analyses", 1)
+    monkeypatch.setattr(main, "user_daily_counts", {})
+    monkeypatch.setattr(main, "user_request_times", main.defaultdict(main.deque))
+    alone = path in light_server.EXTRAS and "/analysis/" not in path
+    allowed = light_server.EXTRAS_PER_CHECK if alone else 1
+    asked = lambda: main.user_rate_limit(ask("me", path), "1.2.3.4")  # noqa: E731
+    assert [asked() for _ in range(allowed)] == [None] * allowed
+    refused = asked()
+    assert refused.status_code == 429 and b"today" in refused.body
+    assert main.user_rate_limit(ask("other", path), "1.2.3.4") is None  # each person has their own number
+    # Per minute too, also when there is no daily number.
+    monkeypatch.setattr(main.settings, "user_daily_analyses", 0)
+    most = light_server.EXTRAS_PER_MINUTE if alone else main.USER_ANALYSIS_PER_MINUTE
+    assert [asked() for _ in range(most + 1)][-1].status_code == 429
+
+
+@pytest.mark.parametrize("path", sorted({*light_server.LIVE_CHECKS, *light_server.EXTRAS}))
+def test_every_route_that_starts_heavy_work_waits_in_the_line(path):
+    assert heavy_work.can_wait(ask("me", path))
+
+
+def test_a_city_pdf_never_starts_a_report(monkeypatch):
+    from app import city_report
+
+    monkeypatch.setattr(main.settings, "satquery_light_server", True)
+    monkeypatch.setattr(city_report, "_build", lambda *_: pytest.fail("a new report was started"))
+    monkeypatch.setattr(city_report, "render_pdf", lambda report: b"%PDF " + report["city"].encode())
+    wanted = city_report.CityReportRequest(bbox=[36.7, -1.4, 36.9, -1.2], city="Nairobi", year_a=2018, year_b=2023)
+    with pytest.raises(HTTPException) as refused:
+        asyncio.run(city_report.city_report_pdf(wanted))
+    assert refused.value.status_code == 409
+    monkeypatch.setattr(city_report, "_REPORTS", heavy_work.KeptAnswers(1))
+    city_report._REPORTS.put(city_report._key(wanted, 2018, 2023), {"city": "Nairobi"})
+    assert asyncio.run(city_report.city_report_pdf(wanted)).body == b"%PDF Nairobi"

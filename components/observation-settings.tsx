@@ -2,6 +2,7 @@
 import { CalendarDays, CloudSun } from 'lucide-react';
 import { Slider } from '@/components/ui/slider';
 import { useSatQuery } from '@/components/satquery-provider';
+import { useAuth } from '@/components/auth-provider';
 import type { AnalysisMode } from '@/lib/modules';
 export default function ObservationSettings({ mode }: { mode: AnalysisMode }) {
   const {
@@ -20,12 +21,13 @@ export default function ObservationSettings({ mode }: { mode: AnalysisMode }) {
     setCloud,
     bbox,
   } = useSatQuery();
+  const { light } = useAuth();
   // Ground size of one picture pixel. Sentinel-2's sharpest detail is 10 m, so a big box
   // in a small picture looks blurry however good the satellite is.
   const [west, south, east] = bbox;
   const widthM = Math.abs(east - west) * 111320 * Math.cos((((south + bbox[3]) / 2) * Math.PI) / 180);
   const metresPerPixel = (size: number) => Math.max(1, Math.round(widthM / size));
-  const detail = metresPerPixel(1920);
+  const detail = metresPerPixel(light ? 1024 : 1920);
   return (
     <fieldset
       className="observation-settings"
@@ -126,7 +128,7 @@ export default function ObservationSettings({ mode }: { mode: AnalysisMode }) {
       )}
       {mode === 'landcover' ? null : (
         <p className="detail-hint" aria-live="polite">
-          Full HD picture · about {detail} m per pixel
+          {light ? "Picture" : "Full HD picture"} · about {detail} m per pixel
           {detail <= 10 ? ' (full satellite detail).' : ' · draw a smaller box for more ground detail.'}
         </p>
       )}

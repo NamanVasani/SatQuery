@@ -39,7 +39,7 @@ from PIL import Image
 from pydantic import Field, field_validator
 
 from .box_limits import too_big
-from . import heavy_work, nightlights
+from . import heavy_work, light_server, nightlights
 from .country_check import CountryChecked
 
 log = logging.getLogger(__name__)
@@ -2072,10 +2072,16 @@ async def city_report_job(job_id: str, http: Request):
 @router.post("/api/cityreport/pdf", responses={200: {"content": {"application/pdf": {}}}})
 async def city_report_pdf(request: CityReportRequest):
     a, b = _checked(request)
-    try:
-        report = await run_in_threadpool(_run, request, a, b)
-    except CityReportError as exc:
-        raise HTTPException(exc.status, str(exc)) from exc
+    if light_server.on():  # there a PDF is only drawn from a finished report, never the start of a new one
+        report = _kept_report(_key(request, a, b), None)
+        if report is None:
+            heavy_work.mark_refused()
+            raise HTTPException(409, "This report is no longer kept here. Make the report card again, then download it.")
+    else:
+        try:
+            report = await run_in_threadpool(_run, request, a, b)
+        except CityReportError as exc:
+            raise HTTPException(exc.status, str(exc)) from exc
     pdf = await run_in_threadpool(render_pdf, report)
     # Header values must be plain ASCII: "Surat (સુરત)" used to crash the download (500).
     name = (

@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import PlacePicker from '@/components/place-picker';
 import ObservationSettings from '@/components/observation-settings';
 import EvidencePanel from '@/components/evidence-panel';
-import ReadyPlaces, { OwnPlaceCheck, RunError, useReadyOnly } from '@/components/ready-places';
+import ReadyPlaces, { LiveNote, RunError } from '@/components/ready-places';
 import QuestionPicker from '@/components/question-picker';
 import { useSatQuery } from '@/components/satquery-provider';
 import { AskedNote, useAskHandoff } from '@/components/ask-handoff';
@@ -58,7 +58,6 @@ export default function AnalysisWorkspace({ mode }: { mode: AnalysisMode }) {
     runReady,
   } = workspace;
   const page = mode === 'current' ? '/analysis' : mode === 'change' ? '/change' : mode === 'sar' ? '/radar' : '/landcover';
-  const readyOnly = useReadyOnly(page);
   const asked = useAskHandoff(page, () => undefined);
   const [opticalQuestion, setOpticalQuestion] = useState<OpticalQuestionId>('vegetation');
   const [sarQuestion, setSarQuestion] = useState<SarQuestionId>('surface_water');
@@ -107,14 +106,13 @@ export default function AnalysisWorkspace({ mode }: { mode: AnalysisMode }) {
         <p className="module-info-note" role="note">
           This sorts the area into four broad classes (water, trees, built-up,
           other land). It is an estimate, not a map of individual buildings or
-          roads.{readyOnly ? '' : ' Choose an area and click “Estimate land types” to see the result.'}
+          roads. Choose an area and click “Estimate land types” to see the result.
         </p>
       )}
       <div className="analysis-workspace layout-a">
-        <PlacePicker map readyOnly={readyOnly} sea={mode === 'sar' && SAR_SEA.includes(sarQuestion)} />
+        <PlacePicker map sea={mode === 'sar' && SAR_SEA.includes(sarQuestion)} />
         <section className="module-card analysis-controls">
           <h2>{mode === 'current' || mode === 'sar' ? 'Question' : mode === 'change' ? 'Years to compare' : 'Land types'}</h2>
-          <OwnPlaceCheck page={page} busy={status === 'searching'}>
           {mode === 'current' && (
             <QuestionPicker
               label="Optical question"
@@ -167,7 +165,7 @@ export default function AnalysisWorkspace({ mode }: { mode: AnalysisMode }) {
             )}
           </Button>
           </div>
-          </OwnPlaceCheck>
+          <LiveNote page={page} />
           <RunError message={error ? plainError(error) : ''} />
           {mode !== 'current' && mode !== 'sar' && (
             <Link className="module-link" href="/">
