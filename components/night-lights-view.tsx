@@ -274,11 +274,11 @@ export default function NightLightsView() {
             </button>
           )}
         </div>
-        {light && wholeCountry && !busy && !report && (
+        {light && wholeCountry && !busy && (
           <ReadyOnlyNote page="/night-lights" busy={busy} reason={`A whole country needs the full version of SatQuery. Choose a city or state in ${countryName} from the list to check it live.`} />
         )}
         {!wholeCountry && !busy && <LiveNote>Live check, usually under a minute.</LiveNote>}
-        {wholeCountry && !(light && !report) && (
+        {wholeCountry && !light && (
           <p className={styles.note}>
             Whole {countryName}: the picture covers the entire country, cut out along its border.
             {countryParts?.leftOut ? " Far-away islands and overseas parts are left out so the country fills the picture." : ""}

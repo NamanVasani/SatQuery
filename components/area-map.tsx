@@ -153,9 +153,9 @@ export default function AreaMap({
       placeSquare(selectedOption.center[1], selectedOption.center[0], metres);
   };
   const sizeLabel = SIZES.find((s) => s.metres === size)?.label ?? "";
-  const side = readyOnly ? (
+  const side = readyOnly ? box && (
     <div className="box-picker area-map map-row-controls">
-      {box ? <SelectedAreaSummary box={box} where={placeLabel} /> : <p className="module-note">The map shows the ready place you pick above.</p>}
+      <SelectedAreaSummary box={box} smallBoxNote={false} where={placeLabel} />
     </div>
   ) : (
     <div className="box-picker area-map map-row-controls">

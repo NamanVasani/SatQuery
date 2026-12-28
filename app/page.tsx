@@ -54,7 +54,7 @@ export default function EarthHome() {
   };
   const busy = status === "searching";
   const cards = [
-    ...MODULES.map((m) => ({ href: m.href, title: m.title, text: m.description })),
+    ...MODULES.map((m) => ({ href: m.href, title: m.title, text: light ? m.description.replace(" Any country.", "").replace("any city", "a city") : m.description })),
     { href: "/reports", title: "Reports", text: "Every analysis you ran: open it again, download a PDF or delete it." },
   ];
   return (

@@ -238,9 +238,9 @@ export default function BoxPicker({
       </span>
     </div>
   );
-  const readySide = (
+  const readySide = box && (
     <div className="box-picker map-row-controls">
-      {box ? <SelectedAreaSummary box={box} noun="area" smallBoxNote={false} where={place} /> : <p className="module-note">The map shows the ready place you pick above.</p>}
+      <SelectedAreaSummary box={box} noun="area" smallBoxNote={false} where={place} />
     </div>
   );
   const side = readyOnly ? readySide : (
