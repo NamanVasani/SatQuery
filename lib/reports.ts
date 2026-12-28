@@ -56,12 +56,35 @@ export function imageParts(images: Record<string, string>): Record<string, strin
   return parts;
 }
 
+/** One picture that is too big for such a request on its own: the same size in pixels, saved as a high-quality JPEG. */
+async function fits(url: string): Promise<string> {
+  if (url.length <= PART_SIZE || !url.startsWith("data:")) return url;
+  const picture = await createImageBitmap(await (await fetch(url)).blob());
+  const canvas = document.createElement("canvas");
+  canvas.width = picture.width;
+  canvas.height = picture.height;
+  const draw = canvas.getContext("2d");
+  if (!draw) return url;
+  draw.fillStyle = "#fff"; // a JPEG has no see-through parts
+  draw.fillRect(0, 0, canvas.width, canvas.height);
+  draw.drawImage(picture, 0, 0);
+  let smaller = url;
+  for (const quality of [0.95, 0.9, 0.8]) {
+    smaller = canvas.toDataURL("image/jpeg", quality);
+    if (smaller.length <= PART_SIZE) break;
+  }
+  return smaller;
+}
+
 export async function saveReport(id: string, input: ReportInput) {
   if (demoMode) {
     memory.set(id, { ...input, id, created_at: memory.get(id)?.created_at ?? new Date().toISOString() });
     return;
   }
-  for (const images of imageParts(input.images))
+  const pictures: Record<string, string> = {};
+  for (const [name, url] of Object.entries(input.images))
+    pictures[name] = process.env.NEXT_PUBLIC_ONE_REQUEST_REPORT === "1" ? await fits(url) : url;
+  for (const images of imageParts(pictures))
     await ok(
       await apiFetch(`${API_URL}/api/reports/${id}`, {
         method: "PUT",

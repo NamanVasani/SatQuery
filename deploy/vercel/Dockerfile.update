@@ -20,6 +20,9 @@ COPY backend/app /app/backend/app
 COPY --from=models /app/backend/models /app/backend/models
 COPY --from=web /src/dist /app/dist
 COPY scripts/cloudflare_stub.mjs deploy/render/web.mjs deploy/render/nginx.conf deploy/render/start.sh /app/
-RUN chmod +x /app/start.sh
+# The visitor's address for the sign-in limit: only the header Vercel's own proxy sets. The Render file believes
+# CF-Connecting-IP, which on Vercel any visitor could write.
+RUN sed -i 's/X-SatQuery-Client $visitor;/X-SatQuery-Client $http_x_vercel_forwarded_for;/' /app/nginx.conf \
+ && grep -q 'X-SatQuery-Client $http_x_vercel_forwarded_for;' /app/nginx.conf && chmod +x /app/start.sh
 ENV PORT=80 SATQUERY_LIGHT_SERVER=0 SATQUERY_ENV_FILE="" SATQUERY_CACHE_GB=0.2 NIGHTLIGHTS_CACHE_GB=0.2 MALLOC_ARENA_MAX=2
 USER 1000

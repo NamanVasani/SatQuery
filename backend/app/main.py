@@ -184,6 +184,7 @@ USER_ANALYSIS_PER_MINUTE = 10
 STARTS_HEAVY_WORK = frozenset(
     {
         "/api/cityreport/start",
+        "/api/cityreport/stream",
         "/api/cityreport/build",
         "/api/cityreport/pdf",
         "/api/nightlights/analyze",

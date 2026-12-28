@@ -820,7 +820,7 @@ def test_signed_out_visitors_behind_the_proxy_are_different_people(monkeypatch):
 IN_A_LINE = {
     "/api/analysis/question", "/api/analysis/change", "/api/analysis/sar", "/api/analysis/optical-sar",
     "/api/analysis/landcover", "/api/analysis/scene-question", "/api/analysis/farm-health",
-    "/api/analysis/flood-check", "/api/cityreport/build", "/api/cityreport/start", "/api/cityreport/pdf",
+    "/api/analysis/flood-check", "/api/cityreport/build", "/api/cityreport/start", "/api/cityreport/stream", "/api/cityreport/pdf",
     "/api/nightlights/analyze", "/api/nightlights/country", "/api/crop-map/area", "/api/crop-type/classify",
     "/api/flood-risk/area", "/api/planet/ask", "/api/watch/places/{place_id}/check", "/api/watch/run-due",
     "/api/admin/monsoon/run",
