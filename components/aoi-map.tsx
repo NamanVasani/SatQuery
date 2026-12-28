@@ -6,6 +6,7 @@ import { visibleBBoxes, wrapLongitude } from "@/lib/geography";
 import { apiFetch } from "@/lib/api";
 import type { GeoJsonObject } from "geojson";
 import { GeoJSON, MapContainer, Rectangle, TileLayer, useMap, useMapEvents } from "react-leaflet";
+import MapSettle from "@/components/map-settle";
 import type { LatLngBoundsExpression, Layer } from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { withLocal } from "@/lib/local-names";
@@ -550,6 +551,7 @@ export default function AOIMap({
       preferCanvas
       className="leaflet-root"
     >
+      <MapSettle />
       <ResizeSync />
       {showTiles ? (
         <TileLayer

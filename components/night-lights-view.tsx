@@ -10,7 +10,8 @@ import { useSatQuery } from "@/components/satquery-provider";
 import { API_URL, apiError, apiFetch } from "@/lib/api";
 import { NATURAL_EARTH } from "@/lib/reports";
 import { countryMainParts, type CountryGeometry } from "@/lib/country-shape";
-import ReadyPlaces from "@/components/ready-places";
+import ReadyPlaces, { LiveNote, ReadyOnlyNote, RunError } from "@/components/ready-places";
+import { useAuth } from "@/components/auth-provider";
 import RunProgress from "@/components/run-progress";
 import styles from "./insights.module.css";
 import { fmtBrightness, splitCappedParts } from "@/lib/night-lights-format";
@@ -87,6 +88,7 @@ export default function NightLightsView() {
   const { bbox, place, hasSelectedLocation, areaReady, saveExtraReport, selectedOption, countryShapes } = useSatQuery();
   // Only a country chosen (no state, city or own box): this page then shows the whole country.
   const countryShape = selectedOption?.kind === "country" ? (countryShapes[selectedOption.country] ?? null) : null;
+  const { light } = useAuth();
   const wholeCountry = Boolean(
     countryShape && selectedOption && selectedOption.bbox.every((value, index) => value === bbox[index]),
   );
@@ -266,17 +268,23 @@ export default function NightLightsView() {
               {range.map((y) => <option key={y}>{y}</option>)}
             </select>
           </div>
-          <button className={styles.button} type="button" onClick={() => void run()} disabled={busy || !status}>
-            {busy ? "Measuring night lights…" : "Show night lights"}
-          </button>
+          {!(light && wholeCountry) && (
+            <button className={styles.button} type="button" onClick={() => void run()} disabled={busy || !status}>
+              {busy ? "Measuring night lights…" : "Show night lights"}
+            </button>
+          )}
         </div>
-        {wholeCountry && (
+        {light && wholeCountry && !busy && (
+          <ReadyOnlyNote page="/night-lights" busy={busy} reason={`A whole country needs the full version of SatQuery. Choose a city or state in ${countryName} from the list to check it live.`} />
+        )}
+        {!wholeCountry && !busy && <LiveNote>Live check, usually under a minute.</LiveNote>}
+        {wholeCountry && !light && (
           <p className={styles.note}>
             Whole {countryName}: the picture covers the entire country, cut out along its border.
             {countryParts?.leftOut ? " Far-away islands and overseas parts are left out so the country fills the picture." : ""}
           </p>
         )}
-        {!busy && <p className={styles.note}>
+        {!busy && !light && <p className={styles.note}>
           {status?.mode === "sample"
             ? "Sample mode answers at once."
             : status?.mode === "nasa" && !wholeCountry
@@ -295,7 +303,7 @@ export default function NightLightsView() {
             ]}
           />
         )}
-        {error && <p className={styles.error} role="alert">{error}</p>}
+        <RunError message={error} className={styles.error} />
       </div>
       <div className="layout-a-result">
       {!report && wholeCountry && countryParts && countryBox && (
@@ -304,6 +312,8 @@ export default function NightLightsView() {
           <p className={styles.note}>
             {busy
               ? `Measuring night lights across ${countryName}…`
+              : light
+              ? "Choose a city or state from the list, then press “Show night lights”."
               : `Press “Show night lights” to see the night-lights picture of the whole country for ${end || "the newest full year"}.`}
           </p>
           <div className={styles.maps}>

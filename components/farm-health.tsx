@@ -5,7 +5,7 @@ import { notifyOutput } from "@/components/module-jobs";
 
 import { useState, useEffect, useRef } from "react";
 import { AskedNote, askBox, useAskHandoff } from "@/components/ask-handoff";
-import ReadyPlaces from "@/components/ready-places";
+import ReadyPlaces, { LiveNote, OwnPlaceCheck, RunError, useReadyOnly } from "@/components/ready-places";
 import RunProgress from "@/components/run-progress";
 import { ScanSearch, Sprout } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -203,6 +203,7 @@ function ScoreMeter({ score, label, date, timeline }: { score: number; label: st
 
 export default function FarmHealth() {
   const { saveExtraReport, selectedOption } = useSatQuery();
+  const readyOnly = useReadyOnly("/farm");
   const [box, setBox] = useState<FieldBox | null>(null);
   // 12 months by default: it always holds the main growing season, wherever the field is.
   const [months, setMonths] = useState(12);
@@ -274,7 +275,7 @@ export default function FarmHealth() {
       <header className="page-heading">
         <p>Farms & crops</p>
         <h1>Field health</h1>
-        <span>Choose your country, click your field on the map, and see how green and well-watered the crop has been this season, month by month.</span>
+        <span>{readyOnly ? "Pick a ready place and see" : "Choose your country, click your field on the map, and see"} how green and well-watered the crop has been this season, month by month.</span>
       </header>
       <AskedNote asked={asked} />
       <ReadyPlaces
@@ -303,6 +304,7 @@ export default function FarmHealth() {
           noun="field"
           overlay={result ? { png: result.patch_map_png, bbox: result.bbox } : null}
           disabled={busy}
+          readyOnly={readyOnly}
           smallBoxNote={false}
           mapExtra={result && (
           <div className="map-legend">
@@ -316,6 +318,7 @@ export default function FarmHealth() {
         />
         <section className="module-card farm-flood-run">
           <h2>2. Season and check</h2>
+          <OwnPlaceCheck page="/farm" busy={busy}>
           <div className="box-picker-row">
             <label className="box-size">
               <span>Season length</span>
@@ -343,11 +346,9 @@ export default function FarmHealth() {
             Uses the clearest satellite picture of each month. For boxes over about 2.5 km only farmland is measured
             (towns, forest and water are left out).
           </p>
-          {error && (
-            <p className="api-error" role="alert">
-              {error}
-            </p>
-          )}
+          <LiveNote>Live check, usually under a minute.</LiveNote>
+          </OwnPlaceCheck>
+          <RunError message={error} />
         </section>
         <section className="module-card" aria-label="Farm health result">
           <h2>3. Crop health</h2>
@@ -365,7 +366,7 @@ export default function FarmHealth() {
               {quick.src && <PreviewPicture src={quick.src} alt="Your field" />}
             </>
           ) : !result ? (
-            <p className="module-note">Mark your field and press “Check crop health”. The result appears here.</p>
+            <p className="module-note">{readyOnly ? "Pick a ready place. Its saved result appears here." : "Mark your field and press “Check crop health”. The result appears here."}</p>
           ) : (
             <>
               <ScoreMeter score={result.score} label={result.score_label} date={result.latest_date} timeline={result.timeline} />

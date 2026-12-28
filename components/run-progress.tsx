@@ -3,6 +3,7 @@
 // arrive), the time so far and an honest usual range for a box this size.
 import { useEffect, useState } from "react";
 import { Check } from "lucide-react";
+import { useAuth } from "@/components/auth-provider";
 import { useSatQuery } from "@/components/satquery-provider";
 import { estimateSeconds, formatEstimate, type ProgressMode } from "@/lib/run-progress";
 
@@ -19,7 +20,10 @@ export default function RunProgress({ mode, steps: ownSteps, box, sizeWord = "fo
     const timer = window.setInterval(() => setSeconds(Math.round((Date.now() - started) / 1000)), 1000);
     return () => window.clearInterval(timer);
   }, [started]);
-  const [, high] = estimateSeconds(mode, bbox as [number, number, number, number]);
+  // The light server is a small machine: measured there, the same checks take about three times as long.
+  const { light } = useAuth();
+  const usual = estimateSeconds(mode, bbox as [number, number, number, number]).map((s) => s * (light ? 3 : 1)) as [number, number];
+  const [, high] = usual;
   const steps: Step[] = ownSteps ??
     (mode === "change"
       ? [
@@ -45,7 +49,7 @@ export default function RunProgress({ mode, steps: ownSteps, box, sizeWord = "fo
     <div className="run-progress" aria-live="polite">
       <p className="run-progress-title">Working on it… {seconds} s</p>
       <span className="run-progress-estimate">
-        Usually {formatEstimate(estimateSeconds(mode, bbox as [number, number, number, number]))} {sizeWord}{" "}
+        Usually {formatEstimate(usual)} {sizeWord}{" "}
         (repeat runs are faster).
       </span>
       <ol className="run-progress-steps">
@@ -59,7 +63,7 @@ export default function RunProgress({ mode, steps: ownSteps, box, sizeWord = "fo
       </ol>
       {seconds > high && (
         <span className="run-progress-slow">
-          Taking longer than usual: the free satellite archive is slow right now. You can open other tabs; this
+          Taking longer than usual: {light ? "another person’s check may be running first, or " : ""}the free satellite archive is slow right now. You can open other tabs; this
           result keeps running and waits here.
         </span>
       )}

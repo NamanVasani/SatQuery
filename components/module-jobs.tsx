@@ -6,6 +6,7 @@
 import Link from "next/link";
 import { useSyncExternalStore } from "react";
 import { X } from "lucide-react";
+import { isCalmRefusal } from "@/lib/ready";
 import { keyTitle, pageKey, urlForKey } from "@/lib/routes";
 
 function store<T>(initial: T) {
@@ -46,7 +47,8 @@ export function notifyOutput(path: string, ok = true, detail = "") {
   };
   const here = pageKey(window.location.pathname) === path;
   // Already on that page: the result is on screen, so no pop-up (it could cover the picture).
-  if (here && ok) return;
+  // The same for a light server's "not here" or "busy": the page itself says it calmly.
+  if (here && (ok || isCalmRefusal(detail))) return;
   notes.set([...notes.get(), { ...note, here }].slice(-4));
   // On another page it stays a full minute (Naman may be busy elsewhere); "Close" removes it sooner.
   window.setTimeout(() => dismissNote(note.id), here ? 5_000 : 60_000);

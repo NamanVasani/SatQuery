@@ -2,7 +2,7 @@
 import { notifyOutput } from "@/components/module-jobs";
 import { useEffect, useMemo, useState, useRef } from "react";
 import { AskedNote, useAskHandoff } from "@/components/ask-handoff";
-import ReadyPlaces from "@/components/ready-places";
+import ReadyPlaces, { ReadyOnlyNote, RunError, useReadyOnly } from "@/components/ready-places";
 import dynamic from "next/dynamic";
 import type { Geometry } from "geojson";
 import { API_URL, apiError, apiFetch } from "@/lib/api";
@@ -128,6 +128,7 @@ function StatusBadge({ status }: { status: Region["status"] }) {
 
 export default function CropAtlas() {
   const { saveExtraReport } = useSatQuery();
+  const readyOnly = useReadyOnly("/crop-atlas");
   const [crops, setCrops] = useState<Crop[]>([]);
   const [countries, setCountries] = useState<Country[]>([]);
   const [crop, setCrop] = useState("sugarcane");
@@ -259,6 +260,12 @@ export default function CropAtlas() {
       }}
     />
     <div className="atlas layout-a-grid">
+      {readyOnly ? (
+        <section className="module-card">
+          <ReadyOnlyNote page="/crop-atlas" busy={busy} reason="Other crops and countries need the full version of SatQuery." />
+          <RunError message={error} className="crop-error" />
+        </section>
+      ) : (
       <form className="module-card atlas-form" onSubmit={analyse}>
         <label className="atlas-field">
           Crop
@@ -286,8 +293,9 @@ export default function CropAtlas() {
         {country && countries.find((c) => c.iso3 === country)?.districts && (
           <p className="atlas-note">This country also has district lists (free district shapes and statistics exist for it).</p>
         )}
-        {error && <p className="crop-error" role="alert">{error}</p>}
+        <RunError message={error} className="crop-error" />
       </form>
+      )}
 
       <div className="layout-a-result">
       {!result && (
@@ -295,7 +303,7 @@ export default function CropAtlas() {
           <h2>Result</h2>
           <div className="module-empty">
             <p>{busy ? "Analysing…" : "Your result will appear here."}</p>
-            <span className="atlas-empty">Pick a crop and a country, then press Analyse. The map shows where it is grown now and where it could grow.</span>
+            <span className="atlas-empty">{readyOnly ? "Pick a ready place." : "Pick a crop and a country, then press Analyse."} The map shows where it is grown now and where it could grow.</span>
           </div>
         </section>
       )}

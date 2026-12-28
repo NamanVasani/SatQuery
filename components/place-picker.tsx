@@ -9,7 +9,7 @@ import { isLightServer } from '@/lib/ready';
 import { placeName } from '@/lib/square-area';
 /** `map`: show the country-only area map under the picker (every module except Home, which has its globe). */
 /** wholeCountry: this page treats a country on its own as the whole country (Night lights). */
-export default function PlacePicker({ map = false, wholeCountry = false, hint = true, sea = false }: { map?: boolean; wholeCountry?: boolean; hint?: boolean; sea?: boolean }) {
+export default function PlacePicker({ map = false, wholeCountry = false, hint = true, sea = false, readyOnly = false }: { map?: boolean; wholeCountry?: boolean; hint?: boolean; sea?: boolean; readyOnly?: boolean }) {
   const {
     place,
     setPlace,
@@ -125,5 +125,5 @@ export default function PlacePicker({ map = false, wholeCountry = false, hint = 
     </div>
   );
   // Map modules: these controls go in the full-width place box, the map below it.
-  return map ? <AreaMap before={controls} wholeCountry={wholeCountry} sea={sea} /> : controls;
+  return map ? <AreaMap readyOnly={readyOnly} before={controls} wholeCountry={wholeCountry} sea={sea} /> : controls;
 }

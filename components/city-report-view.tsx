@@ -6,7 +6,7 @@ import { useEffect, useState, useRef } from "react";
 import Link from "next/link";
 import { AskedNote, useAskHandoff } from "@/components/ask-handoff";
 import PlacePicker from "@/components/place-picker";
-import ReadyPlaces from "@/components/ready-places";
+import ReadyPlaces, { OwnPlaceCheck, RunError, useReadyOnly } from "@/components/ready-places";
 import RunProgress from "@/components/run-progress";
 import AccuracyNote from "@/components/accuracy-note";
 import { useSatQuery } from "@/components/satquery-provider";
@@ -81,6 +81,7 @@ const wait = (ms: number) => new Promise((resolve) => window.setTimeout(resolve,
 
 export default function CityReportView() {
   const { bbox, place, areaReady, saveExtraReport, selectedOption } = useSatQuery();
+  const readyOnly = useReadyOnly("/city-report");
   const [yearA, setYearA] = useState(2018);
   const [yearB, setYearB] = useState(2023);
   const [busy, setBusy] = useState<"" | "build" | "pdf">("");
@@ -184,13 +185,19 @@ export default function CityReportView() {
     void autoRunFn.current();
   }, [autoRun, areaReady]);
 
+  const pdfButton = (
+    <button className={styles.secondary} type="button" onClick={pdf} disabled={!!busy}>
+      {busy === "pdf" ? "Preparing PDF…" : "Download PDF"}
+    </button>
+  );
+
   return (
     <section className={`module-page ${styles.page}`}>
       <header className="page-heading">
         <p>City report</p>
         <h1>City report card</h1>
         <span>
-          Pick any city in the world and two years. You get how much land was built on, trees, water, farmland, green
+          {readyOnly ? "One city, two years: you get" : "Pick any city in the world and two years. You get"} how much land was built on, trees, water, farmland, green
           plants, summer ground heat, night lights and flood risk (rivers and heavy rain), a score out of 100 and a PDF. All from free
           satellite data (NASA, the US Geological Survey and a yearly 10 m land map).
         </span>
@@ -206,9 +213,10 @@ export default function CityReportView() {
         }}
       />
       <div className="layout-a-grid">
-      <PlacePicker map />
+      <PlacePicker map readyOnly={readyOnly} />
       <div className={`${styles.card} layout-a-controls layout-a-run`}>
         <h2>Years</h2>
+        <OwnPlaceCheck page="/city-report" busy={!!busy}>
         <div className={styles.row}>
           <label className={styles.field}>
             Earlier year
@@ -225,11 +233,7 @@ export default function CityReportView() {
           <button className={styles.button} type="button" onClick={build} disabled={!!busy || sameYears}>
             {busy === "build" ? "Making the report…" : "Make report card"}
           </button>
-          {report && (
-            <button className={styles.secondary} type="button" onClick={pdf} disabled={!!busy}>
-              {busy === "pdf" ? "Preparing PDF…" : "Download PDF"}
-            </button>
-          )}
+          {report && !readyOnly && pdfButton}
         </div>
         {sameYears && <p className={styles.error} role="alert">Pick two different years.</p>}
         {!busy && (
@@ -239,10 +243,12 @@ export default function CityReportView() {
             the same city and years again is instant.
           </p>
         )}
+        </OwnPlaceCheck>
+        {report && readyOnly && pdfButton}
         {busy === "build" && (
           <RunProgress mode="city" sizeWord="for a city this size" steps={STEP_LABELS.map(([key, label]) => ({ label, done: done.includes(key) }))} />
         )}
-        {error && <p className={styles.error} role="alert">{error}</p>}
+        <RunError message={error} className={styles.error} />
       </div>
       <div className="layout-a-result">
         {report ? (
@@ -250,7 +256,7 @@ export default function CityReportView() {
         ) : (
           <div className={styles.card}>
             <h2>Result</h2>
-            <div className="module-empty"><p>{busy === "build" ? "Making the report…" : "Your result will appear here."}</p><span>Choose a city and two years, then press “Make report card”.</span>{busy === "build" && quick.src && <PreviewPicture src={quick.src} alt={`${city} in ${Math.max(yearA, yearB)}`} label={`${city} in ${Math.max(yearA, yearB)}`} />}</div>
+            <div className="module-empty"><p>{busy === "build" ? "Making the report…" : "Your result will appear here."}</p><span>{readyOnly ? "Pick a ready place to see its saved report." : "Choose a city and two years, then press “Make report card”."}</span>{busy === "build" && quick.src && <PreviewPicture src={quick.src} alt={`${city} in ${Math.max(yearA, yearB)}`} label={`${city} in ${Math.max(yearA, yearB)}`} />}</div>
           </div>
         )}
       </div>

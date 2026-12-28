@@ -119,6 +119,7 @@ app.add_middleware(
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"])
 request_times: dict[tuple[str, str], deque[float]] = defaultdict(deque)
 heavy_work.tune_allocator()
+light_server.tune()
 # Same scene + same box = same answer: repeat land-cover requests return instantly.
 landcover_results = heavy_work.KeptAnswers(60)
 SECURITY_HEADERS = {
@@ -203,6 +204,8 @@ def user_rate_limit(request: Request, client: str) -> JSONResponse | None:
     """Per-user limit on analysis requests (falls back to the client address when nobody is signed in)."""
     path = request.url.path
     counted_daily = "/analysis/" in path and not path.endswith("/plan")
+    if light_server.on() and path in light_server.LIVE_CHECKS:  # every live check counts on a small server
+        counted_daily = True
     if request.method != "POST" or not (counted_daily or path in STARTS_HEAVY_WORK):
         return None
     user = getattr(request.state, "user", None)

@@ -25,3 +25,22 @@
 .ready-place:disabled { cursor: progress; opacity: 0.7; }
 .ready-places-note { margin: 14px 0 0; font-size: 16px; line-height: 1.5; color: var(--sq-text); }
 .ready-questions { display: flex; flex-wrap: wrap; gap: 10px; margin: 10px 0 14px; }
+.ready-only {
+  grid-column: 1 / -1;
+  width: 100%;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin: 0 0 14px;
+  padding: 14px 16px;
+  border: 1px solid var(--sq-border);
+  border-radius: 12px;
+  background: var(--sq-surface);
+  color: var(--sq-text);
+  font-size: 16px;
+  line-height: 1.5;
+}
+.ready-only > svg { flex: none; margin-top: 1px; color: var(--sq-primary); }
+.ready-only p { margin: 0; font-size: 16px; color: var(--sq-text); }
+.ready-only-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+:root:root .ready-only-row button.secondary-button { min-height: 44px; padding: 8px 18px; border: 1px solid var(--sq-primary); border-radius: 10px; font-size: 16px; }

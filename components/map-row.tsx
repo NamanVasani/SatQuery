@@ -24,9 +24,11 @@ export default function MapRow({
   return (
     <div className={top ? "map-row map-row-has-top" : "map-row"}>
       {top && <div className="map-row-top">{top}</div>}
-      <section className="module-card map-row-side" aria-label={label}>
-        {side}
-      </section>
+      {side && (
+        <section className="module-card map-row-side" aria-label={label}>
+          {side}
+        </section>
+      )}
       <section className="module-card map-row-map" aria-label="Map">
         {map}
       </section>
