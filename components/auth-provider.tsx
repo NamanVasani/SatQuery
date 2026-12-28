@@ -2,12 +2,17 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { API_URL, SIGNED_OUT_EVENT, apiError, apiFetch, setCsrfToken } from "@/lib/api";
+import { setLightServer } from "@/lib/ready";
 import { setDemoReports } from "@/lib/reports";
 
 export type User = { id: number; email: string; is_admin: boolean };
 type AuthState = {
   user: User | null;
   demo: boolean;
+  /** A small free server that shows saved real results for ready places only (lib/ready.ts). */
+  light: boolean;
+  /** Light server: the pages whose check runs live for any place. */
+  live: readonly string[];
   checking: boolean;
   /** The API could not be reached at all (not the same as "signed out"). */
   offline: boolean;
@@ -26,14 +31,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const [user, setUser] = useState<User | null>(null);
   const [demo, setDemo] = useState(false);
+  const [light, setLight] = useState(false);
+  const [live, setLive] = useState<readonly string[]>([]);
   const [checking, setChecking] = useState(true);
   const [offline, setOffline] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
-  const accept = useCallback((payload: { user: User | null; csrf_token: string; demo: boolean }) => {
+  const accept = useCallback((payload: { user: User | null; csrf_token: string; demo: boolean; light?: boolean; live?: string[] }) => {
     setCsrfToken(payload.csrf_token);
     setDemoReports(payload.demo);
     setDemo(payload.demo);
+    setLightServer(Boolean(payload.light), payload.live);
+    setLive(payload.live ?? []);
+    setLight(Boolean(payload.light));
     setUser(payload.user);
   }, []);
 
@@ -82,7 +92,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
     const payload = await response.json().catch(() => null);
     if (!response.ok) throw new Error(apiError(payload, mode === "login" ? "Sign-in failed." : "Sign-up failed."));
-    accept(payload as { user: User; csrf_token: string; demo: boolean });
+    accept(payload as { user: User; csrf_token: string; demo: boolean; light?: boolean; live?: string[] });
     router.replace("/");
   }
 
@@ -94,7 +104,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   return (
-    <AuthContext.Provider value={{ user, demo, checking, offline, signIn, signOut, retry: () => { setChecking(true); setOffline(false); setAttempt((n) => n + 1); } }}>
+    <AuthContext.Provider value={{ user, demo, light, live, checking, offline, signIn, signOut, retry: () => { setChecking(true); setOffline(false); setAttempt((n) => n + 1); } }}>
       {children}
     </AuthContext.Provider>
   );

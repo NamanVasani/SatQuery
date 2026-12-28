@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import PlacePicker from '@/components/place-picker';
 import ObservationSettings from '@/components/observation-settings';
 import EvidencePanel from '@/components/evidence-panel';
+import ReadyPlaces, { OwnPlaceCheck, RunError, useReadyOnly } from '@/components/ready-places';
 import QuestionPicker from '@/components/question-picker';
 import { useSatQuery } from '@/components/satquery-provider';
 import { AskedNote, useAskHandoff } from '@/components/ask-handoff';
@@ -54,8 +55,11 @@ export default function AnalysisWorkspace({ mode }: { mode: AnalysisMode }) {
     runChangeAnalysis,
     runSarAnalysis,
     runLandcover,
+    runReady,
   } = workspace;
-  const asked = useAskHandoff(`${mode === 'current' ? '/analysis' : mode === 'change' ? '/change' : mode === 'sar' ? '/radar' : '/landcover'}`, () => undefined);
+  const page = mode === 'current' ? '/analysis' : mode === 'change' ? '/change' : mode === 'sar' ? '/radar' : '/landcover';
+  const readyOnly = useReadyOnly(page);
+  const asked = useAskHandoff(page, () => undefined);
   const [opticalQuestion, setOpticalQuestion] = useState<OpticalQuestionId>('vegetation');
   const [sarQuestion, setSarQuestion] = useState<SarQuestionId>('surface_water');
   // A question routed from AI Query shows up as the picked card.
@@ -98,18 +102,19 @@ export default function AnalysisWorkspace({ mode }: { mode: AnalysisMode }) {
         <span>{moduleInfo.description}</span>
       </header>
       <AskedNote asked={asked} />
+      <ReadyPlaces page={page} busy={status === 'searching'} onPick={runReady} />
       {mode === 'landcover' && (
         <p className="module-info-note" role="note">
           This sorts the area into four broad classes (water, trees, built-up,
           other land). It is an estimate, not a map of individual buildings or
-          roads. Choose an area and click “Estimate land types” to see the
-          result.
+          roads.{readyOnly ? '' : ' Choose an area and click “Estimate land types” to see the result.'}
         </p>
       )}
       <div className="analysis-workspace layout-a">
-        <PlacePicker map sea={mode === 'sar' && SAR_SEA.includes(sarQuestion)} />
+        <PlacePicker map readyOnly={readyOnly} sea={mode === 'sar' && SAR_SEA.includes(sarQuestion)} />
         <section className="module-card analysis-controls">
           <h2>{mode === 'current' || mode === 'sar' ? 'Question' : mode === 'change' ? 'Years to compare' : 'Land types'}</h2>
+          <OwnPlaceCheck page={page} busy={status === 'searching'}>
           {mode === 'current' && (
             <QuestionPicker
               label="Optical question"
@@ -161,12 +166,9 @@ export default function AnalysisWorkspace({ mode }: { mode: AnalysisMode }) {
               </>
             )}
           </Button>
-          {error && (
-            <p className="api-error" role="alert">
-              {plainError(error)}
-            </p>
-          )}
           </div>
+          </OwnPlaceCheck>
+          <RunError message={error ? plainError(error) : ''} />
           {mode !== 'current' && mode !== 'sar' && (
             <Link className="module-link" href="/">
               Ask in your own words on Home →

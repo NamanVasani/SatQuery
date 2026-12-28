@@ -3,6 +3,7 @@ import type { ReportInput } from "./reports.ts";
 
 /** Turn a module picture (raw base64, data URL or link) into a data URL source. */
 export function pictureSource(value: string): string {
+  if (value.startsWith("/9j/")) return `data:image/jpeg;base64,${value}`; // a JPEG in base64, not a link
   if (/^(data:|https?:|blob:|\/)/.test(value)) return value;
   return `data:image/png;base64,${value}`;
 }

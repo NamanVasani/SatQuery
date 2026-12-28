@@ -6,6 +6,7 @@ import { AskedNote, askBox, useAskHandoff } from "@/components/ask-handoff";
 import { CloudRain, ScanSearch } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import BoxPicker from "@/components/box-picker";
+import ReadyPlaces, { OwnPlaceCheck, RunError, useReadyOnly } from "@/components/ready-places";
 import RunProgress from "@/components/run-progress";
 import FloodResultView, { type FloodResult } from "@/components/flood-result";
 import type { FieldBox } from "@/components/field-map";
@@ -27,6 +28,7 @@ const SIZES = [
 
 export default function RainySeasonPage() {
   const { saveExtraReport, selectedOption } = useSatQuery();
+  const readyOnly = useReadyOnly("/monsoon");
   const [box, setBox] = useState<FieldBox | null>(null);
   const [season, setSeason] = useState<Season | null>(null);
   const [seasonError, setSeasonError] = useState("");
@@ -59,6 +61,10 @@ export default function RainySeasonPage() {
     };
   }, [box]);
 
+  // A ready place was picked: the end of the rainy season its saved result was measured for.
+  const [savedEnd, setSavedEnd] = useState("");
+  const seasonEnd = savedEnd || (season ? lastSeasonEnd(season.wet_months, new Date()) : "");
+
   const run = async () => {
     if (!box) return askForArea("Select your area on the map first: click inside your country on the map to put a square there, then press the button again.");
     if (busy || !season) return;
@@ -66,7 +72,7 @@ export default function RainySeasonPage() {
     setError("");
     try {
       const [west, south, east, north] = box;
-      const end = lastSeasonEnd(season.wet_months, new Date());
+      const end = seasonEnd;
       const response = await apiFetch(`${API_URL}/api/analysis/flood-check`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -120,7 +126,7 @@ export default function RainySeasonPage() {
   return (
     <section className="module-page farm-flood-page">
       <header className="page-heading">
-        <p>Rainy season · any country</p>
+        <p>Rainy season{readyOnly ? "" : " · any country"}</p>
         <h1>Floods in the rainy season</h1>
         <span>
           Finds this place’s own rainy season from its usual monthly rain, then measures with radar how much land was under water at the end of
@@ -128,11 +134,23 @@ export default function RainySeasonPage() {
         </span>
       </header>
       <AskedNote asked={asked} />
+      <ReadyPlaces
+        page="/monsoon"
+        busy={busy}
+        onPick={(ready) => {
+          setBox([...ready.box!]);
+          setSavedEnd(ready.date_to ?? "");
+          setSeason(null);
+          setResult(null);
+          setAutoRun((n) => n + 1);
+        }}
+      />
       <div className="farm-flood-grid">
         <BoxPicker
           box={box}
-          focusBox={asked ? box : null}
+          focusBox={asked || savedEnd ? box : null}
           setBox={(next) => {
+            setSavedEnd("");
             setBox(next);
             setResult(null);
             if (!next) setSeason(null);
@@ -143,11 +161,12 @@ export default function RainySeasonPage() {
           noun="area"
           overlay={result ? { png: result.flood_map_png, bbox: result.bbox } : null}
           disabled={busy}
+          readyOnly={readyOnly}
         />
         <section className="module-card farm-flood-run">
           <h2>2. This place’s seasons</h2>
           {!box ? (
-            <p className="module-note">Pick an area to see its usual rain month by month.</p>
+            <p className="module-note">{readyOnly ? "Pick a ready place to see its usual rain month by month." : "Pick an area to see its usual rain month by month."}</p>
           ) : seasonError ? (
             <p className="api-error" role="alert">{seasonError}</p>
           ) : !season ? (
@@ -178,6 +197,7 @@ export default function RainySeasonPage() {
               <p className="module-note">{season.source}.</p>
             </div>
           )}
+          <OwnPlaceCheck page="/monsoon" busy={busy}>
           <Button className="run-button" onClick={() => void run()} disabled={busy || (Boolean(box) && !season)}>
             {busy ? (
               <>
@@ -189,12 +209,9 @@ export default function RainySeasonPage() {
               </>
             )}
           </Button>
-          {season && <p className="module-note">Uses radar passes from the last 24 days up to {lastSeasonEnd(season.wet_months, new Date())}.</p>}
-          {error && (
-            <p className="api-error" role="alert">
-              {error}
-            </p>
-          )}
+          {season && <p className="module-note">Uses radar passes from the last 24 days up to {seasonEnd}.</p>}
+          </OwnPlaceCheck>
+          <RunError message={error} />
         </section>
         <section className="module-card" aria-label="Rainy season result">
           <h2>3. Result</h2>
@@ -211,7 +228,7 @@ export default function RainySeasonPage() {
             />
           ) : !result ? (
             <p className="module-note">
-              {selectedOption ? "Choose an area and press “Check the last rainy season”. The result appears here." : "Start by searching a country above the map."}
+              {readyOnly ? "Pick a ready place. Its saved result appears here." : selectedOption ? "Choose an area and press “Check the last rainy season”. The result appears here." : "Start by searching a country above the map."}
             </p>
           ) : (
             <FloodResultView result={result} />

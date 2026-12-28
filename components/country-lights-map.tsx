@@ -7,6 +7,7 @@ import "leaflet/dist/leaflet.css";
 import L from "leaflet";
 import { useEffect } from "react";
 import { GeoJSON, ImageOverlay, MapContainer, useMap } from "react-leaflet";
+import MapSettle from "@/components/map-settle";
 import type { CountryGeometry } from "@/lib/country-shape";
 import type { GeoJsonObject } from "geojson";
 
@@ -56,6 +57,7 @@ export default function CountryLightsMap({
       attributionControl={false}
       aria-label={label}
     >
+      <MapSettle />
       <FitCountry box={box} />
       {/* Country shape (shown at once when a country is chosen; removed once the night picture arrives so it cannot cover it). */}
       {!png && <GeoJSON

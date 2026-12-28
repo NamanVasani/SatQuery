@@ -1,6 +1,7 @@
 "use client";
 // Map of coloured boxes (one per place) used by Ask the Earth and Monsoon floods.
 import { MapContainer, Rectangle, TileLayer, Tooltip } from "react-leaflet";
+import MapSettle from "@/components/map-settle";
 import type { LatLngBoundsExpression } from "leaflet";
 import "leaflet/dist/leaflet.css";
 
@@ -9,6 +10,7 @@ export type MapBox = { id: string; bbox: number[]; color: string; label: string;
 export default function BoxMap({ boxes, bounds }: { boxes: MapBox[]; bounds: LatLngBoundsExpression }) {
   return (
     <MapContainer bounds={bounds} scrollWheelZoom={false} className="box-map" attributionControl>
+      <MapSettle />
       <TileLayer
         url="https://tile.openstreetmap.de/{z}/{x}/{y}.png"
         className="sq-street-tiles"

@@ -1,4 +1,5 @@
 import { API_URL, apiFetch } from "./api.ts";
+import { isLightServer } from "./ready.ts";
 // Quick preview pictures: a small, low-detail picture shown within seconds while the Full HD
 // (1920 px) result is still being made. It is never saved to Reports and never a size choice.
 
@@ -12,6 +13,7 @@ export function previewBody<T extends object>(body: T): T & { width: number; hei
 
 /** Fetch a preview picture; null when it fails (the full result still comes, so no error is shown). */
 export async function fetchPreview(endpoint: string, body: object, signal: AbortSignal): Promise<string | null> {
+  if (isLightServer()) return null; // a saved result shows at once: no quick picture is needed
   try {
     const response = await apiFetch(`${API_URL}${endpoint}`, {
       method: "POST",

@@ -1,0 +1,1083 @@
+{
+ "places": [
+  {
+   "id": "flood-dhaka",
+   "page": "/flood",
+   "name": "Dhaka",
+   "country": "Bangladesh",
+   "iso3": "BGD",
+   "about": "River city in the dry months",
+   "box": [
+    90.35189,
+    23.60956,
+    90.54811,
+    23.79044
+   ],
+   "recorded_on": "27 December 2026"
+  },
+  {
+   "id": "flood-bentiu",
+   "page": "/flood",
+   "name": "Bentiu",
+   "country": "South Sudan",
+   "iso3": "SDS",
+   "about": "Town surrounded by long-lasting water",
+   "box": [
+    29.70898,
+    9.16956,
+    29.89102,
+    9.35044
+   ],
+   "recorded_on": "27 December 2026"
+  },
+  {
+   "id": "flood-hue",
+   "page": "/flood",
+   "name": "Hue",
+   "country": "Vietnam",
+   "iso3": "VNM",
+   "about": "River plain after heavy rain",
+   "box": [
+    107.4563,
+    16.42956,
+    107.6437,
+    16.61044
+   ],
+   "recorded_on": "27 December 2026"
+  },
+  {
+   "id": "rain-sunamganj",
+   "page": "/monsoon",
+   "name": "Sunamganj",
+   "country": "Bangladesh",
+   "iso3": "BGD",
+   "about": "Wetland that fills every rainy season",
+   "box": [
+    91.25092,
+    24.85956,
+    91.44908,
+    25.04044
+   ],
+   "date_to": "2026-08-31",
+   "recorded_on": "27 December 2026"
+  },
+  {
+   "id": "rain-tonlesap",
+   "page": "/monsoon",
+   "name": "Kampong Chhnang",
+   "country": "Cambodia",
+   "iso3": "KHM",
+   "about": "River plain when the lake is full",
+   "box": [
+    104.60806,
+    12.20956,
+    104.79194,
+    12.39044
+   ],
+   "date_to": "2026-10-31",
+   "recorded_on": "27 December 2026"
+  },
+  {
+   "id": "risk-lagos",
+   "page": "/flood-risk",
+   "name": "Lagos",
+   "country": "Nigeria",
+   "iso3": "NGA",
+   "about": "Low coastal city around a lagoon",
+   "box": [
+    3.17395,
+    6.32391,
+    3.62605,
+    6.77609
+   ],
+   "recorded_on": "27 December 2026"
+  },
+  {
+   "id": "risk-neworleans",
+   "page": "/flood-risk",
+   "name": "New Orleans",
+   "country": "United States",
+   "iso3": "USA",
+   "about": "City on a river delta",
+   "box": [
+    -90.40932,
+    29.77391,
+    -89.89068,
+    30.22609
+   ],
+   "recorded_on": "27 December 2026"
+  },
+  {
+   "id": "risk-bangkok",
+   "page": "/flood-risk",
+   "name": "Bangkok",
+   "country": "Thailand",
+   "iso3": "THA",
+   "about": "Flat city on a river plain",
+   "box": [
+    100.3187,
+    13.62391,
+    100.7813,
+    14.07609
+   ],
+   "recorded_on": "27 December 2026"
+  },
+  {
+   "id": "radar-singapore",
+   "page": "/radar",
+   "name": "Singapore Strait",
+   "country": "Singapore",
+   "iso3": "SGP",
+   "about": "Ships on a busy sea route",
+   "box": [
+    103.72537,
+    0.99391,
+    104.17463,
+    1.44609
+   ],
+   "question": "ships",
+   "date_from": "2026-09-28",
+   "date_to": "2026-12-26",
+   "recorded_on": "27 December 2026"
+  },
+  {
+   "id": "radar-tonlesap",
+   "page": "/radar",
+   "name": "Tonle Sap",
+   "country": "Cambodia",
+   "iso3": "KHM",
+   "about": "Water spread in the rainy season",
+   "box": [
+    104.60806,
+    12.20956,
+    104.79194,
+    12.39044
+   ],
+   "question": "flood_change",
+   "date_from": "2026-05-15",
+   "date_to": "2026-10-15",
+   "recorded_on": "27 December 2026"
+  },
+  {
+   "id": "radar-kisumu",
+   "page": "/radar",
+   "name": "Kisumu",
+   "country": "Kenya",
+   "iso3": "KEN",
+   "about": "Open water on Lake Victoria",
+   "box": [
+    34.61017,
+    -0.22044,
+    34.78983,
+    -0.03956
+   ],
+   "question": "open_water",
+   "both": true,
+   "date_from": "2026-09-28",
+   "date_to": "2026-12-26",
+   "recorded_on": "27 December 2026"
+  },
+  {
+   "id": "farm-fresno",
+   "page": "/farm",
+   "name": "Fresno",
+   "country": "United States",
+   "iso3": "USA",
+   "about": "Orchards and fields watered by canals",
+   "box": [
+    -119.49801,
+    36.67739,
+    -119.44199,
+    36.72261
+   ],
+   "months": 12,
+   "recorded_on": "27 December 2026"
+  },
+  {
+   "id": "farm-tanta",
+   "page": "/farm",
+   "name": "Tanta",
+   "country": "Egypt",
+   "iso3": "EGY",
+   "about": "Small fields in the Nile delta",
+   "box": [
+    31.02384,
+    30.82739,
+    31.07616,
+    30.87261
+   ],
+   "months": 12,
+   "recorded_on": "27 December 2026"
+  },
+  {
+   "id": "farm-lodi",
+   "page": "/farm",
+   "name": "Lodi",
+   "country": "Italy",
+   "iso3": "ITA",
+   "about": "Fields in the Po valley",
+   "box": [
+    9.46809,
+    45.24739,
+    9.53191,
+    45.29261
+   ],
+   "months": 12,
+   "recorded_on": "27 December 2026"
+  },
+  {
+   "id": "crop-beauce",
+   "page": "/crop-type",
+   "name": "Chartres",
+   "country": "France",
+   "iso3": "FRA",
+   "about": "Wheat country",
+   "box": [
+    1.61623,
+    48.29739,
+    1.68377,
+    48.34261
+   ],
+   "year": 2025,
+   "recorded_on": "27 December 2026"
+  },
+  {
+   "id": "crop-iowa",
+   "page": "/crop-type",
+   "name": "Ames, Iowa",
+   "country": "United States",
+   "iso3": "USA",
+   "about": "Maize and soybean fields",
+   "box": [
+    -93.63027,
+    42.07739,
+    -93.56973,
+    42.12261
+   ],
+   "year": 2025,
+   "recorded_on": "27 December 2026"
+  },
+  {
+   "id": "crop-ludhiana",
+   "page": "/crop-type",
+   "name": "Ludhiana",
+   "country": "India",
+   "iso3": "IND",
+   "about": "Wheat in winter, rice in summer",
+   "box": [
+    75.72385,
+    30.77739,
+    75.77615,
+    30.82261
+   ],
+   "year": 2025,
+   "recorded_on": "27 December 2026"
+  },
+  {
+   "id": "atlas-ethiopia",
+   "page": "/crop-atlas",
+   "name": "Coffee",
+   "country": "Ethiopia",
+   "iso3": "ETH",
+   "about": "The home of coffee",
+   "crop": "coffee",
+   "recorded_on": "27 December 2026"
+  },
+  {
+   "id": "atlas-vietnam",
+   "page": "/crop-atlas",
+   "name": "Rice",
+   "country": "Vietnam",
+   "iso3": "VNM",
+   "about": "Rice in the river deltas",
+   "crop": "rice",
+   "recorded_on": "27 December 2026"
+  },
+  {
+   "id": "atlas-france",
+   "page": "/crop-atlas",
+   "name": "Wheat",
+   "country": "France",
+   "iso3": "FRA",
+   "about": "A big wheat country",
+   "crop": "wheat",
+   "recorded_on": "27 December 2026"
+  },
+  {
+   "id": "green-luxor",
+   "page": "/analysis",
+   "name": "Luxor",
+   "country": "Egypt",
+   "iso3": "EGY",
+   "about": "How green: fields along the Nile",
+   "box": [
+    32.52029,
+    25.62956,
+    32.71971,
+    25.81044
+   ],
+   "question": "vegetation",
+   "date_from": "2026-09-28",
+   "date_to": "2026-12-26",
+   "recorded_on": "27 December 2026"
+  },
+  {
+   "id": "green-naivasha",
+   "page": "/analysis",
+   "name": "Naivasha",
+   "country": "Kenya",
+   "iso3": "KEN",
+   "about": "How much water: a lake with flower farms",
+   "box": [
+    36.26016,
+    -0.86044,
+    36.43984,
+    -0.67956
+   ],
+   "question": "open_water",
+   "date_from": "2026-09-28",
+   "date_to": "2026-12-26",
+   "recorded_on": "27 December 2026"
+  },
+  {
+   "id": "green-mexico",
+   "page": "/analysis",
+   "name": "Mexico City",
+   "country": "Mexico",
+   "iso3": "MEX",
+   "about": "How built-up: a very large city",
+   "box": [
+    -99.24524,
+    19.30956,
+    -99.05476,
+    19.49044
+   ],
+   "question": "built_up",
+   "date_from": "2026-09-28",
+   "date_to": "2026-12-26",
+   "recorded_on": "27 December 2026"
+  },
+  {
+   "id": "change-mead",
+   "page": "/change",
+   "name": "Lake Mead",
+   "country": "United States",
+   "iso3": "USA",
+   "about": "Water, 2018 and 2024",
+   "box": [
+    -114.47165,
+    36.33956,
+    -114.24835,
+    36.52044
+   ],
+   "before_year": 2018,
+   "after_year": 2024,
+   "index": "ndwi",
+   "recorded_on": "27 December 2026"
+  },
+  {
+   "id": "change-cairo",
+   "page": "/change",
+   "name": "New Administrative Capital",
+   "country": "Egypt",
+   "iso3": "EGY",
+   "about": "A new city in the desert, 2017 and 2025",
+   "box": [
+    31.61626,
+    29.91956,
+    31.82374,
+    30.10044
+   ],
+   "before_year": 2017,
+   "after_year": 2025,
+   "index": "ndbi",
+   "recorded_on": "27 December 2026"
+  },
+  {
+   "id": "land-capetown",
+   "page": "/landcover",
+   "name": "Cape Town",
+   "country": "South Africa",
+   "iso3": "ZAF",
+   "about": "City, mountain and sea",
+   "box": [
+    18.3517,
+    -34.05044,
+    18.5683,
+    -33.86956
+   ],
+   "scene_questions": [
+    "Highlight water"
+   ],
+   "date_from": "2026-09-28",
+   "date_to": "2026-12-26",
+   "recorded_on": "27 December 2026"
+  },
+  {
+   "id": "land-istanbul",
+   "page": "/landcover",
+   "name": "Istanbul",
+   "country": "Turkey",
+   "iso3": "TUR",
+   "about": "City, forest and two seas",
+   "box": [
+    28.93083,
+    40.98956,
+    29.16917,
+    41.17044
+   ],
+   "scene_questions": [
+    "Highlight water"
+   ],
+   "date_from": "2026-09-28",
+   "date_to": "2026-12-26",
+   "recorded_on": "27 December 2026"
+  },
+  {
+   "id": "night-kyiv",
+   "page": "/night-lights",
+   "name": "Kyiv",
+   "country": "Ukraine",
+   "iso3": "UKR",
+   "about": "Lights before and during the war",
+   "box": [
+    30.16731,
+    50.22391,
+    30.87269,
+    50.67609
+   ],
+   "start_year": 2015,
+   "end_year": 2025,
+   "recorded_on": "27 December 2026"
+  },
+  {
+   "id": "night-dubai",
+   "page": "/night-lights",
+   "name": "Dubai",
+   "country": "United Arab Emirates",
+   "iso3": "ARE",
+   "about": "Lights keep growing",
+   "box": [
+    55.00196,
+    24.89391,
+    55.49804,
+    25.34609
+   ],
+   "start_year": 2015,
+   "end_year": 2025,
+   "recorded_on": "27 December 2026"
+  },
+  {
+   "id": "night-korea",
+   "page": "/night-lights",
+   "name": "South Korea",
+   "country": "South Korea",
+   "iso3": "KOR",
+   "about": "The whole country",
+   "start_year": 2015,
+   "end_year": 2025,
+   "recorded_on": "27 December 2026"
+  },
+  {
+   "id": "city-santiago",
+   "page": "/city-report",
+   "name": "Santiago",
+   "country": "Chile",
+   "iso3": "CHL",
+   "about": "City under the Andes",
+   "box": [
+    -70.78763,
+    -33.51044,
+    -70.57237,
+    -33.32956
+   ],
+   "before_year": 2018,
+   "after_year": 2023,
+   "recorded_on": "27 December 2026"
+  },
+  {
+   "id": "city-dubai",
+   "page": "/city-report",
+   "name": "Dubai",
+   "country": "United Arab Emirates",
+   "iso3": "ARE",
+   "about": "Fast growth on bare land",
+   "box": [
+    55.1208,
+    25.00956,
+    55.3192,
+    25.19044
+   ],
+   "before_year": 2018,
+   "after_year": 2023,
+   "recorded_on": "27 December 2026"
+  },
+  {
+   "id": "city-austin",
+   "page": "/city-report",
+   "name": "Austin",
+   "country": "United States",
+   "iso3": "USA",
+   "about": "A growing city",
+   "box": [
+    -97.84401,
+    30.17956,
+    -97.63599,
+    30.36044
+   ],
+   "before_year": 2018,
+   "after_year": 2023,
+   "recorded_on": "27 December 2026"
+  }
+ ],
+ "answers": {
+  "POST /api/analysis/flood-check 90.3519,23.6096,90.5481,23.7904": {
+   "file": "files/flood-dhaka-2565c33e.json.gz",
+   "type": "application/json",
+   "on": "2026-12-27",
+   "headers": {},
+   "gzip": true
+  },
+  "POST /api/analysis/flood-check 29.7090,9.1696,29.8910,9.3504": {
+   "file": "files/flood-bentiu-55d5fcdd.json.gz",
+   "type": "application/json",
+   "on": "2026-12-27",
+   "headers": {},
+   "gzip": true
+  },
+  "POST /api/analysis/flood-check 107.4563,16.4296,107.6437,16.6104": {
+   "file": "files/flood-hue-b5243aab.json.gz",
+   "type": "application/json",
+   "on": "2026-12-27",
+   "headers": {},
+   "gzip": true
+  },
+  "POST /api/analysis/flood-check 91.2509,24.8596,91.4491,25.0404 date_to=2026-08-31": {
+   "file": "files/rain-sunamganj-479dd65a.json.gz",
+   "type": "application/json",
+   "on": "2026-12-27",
+   "headers": {},
+   "gzip": true
+  },
+  "GET /api/flood-risk/season lat=24.9500 lon=91.3500": {
+   "file": "files/rain-sunamganj-de8ac4f3.json.gz",
+   "type": "application/json",
+   "on": "2026-12-27",
+   "headers": {},
+   "gzip": true
+  },
+  "GET /api/flood-risk/season lat=12.3000 lon=104.7000": {
+   "file": "files/rain-tonlesap-339b485a.json.gz",
+   "type": "application/json",
+   "on": "2026-12-27",
+   "headers": {},
+   "gzip": true
+  },
+  "POST /api/analysis/flood-check 104.6081,12.2096,104.7919,12.3904 date_to=2026-10-31": {
+   "file": "files/rain-tonlesap-e570eec6.json.gz",
+   "type": "application/json",
+   "on": "2026-12-27",
+   "headers": {},
+   "gzip": true
+  },
+  "POST /api/flood-risk/area 3.1740,6.3239,3.6261,6.7761": {
+   "file": "files/risk-lagos-c7480435.json.gz",
+   "type": "application/json",
+   "on": "2026-12-27",
+   "headers": {},
+   "gzip": true
+  },
+  "POST /api/flood-risk/area -90.4093,29.7739,-89.8907,30.2261": {
+   "file": "files/risk-neworleans-83280e5b.json.gz",
+   "type": "application/json",
+   "on": "2026-12-27",
+   "headers": {},
+   "gzip": true
+  },
+  "POST /api/flood-risk/area 100.3187,13.6239,100.7813,14.0761": {
+   "file": "files/risk-bangkok-99636ef6.json.gz",
+   "type": "application/json",
+   "on": "2026-12-27",
+   "headers": {},
+   "gzip": true
+  },
+  "POST /api/analysis/sar 103.7254,0.9939,104.1746,1.4461 date_from=2026-09-28 date_to=2026-12-26 question_id=ships": {
+   "file": "files/radar-singapore-c004858a.json.gz",
+   "type": "application/json",
+   "on": "2026-12-27",
+   "headers": {},
+   "gzip": true
+  },
+  "POST /api/satellite/sar-image 103.7254,0.9939,104.1746,1.4461 scene_id=s1d_iw_grdh_1sdv_20261221t224743_20261221t224808_006009_00b9f1_323f_cog": {
+   "file": "files/radar-singapore-fb376136.jpg",
+   "type": "image/jpeg",
+   "on": "2026-12-27",
+   "headers": {
+    "X-SatQuery-Provenance": "{\"collection\":\"sentinel-1-grd\",\"time_from\":\"2026-12-09T00:00:00Z\",\"time_to\":\"2026-12-27T00:00:00Z\",\"mosaicking_order\":\"mostRecent\",\"sources\":[{\"id\":\"S1D_IW_GRDH_1SDV_20261221T224743_20261221T224808_006009_00B9F1_rtc\",\"datetime\":\"2026-12-21T22:47:56.433483Z\",\"data_path\":\"planetary:sentinel-1-rtc/S1D_IW_GRDH_1SDV_20261221T224743_20261221T224808_006009_00B9F1_rtc\",\"cloud_cover\":null},{\"id\":\"S1D_IW_GRDH_1SDV_20261221T224718_20261221T224743_006009_00B9F1_rtc\",\"datetime\":\"2026-12-21T22:47:31.433615Z\",\"data_path\":\"planetary:sentinel-1-rtc/S1D_IW_GRDH_1SDV_20261221T224718_20261221T224743_006009_00B9F1_rtc\",\"cloud_cover\":null}],\"raster_sha256\":\"5c82a6fda4d7f846bab4279f4f549d74984f830c286b3707c6d7af74487f17e4\",\"description\":\"Contributing tiles selected per valid pixel; catalogue scene is a search reference.\",\"provider\":\"planetary\",\"provider_label\":\"Microsoft Planetary Computer\",\"attribution\":\"Imagery via Microsoft Planetary Computer (Contains modified Copernicus Sentinel data 2026)\"}",
+    "X-SatQuery-Scene-Id": "S1D_IW_GRDH_1SDV_20261221T224743_20261221T224808_006009_00B9F1_323F_COG"
+   }
+  },
+  "POST /api/satellite/sar-image 104.6081,12.2096,104.7919,12.3904 scene_id=s1d_iw_grdh_1sdv_20261015t225248_20261015t225313_005032_009830_5884_cog": {
+   "file": "files/radar-tonlesap-0b4509ef.jpg",
+   "type": "image/jpeg",
+   "on": "2026-12-27",
+   "headers": {
+    "X-SatQuery-Provenance": "{\"collection\":\"sentinel-1-grd\",\"time_from\":\"2026-10-03T00:00:00Z\",\"time_to\":\"2026-10-16T00:00:00Z\",\"mosaicking_order\":\"mostRecent\",\"sources\":[{\"id\":\"S1D_IW_GRDH_1SDV_20261015T225248_20261015T225313_005032_009830_rtc\",\"datetime\":\"2026-10-15T22:53:00.736971Z\",\"data_path\":\"planetary:sentinel-1-rtc/S1D_IW_GRDH_1SDV_20261015T225248_20261015T225313_005032_009830_rtc\",\"cloud_cover\":null}],\"raster_sha256\":\"999f26225b8786a6797ec4f5837818c2537841b36898702e91869efa6125c127\",\"description\":\"Contributing tiles selected per valid pixel; catalogue scene is a search reference.\",\"provider\":\"planetary\",\"provider_label\":\"Microsoft Planetary Computer\",\"attribution\":\"Imagery via Microsoft Planetary Computer (Contains modified Copernicus Sentinel data 2026)\"}",
+    "X-SatQuery-Scene-Id": "S1D_IW_GRDH_1SDV_20261015T225248_20261015T225313_005032_009830_5884_COG"
+   }
+  },
+  "POST /api/analysis/sar 104.6081,12.2096,104.7919,12.3904 date_from=2026-05-15 date_to=2026-10-15 question_id=flood_change": {
+   "file": "files/radar-tonlesap-19c00ef0.json.gz",
+   "type": "application/json",
+   "on": "2026-12-27",
+   "headers": {},
+   "gzip": true
+  },
+  "POST /api/analysis/sar 34.6102,-0.2204,34.7898,-0.0396 date_from=2026-09-28 date_to=2026-12-26 question_id=open_water": {
+   "file": "files/radar-kisumu-417acf1f.json.gz",
+   "type": "application/json",
+   "on": "2026-12-27",
+   "headers": {},
+   "gzip": true
+  },
+  "POST /api/satellite/sar-image 34.6102,-0.2204,34.7898,-0.0396 scene_id=s1c_iw_grdh_1sdv_20261225t031916_20261225t031941_010925_015e29_118c_cog": {
+   "file": "files/radar-kisumu-5590432c.jpg",
+   "type": "image/jpeg",
+   "on": "2026-12-27",
+   "headers": {
+    "X-SatQuery-Provenance": "{\"collection\":\"sentinel-1-grd\",\"time_from\":\"2026-12-13T00:00:00Z\",\"time_to\":\"2026-12-27T00:00:00Z\",\"mosaicking_order\":\"mostRecent\",\"sources\":[{\"id\":\"S1C_IW_GRDH_1SDV_20261225T031916_20261225T031941_010925_015E29_rtc\",\"datetime\":\"2026-12-25T03:19:28.890215Z\",\"data_path\":\"planetary:sentinel-1-rtc/S1C_IW_GRDH_1SDV_20261225T031916_20261225T031941_010925_015E29_rtc\",\"cloud_cover\":null}],\"raster_sha256\":\"d8e1799eb405bad002746a1a89201dd3407d1f9d32027ef9efa6189e002e611d\",\"description\":\"Contributing tiles selected per valid pixel; catalogue scene is a search reference.\",\"provider\":\"planetary\",\"provider_label\":\"Microsoft Planetary Computer\",\"attribution\":\"Imagery via Microsoft Planetary Computer (Contains modified Copernicus Sentinel data 2026)\"}",
+    "X-SatQuery-Scene-Id": "S1C_IW_GRDH_1SDV_20261225T031916_20261225T031941_010925_015E29_118C_COG"
+   }
+  },
+  "POST /api/analysis/optical-sar 34.6102,-0.2204,34.7898,-0.0396 date_from=2026-09-28 date_to=2026-12-26": {
+   "file": "files/radar-kisumu-736e72d8.json.gz",
+   "type": "application/json",
+   "on": "2026-12-27",
+   "headers": {},
+   "gzip": true
+  },
+  "POST /api/analysis/farm-health -119.4980,36.6774,-119.4420,36.7226 months=12": {
+   "file": "files/farm-fresno-63802675.json.gz",
+   "type": "application/json",
+   "on": "2026-12-27",
+   "headers": {},
+   "gzip": true
+  },
+  "POST /api/analysis/farm-health 31.0238,30.8274,31.0762,30.8726 months=12": {
+   "file": "files/farm-tanta-1597eab0.json.gz",
+   "type": "application/json",
+   "on": "2026-12-27",
+   "headers": {},
+   "gzip": true
+  },
+  "POST /api/analysis/farm-health 9.4681,45.2474,9.5319,45.2926 months=12": {
+   "file": "files/farm-lodi-b6f934bf.json.gz",
+   "type": "application/json",
+   "on": "2026-12-27",
+   "headers": {},
+   "gzip": true
+  },
+  "GET /api/crop-map/model": {
+   "file": "files/crop-beauce-999a65ed.json.gz",
+   "type": "application/json",
+   "on": "2026-12-27",
+   "headers": {},
+   "gzip": true
+  },
+  "POST /api/crop-map/area 1.6162,48.2974,1.6838,48.3426 year=2025": {
+   "file": "files/crop-beauce-b19bf6d2.json.gz",
+   "type": "application/json",
+   "on": "2026-12-27",
+   "headers": {},
+   "gzip": true
+  },
+  "POST /api/crop-map/area -93.6303,42.0774,-93.5697,42.1226 year=2025": {
+   "file": "files/crop-iowa-f9a1db47.json.gz",
+   "type": "application/json",
+   "on": "2026-12-27",
+   "headers": {},
+   "gzip": true
+  },
+  "POST /api/crop-map/area 75.7238,30.7774,75.7762,30.8226 year=2025": {
+   "file": "files/crop-ludhiana-296666b4.json.gz",
+   "type": "application/json",
+   "on": "2026-12-27",
+   "headers": {},
+   "gzip": true
+  },
+  "GET /api/crop-atlas/options": {
+   "file": "files/atlas-ethiopia-70d97dd1.json.gz",
+   "type": "application/json",
+   "on": "2026-12-27",
+   "headers": {},
+   "gzip": true
+  },
+  "POST /api/crop-atlas/analyse crop=coffee country=eth": {
+   "file": "files/atlas-ethiopia-ab7ced32.json.gz",
+   "type": "application/json",
+   "on": "2026-12-27",
+   "headers": {},
+   "gzip": true
+  },
+  "GET /api/crop-atlas/geo/ETH/adm1": {
+   "file": "files/atlas-ethiopia-f9ebfbf8.json.gz",
+   "type": "application/json",
+   "on": "2026-12-27",
+   "headers": {},
+   "gzip": true
+  },
+  "GET /api/crop-atlas/geo/VNM/adm1": {
+   "file": "files/atlas-vietnam-00d340cd.json.gz",
+   "type": "application/json",
+   "on": "2026-12-27",
+   "headers": {},
+   "gzip": true
+  },
+  "POST /api/crop-atlas/analyse crop=rice country=vnm": {
+   "file": "files/atlas-vietnam-128156a2.json.gz",
+   "type": "application/json",
+   "on": "2026-12-27",
+   "headers": {},
+   "gzip": true
+  },
+  "GET /api/crop-atlas/geo/FRA/adm1": {
+   "file": "files/atlas-france-8993c578.json.gz",
+   "type": "application/json",
+   "on": "2026-12-27",
+   "headers": {},
+   "gzip": true
+  },
+  "POST /api/crop-atlas/analyse crop=wheat country=fra": {
+   "file": "files/atlas-france-a4c2f794.json.gz",
+   "type": "application/json",
+   "on": "2026-12-27",
+   "headers": {},
+   "gzip": true
+  },
+  "POST /api/analysis/question 32.5203,25.6296,32.7197,25.8104 date_from=2026-09-28 date_to=2026-12-26 scene_id=s2b_msil2a_20261225t082259_n0513_r121_t36rvp_20261225t122028 question_id=vegetation": {
+   "file": "files/green-luxor-0a3732a6.json.gz",
+   "type": "application/json",
+   "on": "2026-12-27",
+   "headers": {},
+   "gzip": true
+  },
+  "POST /api/satellite/image 32.5203,25.6296,32.7197,25.8104 scene_id=s2b_msil2a_20261225t082259_n0513_r121_t36rvp_20261225t122028 render=ndvi": {
+   "file": "files/green-luxor-19441beb.jpg",
+   "type": "image/jpeg",
+   "on": "2026-12-27",
+   "headers": {
+    "X-SatQuery-Provenance": "{\"collection\":\"sentinel-2-l2a\",\"time_from\":\"2026-12-10T00:00:00Z\",\"time_to\":\"2026-12-27T00:00:00Z\",\"mosaicking_order\":\"leastCC\",\"sources\":[{\"id\":\"S2B_MSIL2A_20261225T082259_R121_T36RVP_20261225T122028\",\"datetime\":\"2026-12-25T08:22:59.024000Z\",\"data_path\":\"planetary:sentinel-2-l2a/S2B_MSIL2A_20261225T082259_R121_T36RVP_20261225T122028\",\"cloud_cover\":1.40559}],\"raster_sha256\":\"5bc8249dd18dcea8163a8e7fdfe3f33211d57be2d3ac2b084ecf42944f5e7540\",\"description\":\"Contributing tiles selected per valid pixel; catalogue scene is a search reference.\",\"provider\":\"planetary\",\"provider_label\":\"Microsoft Planetary Computer\",\"attribution\":\"Imagery via Microsoft Planetary Computer (Contains modified Copernicus Sentinel data 2026)\"}",
+    "X-SatQuery-Scene-Id": "S2B_MSIL2A_20261225T082259_N0513_R121_T36RVP_20261225T122028",
+    "X-SatQuery-Cloud-Cover": "1.41"
+   }
+  },
+  "POST /api/satellite/image 32.5203,25.6296,32.7197,25.8104 scene_id=s2b_msil2a_20261225t082259_n0513_r121_t36rvp_20261225t122028": {
+   "file": "files/green-luxor-de09bee9.jpg",
+   "type": "image/jpeg",
+   "on": "2026-12-27",
+   "headers": {
+    "X-SatQuery-Provenance": "{\"collection\":\"sentinel-2-l2a\",\"time_from\":\"2026-12-10T00:00:00Z\",\"time_to\":\"2026-12-27T00:00:00Z\",\"mosaicking_order\":\"leastCC\",\"sources\":[{\"id\":\"S2B_MSIL2A_20261225T082259_R121_T36RVP_20261225T122028\",\"datetime\":\"2026-12-25T08:22:59.024000Z\",\"data_path\":\"planetary:sentinel-2-l2a/S2B_MSIL2A_20261225T082259_R121_T36RVP_20261225T122028\",\"cloud_cover\":1.40559}],\"raster_sha256\":\"ee79b133d020e63b76b6626613337ecaebddaf4c1c41c982c4386854de80bd2b\",\"description\":\"Contributing tiles selected per valid pixel; catalogue scene is a search reference.\",\"provider\":\"planetary\",\"provider_label\":\"Microsoft Planetary Computer\",\"attribution\":\"Imagery via Microsoft Planetary Computer (Contains modified Copernicus Sentinel data 2026)\"}",
+    "X-SatQuery-Scene-Id": "S2B_MSIL2A_20261225T082259_N0513_R121_T36RVP_20261225T122028",
+    "X-SatQuery-Cloud-Cover": "1.41"
+   }
+  },
+  "POST /api/satellite/search 32.5203,25.6296,32.7197,25.8104 date_from=2026-09-28 date_to=2026-12-26 max_cloud_cover=18": {
+   "file": "files/green-luxor-fa455b1f.json.gz",
+   "type": "application/json",
+   "on": "2026-12-27",
+   "headers": {},
+   "gzip": true
+  },
+  "POST /api/satellite/image 36.2602,-0.8604,36.4398,-0.6796 scene_id=s2b_msil2a_20261223t074239_n0513_r092_t36mze_20261223t095336": {
+   "file": "files/green-naivasha-1da085d9.jpg",
+   "type": "image/jpeg",
+   "on": "2026-12-27",
+   "headers": {
+    "X-SatQuery-Provenance": "{\"collection\":\"sentinel-2-l2a\",\"time_from\":\"2026-12-08T00:00:00Z\",\"time_to\":\"2026-12-27T00:00:00Z\",\"mosaicking_order\":\"leastCC\",\"sources\":[{\"id\":\"S2B_MSIL2A_20261223T074239_R092_T36MZE_20261223T095336\",\"datetime\":\"2026-12-23T07:42:39.024000Z\",\"data_path\":\"planetary:sentinel-2-l2a/S2B_MSIL2A_20261223T074239_R092_T36MZE_20261223T095336\",\"cloud_cover\":8.897998},{\"id\":\"S2B_MSIL2A_20261213T074229_R092_T36MZE_20261213T095857\",\"datetime\":\"2026-12-13T07:42:29.024000Z\",\"data_path\":\"planetary:sentinel-2-l2a/S2B_MSIL2A_20261213T074229_R092_T36MZE_20261213T095857\",\"cloud_cover\":2.969604}],\"raster_sha256\":\"58e71660cc8c272b731e9e57d6b7da8edb2113e04ce1d3c8b6076ce0e25d206d\",\"description\":\"Contributing tiles selected per valid pixel; catalogue scene is a search reference.\",\"provider\":\"planetary\",\"provider_label\":\"Microsoft Planetary Computer\",\"attribution\":\"Imagery via Microsoft Planetary Computer (Contains modified Copernicus Sentinel data 2026)\"}",
+    "X-SatQuery-Scene-Id": "S2B_MSIL2A_20261223T074239_N0513_R092_T36MZE_20261223T095336",
+    "X-SatQuery-Cloud-Cover": "8.9"
+   }
+  },
+  "POST /api/satellite/search 36.2602,-0.8604,36.4398,-0.6796 date_from=2026-09-28 date_to=2026-12-26 max_cloud_cover=18": {
+   "file": "files/green-naivasha-20371676.json.gz",
+   "type": "application/json",
+   "on": "2026-12-27",
+   "headers": {},
+   "gzip": true
+  },
+  "POST /api/satellite/image 36.2602,-0.8604,36.4398,-0.6796 scene_id=s2b_msil2a_20261223t074239_n0513_r092_t36mze_20261223t095336 render=mndwi": {
+   "file": "files/green-naivasha-65218fcd.jpg",
+   "type": "image/jpeg",
+   "on": "2026-12-27",
+   "headers": {
+    "X-SatQuery-Provenance": "{\"collection\":\"sentinel-2-l2a\",\"time_from\":\"2026-12-08T00:00:00Z\",\"time_to\":\"2026-12-27T00:00:00Z\",\"mosaicking_order\":\"leastCC\",\"sources\":[{\"id\":\"S2B_MSIL2A_20261223T074239_R092_T36MZE_20261223T095336\",\"datetime\":\"2026-12-23T07:42:39.024000Z\",\"data_path\":\"planetary:sentinel-2-l2a/S2B_MSIL2A_20261223T074239_R092_T36MZE_20261223T095336\",\"cloud_cover\":8.897998},{\"id\":\"S2B_MSIL2A_20261213T074229_R092_T36MZE_20261213T095857\",\"datetime\":\"2026-12-13T07:42:29.024000Z\",\"data_path\":\"planetary:sentinel-2-l2a/S2B_MSIL2A_20261213T074229_R092_T36MZE_20261213T095857\",\"cloud_cover\":2.969604}],\"raster_sha256\":\"fc31b021ea22fb7657786ad416f149f1e3a8f1c3187e8d4c7a4024280b1a1f3c\",\"description\":\"Contributing tiles selected per valid pixel; catalogue scene is a search reference.\",\"provider\":\"planetary\",\"provider_label\":\"Microsoft Planetary Computer\",\"attribution\":\"Imagery via Microsoft Planetary Computer (Contains modified Copernicus Sentinel data 2026)\"}",
+    "X-SatQuery-Scene-Id": "S2B_MSIL2A_20261223T074239_N0513_R092_T36MZE_20261223T095336",
+    "X-SatQuery-Cloud-Cover": "8.9"
+   }
+  },
+  "POST /api/analysis/question 36.2602,-0.8604,36.4398,-0.6796 date_from=2026-09-28 date_to=2026-12-26 scene_id=s2b_msil2a_20261223t074239_n0513_r092_t36mze_20261223t095336 question_id=open_water": {
+   "file": "files/green-naivasha-d2c9bf0a.json.gz",
+   "type": "application/json",
+   "on": "2026-12-27",
+   "headers": {},
+   "gzip": true
+  },
+  "POST /api/analysis/question -99.2452,19.3096,-99.0548,19.4904 date_from=2026-09-28 date_to=2026-12-26 scene_id=s2c_msil2a_20261226t170731_n0513_r069_t14qmg_20261226t203845 question_id=built_up": {
+   "file": "files/green-mexico-59e1558a.json.gz",
+   "type": "application/json",
+   "on": "2026-12-27",
+   "headers": {},
+   "gzip": true
+  },
+  "POST /api/satellite/search -99.2452,19.3096,-99.0548,19.4904 date_from=2026-09-28 date_to=2026-12-26 max_cloud_cover=18": {
+   "file": "files/green-mexico-8b420452.json.gz",
+   "type": "application/json",
+   "on": "2026-12-27",
+   "headers": {},
+   "gzip": true
+  },
+  "POST /api/satellite/image -99.2452,19.3096,-99.0548,19.4904 scene_id=s2c_msil2a_20261226t170731_n0513_r069_t14qmg_20261226t203845 render=ndbi": {
+   "file": "files/green-mexico-e598f141.jpg",
+   "type": "image/jpeg",
+   "on": "2026-12-27",
+   "headers": {
+    "X-SatQuery-Provenance": "{\"collection\":\"sentinel-2-l2a\",\"time_from\":\"2026-12-11T00:00:00Z\",\"time_to\":\"2026-12-27T00:00:00Z\",\"mosaicking_order\":\"leastCC\",\"sources\":[{\"id\":\"S2C_MSIL2A_20261226T170731_R069_T14QMG_20261226T203845\",\"datetime\":\"2026-12-26T17:07:31.025000Z\",\"data_path\":\"planetary:sentinel-2-l2a/S2C_MSIL2A_20261226T170731_R069_T14QMG_20261226T203845\",\"cloud_cover\":3.42975},{\"id\":\"S2A_MSIL2A_20261218T170701_R069_T14QMG_20261218T225439\",\"datetime\":\"2026-12-18T17:07:01.024000Z\",\"data_path\":\"planetary:sentinel-2-l2a/S2A_MSIL2A_20261218T170701_R069_T14QMG_20261218T225439\",\"cloud_cover\":0.204104}],\"raster_sha256\":\"f48cb9f8859b2fa3493dfedf405b4299073deea17039dbc90dcb12fa37650a53\",\"description\":\"Contributing tiles selected per valid pixel; catalogue scene is a search reference.\",\"provider\":\"planetary\",\"provider_label\":\"Microsoft Planetary Computer\",\"attribution\":\"Imagery via Microsoft Planetary Computer (Contains modified Copernicus Sentinel data 2026)\"}",
+    "X-SatQuery-Scene-Id": "S2C_MSIL2A_20261226T170731_N0513_R069_T14QMG_20261226T203845",
+    "X-SatQuery-Cloud-Cover": "3.43"
+   }
+  },
+  "POST /api/satellite/image -99.2452,19.3096,-99.0548,19.4904 scene_id=s2c_msil2a_20261226t170731_n0513_r069_t14qmg_20261226t203845": {
+   "file": "files/green-mexico-e83c859b.jpg",
+   "type": "image/jpeg",
+   "on": "2026-12-27",
+   "headers": {
+    "X-SatQuery-Provenance": "{\"collection\":\"sentinel-2-l2a\",\"time_from\":\"2026-12-11T00:00:00Z\",\"time_to\":\"2026-12-27T00:00:00Z\",\"mosaicking_order\":\"leastCC\",\"sources\":[{\"id\":\"S2C_MSIL2A_20261226T170731_R069_T14QMG_20261226T203845\",\"datetime\":\"2026-12-26T17:07:31.025000Z\",\"data_path\":\"planetary:sentinel-2-l2a/S2C_MSIL2A_20261226T170731_R069_T14QMG_20261226T203845\",\"cloud_cover\":3.42975},{\"id\":\"S2A_MSIL2A_20261218T170701_R069_T14QMG_20261218T225439\",\"datetime\":\"2026-12-18T17:07:01.024000Z\",\"data_path\":\"planetary:sentinel-2-l2a/S2A_MSIL2A_20261218T170701_R069_T14QMG_20261218T225439\",\"cloud_cover\":0.204104}],\"raster_sha256\":\"da9b108e768cf81dd9308eba718629633b5792ed9f0318a4bd03e7b7547435d1\",\"description\":\"Contributing tiles selected per valid pixel; catalogue scene is a search reference.\",\"provider\":\"planetary\",\"provider_label\":\"Microsoft Planetary Computer\",\"attribution\":\"Imagery via Microsoft Planetary Computer (Contains modified Copernicus Sentinel data 2026)\"}",
+    "X-SatQuery-Scene-Id": "S2C_MSIL2A_20261226T170731_N0513_R069_T14QMG_20261226T203845",
+    "X-SatQuery-Cloud-Cover": "3.43"
+   }
+  },
+  "POST /api/satellite/image -114.4716,36.3396,-114.2484,36.5204 scene_id=s2a_msil2a_20241230t182751_n0511_r127_t11sqa_20241230t213946": {
+   "file": "files/change-mead-0c964b35.jpg",
+   "type": "image/jpeg",
+   "on": "2026-12-27",
+   "headers": {
+    "X-SatQuery-Provenance": "{\"collection\":\"sentinel-2-l2a\",\"time_from\":\"2024-12-15T00:00:00Z\",\"time_to\":\"2025-01-01T00:00:00Z\",\"mosaicking_order\":\"leastCC\",\"sources\":[{\"id\":\"S2A_MSIL2A_20241230T182751_R127_T11SQA_20241230T213946\",\"datetime\":\"2024-12-30T18:27:51.024000Z\",\"data_path\":\"planetary:sentinel-2-l2a/S2A_MSIL2A_20241230T182751_R127_T11SQA_20241230T213946\",\"cloud_cover\":0.424252},{\"id\":\"S2A_MSIL2A_20241230T182751_R127_T12STF_20241230T213946\",\"datetime\":\"2024-12-30T18:27:51.024000Z\",\"data_path\":\"planetary:sentinel-2-l2a/S2A_MSIL2A_20241230T182751_R127_T12STF_20241230T213946\",\"cloud_cover\":0.113603},{\"id\":\"S2B_MSIL2A_20241225T182709_R127_T11SQA_20241225T222133\",\"datetime\":\"2024-12-25T18:27:09.024000Z\",\"data_path\":\"planetary:sentinel-2-l2a/S2B_MSIL2A_20241225T182709_R127_T11SQA_20241225T222133\",\"cloud_cover\":7.319919},{\"id\":\"S2A_MSIL2A_20241220T182801_R127_T11SQA_20241220T213850\",\"datetime\":\"2024-12-20T18:28:01.024000Z\",\"data_path\":\"planetary:sentinel-2-l2a/S2A_MSIL2A_20241220T182801_R127_T11SQA_20241220T213850\",\"cloud_cover\":2.705605},{\"id\":\"S2B_MSIL2A_20241215T182659_R127_T11SQA_20241215T221457\",\"datetime\":\"2024-12-15T18:26:59.024000Z\",\"data_path\":\"planetary:sentinel-2-l2a/S2B_MSIL2A_20241215T182659_R127_T11SQA_20241215T221457\",\"cloud_cover\":0.132266},{\"id\":\"S2B_MSIL2A_20241215T182659_R127_T12STF_20241215T221457\",\"datetime\":\"2024-12-15T18:26:59.024000Z\",\"data_path\":\"planetary:sentinel-2-l2a/S2B_MSIL2A_20241215T182659_R127_T12STF_20241215T221457\",\"cloud_cover\":0.015908},{\"id\":\"S2B_MSIL2A_20241225T182709_R127_T12STF_20241225T222133\",\"datetime\":\"2024-12-25T18:27:09.024000Z\",\"data_path\":\"planetary:sentinel-2-l2a/S2B_MSIL2A_20241225T182709_R127_T12STF_20241225T222133\",\"cloud_cover\":10.721198},{\"id\":\"S2A_MSIL2A_20241220T182801_R127_T12STF_20241220T213850\",\"datetime\":\"2024-12-20T18:28:01.024000Z\",\"data_path\":\"planetary:sentinel-2-l2a/S2A_MSIL2A_20241220T182801_R127_T12STF_20241220T213850\",\"cloud_cover\":10.243026}],\"raster_sha256\":\"46755365d5605f4769451d5d97460df9abd9acd30990a8cda13e723531e3b866\",\"description\":\"Contributing tiles selected per valid pixel; catalogue scene is a search reference.\",\"provider\":\"planetary\",\"provider_label\":\"Microsoft Planetary Computer\",\"attribution\":\"Imagery via Microsoft Planetary Computer (Contains modified Copernicus Sentinel data 2025)\"}",
+    "X-SatQuery-Scene-Id": "S2A_MSIL2A_20241230T182751_N0511_R127_T11SQA_20241230T213946",
+    "X-SatQuery-Cloud-Cover": "0.42"
+   }
+  },
+  "POST /api/infrastructure/history -114.4716,36.3396,-114.2484,36.5204 year_from=2018 year_to=2024": {
+   "file": "files/change-mead-68bf60ba.json.gz",
+   "type": "application/json",
+   "on": "2026-12-27",
+   "headers": {},
+   "gzip": true
+  },
+  "POST /api/satellite/image -114.4716,36.3396,-114.2484,36.5204 scene_id=s2a_msil2a_20241230t182751_n0511_r127_t11sqa_20241230t213946 render=ndwi": {
+   "file": "files/change-mead-848e58fd.jpg",
+   "type": "image/jpeg",
+   "on": "2026-12-27",
+   "headers": {
+    "X-SatQuery-Provenance": "{\"collection\":\"sentinel-2-l2a\",\"time_from\":\"2024-09-01T00:00:00Z\",\"time_to\":\"2025-01-01T00:00:00Z\",\"mosaicking_order\":\"leastCC\",\"sources\":[{\"id\":\"S2A_MSIL2A_20241230T182751_R127_T11SQA_20241230T213946\",\"datetime\":\"2024-12-30T18:27:51.024000Z\",\"data_path\":\"planetary:sentinel-2-l2a/S2A_MSIL2A_20241230T182751_R127_T11SQA_20241230T213946\",\"cloud_cover\":0.424252},{\"id\":\"S2A_MSIL2A_20241230T182751_R127_T12STF_20241230T213946\",\"datetime\":\"2024-12-30T18:27:51.024000Z\",\"data_path\":\"planetary:sentinel-2-l2a/S2A_MSIL2A_20241230T182751_R127_T12STF_20241230T213946\",\"cloud_cover\":0.113603},{\"id\":\"S2B_MSIL2A_20241225T182709_R127_T11SQA_20241225T222133\",\"datetime\":\"2024-12-25T18:27:09.024000Z\",\"data_path\":\"planetary:sentinel-2-l2a/S2B_MSIL2A_20241225T182709_R127_T11SQA_20241225T222133\",\"cloud_cover\":7.319919},{\"id\":\"S2A_MSIL2A_20241220T182801_R127_T11SQA_20241220T213850\",\"datetime\":\"2024-12-20T18:28:01.024000Z\",\"data_path\":\"planetary:sentinel-2-l2a/S2A_MSIL2A_20241220T182801_R127_T11SQA_20241220T213850\",\"cloud_cover\":2.705605},{\"id\":\"S2B_MSIL2A_20241215T182659_R127_T11SQA_20241215T221457\",\"datetime\":\"2024-12-15T18:26:59.024000Z\",\"data_path\":\"planetary:sentinel-2-l2a/S2B_MSIL2A_20241215T182659_R127_T11SQA_20241215T221457\",\"cloud_cover\":0.132266},{\"id\":\"S2B_MSIL2A_20241215T182659_R127_T12STF_20241215T221457\",\"datetime\":\"2024-12-15T18:26:59.024000Z\",\"data_path\":\"planetary:sentinel-2-l2a/S2B_MSIL2A_20241215T182659_R127_T12STF_20241215T221457\",\"cloud_cover\":0.015908},{\"id\":\"S2B_MSIL2A_20241225T182709_R127_T12STF_20241225T222133\",\"datetime\":\"2024-12-25T18:27:09.024000Z\",\"data_path\":\"planetary:sentinel-2-l2a/S2B_MSIL2A_20241225T182709_R127_T12STF_20241225T222133\",\"cloud_cover\":10.721198},{\"id\":\"S2A_MSIL2A_20241220T182801_R127_T12STF_20241220T213850\",\"datetime\":\"2024-12-20T18:28:01.024000Z\",\"data_path\":\"planetary:sentinel-2-l2a/S2A_MSIL2A_20241220T182801_R127_T12STF_20241220T213850\",\"cloud_cover\":10.243026},{\"id\":\"S2A_MSIL2A_20241210T182751_R127_T11SQA_20241210T214248\",\"datetime\":\"2024-12-10T18:27:51.024000Z\",\"data_path\":\"planetary:sentinel-2-l2a/S2A_MSIL2A_20241210T182751_R127_T11SQA_20241210T214248\",\"cloud_cover\":0.144336},{\"id\":\"S2B_MSIL2A_20241016T182249_R127_T11SQA_20241016T235057\",\"datetime\":\"2024-10-16T18:22:49.024000Z\",\"data_path\":\"planetary:sentinel-2-l2a/S2B_MSIL2A_20241016T182249_R127_T11SQA_20241016T235057\",\"cloud_cover\":0.291084}],\"raster_sha256\":\"487ce9f0e2c8166b6276a12f6b9d8061e47ea2402db8ae5f80cc43c4fa5d9be0\",\"description\":\"Contributing tiles selected per valid pixel; catalogue scene is a search reference.\",\"provider\":\"planetary\",\"provider_label\":\"Microsoft Planetary Computer\",\"attribution\":\"Imagery via Microsoft Planetary Computer (Contains modified Copernicus Sentinel data 2025)\"}",
+    "X-SatQuery-Scene-Id": "S2A_MSIL2A_20241230T182751_N0511_R127_T11SQA_20241230T213946",
+    "X-SatQuery-Cloud-Cover": "0.42"
+   }
+  },
+  "POST /api/satellite/image -114.4716,36.3396,-114.2484,36.5204 scene_id=s2a_msil2a_20181202t182721_n0500_r127_t11sqa_20230630t175936": {
+   "file": "files/change-mead-a31973d0.jpg",
+   "type": "image/jpeg",
+   "on": "2026-12-27",
+   "headers": {
+    "X-SatQuery-Provenance": "{\"collection\":\"sentinel-2-l2a\",\"time_from\":\"2018-08-04T00:00:00Z\",\"time_to\":\"2019-01-01T00:00:00Z\",\"mosaicking_order\":\"leastCC\",\"sources\":[{\"id\":\"S2A_MSIL2A_20181202T182721_R127_T11SQA_20201008T064716\",\"datetime\":\"2018-12-02T18:27:21.024000Z\",\"data_path\":\"planetary:sentinel-2-l2a/S2A_MSIL2A_20181202T182721_R127_T11SQA_20201008T064716\",\"cloud_cover\":6.874864},{\"id\":\"S2A_MSIL2A_20181202T182721_R127_T12STF_20201008T064721\",\"datetime\":\"2018-12-02T18:27:21.024000Z\",\"data_path\":\"planetary:sentinel-2-l2a/S2A_MSIL2A_20181202T182721_R127_T12STF_20201008T064721\",\"cloud_cover\":15.042533},{\"id\":\"S2A_MSIL2A_20181212T182741_R127_T11SQA_20201008T092835\",\"datetime\":\"2018-12-12T18:27:41.024000Z\",\"data_path\":\"planetary:sentinel-2-l2a/S2A_MSIL2A_20181212T182741_R127_T11SQA_20201008T092835\",\"cloud_cover\":6.442231},{\"id\":\"S2A_MSIL2A_20181212T182741_R127_T12STF_20201008T092836\",\"datetime\":\"2018-12-12T18:27:41.024000Z\",\"data_path\":\"planetary:sentinel-2-l2a/S2A_MSIL2A_20181212T182741_R127_T12STF_20201008T092836\",\"cloud_cover\":1.773833},{\"id\":\"S2B_MSIL2A_20181127T182709_R127_T12STF_20201008T221651\",\"datetime\":\"2018-11-27T18:27:09.024000Z\",\"data_path\":\"planetary:sentinel-2-l2a/S2B_MSIL2A_20181127T182709_R127_T12STF_20201008T221651\",\"cloud_cover\":3.900757},{\"id\":\"S2B_MSIL2A_20181117T182639_R127_T12STF_20201030T233254\",\"datetime\":\"2018-11-17T18:26:39.024000Z\",\"data_path\":\"planetary:sentinel-2-l2a/S2B_MSIL2A_20181117T182639_R127_T12STF_20201030T233254\",\"cloud_cover\":9.084675},{\"id\":\"S2B_MSIL2A_20181117T182639_R127_T11SQA_20201008T192950\",\"datetime\":\"2018-11-17T18:26:39.024000Z\",\"data_path\":\"planetary:sentinel-2-l2a/S2B_MSIL2A_20181117T182639_R127_T11SQA_20201008T192950\",\"cloud_cover\":16.742707},{\"id\":\"S2B_MSIL2A_20181227T182749_R127_T11SQA_20201008T133458\",\"datetime\":\"2018-12-27T18:27:49.024000Z\",\"data_path\":\"planetary:sentinel-2-l2a/S2B_MSIL2A_20181227T182749_R127_T11SQA_20201008T133458\",\"cloud_cover\":5.035212},{\"id\":\"S2A_MSIL2A_20181222T182751_R127_T11SQA_20201008T120939\",\"datetime\":\"2018-12-22T18:27:51.024000Z\",\"data_path\":\"planetary:sentinel-2-l2a/S2A_MSIL2A_20181222T182751_R127_T11SQA_20201008T120939\",\"cloud_cover\":6.539046},{\"id\":\"S2A_MSIL2A_20181112T182611_R127_T11SQA_20201008T180450\",\"datetime\":\"2018-11-12T18:26:11.024000Z\",\"data_path\":\"planetary:sentinel-2-l2a/S2A_MSIL2A_20181112T182611_R127_T11SQA_20201008T180450\",\"cloud_cover\":0.735828},{\"id\":\"S2B_MSIL2A_20181107T182549_R127_T11SQA_20201008T164528\",\"datetime\":\"2018-11-07T18:25:49.024000Z\",\"data_path\":\"planetary:sentinel-2-l2a/S2B_MSIL2A_20181107T182549_R127_T11SQA_20201008T164528\",\"cloud_cover\":0.538715},{\"id\":\"S2A_MSIL2A_20181102T182521_R127_T11SQA_20201008T150614\",\"datetime\":\"2018-11-02T18:25:21.024000Z\",\"data_path\":\"planetary:sentinel-2-l2a/S2A_MSIL2A_20181102T182521_R127_T11SQA_20201008T150614\",\"cloud_cover\":0.318005},{\"id\":\"S2B_MSIL2A_20181028T182449_R127_T11SQA_20201009T161901\",\"datetime\":\"2018-10-28T18:24:49.024000Z\",\"data_path\":\"planetary:sentinel-2-l2a/S2B_MSIL2A_20181028T182449_R127_T11SQA_20201009T161901\",\"cloud_cover\":7.350052},{\"id\":\"S2B_MSIL2A_20181018T182349_R127_T11SQA_20201009T125825\",\"datetime\":\"2018-10-18T18:23:49.024000Z\",\"data_path\":\"planetary:sentinel-2-l2a/S2B_MSIL2A_20181018T182349_R127_T11SQA_20201009T125825\",\"cloud_cover\":0.300053},{\"id\":\"S2B_MSIL2A_20180928T182129_R127_T11SQA_20201009T060107\",\"datetime\":\"2018-09-28T18:21:29.024000Z\",\"data_path\":\"planetary:sentinel-2-l2a/S2B_MSIL2A_20180928T182129_R127_T11SQA_20201009T060107\",\"cloud_cover\":8.534746}],\"raster_sha256\":\"3e69d130bbe49c04b2a449fec38057a5d42625c4d41dc103ac4d0e9ba9f0cc5b\",\"description\":\"Contributing tiles selected per valid pixel; catalogue scene is a search reference.\",\"provider\":\"planetary\",\"provider_label\":\"Microsoft Planetary Computer\",\"attribution\":\"Imagery via Microsoft Planetary Computer (Contains modified Copernicus Sentinel data 2019)\"}",
+    "X-SatQuery-Scene-Id": "S2A_MSIL2A_20181202T182721_N0500_R127_T11SQA_20230630T175936",
+    "X-SatQuery-Cloud-Cover": "1.85"
+   }
+  },
+  "POST /api/satellite/image -114.4716,36.3396,-114.2484,36.5204 scene_id=s2a_msil2a_20181202t182721_n0500_r127_t11sqa_20230630t175936 render=ndwi": {
+   "file": "files/change-mead-ae6cd388.jpg",
+   "type": "image/jpeg",
+   "on": "2026-12-27",
+   "headers": {
+    "X-SatQuery-Provenance": "{\"collection\":\"sentinel-2-l2a\",\"time_from\":\"2018-08-04T00:00:00Z\",\"time_to\":\"2019-01-01T00:00:00Z\",\"mosaicking_order\":\"leastCC\",\"sources\":[{\"id\":\"S2A_MSIL2A_20181202T182721_R127_T11SQA_20201008T064716\",\"datetime\":\"2018-12-02T18:27:21.024000Z\",\"data_path\":\"planetary:sentinel-2-l2a/S2A_MSIL2A_20181202T182721_R127_T11SQA_20201008T064716\",\"cloud_cover\":6.874864},{\"id\":\"S2A_MSIL2A_20181202T182721_R127_T12STF_20201008T064721\",\"datetime\":\"2018-12-02T18:27:21.024000Z\",\"data_path\":\"planetary:sentinel-2-l2a/S2A_MSIL2A_20181202T182721_R127_T12STF_20201008T064721\",\"cloud_cover\":15.042533},{\"id\":\"S2A_MSIL2A_20181212T182741_R127_T11SQA_20201008T092835\",\"datetime\":\"2018-12-12T18:27:41.024000Z\",\"data_path\":\"planetary:sentinel-2-l2a/S2A_MSIL2A_20181212T182741_R127_T11SQA_20201008T092835\",\"cloud_cover\":6.442231},{\"id\":\"S2A_MSIL2A_20181212T182741_R127_T12STF_20201008T092836\",\"datetime\":\"2018-12-12T18:27:41.024000Z\",\"data_path\":\"planetary:sentinel-2-l2a/S2A_MSIL2A_20181212T182741_R127_T12STF_20201008T092836\",\"cloud_cover\":1.773833},{\"id\":\"S2B_MSIL2A_20181127T182709_R127_T12STF_20201008T221651\",\"datetime\":\"2018-11-27T18:27:09.024000Z\",\"data_path\":\"planetary:sentinel-2-l2a/S2B_MSIL2A_20181127T182709_R127_T12STF_20201008T221651\",\"cloud_cover\":3.900757},{\"id\":\"S2B_MSIL2A_20181117T182639_R127_T12STF_20201030T233254\",\"datetime\":\"2018-11-17T18:26:39.024000Z\",\"data_path\":\"planetary:sentinel-2-l2a/S2B_MSIL2A_20181117T182639_R127_T12STF_20201030T233254\",\"cloud_cover\":9.084675},{\"id\":\"S2B_MSIL2A_20181117T182639_R127_T11SQA_20201008T192950\",\"datetime\":\"2018-11-17T18:26:39.024000Z\",\"data_path\":\"planetary:sentinel-2-l2a/S2B_MSIL2A_20181117T182639_R127_T11SQA_20201008T192950\",\"cloud_cover\":16.742707},{\"id\":\"S2B_MSIL2A_20181227T182749_R127_T11SQA_20201008T133458\",\"datetime\":\"2018-12-27T18:27:49.024000Z\",\"data_path\":\"planetary:sentinel-2-l2a/S2B_MSIL2A_20181227T182749_R127_T11SQA_20201008T133458\",\"cloud_cover\":5.035212},{\"id\":\"S2A_MSIL2A_20181222T182751_R127_T11SQA_20201008T120939\",\"datetime\":\"2018-12-22T18:27:51.024000Z\",\"data_path\":\"planetary:sentinel-2-l2a/S2A_MSIL2A_20181222T182751_R127_T11SQA_20201008T120939\",\"cloud_cover\":6.539046},{\"id\":\"S2A_MSIL2A_20181112T182611_R127_T11SQA_20201008T180450\",\"datetime\":\"2018-11-12T18:26:11.024000Z\",\"data_path\":\"planetary:sentinel-2-l2a/S2A_MSIL2A_20181112T182611_R127_T11SQA_20201008T180450\",\"cloud_cover\":0.735828},{\"id\":\"S2B_MSIL2A_20181107T182549_R127_T11SQA_20201008T164528\",\"datetime\":\"2018-11-07T18:25:49.024000Z\",\"data_path\":\"planetary:sentinel-2-l2a/S2B_MSIL2A_20181107T182549_R127_T11SQA_20201008T164528\",\"cloud_cover\":0.538715},{\"id\":\"S2A_MSIL2A_20181102T182521_R127_T11SQA_20201008T150614\",\"datetime\":\"2018-11-02T18:25:21.024000Z\",\"data_path\":\"planetary:sentinel-2-l2a/S2A_MSIL2A_20181102T182521_R127_T11SQA_20201008T150614\",\"cloud_cover\":0.318005},{\"id\":\"S2B_MSIL2A_20181028T182449_R127_T11SQA_20201009T161901\",\"datetime\":\"2018-10-28T18:24:49.024000Z\",\"data_path\":\"planetary:sentinel-2-l2a/S2B_MSIL2A_20181028T182449_R127_T11SQA_20201009T161901\",\"cloud_cover\":7.350052},{\"id\":\"S2B_MSIL2A_20181018T182349_R127_T11SQA_20201009T125825\",\"datetime\":\"2018-10-18T18:23:49.024000Z\",\"data_path\":\"planetary:sentinel-2-l2a/S2B_MSIL2A_20181018T182349_R127_T11SQA_20201009T125825\",\"cloud_cover\":0.300053},{\"id\":\"S2B_MSIL2A_20180928T182129_R127_T11SQA_20201009T060107\",\"datetime\":\"2018-09-28T18:21:29.024000Z\",\"data_path\":\"planetary:sentinel-2-l2a/S2B_MSIL2A_20180928T182129_R127_T11SQA_20201009T060107\",\"cloud_cover\":8.534746}],\"raster_sha256\":\"beb900b380f3891349ae29005d1f63290ee183b570e321e445e2425c05eacf0a\",\"description\":\"Contributing tiles selected per valid pixel; catalogue scene is a search reference.\",\"provider\":\"planetary\",\"provider_label\":\"Microsoft Planetary Computer\",\"attribution\":\"Imagery via Microsoft Planetary Computer (Contains modified Copernicus Sentinel data 2019)\"}",
+    "X-SatQuery-Scene-Id": "S2A_MSIL2A_20181202T182721_N0500_R127_T11SQA_20230630T175936",
+    "X-SatQuery-Cloud-Cover": "1.85"
+   }
+  },
+  "POST /api/analysis/change -114.4716,36.3396,-114.2484,36.5204 before_from=2018-01-01 before_to=2018-12-31 after_from=2024-01-01 after_to=2024-12-31 index=ndwi": {
+   "file": "files/change-mead-f7bd2786.json.gz",
+   "type": "application/json",
+   "on": "2026-12-27",
+   "headers": {},
+   "gzip": true
+  },
+  "POST /api/analysis/change 31.6163,29.9196,31.8237,30.1004 before_from=2017-01-01 before_to=2017-12-31 after_from=2025-01-01 after_to=2025-12-31 index=ndbi": {
+   "file": "files/change-cairo-442482d4.json.gz",
+   "type": "application/json",
+   "on": "2026-12-27",
+   "headers": {},
+   "gzip": true
+  },
+  "POST /api/infrastructure/history 31.6163,29.9196,31.8237,30.1004 year_from=2017 year_to=2025": {
+   "file": "files/change-cairo-9e501faf.json.gz",
+   "type": "application/json",
+   "on": "2026-12-27",
+   "headers": {},
+   "gzip": true
+  },
+  "POST /api/satellite/image 31.6163,29.9196,31.8237,30.1004 scene_id=s2a_msil2a_20171230t083341_n0500_r021_t36ruu_20230926t231759 render=ndbi": {
+   "file": "files/change-cairo-b0df0575.jpg",
+   "type": "image/jpeg",
+   "on": "2026-12-27",
+   "headers": {
+    "X-SatQuery-Provenance": "{\"collection\":\"sentinel-2-l2a\",\"time_from\":\"2017-12-15T00:00:00Z\",\"time_to\":\"2018-01-01T00:00:00Z\",\"mosaicking_order\":\"leastCC\",\"sources\":[{\"id\":\"S2A_MSIL2A_20171230T083341_R021_T36RUU_20201014T171848\",\"datetime\":\"2017-12-30T08:33:41.026000Z\",\"data_path\":\"planetary:sentinel-2-l2a/S2A_MSIL2A_20171230T083341_R021_T36RUU_20201014T171848\",\"cloud_cover\":0.230855}],\"raster_sha256\":\"2a4b25b67b06bd3565d8f86cb174367655e290e604da3eef135b2e672e928bda\",\"description\":\"Contributing tiles selected per valid pixel; catalogue scene is a search reference.\",\"provider\":\"planetary\",\"provider_label\":\"Microsoft Planetary Computer\",\"attribution\":\"Imagery via Microsoft Planetary Computer (Contains modified Copernicus Sentinel data 2018)\"}",
+    "X-SatQuery-Scene-Id": "S2A_MSIL2A_20171230T083341_N0500_R021_T36RUU_20230926T231759",
+    "X-SatQuery-Cloud-Cover": "0.0"
+   }
+  },
+  "POST /api/satellite/image 31.6163,29.9196,31.8237,30.1004 scene_id=s2a_msil2a_20171230t083341_n0500_r021_t36ruu_20230926t231759": {
+   "file": "files/change-cairo-b1dc891d.jpg",
+   "type": "image/jpeg",
+   "on": "2026-12-27",
+   "headers": {
+    "X-SatQuery-Provenance": "{\"collection\":\"sentinel-2-l2a\",\"time_from\":\"2017-12-15T00:00:00Z\",\"time_to\":\"2018-01-01T00:00:00Z\",\"mosaicking_order\":\"leastCC\",\"sources\":[{\"id\":\"S2A_MSIL2A_20171230T083341_R021_T36RUU_20201014T171848\",\"datetime\":\"2017-12-30T08:33:41.026000Z\",\"data_path\":\"planetary:sentinel-2-l2a/S2A_MSIL2A_20171230T083341_R021_T36RUU_20201014T171848\",\"cloud_cover\":0.230855}],\"raster_sha256\":\"0a3bbc4761b067eb3e751e244c44fee7d7dc37ef28c7f64be6c9b8f1a65d3cc5\",\"description\":\"Contributing tiles selected per valid pixel; catalogue scene is a search reference.\",\"provider\":\"planetary\",\"provider_label\":\"Microsoft Planetary Computer\",\"attribution\":\"Imagery via Microsoft Planetary Computer (Contains modified Copernicus Sentinel data 2018)\"}",
+    "X-SatQuery-Scene-Id": "S2A_MSIL2A_20171230T083341_N0500_R021_T36RUU_20230926T231759",
+    "X-SatQuery-Cloud-Cover": "0.0"
+   }
+  },
+  "POST /api/satellite/image 31.6163,29.9196,31.8237,30.1004 scene_id=s2b_msil2a_20251223t083259_n0511_r021_t36ruu_20251223t110448 render=ndbi": {
+   "file": "files/change-cairo-cc6ec836.jpg",
+   "type": "image/jpeg",
+   "on": "2026-12-27",
+   "headers": {
+    "X-SatQuery-Provenance": "{\"collection\":\"sentinel-2-l2a\",\"time_from\":\"2025-12-08T00:00:00Z\",\"time_to\":\"2026-01-01T00:00:00Z\",\"mosaicking_order\":\"leastCC\",\"sources\":[{\"id\":\"S2B_MSIL2A_20251223T083259_R021_T36RUU_20251223T110448\",\"datetime\":\"2025-12-23T08:32:59.024000Z\",\"data_path\":\"planetary:sentinel-2-l2a/S2B_MSIL2A_20251223T083259_R021_T36RUU_20251223T110448\",\"cloud_cover\":0.002508}],\"raster_sha256\":\"c35b6deee7c1d5db7ba3498a549e6b31403cf96f579878ee832971e556061ab6\",\"description\":\"Contributing tiles selected per valid pixel; catalogue scene is a search reference.\",\"provider\":\"planetary\",\"provider_label\":\"Microsoft Planetary Computer\",\"attribution\":\"Imagery via Microsoft Planetary Computer (Contains modified Copernicus Sentinel data 2026)\"}",
+    "X-SatQuery-Scene-Id": "S2B_MSIL2A_20251223T083259_N0511_R021_T36RUU_20251223T110448",
+    "X-SatQuery-Cloud-Cover": "0.0"
+   }
+  },
+  "POST /api/satellite/image 31.6163,29.9196,31.8237,30.1004 scene_id=s2b_msil2a_20251223t083259_n0511_r021_t36ruu_20251223t110448": {
+   "file": "files/change-cairo-de9b4796.jpg",
+   "type": "image/jpeg",
+   "on": "2026-12-27",
+   "headers": {
+    "X-SatQuery-Provenance": "{\"collection\":\"sentinel-2-l2a\",\"time_from\":\"2025-12-08T00:00:00Z\",\"time_to\":\"2026-01-01T00:00:00Z\",\"mosaicking_order\":\"leastCC\",\"sources\":[{\"id\":\"S2B_MSIL2A_20251223T083259_R021_T36RUU_20251223T110448\",\"datetime\":\"2025-12-23T08:32:59.024000Z\",\"data_path\":\"planetary:sentinel-2-l2a/S2B_MSIL2A_20251223T083259_R021_T36RUU_20251223T110448\",\"cloud_cover\":0.002508}],\"raster_sha256\":\"79104d28be6f155f526c1e63cda1d59484a7c3acf0ea45b8a2063a397c41f98f\",\"description\":\"Contributing tiles selected per valid pixel; catalogue scene is a search reference.\",\"provider\":\"planetary\",\"provider_label\":\"Microsoft Planetary Computer\",\"attribution\":\"Imagery via Microsoft Planetary Computer (Contains modified Copernicus Sentinel data 2026)\"}",
+    "X-SatQuery-Scene-Id": "S2B_MSIL2A_20251223T083259_N0511_R021_T36RUU_20251223T110448",
+    "X-SatQuery-Cloud-Cover": "0.0"
+   }
+  },
+  "POST /api/analysis/landcover 18.3517,-34.0504,18.5683,-33.8696 date_from=2026-09-28 date_to=2026-12-26": {
+   "file": "files/land-capetown-8f17821f.json.gz",
+   "type": "application/json",
+   "on": "2026-12-27",
+   "headers": {},
+   "gzip": true
+  },
+  "POST /api/analysis/scene-question 18.3517,-34.0504,18.5683,-33.8696 date_from=2026-09-28 date_to=2026-12-26 question=highlight water": {
+   "file": "files/land-capetown-abe2d80d.json.gz",
+   "type": "application/json",
+   "on": "2026-12-27",
+   "headers": {},
+   "gzip": true
+  },
+  "POST /api/analysis/scene-question 28.9308,40.9896,29.1692,41.1704 date_from=2026-09-28 date_to=2026-12-26 question=highlight water": {
+   "file": "files/land-istanbul-642ac34f.json.gz",
+   "type": "application/json",
+   "on": "2026-12-27",
+   "headers": {},
+   "gzip": true
+  },
+  "POST /api/analysis/landcover 28.9308,40.9896,29.1692,41.1704 date_from=2026-09-28 date_to=2026-12-26": {
+   "file": "files/land-istanbul-67234065.json.gz",
+   "type": "application/json",
+   "on": "2026-12-27",
+   "headers": {},
+   "gzip": true
+  },
+  "POST /api/nightlights/analyze 30.1673,50.2239,30.8727,50.6761 start_year=2015 end_year=2025": {
+   "file": "files/night-kyiv-8c71b2e5.json.gz",
+   "type": "application/json",
+   "on": "2026-12-27",
+   "headers": {},
+   "gzip": true
+  },
+  "POST /api/nightlights/analyze 55.0020,24.8939,55.4980,25.3461 start_year=2015 end_year=2025": {
+   "file": "files/night-dubai-29f818b1.json.gz",
+   "type": "application/json",
+   "on": "2026-12-27",
+   "headers": {},
+   "gzip": true
+  },
+  "POST /api/nightlights/country country=kor start_year=2015 end_year=2025": {
+   "file": "files/night-korea-f5a28223.json.gz",
+   "type": "application/json",
+   "on": "2026-12-27",
+   "headers": {},
+   "gzip": true
+  },
+  "POST /api/cityreport/pdf -70.7876,-33.5104,-70.5724,-33.3296 year_a=2018 year_b=2023": {
+   "file": "files/city-santiago-0439d5fa.pdf",
+   "type": "application/pdf",
+   "on": "2026-12-27",
+   "headers": {
+    "Content-Disposition": "attachment; filename=\"city-report-Santiago-2018-2023.pdf\""
+   }
+  },
+  "POST /api/cityreport/start -70.7876,-33.5104,-70.5724,-33.3296 year_a=2018 year_b=2023": {
+   "file": "files/city-santiago-2593376d.json.gz",
+   "type": "application/json",
+   "on": "2026-12-27",
+   "headers": {},
+   "gzip": true
+  },
+  "GET /api/cityreport/job/ready-city-santiago": {
+   "file": "files/city-santiago-50e33377.json.gz",
+   "type": "application/json",
+   "on": "2026-12-27",
+   "headers": {},
+   "gzip": true
+  },
+  "GET /api/cityreport/job/ready-city-dubai": {
+   "file": "files/city-dubai-5b4d1eab.json.gz",
+   "type": "application/json",
+   "on": "2026-12-27",
+   "headers": {},
+   "gzip": true
+  },
+  "POST /api/cityreport/start 55.1208,25.0096,55.3192,25.1904 year_a=2018 year_b=2023": {
+   "file": "files/city-dubai-bfbb9577.json.gz",
+   "type": "application/json",
+   "on": "2026-12-27",
+   "headers": {},
+   "gzip": true
+  },
+  "POST /api/cityreport/pdf 55.1208,25.0096,55.3192,25.1904 year_a=2018 year_b=2023": {
+   "file": "files/city-dubai-d5f6facf.pdf",
+   "type": "application/pdf",
+   "on": "2026-12-27",
+   "headers": {
+    "Content-Disposition": "attachment; filename=\"city-report-Dubai-2018-2023.pdf\""
+   }
+  },
+  "POST /api/cityreport/pdf -97.8440,30.1796,-97.6360,30.3604 year_a=2018 year_b=2023": {
+   "file": "files/city-austin-74cfac20.pdf",
+   "type": "application/pdf",
+   "on": "2026-12-27",
+   "headers": {
+    "Content-Disposition": "attachment; filename=\"city-report-Austin-2018-2023.pdf\""
+   }
+  },
+  "GET /api/cityreport/job/ready-city-austin": {
+   "file": "files/city-austin-811ad5b6.json.gz",
+   "type": "application/json",
+   "on": "2026-12-27",
+   "headers": {},
+   "gzip": true
+  },
+  "POST /api/cityreport/start -97.8440,30.1796,-97.6360,30.3604 year_a=2018 year_b=2023": {
+   "file": "files/city-austin-9dd74f47.json.gz",
+   "type": "application/json",
+   "on": "2026-12-27",
+   "headers": {},
+   "gzip": true
+  }
+ }
+}

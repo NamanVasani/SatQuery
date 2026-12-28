@@ -23,6 +23,9 @@ class Settings(BaseSettings):
     overpass_api_key: Optional[SecretStr] = None
     # SATQUERY_DEMO=1 replays a recorded real run (no keys needed); see app/demo.py.
     satquery_demo: bool = False
+    # SATQUERY_LIGHT_SERVER=1: saved real results for ready places only, never a heavy run (small free
+    # hosts); accounts and reports work as always. See app/light_server.py.
+    satquery_light_server: bool = False
     # Accounts: every page and API call needs a signed-in user (except in demo mode).
     auth_required: bool = True
     # SQLite file for users, sessions and saved reports; empty = backend/data/satquery.sqlite3.

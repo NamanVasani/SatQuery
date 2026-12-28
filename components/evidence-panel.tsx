@@ -27,6 +27,9 @@ import { ImageLoading, PreviewPicture } from '@/components/preview-picture';
 import type { AnalysisMode } from '@/lib/modules';
 import { plainAnswer, plainLimitations } from '@/lib/plain-text';
 import { isHighlightIndex } from '@/lib/questions';
+import { isLightServer } from '@/lib/ready';
+import { useReadyOnly } from '@/components/ready-places';
+import { ANALYSIS_ROUTES } from '@/lib/modules';
 import { changeGlance, formatKm2, opticalGlance } from '@/lib/result-summary';
 import { landcoverHeadline, landcoverMeaning, landcoverTrustNote } from '@/lib/run-progress';
 
@@ -44,6 +47,9 @@ const HIGHLIGHT_KEY: Record<'ndvi' | 'ndwi' | 'ndbi' | 'ndmi' | 'mndwi' | 'bsi',
   mndwi: { from: '#1a8cff', to: '#00e5ff', label: 'Open water: blue to cyan = clearer water' },
   bsi: { from: '#d9a066', to: '#a0421c', label: 'Bare soil: tan to red-brown = barer' },
 };
+
+/** The light server keeps its photos as JPEG; everything else is PNG. */
+const pictureEnding = (src: string) => (isLightServer() && !src.startsWith('data:image/png') ? 'jpg' : 'png');
 
 export function HighlightLegend({ index }: { index: string }) {
   const key = HIGHLIGHT_KEY[index as keyof typeof HIGHLIGHT_KEY];
@@ -105,7 +111,7 @@ export function EvidenceImage({ src, alt, slot, bbox, overlay }: { src?: string;
         {bbox ? (
           <>
             <DialogDescription>The picture sits on the map at its real place. Scroll or use + / − to zoom in until you see single 10 m satellite pixels; drag to move.</DialogDescription>
-            <div className="lightbox-controls"><a href={src} download={`satquery-${slot ?? 'evidence'}.png`}>Download picture</a></div>
+            <div className="lightbox-controls"><a href={src} download={`satquery-${slot ?? 'evidence'}.${pictureEnding(src)}`}>Download picture</a></div>
             <ZoomMap bbox={bbox} src={src} alt={alt} overlay={overlay?.src ? { src: overlay.src, label: overlay.label } : undefined}
               loadHd={slot ? () => loadHdImage(slot) : undefined}
               loadOverlayHd={slot === 'image' ? () => loadHdImage('evidence') : slot === 'before' ? () => loadHdImage('beforeEvidence') : slot === 'after' ? () => loadHdImage('afterEvidence') : undefined} />
@@ -118,7 +124,7 @@ export function EvidenceImage({ src, alt, slot, bbox, overlay }: { src?: string;
             <span aria-live="polite">{Math.round(zoom * 100)}%</span>
             <button type="button" onClick={() => setZoom(value => Math.min(8, value + 0.5))} disabled={zoom >= 8}>Zoom in</button>
             <button type="button" onClick={reset}>Reset</button>
-            <a href={src} download={`satquery-${slot ?? 'evidence'}.png`}>Download picture</a>
+            <a href={src} download={`satquery-${slot ?? 'evidence'}.${pictureEnding(src)}`}>Download picture</a>
           </div>
           <button type="button" className="lightbox-viewport" aria-label="Image viewport; use arrow keys or drag to pan"
             onKeyDown={event => {
@@ -676,6 +682,7 @@ export default function EvidencePanel({
     reportSaveError,
     previews,
   } = useSatQuery();
+  const readyOnly = useReadyOnly(ANALYSIS_ROUTES[mode ?? 'current']);
   const earlyPreviews = ([['before', 'Earlier year'], ['after', 'Later year'], ['image', 'Your area']] as const)
     .filter(([slot]) => previews[slot]);
   const matches =
@@ -699,7 +706,9 @@ export default function EvidencePanel({
             <span>
               {status === 'searching'
                 ? 'The source imagery and analysis are being checked.'
-                : 'Choose an area and run an analysis.'}
+                : readyOnly
+                  ? 'Pick a ready place to see its saved result.'
+                  : 'Choose an area and run an analysis.'}
             </span>
           </>
         )}

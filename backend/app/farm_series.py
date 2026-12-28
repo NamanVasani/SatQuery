@@ -35,6 +35,7 @@ MIN_SIDE_PX = 12
 NATIVE_M = 10.0
 CANDIDATES_PER_MONTH = 2
 SEARCH_LIMIT = 400
+BANDS_AT_ONCE, MONTHS_AT_ONCE = 16, 12  # the light server reads fewer at once (light_server.tune)
 
 
 @dataclass
@@ -167,8 +168,8 @@ def monthly_pictures(
             on_step("search")
         plan = plan_months(items, windows, bbox)
         pictures = [MonthPicture(f"{first:%Y-%m}", None, None, None) for first, _ in windows]
-        bands_pool = ThreadPoolExecutor(max_workers=16)
-        months_pool = ThreadPoolExecutor(max_workers=len(windows))
+        bands_pool = ThreadPoolExecutor(max_workers=BANDS_AT_ONCE)
+        months_pool = ThreadPoolExecutor(max_workers=min(MONTHS_AT_ONCE, len(windows)))
         try:
 
             def one(index: int):

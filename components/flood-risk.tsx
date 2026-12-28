@@ -5,6 +5,8 @@ import { AskedNote, askBox, useAskHandoff } from "@/components/ask-handoff";
 import { AlertTriangle, ScanSearch, Waves } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import BoxPicker from "@/components/box-picker";
+import ReadyPlaces, { LiveNote, OwnPlaceCheck, RunError, useReadyOnly } from "@/components/ready-places";
+import { liveTimeout } from "@/lib/ready";
 import RunProgress from "@/components/run-progress";
 import type { FieldBox } from "@/components/field-map";
 import { API_URL, apiError, apiFetch } from "@/lib/api";
@@ -50,6 +52,7 @@ const testedIn = (model: Model) =>
 
 export default function FloodRisk() {
   const { saveExtraReport, selectedOption } = useSatQuery();
+  const readyOnly = useReadyOnly("/flood-risk");
   const saveReportRef = useRef(saveExtraReport);
   useEffect(() => {
     saveReportRef.current = saveExtraReport;
@@ -69,7 +72,7 @@ export default function FloodRisk() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ bbox: box }),
-        signal: AbortSignal.timeout(180_000),
+        signal: AbortSignal.timeout(liveTimeout(180_000)),
       });
       const body: unknown = await response.json().catch(() => null);
       if (!response.ok) throw new Error(apiError(body, "Could not work out the flood risk for this area."));
@@ -99,6 +102,8 @@ export default function FloodRisk() {
   };
 
   const [autoRun, setAutoRun] = useState(0);
+  // A ready place was picked: the map zooms to it.
+  const [focus, setFocus] = useState(false);
   const asked = useAskHandoff("/flood-risk", (a) => {
     setBox(askBox(a.plan.place, 25_000, 1.05));
     setResult(null);
@@ -116,7 +121,7 @@ export default function FloodRisk() {
   return (
     <section className="module-page farm-flood-page">
       <header className="page-heading">
-        <p>Flood risk · any country</p>
+        <p>Flood risk{readyOnly ? "" : " · any country"}</p>
         <h1>How likely is this area to flood?</h1>
         <span>
           For each 1 km of land, the chance of getting flood water in a big flood year, learnt from satellite flood maps of 2000–2018
@@ -124,6 +129,16 @@ export default function FloodRisk() {
         </span>
       </header>
       <AskedNote asked={asked} />
+      <ReadyPlaces
+        page="/flood-risk"
+        busy={busy}
+        onPick={(ready) => {
+          setBox([...ready.box!]);
+          setFocus(true);
+          setResult(null);
+          setAutoRun((n) => n + 1);
+        }}
+      />
 
       <div className="flood-warning" role="note">
         <AlertTriangle size={22} aria-hidden />
@@ -136,8 +151,9 @@ export default function FloodRisk() {
       <div className="farm-flood-grid">
         <BoxPicker
           box={box}
-          focusBox={asked ? box : null}
+          focusBox={asked || focus ? box : null}
           setBox={(next) => {
+            setFocus(false);
             setBox(next);
             setResult(null);
           }}
@@ -147,6 +163,7 @@ export default function FloodRisk() {
           noun="area"
           overlay={result ? { png: result.overlay_png, bbox: result.bounds } : null}
           disabled={busy}
+          readyOnly={readyOnly}
           mapExtra={
             result && (
               <div className="map-legend">
@@ -161,6 +178,7 @@ export default function FloodRisk() {
         />
         <section className="module-card farm-flood-run">
           <h2>2. Check</h2>
+          <OwnPlaceCheck page="/flood-risk" busy={busy}>
           <Button className="run-button" onClick={() => void run()} disabled={busy}>
             {busy ? (
               <>
@@ -173,11 +191,9 @@ export default function FloodRisk() {
             )}
           </Button>
           <p className="module-note">Works in any country. Up to about 100 km a side.</p>
-          {error && (
-            <p className="api-error" role="alert">
-              {error}
-            </p>
-          )}
+          <LiveNote>Live check, usually under a minute.</LiveNote>
+          </OwnPlaceCheck>
+          <RunError message={error} />
         </section>
         <section className="module-card" aria-label="Flood risk result">
           <h2>3. Result</h2>
@@ -193,7 +209,7 @@ export default function FloodRisk() {
             />
           ) : !result ? (
             <p className="module-note">
-              {selectedOption ? "Choose an area and press “Show flood risk”. The result appears here." : "Start by searching a country above the map."}
+              {readyOnly ? "Pick a ready place. Its saved result appears here." : selectedOption ? "Choose an area and press “Show flood risk”. The result appears here." : "Start by searching a country above the map."}
             </p>
           ) : (
             <div className="flood-risk-result">
