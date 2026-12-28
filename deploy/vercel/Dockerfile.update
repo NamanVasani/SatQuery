@@ -1,0 +1,25 @@
+# SatQuery for Vercel: an image that already has Python and the packages (RUNTIME), the trained models of the
+# live version (MODELS), and this branch's code with the light page server of deploy/render (much less memory
+# than wrangler). The website is built so a City report runs in one request (Vercel may stop a server between two).
+ARG RUNTIME=satquery-local:3bad759
+ARG MODELS=satquery-local:3bad759
+FROM --platform=linux/amd64 ${MODELS} AS models
+
+FROM --platform=$BUILDPLATFORM node:22-bookworm-slim AS web
+WORKDIR /src
+COPY package.json package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY . .
+ENV NEXT_PUBLIC_API_URL="" NEXT_PUBLIC_ONE_REQUEST_REPORT=1
+RUN npm run build
+
+FROM ${RUNTIME}
+USER 0
+RUN rm -rf /app/dist /app/backend/app /app/backend/models /opt/wrangler
+COPY backend/app /app/backend/app
+COPY --from=models /app/backend/models /app/backend/models
+COPY --from=web /src/dist /app/dist
+COPY scripts/cloudflare_stub.mjs deploy/render/web.mjs deploy/render/nginx.conf deploy/render/start.sh /app/
+RUN chmod +x /app/start.sh
+ENV PORT=80 SATQUERY_LIGHT_SERVER=0 SATQUERY_ENV_FILE="" SATQUERY_CACHE_GB=0.2 NIGHTLIGHTS_CACHE_GB=0.2 MALLOC_ARENA_MAX=2
+USER 1000

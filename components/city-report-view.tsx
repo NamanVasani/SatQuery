@@ -78,6 +78,51 @@ const STEP_LABELS: [string, string][] = [
 ];
 const wait = (ms: number) => new Promise((resolve) => window.setTimeout(resolve, ms));
 
+const FAILED = "The city report could not be made. Try again.";
+const TOO_LONG = "The city report took too long. Try again in a few minutes.";
+/** Hosts that can stop or copy the server between two requests (Vercel) are built with this set to "1". */
+const ONE_REQUEST = process.env.NEXT_PUBLIC_ONE_REQUEST_REPORT === "1";
+type JobState = { status: string; done?: string[]; error?: string; report?: CityReport };
+type Runner = (body: string, onSteps: (done: string[]) => void) => Promise<CityReport>;
+const post = (path: string, body: string) => apiFetch(`${API_URL}${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body });
+
+const pollReport: Runner = async (body, onSteps) => {
+  const started = await post("/api/cityreport/start", body);
+  const job = (await started.json().catch(() => null)) as { job: string } | null;
+  if (!started.ok || !job) throw new Error(apiError(job, FAILED));
+  for (let tries = 0; tries < 900; tries++) {
+    await wait(1000);
+    const response = await apiFetch(`${API_URL}/api/cityreport/job/${job.job}`);
+    const state = (await response.json().catch(() => null)) as JobState | null;
+    if (!response.ok || !state) throw new Error(apiError(state, FAILED));
+    onSteps(state.done ?? []);
+    if (state.status === "error") throw new Error(state.error || FAILED);
+    if (state.status === "done" && state.report) return state.report;
+  }
+  throw new Error(TOO_LONG);
+};
+
+const streamReport: Runner = async (body, onSteps) => {
+  const response = await post("/api/cityreport/stream", body);
+  if (!response.ok || !response.body) throw new Error(apiError(await response.json().catch(() => null), FAILED));
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let text = "";
+  for (;;) {
+    const { done, value } = await reader.read();
+    text += done ? decoder.decode() : decoder.decode(value, { stream: true });
+    const lines = text.split("\n");
+    text = lines.pop() ?? "";
+    for (const line of lines) {
+      const state = JSON.parse(line) as JobState;
+      onSteps(state.done ?? []);
+      if (state.status === "error") throw new Error(state.error || FAILED);
+      if (state.status === "done" && state.report) return state.report;
+    }
+    if (done) throw new Error(TOO_LONG);
+  }
+};
+
 export default function CityReportView() {
   const { bbox, place, areaReady, saveExtraReport, selectedOption } = useSatQuery();
   const [yearA, setYearA] = useState(2018);
@@ -112,20 +157,7 @@ export default function CityReportView() {
       quick.start("/api/satellite/image", { west: bbox[0], south: bbox[1], east: bbox[2], north: bbox[3], country: selectedOption?.country || undefined, date_from: `${later}-01-01`, date_to: end, max_cloud_cover: 20 });
     }
     try {
-      const started = await apiFetch(`${API_URL}/api/cityreport/start`, { method: "POST", headers: { "Content-Type": "application/json" }, body: body() });
-      const job = (await started.json().catch(() => null)) as { job: string } | null;
-      if (!started.ok || !job) throw new Error(apiError(job, "The city report could not be made. Try again."));
-      let made: CityReport | null = null;
-      for (let tries = 0; tries < 900 && !made; tries++) {
-        await wait(1000);
-        const response = await apiFetch(`${API_URL}/api/cityreport/job/${job.job}`);
-        const state = (await response.json().catch(() => null)) as { status: string; done?: string[]; error?: string; report?: CityReport } | null;
-        if (!response.ok || !state) throw new Error(apiError(state, "The city report could not be made. Try again."));
-        setDone(state.done ?? []);
-        if (state.status === "error") throw new Error(state.error || "The city report could not be made. Try again.");
-        if (state.status === "done" && state.report) made = state.report;
-      }
-      if (!made) throw new Error("The city report took too long. Try again in a few minutes.");
+      const made = await (ONE_REQUEST ? streamReport : pollReport)(body(), setDone);
       setReport(made);
       notifyOutput("/city-report");
       void saveExtraReport({

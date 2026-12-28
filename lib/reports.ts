@@ -40,19 +40,36 @@ async function ok(response: Response, fallback: string) {
   throw new Error(apiError(await response.json().catch(() => null), fallback));
 }
 
+/** Some hosts refuse a request over 4.5 MB (Vercel), so big pictures go in several requests; the server adds them up. */
+const PART_SIZE = 4_000_000;
+export function imageParts(images: Record<string, string>): Record<string, string>[] {
+  const parts: Record<string, string>[] = [{}];
+  let size = 0;
+  for (const [name, url] of Object.entries(images)) {
+    if (size && size + url.length > PART_SIZE) {
+      parts.push({});
+      size = 0;
+    }
+    parts[parts.length - 1][name] = url;
+    size += url.length;
+  }
+  return parts;
+}
+
 export async function saveReport(id: string, input: ReportInput) {
   if (demoMode) {
     memory.set(id, { ...input, id, created_at: memory.get(id)?.created_at ?? new Date().toISOString() });
     return;
   }
-  await ok(
-    await apiFetch(`${API_URL}/api/reports/${id}`, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(input),
-    }),
-    "This result could not be saved to Reports.",
-  );
+  for (const images of imageParts(input.images))
+    await ok(
+      await apiFetch(`${API_URL}/api/reports/${id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...input, images }),
+      }),
+      "This result could not be saved to Reports.",
+    );
 }
 
 export async function listReports(): Promise<ReportSummary[]> {

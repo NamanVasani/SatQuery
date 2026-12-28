@@ -2,6 +2,7 @@
 
 import base64
 import io
+import json
 
 import httpx
 import numpy as np
@@ -196,6 +197,12 @@ def test_api_jobs_build_pdf_and_errors(monkeypatch):
         time.sleep(0.1)
     assert state["status"] == "done" and state["report"]["score_formula"] and "done" in state["done"]
     assert client.get("/api/cityreport/job/nope").status_code == 404
+    # The same run in one request: JSON lines with the steps, the last one with the report.
+    with client.stream("POST", "/api/cityreport/stream", json=body) as answer:
+        lines = [json.loads(line) for line in answer.iter_lines()]
+    assert answer.status_code == 200 and all(one["status"] == "running" for one in lines[:-1])
+    assert lines[-1]["status"] == "done" and lines[-1]["report"]["city"] == "Ahmedabad" and "done" in lines[-1]["done"]
+    assert client.post("/api/cityreport/stream", json={**body, "year_b": 2018}).status_code == 422
     built = client.post("/api/cityreport/build", json=body)
     assert built.status_code == 200
     pdf = client.post("/api/cityreport/pdf", json=body)

@@ -15,6 +15,7 @@ The parts run at the same time; each year's merged picture and each land map is 
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import hashlib
 import io
@@ -35,6 +36,7 @@ import httpx
 import numpy as np
 from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import StreamingResponse
 from PIL import Image
 from pydantic import Field, field_validator
 
@@ -2054,6 +2056,33 @@ async def city_report_job(job_id: str, http: Request):
         elif job["status"] == "error":
             out["error"], out["code"] = job["error"], job["code"]
     return out
+
+
+@router.post("/api/cityreport/stream")
+async def city_report_stream(request: CityReportRequest, http: Request):
+    """The same run as start + job, in ONE request: one JSON line per second, the last one with the report.
+
+    For hosts that may stop or copy the server between two requests (Vercel): there a job kept in memory
+    can be lost, while a request that is still being answered keeps its server alive.
+    """
+    started = await city_report_start(request, http)
+
+    async def lines():
+        while True:
+            try:
+                state = await city_report_job(started["job"], http)
+            except HTTPException as exc:
+                state = {"status": "error", "error": exc.detail, "code": exc.status_code}
+            yield json.dumps(state) + "\n"
+            if state["status"] != "running":
+                return
+            await asyncio.sleep(1)
+
+    return StreamingResponse(
+        lines(),
+        media_type="application/x-ndjson",
+        headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
+    )
 
 
 @router.post("/api/cityreport/pdf", responses={200: {"content": {"application/pdf": {}}}})
