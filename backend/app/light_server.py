@@ -88,6 +88,7 @@ RUN_SECONDS = 280
 # Pictures and maps are made this wide and high here (the full version: 1920). A square of about 10 km loses
 # nothing by it: Sentinel-2 itself has 10 m pixels.
 SIZE = 1024
+CROP_SIDE = 180  # crop map: squares per side (the full version: 300). The model is the slow part here.
 REASON_CELLS = 400  # flood risk: cells used for the average reasons
 KEPT_MB = 8  # finished answers kept in memory, for each of these checks
 
@@ -157,10 +158,29 @@ def tune() -> None:
         providers.WINDOWS.limit = 16 * 1024 * 1024
 
 
+def _then_forget(module, name: str, kept) -> None:
+    """After module.name(...) has answered, drop what it keeps in memory for a next time that never comes here."""
+    ask = getattr(module, name)
+
+    def run(*args, **kwargs):
+        try:
+            return ask(*args, **kwargs)
+        finally:
+            kept.cache_clear()
+
+    setattr(module, name, run)
+
+
 def tune_copy(known: dict) -> None:
     """In the short-lived copy that runs one check (light_run): few things at once, nothing for later, and no
     database. known: the provider settings and counters (no secret) that the API read for it."""
-    from . import accounts, key_store, providers
+    from . import accounts, country_check, crop_world, flood_features, key_store, landcover_s2, providers
+
+    # World maps used for one look each: the outlines of all countries (30 MB) and the usual rain (53 MB).
+    _then_forget(country_check, "check", country_check._country)
+    _then_forget(country_check, "check_not_open_sea", country_check._world)
+    _then_forget(flood_features, "monthly_rain", flood_features.climate)
+    _then_forget(flood_features, "rain_grid", flood_features.climate)
 
     @contextlib.contextmanager
     def no_database():
@@ -171,8 +191,14 @@ def tune_copy(known: dict) -> None:
     key_store._read = known.get
     key_store._write = lambda *_: None
     key_store._cache.update(credentials=None)
-    providers._READ_SLOTS = threading.BoundedSemaphore(3)
-    providers.SCL_LOOKAHEAD = 2
+    providers.LEAN = True
+    providers.WINDOWS.limit = 0  # the disk copy is enough
+    providers.SCL_LOOKAHEAD = 1  # one scene at a time, best first
+    # One rule for the check and its pictures, so the pictures find the pixels the check already read.
+    providers.ANALYSIS_OVERVIEW_TOLERANCE = 1.0
+    crop_world.PREDICT_THREADS = landcover_s2.PREDICT_THREADS = 1
+    crop_world.MAX_SIDE_PX = CROP_SIDE
+    landcover_s2.PREDICT_ROWS = 20_000
     providers.prefetch_picture_bands = lambda *_: None
 
 

@@ -61,11 +61,15 @@ def test_a_forked_copy_lets_go_of_the_connection_without_closing_it(monkeypatch)
 
 
 def test_the_copy_cannot_open_the_database(monkeypatch):
-    from app import key_store, providers
+    from app import country_check, crop_world, flood_features, key_store, landcover_s2, providers
 
     for owner, name in (
         (accounts, "connect"), (key_store, "_read"), (key_store, "_write"), (key_store, "_cache"),
         (providers, "_READ_SLOTS"), (providers, "SCL_LOOKAHEAD"), (providers, "prefetch_picture_bands"),
+        (providers, "LEAN"), (providers, "ANALYSIS_OVERVIEW_TOLERANCE"), (crop_world, "PREDICT_THREADS"),
+        (crop_world, "MAX_SIDE_PX"), (landcover_s2, "PREDICT_THREADS"), (landcover_s2, "PREDICT_ROWS"),
+        (country_check, "check"), (country_check, "check_not_open_sea"), (flood_features, "monthly_rain"),
+        (flood_features, "rain_grid"), (providers.WINDOWS, "limit"),
     ):  # fmt: skip
         monkeypatch.setattr(owner, name, {} if name == "_cache" else getattr(owner, name))
     light_server.tune_copy({providers.SETTINGS_NAME: '{"force": "planetary"}'})

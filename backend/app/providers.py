@@ -533,6 +533,9 @@ class _DiskWindows:
     def put(self, key, value) -> None:
         if self.folder is None:
             return
+        if LEAN:  # not compressed, so quick; and nothing queues up in memory
+            self._write(key, value)
+            return
         # Written in the background: compressing takes about a second and the user should not wait.
         _disk_writer.submit(self._write, key, value)
 
@@ -552,7 +555,7 @@ class _DiskWindows:
                 data = np.where(np.isfinite(data), data, 65535).astype(np.uint16)
             tmp = path.with_suffix(f".{threading.get_ident()}.tmp")
             with open(tmp, "wb") as handle:
-                np.savez_compressed(
+                (np.savez if LEAN else np.savez_compressed)(
                     handle, data=data, transform=np.array(list(transform)[:6]), crs=np.array(crs.to_wkt())
                 )
             os.replace(tmp, path)
@@ -725,6 +728,26 @@ def _download_hedged(href, src, bbox, left, bottom, right, top, level):
     raise error  # both copies failed: the normal retry in read_source takes over
 
 
+STRIP_ROWS = 384  # output rows read at a time in LEAN mode
+
+
+def _read_in_strips(src, window, out_h: int, out_w: int) -> np.ndarray:
+    """The same pixels as one read, a strip at a time: GDAL otherwise fetches the whole window at once."""
+    from rasterio.enums import Resampling
+    from rasterio.windows import Window
+
+    data = np.empty((out_h, out_w), dtype="float32")
+    for top in range(0, out_h, STRIP_ROWS):
+        check_abort()
+        rows = min(STRIP_ROWS, out_h - top)
+        first, last = (window.row_off + r * window.height / out_h for r in (top, top + rows))
+        part = Window(window.col_off, first, window.width, last - first)
+        data[top : top + rows] = src.read(
+            1, window=part, out_shape=(rows, out_w), resampling=Resampling.nearest
+        )
+    return data
+
+
 def _download(src, bbox, left, bottom, right, top, level):
     from affine import Affine
     from rasterio.enums import Resampling
@@ -738,8 +761,11 @@ def _download(src, bbox, left, bottom, right, top, level):
         return None
     window = Window(col0, row0, col1 - col0, row1 - row0)
     out_h, out_w = max(1, round(window.height / level)), max(1, round(window.width / level))
-    data = src.read(1, window=window, out_shape=(out_h, out_w), resampling=Resampling.nearest)
-    data = data.astype("float32")
+    if LEAN:
+        data = _read_in_strips(src, window, out_h, out_w)
+    else:
+        data = src.read(1, window=window, out_shape=(out_h, out_w), resampling=Resampling.nearest)
+        data = data.astype("float32")
     if src.nodata is not None:
         data[data == src.nodata] = np.nan
     transform = src.window_transform(window) * Affine.scale(window.width / out_w, window.height / out_h)
@@ -756,6 +782,18 @@ def read_window(
     offset: float = 0.0,
 ) -> np.ndarray | None:
     """Read one COG asset onto the exact WGS84 grid of the request (NaN where no data)."""
+    if LEAN:  # few source pictures in memory at once, from the download until they are on the grid
+        while not LEAN_READS.acquire(timeout=0.5):
+            check_abort()
+        try:
+            return _read_window(href, bbox, width, height, resampling, scale, offset)
+        finally:
+            LEAN_READS.release()
+            release_free_memory()
+    return _read_window(href, bbox, width, height, resampling, scale, offset)
+
+
+def _read_window(href, bbox, width, height, resampling, scale, offset) -> np.ndarray | None:
     from rasterio.enums import Resampling
     from rasterio.warp import reproject
 
@@ -1058,6 +1096,22 @@ def mosaic_sar(items: list[dict], bbox, width, height, resampling: str = "neares
 
 
 # ----------------------------------------------------------------------------------- pictures
+# Set on the light server (light_server.tune_copy): the same numbers with less memory and less work.
+LEAN = False
+LEAN_READS = threading.BoundedSemaphore(2)
+
+
+def _fingerprint(layers: list[np.ndarray], bbox) -> bytes:
+    """What the checksum of the measured pixels is made of: the raster file, or (light server) its layers one after
+    the other, so the file with all of them is never built."""
+    if not LEAN:
+        return _tiff(np.stack(layers), bbox, "float32")
+    digest = hashlib.sha256(repr([round(float(v), 7) for v in bbox]).encode())
+    for layer in layers:
+        digest.update(np.ascontiguousarray(layer))
+    return digest.digest()
+
+
 def _tiff(stack: np.ndarray, bbox, dtype: str) -> bytes:
     count, height, width = stack.shape
     with MemoryFile() as memory:
@@ -1650,7 +1704,7 @@ class ProviderClient(CDSEClient):
                 den = values[a] + values[b]
                 result = np.where(den == 0, 0, (values[a] - values[b]) / den).astype("float32")
             mask = mask & (den != 0) & np.isfinite(result)
-            raster = _tiff(np.stack([result, mask.astype("float32")]), request.bbox, "float32")
+            raster = _fingerprint([result, mask.astype("float32")], request.bbox)
             return (
                 result,
                 mask,
@@ -1674,11 +1728,7 @@ class ProviderClient(CDSEClient):
                 values, mask, sources, start, end = self._optical_backup(
                     provider, request, scene, OPTICAL_BANDS, request.width, request.height
                 )
-            raster = _tiff(
-                np.stack([values[b] for b in OPTICAL_BANDS] + [mask.astype("float32")]),
-                request.bbox,
-                "float32",
-            )
+            raster = _fingerprint([values[b] for b in OPTICAL_BANDS] + [mask.astype("float32")], request.bbox)
             return (
                 values,
                 mask,
@@ -1742,11 +1792,7 @@ class ProviderClient(CDSEClient):
             vv, vh, mask, sources, start, end = self._sar_backup(
                 request, scene, request.width, request.height
             )
-            raster = _tiff(
-                np.stack([np.nan_to_num(vv), np.nan_to_num(vh), mask.astype("float32")]),
-                request.bbox,
-                "float32",
-            )
+            raster = _fingerprint([np.nan_to_num(vv), np.nan_to_num(vh), mask.astype("float32")], request.bbox)
             return (
                 vv,
                 vh,

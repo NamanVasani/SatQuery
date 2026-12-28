@@ -85,6 +85,7 @@ MIN_GRID, MAX_GRID = 128, 1024
 # 2 threads). Land-cover runs one at a time (landcover_jobs), so 4 threads (the M4's performance
 # cores) halve the wait without starving the rest of the app. Results are identical.
 PREDICT_THREADS = 4
+PREDICT_ROWS = 1 << 30  # pixels scored in one go (the light server: fewer, for less memory; same result)
 
 
 def model_grid(bbox) -> tuple[int, int]:
@@ -100,9 +101,13 @@ def probabilities(reflectance: np.ndarray, clear: np.ndarray) -> np.ndarray:
     booster, _ = load()
     features = feature_stack(reflectance, clear)
     n, h, w = features.shape
-    probs = booster.predict(features.reshape(n, -1).T, num_threads=PREDICT_THREADS).T.reshape(
-        len(CLASSES), h, w
-    )
+    rows = features.reshape(n, -1).T
+    probs = np.concatenate(
+        [
+            booster.predict(rows[start : start + PREDICT_ROWS], num_threads=PREDICT_THREADS)
+            for start in range(0, len(rows), PREDICT_ROWS)
+        ]
+    ).T.reshape(len(CLASSES), h, w)
     return np.stack([_box_mean(p.astype("float32"), 3) for p in probs])
 
 

@@ -251,9 +251,12 @@ def load_model():
     return lgb.Booster(model_str=raw.decode()), card
 
 
+PREDICT_THREADS = 2
+
+
 def predict(rows: np.ndarray) -> np.ndarray:
     booster, _ = load_model()
-    return booster.predict(rows, num_threads=2)
+    return booster.predict(rows, num_threads=PREDICT_THREADS)
 
 
 # ------------------------------------------------------------------ honesty: local crop mix, calibration, "not sure"
