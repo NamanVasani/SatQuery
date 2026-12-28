@@ -61,7 +61,7 @@ def test_a_forked_copy_lets_go_of_the_connection_without_closing_it(monkeypatch)
 
 
 def test_the_copy_cannot_open_the_database(monkeypatch):
-    from app import country_check, crop_world, flood_features, key_store, landcover_s2, providers
+    from app import city_report, country_check, crop_world, flood_features, key_store, landcover_s2, nightlights, providers
 
     for owner, name in (
         (accounts, "connect"), (key_store, "_read"), (key_store, "_write"), (key_store, "_cache"),
@@ -69,7 +69,10 @@ def test_the_copy_cannot_open_the_database(monkeypatch):
         (providers, "LEAN"), (providers, "ANALYSIS_OVERVIEW_TOLERANCE"), (crop_world, "PREDICT_THREADS"),
         (crop_world, "MAX_SIDE_PX"), (landcover_s2, "PREDICT_THREADS"), (landcover_s2, "PREDICT_ROWS"),
         (country_check, "check"), (country_check, "check_not_open_sea"), (flood_features, "monthly_rain"),
-        (flood_features, "rain_grid"), (providers.WINDOWS, "limit"),
+        (flood_features, "rain_grid"), (nightlights, "PERIOD_WORKERS"), (nightlights, "COUNTRY_DAYS_AT_ONCE"),
+        (nightlights, "COUNTRY_LONG_SIDE"), (city_report, "PARTS_AT_ONCE"), (city_report, "BANDS_AT_ONCE"),
+        (city_report, "SHARP_AT_ONCE"), (city_report, "SCENES_AT_ONCE"), (city_report, "PART_WAIT"),
+        (city_report, "SCORE_WAIT"), (city_report, "FULL_HD"), (city_report, "_REPORTS"), (providers.WINDOWS, "limit"),
     ):  # fmt: skip
         monkeypatch.setattr(owner, name, {} if name == "_cache" else getattr(owner, name))
     light_server.tune_copy({providers.SETTINGS_NAME: '{"force": "planetary"}'})
@@ -147,7 +150,7 @@ def test_only_checks_that_can_wait_are_listed(runs, method, path):
 
 
 def test_every_check_of_the_light_server_can_be_listed():
-    for path in (*light_server.LIVE_CHECKS, *light_server.PICTURES):
+    for path in (*light_server.LIVE_CHECKS, *light_server.EXTRAS):
         assert heavy_work.can_wait(ask("me", path=path)), path
 
 

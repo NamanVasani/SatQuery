@@ -6,7 +6,7 @@ Why: a free host gives the whole app 512 MB of memory and a tenth of a processor
 an answer recorded from a real run on the full version (scripts/record_ready.py) when there is one; else it runs if
 it is in LIVE_CHECKS; else it is refused with REFUSAL.
 
-* Only the routes in LIVE and LIVE_CHECKS run; everything else under /api/ is a recording or a refusal. A new
+* Only the routes in LIVE, LIVE_CHECKS and EXTRAS run; everything else under /api/ is a recording or a refusal. A new
   route is therefore refused here until somebody measures it and adds it.
 * The check happens in the middleware, before the route, its quota count or any download.
 * Live checks and report PDFs share one place in the line (heavy_work.QUEUE): never two of them at once.
@@ -32,6 +32,7 @@ from urllib.parse import parse_qsl
 from fastapi import HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, Response
 
+from . import crop_atlas
 from .config import get_settings
 
 READY_DIR = Path(__file__).resolve().parent / "ready_data"
@@ -66,25 +67,35 @@ LIVE = tuple(
     )
 )
 
-# Satellite checks that run live for any place: route -> the page that uses it. Each was measured in a container with
+# Satellite checks that run live for any place: route -> the pages that use it. Each was measured in a container with
 # 512 MB and a tenth of a processor, the whole app in it (28 Dec 2026).
-LIVE_CHECKS: dict[str, str] = {
-    "/api/flood-risk/area": "/flood-risk",
-    "/api/nightlights/analyze": "/night-lights",
-    "/api/analysis/flood-check": "/flood",
-    "/api/analysis/question": "/analysis",
-    "/api/analysis/change": "/change",
-    "/api/analysis/farm-health": "/farm",
-    "/api/crop-map/area": "/crop-type",
-    "/api/analysis/landcover": "/landcover",
-    "/api/analysis/sar": "/radar",
-    "/api/crop-atlas/analyse": "/crop-atlas",
+LIVE_CHECKS: dict[str, tuple[str, ...]] = {
+    "/api/flood-risk/area": ("/flood-risk",),
+    "/api/nightlights/analyze": ("/night-lights",),
+    "/api/analysis/flood-check": ("/flood", "/monsoon"),
+    "/api/analysis/question": ("/analysis",),
+    "/api/analysis/change": ("/change",),
+    "/api/analysis/farm-health": ("/farm",),
+    "/api/crop-map/area": ("/crop-type",),
+    "/api/analysis/landcover": ("/landcover",),
+    "/api/analysis/sar": ("/radar",),
+    "/api/crop-atlas/analyse": ("/crop-atlas",),
+    "/api/nightlights/country": ("/night-lights",),
+    "/api/cityreport/build": ("/city-report",),
 }
-# The pictures that belong to those checks: same line, same limits, but not counted as a check of their own.
-PICTURES = ("/api/satellite/image", "/api/satellite/sar-image")
+# Pictures and small extras that belong to those checks: same line, same limits, but not a check of their own.
+EXTRAS = (
+    "/api/satellite/image",
+    "/api/satellite/sar-image",
+    "/api/analysis/optical-sar",
+    "/api/analysis/scene-question",
+    "/api/infrastructure/history",
+    "/api/cityreport/pdf",
+)
 PER_OWNER = 6
 WAIT_SECONDS = 280  # for a turn
 RUN_SECONDS = 280
+LONG_RUNS = {"/api/cityreport/build": 600}  # seconds; the page asks how it is going, so nothing waits in silence
 # Pictures and maps are made this wide and high here (the full version: 1920). A square of about 10 km loses
 # nothing by it: Sentinel-2 itself has 10 m pixels.
 SIZE = 1024
@@ -118,13 +129,16 @@ KEY_FIELDS: dict[str, tuple[str, ...]] = {
 }
 
 
+OUTLINES = re.compile(r"/api/crop-atlas/geo/([A-Za-z]{3})/(adm1|adm2)")
+
+
 def on() -> bool:
     return get_settings().satquery_light_server
 
 
 def flag() -> dict:
     """Added to the sign-in answers, so the pages know at once. Empty on the full version."""
-    return {"light": True, "live": sorted(set(LIVE_CHECKS.values()))} if on() else {}
+    return {"light": True, "live": sorted({page for pages in LIVE_CHECKS.values() for page in pages})} if on() else {}
 
 
 def tune() -> None:
@@ -174,7 +188,8 @@ def _then_forget(module, name: str, kept) -> None:
 def tune_copy(known: dict) -> None:
     """In the short-lived copy that runs one check (light_run): few things at once, nothing for later, and no
     database. known: the provider settings and counters (no secret) that the API read for it."""
-    from . import accounts, country_check, crop_world, flood_features, key_store, landcover_s2, providers
+    from . import accounts, city_report, country_check, crop_world, flood_features, key_store, landcover_s2
+    from . import light_run, nightlights, providers
 
     # World maps used for one look each: the outlines of all countries (30 MB) and the usual rain (53 MB).
     _then_forget(country_check, "check", country_check._country)
@@ -200,6 +215,15 @@ def tune_copy(known: dict) -> None:
     crop_world.MAX_SIDE_PX = CROP_SIDE
     landcover_s2.PREDICT_ROWS = 20_000
     providers.prefetch_picture_bands = lambda *_: None
+    # Whole countries: one year after the other.
+    nightlights.PERIOD_WORKERS, nightlights.COUNTRY_DAYS_AT_ONCE = 1, 2
+    nightlights.COUNTRY_LONG_SIDE = SIZE
+    # City report: one part after the other (two, because the flood part waits for the rain part).
+    city_report.PARTS_AT_ONCE = city_report.BANDS_AT_ONCE = city_report.SHARP_AT_ONCE = 2
+    city_report.SCENES_AT_ONCE = 1
+    city_report.PART_WAIT = city_report.SCORE_WAIT = LONG_RUNS["/api/cityreport/build"] - 60
+    city_report.FULL_HD = SIZE
+    city_report._REPORTS = light_run.Shelf("city")  # "Download PDF" is another copy
 
 
 def give_back() -> None:
@@ -215,7 +239,11 @@ def give_back() -> None:
 
 
 def may_run(method: str, path: str) -> bool:
-    return method == "POST" and (path in LIVE_CHECKS or path in PICTURES)
+    return method == "POST" and (path in LIVE_CHECKS or path in EXTRAS)
+
+
+def run_seconds(path: str) -> int:
+    return LONG_RUNS.get(path, RUN_SECONDS)
 
 
 def _box(body: dict) -> str:
@@ -290,6 +318,10 @@ async def answer(request: Request) -> Response | None:
     saved = _recorded(request_key(method, path, request.url.query, body))
     if saved is not None:
         return saved
+    if method == "GET" and (outline := OUTLINES.fullmatch(path)):
+        file = crop_atlas.DATA_DIR / "geo" / f"{outline[1].upper()}_{outline[2]}.json"
+        if file.is_file():  # straight from disk: up to 1 MB each
+            return FileResponse(file, media_type="application/json", headers={"Cache-Control": "private, max-age=86400"})
     if any(pattern.fullmatch(f"{method} {path}") for pattern in LIVE):
         return None
     return None if may_run(method, path) else refusal()

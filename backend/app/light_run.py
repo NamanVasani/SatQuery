@@ -240,6 +240,28 @@ class Kept:
 KEPT = Kept()
 
 
+class Shelf:
+    """The few newest answers one copy leaves on disk for the next one (same use as heavy_work.KeptAnswers)."""
+
+    def __init__(self, name: str, most: int = 12) -> None:
+        self.folder, self.most = FOLDER / f"shelf-{name}", most
+
+    def _file(self, key: str) -> Path:
+        return self.folder / f"{hashlib.sha256(key.encode()).hexdigest()}.json"
+
+    def get(self, key: str):
+        try:
+            return json.loads(self._file(key).read_text())
+        except (OSError, ValueError):
+            return None
+
+    def put(self, key: str, value) -> None:
+        self.folder.mkdir(parents=True, exist_ok=True)
+        self._file(key).write_text(json.dumps(value))
+        for old in sorted(self.folder.iterdir(), key=lambda f: f.stat().st_mtime)[: -self.most]:
+            old.unlink(missing_ok=True)
+
+
 def question_key(path: str, body: bytes) -> str:
     try:
         body = json.dumps(json.loads(body), sort_keys=True).encode()
@@ -288,7 +310,7 @@ async def run(request: Request) -> Response:
     done = False
     try:
         async with _turn:
-            why = await _in_a_copy(folder, light_server.RUN_SECONDS + 15)
+            why = await _in_a_copy(folder, light_server.run_seconds(path) + 15)
         for name in ("asked.json", "asked.body"):
             (folder / name).unlink(missing_ok=True)
         try:

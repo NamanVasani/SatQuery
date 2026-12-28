@@ -781,15 +781,16 @@ def _lit_sentence(growth: dict) -> str:
 
 
 PERIOD_WORKERS = 4  # periods fetched at the same time (each also fetches its days in parallel)
+COUNTRY_DAYS_AT_ONCE = 6  # days of one period fetched at the same time, whole-country view
 
 
-def fetch_periods(fetch: Callable, periods: list, workers: int = PERIOD_WORKERS) -> dict:
+def fetch_periods(fetch: Callable, periods: list, workers: int | None = None) -> dict:
     """{period: grid or None} for many years/months at once: a 10-year run waits for ~3 rounds, not 10."""
     from concurrent.futures import ThreadPoolExecutor
 
     if len(periods) <= 1:
         return {period: fetch(period) for period in periods}
-    with ThreadPoolExecutor(min(workers, len(periods))) as pool:
+    with ThreadPoolExecutor(min(workers or PERIOD_WORKERS, len(periods))) as pool:
         return dict(zip(periods, pool.map(heavy_work.carry(fetch), periods)))
 
 
@@ -1134,7 +1135,8 @@ def analyse_country(
     if getattr(source, "kind", "") == "nasa":
         # A whole country needs dozens of 100 MB NASA files per year; NASA's free daily pictures cover it.
         source = GibsSource(
-            Path(__file__).resolve().parents[1] / "data" / "cache" / "nightlights_free", workers=6
+            Path(__file__).resolve().parents[1] / "data" / "cache" / "nightlights_free",
+            workers=COUNTRY_DAYS_AT_ONCE,
         )
     polygons, left_out = main_parts(geometry_polygons(geometry))
     if not polygons:

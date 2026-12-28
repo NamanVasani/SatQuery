@@ -61,6 +61,8 @@ FIRST_YEAR = 1985
 PART_WAIT = 60  # seconds the night lights and flood risk may take in all (they run alongside)
 SCORE_WAIT = 150  # the land map and green plants make up the score, so a first run waits longer for them
 MAX_SCENES = 3  # summer pictures merged per year (6 when the summer is very cloudy)
+# Read at the same time: parts of the report, pictures of one year, bands of one picture, sharp pictures.
+PARTS_AT_ONCE, SCENES_AT_ONCE, BANDS_AT_ONCE, SHARP_AT_ONCE = 8, 4, 7, 4
 GREEN_NDVI = 0.4  # a pixel with clearly green plants (dry scrub is often 0.3)
 FULL_HD = 1920
 
@@ -308,7 +310,7 @@ class LandsatSource:
                     1, window=window, out_shape=shape, boundless=True, fill_value=0, resampling=resampling
                 )
 
-        with ThreadPoolExecutor(max_workers=len(bands)) as pool:
+        with ThreadPoolExecutor(max_workers=min(len(bands), BANDS_AT_ONCE)) as pool:
             futures = {key: pool.submit(heavy_work.carry(one), key) for key in bands}
             return {key: future.result() for key, future in futures.items()}
 
@@ -714,7 +716,7 @@ def fetch_year(bbox, year: int, source=None, only_month: int | None = None) -> d
 
     def read_all(batch):
         nonlocal last_error
-        with ThreadPoolExecutor(max_workers=4) as pool:
+        with ThreadPoolExecutor(max_workers=SCENES_AT_ONCE) as pool:
             futures = [
                 (item, pool.submit(heavy_work.carry(source.read), item, bbox, shape)) for item in batch
             ]
@@ -895,6 +897,17 @@ def grid_shape_at(bbox, metres: float, longest: int) -> tuple[int, int]:
     return max(1, round(height_m / metres * scale)), max(1, round(width_m / metres * scale))
 
 
+def compose_in_strips(scenes: list[dict], rows: int = 128) -> tuple[dict, float]:
+    """compose_sharp a strip of rows at a time: every pixel is worked out by itself, so the answer is the same."""
+    height = scenes[0]["SCL"].shape[0]
+    parts, clear = [], 0.0
+    for top in range(0, height, rows):
+        part, share = compose_sharp([{k: v[top : top + rows] for k, v in s.items()} for s in scenes])
+        parts.append(part)
+        clear += share * min(rows, height - top)
+    return {k: np.concatenate([part[k] for part in parts]) for k in parts[0]}, clear / height
+
+
 def compose_sharp(scenes: list[dict]) -> tuple[dict, float]:
     """Middle colour of each pixel's clear days (SCL: no cloud, cloud shadow or snow). Where no day is clear,
     the least bright day that is neither cloud nor shadow, else the least bright day. Returns (picture, clear share)."""
@@ -985,11 +998,11 @@ def fetch_sharp_picture(bbox, year: int, month: int) -> dict | None:
                         return None
                 return bands
 
-            with ThreadPoolExecutor(max_workers=SHARP_SCENES) as pool:
+            with ThreadPoolExecutor(max_workers=SHARP_AT_ONCE) as pool:
                 scenes = [s for s in pool.map(heavy_work.carry(read), items) if s is not None]
             if not scenes:
                 continue
-            picture, share = compose_sharp(scenes)
+            picture, share = (compose_in_strips if providers.LEAN else compose_sharp)(scenes)
             if share < SHARP_MIN_CLEAR:
                 log.info(
                     "10 m picture of %s only %.0f%% clear; keeping the Landsat picture", year, share * 100
@@ -1458,7 +1471,7 @@ def build_report(
         return out
 
     started = time.time()
-    pool = ThreadPoolExecutor(max_workers=8)
+    pool = ThreadPoolExecutor(max_workers=PARTS_AT_ONCE)
     timed = heavy_work.carry
     try:
         fa, fb = pool.submit(timed(year), year_a, "year_a"), pool.submit(timed(year), year_b, "year_b")
@@ -1656,7 +1669,7 @@ def build_report(
         "score_explained": SCORE_EXPLAINED,
         "notes": build_notes(city, year_a, year_b, land, codes, data_a, data_b, greenery, lights_out, heat),
         "scenes": {"a": data_a["meta"], "b": data_b["meta"]},
-        "images": {"a": picture_png(pictures[0]), "b": picture_png(pictures[1])},
+        "images": {"a": picture_png(pictures[0], FULL_HD), "b": picture_png(pictures[1], FULL_HD)},
         "method": (
             "Built-up land, trees, water and farmland come from a yearly 10 m land map made from Sentinel-2 by Esri and "
             "Impact Observatory (2017–2023). Pictures, green plants and summer ground heat come from Landsat: up to "

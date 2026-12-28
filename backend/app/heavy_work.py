@@ -93,6 +93,12 @@ class TooLong(HTTPException):
         super().__init__(504, TOOK_TOO_LONG, headers={"Retry-After": "120"})
 
 
+def _path() -> str:
+    """The route of the request this run belongs to."""
+    request = (_current.get() or {}).get("request")
+    return request.url.path if request is not None else ""
+
+
 class RunClock:
     """One run: its time limit and its place in the line, both shared with every thread it starts.
     cut: some step was already stopped by the limit, so the answer is not whole."""
@@ -100,7 +106,7 @@ class RunClock:
     __slots__ = ("ends", "cut", "queue", "ticket")
 
     def __init__(self, queue: "HeavyQueue", ticket: "Ticket"):
-        self.ends = _now() + (light_server.RUN_SECONDS if light_server.on() else RUN_SECONDS)
+        self.ends = _now() + (light_server.run_seconds(_path()) if light_server.on() else RUN_SECONDS)
         self.cut = False
         self.queue, self.ticket = queue, ticket
 
@@ -336,7 +342,7 @@ def begin_request(request: Request) -> contextvars.Token:
 # Only these can stand in the line, so only their run ids are kept.
 _CAN_WAIT = re.compile(
     r"/api/(analysis/(change|farm-health|flood-check|landcover|optical-sar|question|sar|scene-question)"
-    r"|satellite/(sar-)?image|cityreport/(build|start|pdf)|crop-map/area|crop-type/classify|crop-atlas/analyse"
+    r"|satellite/(sar-)?image|cityreport/(build|start|pdf)|infrastructure/history|crop-map/area|crop-type/classify|crop-atlas/analyse"
     r"|flood-risk/area|nightlights/(analyze|country)|planet/ask|watch/places/\d+/check)"
 )
 
